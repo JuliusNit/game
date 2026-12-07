@@ -1,8 +1,28 @@
 # Objekte nach Auflösung – und was im echten Leben variiert
 
-Stand: 2026-12-07. Grundlage ist der Code (Voxelgrößen in Klammern).
-**Grob** = 1 m (Welt) oder 0,5 m (Garage). **Mittel** = 0,25 m. **Fein** = 0,125 m oder 0,0625 m.
-Wie im Screenshot: Das rote Brückengeländer ist ein Block von 1 m × 1 m, die Ampel daneben ist fein (0,125 m) – der Unterschied fällt sofort auf.
+Stand: 2026-12-07.
+
+## Regel (fest, steht auch in `CLAUDE.md`)
+
+- **Alle Gegenstände haben die Auflösung des Spielerautos: 16 Voxel pro Meter (0,0625 m).**
+- **Große Flächen** (Wände, Boden, Straßen, Fassaden) bekommen **Pixel-Texturen in genau dieser Auflösung**: 1 Pixel = 0,0625 m, also 16 Pixel pro Meter.
+- **Gröber nur als Detailstufe (LOD) in der Ferne**, nie in Kameranähe.
+- Was noch abweicht, steht unten unter „Abweichungen“ und wird beim Angleichen abgehakt.
+
+## Abweichungen (noch nicht nach Regel)
+
+| Was | Datei | Ist | Soll | Notiz |
+|---|---|---|---|---|
+| ~~Garage: Raum + Einrichtung~~ | `src/garage.js` | ~~0,125 m~~ → **0,0625 m** | 0,0625 m | erledigt 2026-12-07 (Ziegel, Fliesen, Poster, Fugen jetzt in 16 px/m) |
+| Welt-Texturen (Atlas) | `src/textures.js` | 8 px pro 1-m-Block = 0,125 m | 16 px pro Block | Atlas `P = 8` → 16, alle Kachel-Muster neu zeichnen |
+| Welt-Gitter (Gelände, Gebäude, Straßen) | `src/world.js` | 1-m-Blöcke | Fläche mit 16-px-Textur, Details als 0,0625-m-Modelle | Gitter bleibt 1 m für Kollision/Performance, Regel wird über Textur + feine Deko erfüllt |
+| Verkehr + Polizei | `src/carModel.js` | 0,125 m | 0,0625 m | nah 0,0625 m, fern 0,125 m als LOD |
+| Laternen, Bänke, Mülleimer, Hydranten, Büsche, Bäume nah | `src/props.js` | 0,125 m | 0,0625 m | Bäume mittel 0,25 m ist ok (LOD) |
+| Geländer, Leitplanken | `src/barriers.js` | 0,125 m | 0,0625 m | |
+| Ampeln, Bahn, Zug, Kakteen, Fußgänger | `src/worldfx.js` | 0,125 m (Zug-Teile 0,25 m) | 0,0625 m | |
+| Läden, Bank, Autohaus innen | `src/interior.js` | Raum 0,25 m, Figuren 0,125 m | 0,0625 m | wie die Garage umbauen |
+
+Die Tabellen weiter unten sind die ursprüngliche Bestandsaufnahme (was im echten Leben variiert).
 
 Spalte „Variiert im echten Leben“: Was sich in der Wirklichkeit von Exemplar zu Exemplar unterscheidet und sich daher als zufällige Variante (Seed) anbietet.
 
@@ -22,7 +42,7 @@ Spalte „Variiert im echten Leben“: Was sich in der Wirklichkeit von Exemplar
 | **Serpentinen-Mauern / Berg-Felsen** | Natursteinmauer, Felsüberhänge, Fangnetze, Felsbrocken | Felsbrocken als Mittel-Instanzen |
 | **Driftplatz (Wüste)** | Reifenstapel, Pylonen, Zaun, Container | feine Props |
 
-## Grob (0,5 m) – Garage in `src/garage.js`
+## Garage in `src/garage.js` (jetzt 0,0625 m)
 
 | Objekt | Variiert im echten Leben | Vorschlag |
 |---|---|---|

@@ -14,7 +14,7 @@ Ein Handyspiel in einer Welt aus Voxeln (3D-Pixeln), in dem man in einer Stadt l
 6. **Polizei:** verfolgt einen nach Straftaten. Abhängen oder festgenommen werden (Bargeld weg, Bankgeld sicher).
 
 ## Look
-- **Alles ist Pixel/Voxel:** Spielerautos mit 0,0625 m (sehr fein, Details wie Türfugen und Felgen sichtbar), Laternen, Pflanzen, Deko, Brückengeländer, Leitplanken und die ganze Garage-Einrichtung mit 0,125 m, Gebäude und Boden mit passenden 8×8-Pixel-Texturen. Auch die Bedienoberfläche ist Pixel-Stil.
+- **Alles ist Pixel/Voxel:** Feste Regel: Alles hat die Auflösung des Spielerautos, 16 Voxel pro Meter (0,0625 m); große Flächen bekommen Pixel-Texturen in derselben Auflösung, gröber nur als Detailstufe in der Ferne. Umgesetzt: Spielerautos und die ganze Garage. Noch offen (Liste in docs/objekte-aufloesung.md): Verkehr, Laternen, Pflanzen, Geländer, Läden innen (0,125–0,25 m) und die Welt-Texturen (noch 8 Pixel pro Meter). Auch die Bedienoberfläche ist Pixel-Stil.
 - Kamera schräg von oben hinter dem Auto, nicht flach von hinten.
 - Stimmung: Himmel mit Wolken, Schatten, fließender Tag-Nacht-Zyklus (Morgen- und Abendrot, Laternen, Scheinwerfer, Neon).
 - Jahreszeiten (je 3 Spieltage, 1 Tag = 20 Minuten): Baumblüte, Sommergrün, Herbstlaub, Schnee und kahle Bäume. Wetter je Tag (klar, bewölkt, Regen, Schneefall).

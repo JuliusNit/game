@@ -47,6 +47,11 @@ Doku: [Kernidee](docs/kernidee.md) · [Sessions](docs/sessions/)
 
 Neueste oben. Jede Session trägt hier ein, was sich geändert hat (Details in [docs/sessions/](docs/sessions/)).
 
+### 2026-12-07 – Garage in Auto-Auflösung + Feinheits-Regel
+- Garage-Raum und ganze Einrichtung jetzt in 0,0625 m (16 Voxel pro Meter), genau wie das Spielerauto. Ziegel, Fugen, Fliesen, Ölflecken, Poster (32 × 40 Pixel), Deckenträger als I-Profil, Rolltor-Lamellen, LED-Raster, Lochwand, runde Zylinder (Reifen, Fass, Kompressor, Boxsack) sind feiner.
+- Unsichtbare Außenflächen von Wänden, Decke und Boden werden nicht mehr erzeugt (rund 300 000 statt 555 000 Dreiecke).
+- Neue feste Regel in `CLAUDE.md`: Alle Gegenstände in 16 Voxel pro Meter, große Flächen mit Pixel-Texturen in derselben Auflösung, gröber nur als Detailstufe in der Ferne. Offene Abweichungen stehen in `docs/objekte-aufloesung.md`.
+
 ### 2026-12-07 – Schräge Straßen statt Stufen
 - Steigende Straßen (Auffahrten, Zubringer-Rampen, Serpentine, Touge-Abfahrt, Übergänge) sind jetzt glatte Schrägen statt 1-m-Treppen. Optik: eigene schräge Fahrbahnflächen mit denselben Pixel-Texturen und Markierungen; darunter bleiben die Blöcke.
 - Physik: `topAt()` liefert auf schrägen Zellen die exakte, ungerundete Höhe (bilinear zwischen den Ecken). Das Auto rollt gleichmäßig hoch und runter, ohne Hüpfer oder Ruckeln; Hangabtrieb und Neigung wirken stetig.

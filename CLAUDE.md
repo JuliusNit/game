@@ -7,6 +7,8 @@ Diese Regeln gelten für jede Claude-Session auf diesem Repo. Antworte Julius au
 3. **Änderungen in der README:** Jede Änderung wird in `README.md` im Abschnitt „Änderungen“ eingetragen (neueste oben, mit Datum, kurze Stichpunkte).
 4. **Alles landet auf `main`:** Fertige Änderungen werden auf den Haupt-Branch `main` gebracht (Arbeits-Branch nach `main` mergen), damit Julius' lokaler Clone immer den aktuellen Stand hat.
 
+5. **Feinheit von Gegenständen (feste Regel):** Alle Gegenstände haben die Auflösung des Spielerautos: **16 Voxel pro Meter (0,0625 m)**. Große Flächen wie Wände und Boden bekommen Pixel-Texturen in genau dieser Auflösung (1 Pixel = 0,0625 m). Gröber ist nur als Detailstufe (LOD) in der Ferne erlaubt. Alles, was (noch) abweicht, steht in `docs/objekte-aufloesung.md` unter „Abweichungen“ und wird dort beim Angleichen abgehakt.
+
 ## Technik in Kürze
 - Vite + Three.js, alles prozedural (Voxel), Sounds per WebAudio, Spielstand in localStorage.
 - `npm run dev` zum Testen, `npm run build:single` erzeugt eine einzelne HTML-Datei in `dist-single/`.
