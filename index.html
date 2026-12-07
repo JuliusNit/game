@@ -54,9 +54,9 @@
     <!-- Touch-Steuerung -->
     <div id="touch">
       <div id="left-pad">
-        <div id="btn-brake" class="tbtn small pedal"><div class="pedal-plate"><div class="pedal-face"><span>BREMSE / R</span></div></div></div>
-        <div id="btn-hb" class="tbtn hb">HAND-<br>BREMSE</div>
-        <div id="btn-gas" class="tbtn gas pedal"><div class="pedal-plate"><div class="pedal-face"><div id="gas-fill"></div><span>GAS</span></div></div></div>
+        <div id="btn-brake" class="tbtn small pedal"><canvas id="brake-px" width="30" height="20"></canvas><span>BREMSE / R</span></div>
+        <div id="btn-hb" class="tbtn hb pedal"><canvas id="hb-px" width="24" height="32"></canvas><span>HAND-<br>BREMSE</span></div>
+        <div id="btn-gas" class="tbtn gas pedal"><canvas id="gas-px" width="24" height="40"></canvas><span>GAS</span></div>
       </div>
       <div id="wheel-zone">
         <canvas id="wheel" width="48" height="48"></canvas>

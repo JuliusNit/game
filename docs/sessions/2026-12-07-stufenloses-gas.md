@@ -19,3 +19,10 @@
 - Wunsch: Die Pedale sollen auch die Form echter Pedale haben.
 - Umgesetzt: `clip-path`-Formen mit drei Schichten (`.pedal-plate` = schwarzer Umriss, `::before` = Metallrand, `.pedal-face` = Gummi). Das Gaspedal ist ein Stehpedal (oben breit, unten schmal, mit Gelenk), die Bremse ein Hängepedal mit Hebelarm. Die Formen stehen als `--shape` in `style.css` und sind leicht anpassbar.
 - Im Browser geprüft (Screenshot), keine Konsolenfehler.
+
+## Nachtrag: Pixel-Art wie das Lenkrad + Handbremse
+- Wunsch: Pedale pixelig wie das Lenkrad, dazu die Handbremse.
+- Umgesetzt: Die `clip-path`-Formen wurden ersetzt. Gas (24×40), Bremse (30×20) und Handbremse (24×32) sind jetzt kleine Canvas mit `image-rendering: pixelated`, gezeichnet in `controls.js` (`drawPixelGas`, `drawPixelBrake`, `drawPixelHandbrake`). Neu gezeichnet wird nur, wenn sich der Zustand ändert: beim Gas bei jeder anderen Füllzeile (30 Zeilen), bei Bremse und Handbremse bei gedrückt/gelöst.
+- Gas: Rillen füllen sich von unten grün, die oberste Füllzeile ist hell. Bremse: Rillen werden beim Treten rot. Handbremse: Hebel gelöst 32°, gezogen 62°, Griff dann rot.
+- `#gas-fill` wurde entfernt.
+- Im Browser geprüft (Gas halb, Bremse gedrückt, Handbremse gelöst/gezogen).

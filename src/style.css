@@ -121,31 +121,17 @@ html, body, button { font-family: 'Pixelify Sans', 'Courier New', monospace; }
 .tbtn.down { transform: translateY(3px); box-shadow: inset 6px 6px 0 rgba(0,0,0,0.35); }
 .tbtn.gas { background: #2e9d55cc; font-size: 15px;
   background-image: repeating-linear-gradient(0deg, transparent 0 14px, rgba(0,0,0,0.18) 14px 18px); }
-/* Pedal-Optik: echte Pedalformen per clip-path. Schichten: schwarzer Umriss (plate) > Metallrand (plate::before) > Gummi (face).
-   Gas = Stehpedal mit Gelenk am Boden (oben breit, unten schmal), Bremse = breites hängendes Pedal mit Hebelarm nach oben */
-.tbtn.pedal, .tbtn.pedal.down { background: none; background-image: none; border: none; border-radius: 0; box-shadow: none; overflow: visible;
+/* Pedal-Optik: Pedale sind Pixel-Art auf kleinen Canvas (wie das Lenkrad), per CSS hochskaliert.
+   Gas = Stehpedal mit Gelenk am Boden, Bremse = Hängepedal mit Hebelarm. Gezeichnet in controls.js */
+.tbtn.pedal.pedal, .tbtn.pedal.pedal.down { background: none; background-image: none; border: none; border-radius: 0; box-shadow: none;
   filter: drop-shadow(4px 4px 0 rgba(0,0,0,0.45)); transform-origin: 50% 100%; transition: transform 60ms linear; }
-.tbtn.gas.pedal { --shape: polygon(14% 0, 86% 0, 100% 7%, 100% 13%, 88% 100%, 12% 100%, 0 13%, 0 7%); }
-.tbtn.small.pedal { --shape: polygon(8% 0, 92% 0, 100% 22%, 100% 72%, 92% 100%, 8% 100%, 0 72%, 0 22%); }
-.pedal-plate { position: absolute; inset: 0; background: #0b0c0e; clip-path: var(--shape); }
-.tbtn.gas.pedal .pedal-plate { bottom: 14px; }
-.pedal-plate::before { content: ""; position: absolute; inset: 4px; clip-path: var(--shape);
-  background: linear-gradient(135deg, #c3c9d1, #8d949e 45%, #5b6069); }
-.pedal-face { position: absolute; inset: 9px; clip-path: var(--shape); display: flex; align-items: center; justify-content: center;
-  background-color: #1d1f23; background-image: repeating-linear-gradient(0deg, #17191c 0 6px, #34383f 6px 9px, #17191c 9px 12px); }
-.tbtn.small.pedal .pedal-face { background-image: repeating-linear-gradient(90deg, #17191c 0 6px, #34383f 6px 9px, #17191c 9px 12px); }
-.pedal-face span { position: relative; z-index: 1; }
-/* Gelenk unter dem Gaspedal */
-.tbtn.gas.pedal::after { content: ""; position: absolute; left: 22%; right: 22%; bottom: 0; height: 14px; pointer-events: none;
-  background: repeating-linear-gradient(90deg, #6e747d 0 6px, #a9b0b9 6px 9px); border: 3px solid #0b0c0e; box-sizing: border-box; }
-/* Hebelarm über der Bremse */
-.tbtn.small.pedal::before { content: ""; position: absolute; left: 43%; right: 43%; top: -14px; height: 18px; z-index: -1; pointer-events: none;
-  background: linear-gradient(90deg, #5b6069, #a9b0b9, #5b6069); border: 3px solid #0b0c0e; border-bottom: none; }
+.tbtn.pedal canvas { position: absolute; inset: 0; width: 100%; height: 100%; image-rendering: pixelated; pointer-events: none; }
+.tbtn.pedal span { position: relative; z-index: 1; }
+.tbtn.gas.pedal span { margin-bottom: 12%; }
+.tbtn.small.pedal span { margin-top: 22%; }
+.tbtn.hb.pedal { align-items: flex-end; font-size: 11px; }
+.tbtn.hb.pedal span { margin-bottom: 9%; }
 .tbtn.small.pedal.down { transform: perspective(300px) rotateX(18deg); }
-.tbtn.small.pedal.down span { color: #ff8a7a; }
-/* Stufenloses Gas: Füllstand zeigt, wie viel Gas gerade anliegt (oben = Vollgas) */
-#gas-fill { position: absolute; left: 0; right: 0; bottom: 0; height: 0; pointer-events: none;
-  background: linear-gradient(0deg, #2e9d55e6, #3ddc78cc); border-top: 3px solid #b6ffcf; mix-blend-mode: screen; }
 .tbtn.hb { background: #b8382bcc; font-size: 15px; }
 .tbtn.hb.down { background: #ff5543; }
 .tbtn.small { background: #3a3f47cc; font-size: 13px; }
