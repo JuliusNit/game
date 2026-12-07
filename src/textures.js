@@ -42,6 +42,8 @@ function buildAtlas() {
   grey(T.GDOOR, (x, y) => (y % 2 === 0 ? 0.78 : 1.05));
   grey(T.ROCK, () => 0.75 + rnd() * 0.45);
   grey(T.SNOW, () => 0.96 + rnd() * 0.06);
+  grey(21, () => 0.65 + rnd() * 0.7);                       // Schotter
+  grey(22, (x, y) => (y === 2 || y === 5) ? 0.72 : y === 0 ? 1.15 : 1.0); // Leitplanke
   grey(T.STRIPES, (x, y) => ((x + y) % 4 < 2 ? 1.25 : 0.7));
   // Fenster mit Rahmen und Kreuz (eigene Farben)
   const win = (tile, glassA, glassB) => {

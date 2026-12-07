@@ -146,10 +146,10 @@ export class Props {
     this.scene = scene; this.world = world;
     // Laternen
     const lamps = world.lamps || [];
-    new Instanced(scene, lampModel(), lamps.length).set(lamps.map((l) => mtx(l.x, GROUND, l.z, l.rot)));
+    new Instanced(scene, lampModel(), lamps.length).set(lamps.map((l) => mtx(l.x, l.by ?? GROUND, l.z, l.rot)));
 
     // Bäume mit zwei Detailstufen
-    this.trees = (world.trees || []).map((t) => ({ ...t, v: Math.floor(hash3(t.seed, 9, 9) * 3) }));
+    this.trees = (world.trees || []).map((t) => ({ ...t, v: t.pine ? 1 : Math.floor(hash3(t.seed, 9, 9) * 3) }));
     this.treeNear = [0, 1, 2].map((v) => new Instanced(scene, treeModel(v, FINE), this.trees.filter((t) => t.v === v).length));
     this.treeMid = [0, 1, 2].map((v) => new Instanced(scene, treeModel(v, 0.25), this.trees.filter((t) => t.v === v).length));
     this.treeFar = [0, 1, 2].map((v) => new Instanced(scene, treeModel(v, 0.5), this.trees.filter((t) => t.v === v).length, { shadow: false }));
@@ -177,6 +177,7 @@ export class Props {
     // Gehweg: Mülleimer + Hydranten neben Laternen
     const bins = [], hyd = [];
     lamps.forEach((l, i) => {
+      if (!l.city) return;
       const off = l.rot === 0 ? [1.6, 0] : [0, 1.6];
       if (i % 3 === 0) bins.push(mtx(l.x + off[0], GROUND, l.z + off[1], l.rot));
       if (i % 5 === 2) hyd.push(mtx(l.x - off[0], GROUND, l.z - off[1], 0));

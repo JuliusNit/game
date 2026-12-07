@@ -1,9 +1,11 @@
 // Voxel Drift City – Prototyp
 import * as THREE from 'three';
-import { World, N, GROUND } from './world.js';
+import { World, N, GROUND, CMIN, CMAX } from './world.js';
 import { MATERIALS } from './voxel.js';
 import { Sky, Clouds, SkidMarks, LampGlow, waterTime } from './effects.js';
 import { Traffic } from './traffic.js';
+import { Railway, Train, TrafficLights, Cacti, Pedestrians } from './worldfx.js';
+import { Nav } from './nav.js';
 import './textures.js';
 import { Props } from './props.js';
 import { Interior, buildPerson, animatePerson } from './interior.js';
@@ -55,7 +57,7 @@ function applyQuality() {
 
 // ---------- Stadt-Szene ----------
 const city = new THREE.Scene();
-const camera = new THREE.PerspectiveCamera(62, 1, 0.1, 400);
+const camera = new THREE.PerspectiveCamera(62, 1, 0.1, 330);
 const hemi = new THREE.HemisphereLight(0xcfe8ff, 0x6a5a3a, 1.2);
 city.add(hemi);
 const sun = new THREE.DirectionalLight(0xfff2d6, 2.2);
@@ -65,7 +67,8 @@ sun.shadow.bias = -0.0008;
 city.add(sun, sun.target);
 
 const garage = new Garage();
-let world, worldMesh, minimapBg;
+let spawnPool = [];
+let world, worldMesh, minimapBg, lights, railway, train, cacti, peds, nav;
 let mode = 'garage';
 let stats = computeStats(state);
 let player, playerModel;
@@ -157,6 +160,11 @@ function randomRoadPoint(awayFrom, minD = 0) {
   }
   return world.roadPoints[0];
 }
+// Auftragsziele: meist in der Stadt, manchmal draußen (Highway, Wüste, Berg, Bahnhof)
+function randomJobTarget(m) {
+  if (Math.random() < 0.3 && world.farPoints.length) return world.farPoints[Math.floor(Math.random() * world.farPoints.length)];
+  return randomRoadPoint(m, 90);
+}
 function spawnJobMarkers() {
   for (const m of markers.filter((m) => m.kind === 'legal' || m.kind === 'crime')) removeMarker(m);
   for (let i = 0; i < 4; i++) { const p = randomRoadPoint(); addMarker({ kind: 'legal', x: p.x, z: p.z, color: 0xf1c40f }); }
@@ -172,11 +180,20 @@ function init() {
   clouds = new Clouds(city, N);
   skids = new SkidMarks(city);
   lampGlow = new LampGlow(city, world.lamps || []);
-  traffic = new Traffic(city, world, 14);
+  lights = new TrafficLights(city, world);
+  traffic = new Traffic(city, world, 30, 14, lights);
   props = new Props(city, world);
+  railway = new Railway(city, world);
+  train = new Train(city, world);
+  cacti = new Cacti(city, world);
+  peds = new Pedestrians(city, world, 26);
+  nav = new Nav(world);
+  // Spawnpunkte für Polizei überall im Straßennetz
+  spawnPool = [...world.roadPoints];
+  for (const P of world.paths) if (P.k !== 5) for (let i = 0; i < P.path.pts.length; i += 60) { const q = P.path.pts[i]; if (world.isRoad(q.x, q.z) && !world.isWater(q.x, q.z)) spawnPool.push({ x: q.x, z: q.z }); }
   minimapBg = world.minimapCanvas();
   for (const p of world.places) {
-    const color = { garage: 0xf39c12, bank: 0x27ae60, tuning: 0xe74c3c, moebel: 0x3498db }[p.type];
+    const color = { garage: 0xf39c12, bank: 0x27ae60, tuning: 0xe74c3c, moebel: 0x3498db, autohaus: 0x9b59b6 }[p.type];
     addMarker({ kind: p.type, x: p.x, z: p.z, color, name: p.name });
   }
   spawnJobMarkers();
@@ -441,7 +458,7 @@ $('tab-body').addEventListener('click', (e) => {
 // ---------- Jobs ----------
 function startJob(m) {
   const crime = m.kind === 'crime';
-  const target = randomRoadPoint(m, 90);
+  const target = randomJobTarget(m);
   const dist = Math.hypot(target.x - m.x, target.z - m.z);
   const cargo = crime ? CRIME[Math.floor(Math.random() * CRIME.length)] : LEGAL[Math.floor(Math.random() * LEGAL.length)];
   const reward = crime ? 700 + dist * 6 : 120 + dist * 2.2;
@@ -489,8 +506,8 @@ function setWanted(n) {
 function spawnPolice() {
   // irgendwo hinter dem Spieler auf der Straße
   let p = null;
-  for (let i = 0; i < 40; i++) {
-    const c = world.roadPoints[Math.floor(Math.random() * world.roadPoints.length)];
+  for (let i = 0; i < 150; i++) {
+    const c = spawnPool[Math.floor(Math.random() * spawnPool.length)];
     const d = Math.hypot(c.x - player.x, c.z - player.z);
     if (d > 45 && d < 110) { p = c; break; }
   }
@@ -527,7 +544,7 @@ function updatePolice(dt, t) {
     if (p.rev > 0) { p.rev -= dt; inp = { throttle: 0, brake: 1, handbrake: false, steer: clamp(diff * 2, -1, 1) }; }
     c.update(dt, inp);
     if (dist > 150 || c.inWater) {
-      const q = world.roadPoints.filter((r) => { const d = Math.hypot(r.x - player.x, r.z - player.z); return d > 50 && d < 100; });
+      const q = spawnPool.filter((r) => { const d = Math.hypot(r.x - player.x, r.z - player.z); return d > 50 && d < 100; });
       const r = q[Math.floor(Math.random() * q.length)] || randomRoadPoint();
       c.reset(r.x, r.z, Math.atan2(player.x - r.x, player.z - r.z));
     }
@@ -675,6 +692,43 @@ function updateCamera(dt) {
   sky.follow(camera, SUN_DIR);
 }
 
+// ---------- Navi-Route ----------
+// Ziel: gesetzter Wegpunkt, sonst aktueller Auftrag. Route wird regelmäßig neu berechnet.
+const routeDots = new THREE.InstancedMesh(new THREE.BoxGeometry(0.5, 0.06, 0.5), new THREE.MeshBasicMaterial({ color: 0xb06bff, transparent: true, opacity: 0.85 }), 60);
+routeDots.frustumCulled = false; routeDots.count = 0;
+city.add(routeDots);
+function updateRoute(dt, force = false) {
+  const tgt = game.waypoint || (game.job && game.job.marker);
+  if (!tgt) { game.route = null; routeDots.count = 0; return; }
+  game.routeColor = game.waypoint ? '#b06bff' : game.job.crime ? '#ff4d4d' : '#2ecc71';
+  game.routeT = (game.routeT || 0) - dt;
+  // Abstand zur Route prüfen
+  let off = 1e9, bi = 0;
+  if (game.route) for (let i = 0; i < game.route.length; i++) { const p = game.route[i]; const d = (p.x - player.x) ** 2 + (p.z - player.z) ** 2; if (d < off) { off = d; bi = i; } }
+  if (force || !game.route || game.routeFor !== tgt || game.routeT <= 0 || off > 14 * 14) {
+    if (force || game.routeT <= 0 || game.routeFor !== tgt || off > 14 * 14) {
+      game.route = nav.route(player.x, player.z, tgt.x, tgt.z);
+      game.routeFor = tgt; game.routeT = 1.5; bi = 0;
+    }
+  }
+  game.routeI = bi;
+  // Pixel-Punkte auf der Straße vor dem Auto
+  routeDots.material.color.set(game.routeColor);
+  let n = 0;
+  if (game.route) {
+    const dm = new THREE.Matrix4();
+    for (let i = bi + 1; i < game.route.length && n < 60; i += 1) {
+      const p = game.route[i];
+      if ((p.x - player.x) ** 2 + (p.z - player.z) ** 2 > 70 * 70) break;
+      if (i % 2) continue;
+      dm.makeTranslation(p.x, world.topAt(p.x, p.z) + 0.05, p.z);
+      routeDots.setMatrixAt(n++, dm);
+    }
+    routeDots.instanceMatrix.needsUpdate = true;
+  }
+  routeDots.count = n;
+}
+
 // ---------- Minikarte ----------
 const mm = $('minimap').getContext('2d');
 function drawMinimap() {
@@ -687,6 +741,13 @@ function drawMinimap() {
   mm.scale(S / (2 * R), S / (2 * R));
   mm.imageSmoothingEnabled = false;
   mm.drawImage(minimapBg, -player.x, -player.z);
+  if (game.route) {
+    // verpixelte Navi-Linie
+    mm.fillStyle = '#000';
+    for (let i = game.routeI || 0; i < game.route.length; i++) { const p = game.route[i]; if (Math.abs(p.x - player.x) > R * 1.5 || Math.abs(p.z - player.z) > R * 1.5) continue; mm.fillRect(p.x - player.x - 2.6, p.z - player.z - 2.6, 5.2, 5.2); }
+    mm.fillStyle = game.routeColor || '#b06bff';
+    for (let i = game.routeI || 0; i < game.route.length; i++) { const p = game.route[i]; if (Math.abs(p.x - player.x) > R * 1.5 || Math.abs(p.z - player.z) > R * 1.5) continue; mm.fillRect(p.x - player.x - 1.8, p.z - player.z - 1.8, 3.6, 3.6); }
+  }
   for (const m of markers) {
     mm.fillStyle = '#' + m.color.toString(16).padStart(6, '0');
     let x = m.x - player.x, z = m.z - player.z;
@@ -708,8 +769,17 @@ function drawBigMap() {
   ctx.imageSmoothingEnabled = false;
   ctx.drawImage(minimapBg, 0, 0, S, S);
   const dot = (x, z, r, col) => { ctx.fillStyle = '#000'; ctx.fillRect(x * k - r - 2, z * k - r - 2, 2 * r + 4, 2 * r + 4); ctx.fillStyle = col; ctx.fillRect(x * k - r, z * k - r, 2 * r, 2 * r); };
-  for (const m of markers) dot(m.x, m.z, m.kind === 'target' ? 9 : 7, '#' + m.color.toString(16).padStart(6, '0'));
+  if (game.route) {
+    const px = Math.max(3, Math.round(k * 2.4));
+    for (const col of ['#000', game.routeColor || '#b06bff']) {
+      ctx.fillStyle = col; const e = col === '#000' ? px + 2 : px;
+      for (let i = game.routeI || 0; i < game.route.length; i++) { const p = game.route[i]; ctx.fillRect(Math.round(p.x * k / px) * px - e / 2, Math.round(p.z * k / px) * px - e / 2, e, e); }
+    }
+  }
+  for (const m of markers) dot(m.x, m.z, m.kind === 'target' || m.kind === 'waypoint' ? 9 : 7, '#' + m.color.toString(16).padStart(6, '0'));
   for (const p of police) dot(p.car.x, p.car.z, 6, '#3b7bff');
+  ctx.fillStyle = '#e74c3c';
+  const tb = train.boxes || []; for (const b of tb) ctx.fillRect(b.x * k - 4, b.z * k - 4, 8, 8);
   // Spieler-Pfeil
   ctx.save(); ctx.translate(player.x * k, player.z * k); ctx.rotate(-player.heading + Math.PI);
   ctx.fillStyle = '#fff'; ctx.strokeStyle = '#000'; ctx.lineWidth = 3;
@@ -728,6 +798,12 @@ function updateCity(dt, t) {
   if (player.shifted) { if (player.shifted === 'up' && stats.boost > 0) audio.burst(0.12, 3000, 0.05); player.shifted = null; }
   updatePolice(dt, t);
   carCollisions();
+  lights.update(dt);
+  train.update(dt, t);
+  if (train.collide(player, (imp) => { camState.shake = 1; audio.burst(0.5, 120, 0.6); })) endDrift(true);
+  for (const p of police) train.collide(p.car);
+  peds.update(dt, player, player.x > CMIN - 20 && player.x < CMAX + 20 && player.z > CMIN - 20 && player.z < CMAX + 20);
+  updateRoute(dt);
   traffic.update(dt, player, night);
   traffic.collide(player, (imp) => {
     endDrift(true);
@@ -785,11 +861,13 @@ function updateCity(dt, t) {
     m.mesh.children[1].rotation.z += dt;
     m.mesh.children[0].visible = Math.hypot(m.x - player.x, m.z - player.z) > 22;
     const d = Math.hypot(m.x - player.x, m.z - player.z);
+    if (m.kind === 'target' && d < 4.6 && game.job && game.job.marker === m) { completeJob(); continue; }
+    if (m.kind === 'waypoint' && d < 4.6) { removeMarker(m); game.waypoint = null; game.route = null; toast('Ziel erreicht!', '#b06bff'); audio.beep(880, 0.12); continue; }
     if (d < 4.2) {
       game.nearMarker = m;
       if (game.ignoreMarker === m) continue;
       if (player.speed > 9) continue;
-      if (m.kind === 'garage' || m.kind === 'bank' || m.kind === 'tuning' || m.kind === 'moebel') continue; // Knopf „Aussteigen“
+      if (['garage', 'bank', 'tuning', 'moebel', 'autohaus'].includes(m.kind)) continue; // Knopf „Aussteigen“
       if ((m.kind === 'legal' || m.kind === 'crime') && !game.job) { startJob(m); continue; }
       if (m.kind === 'target' && game.job && game.job.marker === m) { completeJob(); continue; }
     }
@@ -797,9 +875,9 @@ function updateCity(dt, t) {
   if (game.ignoreMarker && (!game.nearMarker || game.nearMarker !== game.ignoreMarker)) game.ignoreMarker = null;
   // Aussteigen-Knopf nur im Kreis vor Garage/Laden/Bank und fast im Stand
   const nm = game.nearMarker;
-  const canEnter = nm && ['garage', 'bank', 'tuning', 'moebel'].includes(nm.kind) && player.speed < 2.5 && !game.walk;
+  const canEnter = nm && ['garage', 'bank', 'tuning', 'moebel', 'autohaus'].includes(nm.kind) && player.speed < 2.5 && !game.walk;
   $('b-enter').classList.toggle('hidden', !canEnter);
-  if (canEnter) $('b-enter').textContent = '🚶 Aussteigen: ' + ({ garage: 'Garage', bank: 'Bank', tuning: 'Tuning-Shop', moebel: 'Möbelhaus' }[nm.kind]);
+  if (canEnter) $('b-enter').textContent = '🚶 Aussteigen: ' + ({ garage: 'Garage', bank: 'Bank', tuning: 'Tuning-Shop', moebel: 'Möbelhaus', autohaus: 'Autohaus' }[nm.kind]);
 
   // Job-Anzeige + Zielpfeil
   if (game.job) {
@@ -851,7 +929,28 @@ $('b-night').addEventListener('click', () => setNight(!night));
 $('b-cam').addEventListener('click', () => { state.cam = ((state.cam ?? 1) + 1) % CAM_LEVELS.length; saveState(state); toast('Kamera: ' + CAM_LEVELS[state.cam].n); });
 // Minikarte antippen = große Karte
 $('minimap').addEventListener('click', () => { $('bigmap-wrap').classList.remove('hidden'); drawBigMap(); });
-$('bigmap-wrap').addEventListener('click', () => $('bigmap-wrap').classList.add('hidden'));
+$('bigmap-wrap').addEventListener('click', (e) => {
+  // Karte antippen: Wegpunkt setzen (oder entfernen), daneben tippen: schließen
+  if (e.target.id === 'bigmap') {
+    const r = e.target.getBoundingClientRect();
+    const x = (e.clientX - r.left) / r.width * N, z = (e.clientY - r.top) / r.height * N;
+    if (game.waypoint && Math.hypot(game.waypoint.x - x, game.waypoint.z - z) < 12) { removeMarker(game.waypoint); game.waypoint = null; game.route = null; toast('Wegpunkt gelöscht'); }
+    else {
+      const t2 = nav.nearest(x, z);
+      if (t2 < 0) { toast('Da führt keine Straße hin'); return; }
+      const M = N / 2, wx = (t2 % M) * 2 + 1, wz = Math.floor(t2 / M) * 2 + 1;
+      if (game.waypoint) removeMarker(game.waypoint);
+      game.waypoint = addMarker({ kind: 'waypoint', x: wx, z: wz, color: 0xb06bff });
+      game.routeT = 0;
+      toast('Route gesetzt', '#b06bff');
+    }
+    updateRoute(0, true);
+    drawBigMap();
+    setTimeout(() => $('bigmap-wrap').classList.add('hidden'), 450);
+    return;
+  }
+  $('bigmap-wrap').classList.add('hidden');
+});
 if (!isTouch) $('b-touch').classList.remove('hidden');
 $('b-touch').addEventListener('click', () => {
   document.body.classList.toggle('desktop');
@@ -866,7 +965,7 @@ $('b-quality').addEventListener('click', () => {
 $('b-reset').addEventListener('click', () => {
   // nächster Straßenpunkt
   let best = null, bd = 1e9;
-  for (const p of world.roadPoints) { const d = Math.hypot(p.x - player.x, p.z - player.z); if (d < bd) { bd = d; best = p; } }
+  for (const p of spawnPool) { const d = Math.hypot(p.x - player.x, p.z - player.z); if (d < bd) { bd = d; best = p; } }
   game.lastSafe = { x: best.x, z: best.z, h: player.heading };
   resetToSafe();
 });
