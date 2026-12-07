@@ -1,5 +1,6 @@
 // Steuerung: Touch (links Gas/Handbremse/Bremse, rechts Lenkrad zum Kurbeln) + Tastatur
 const MAX_WHEEL = 300; // Grad Lenkradeinschlag bis Vollanschlag
+const MIN_GAS = 0.15;  // Gas, wenn das Pedal ganz unten angetippt wird
 
 export class Controls {
   constructor() {
@@ -21,8 +22,33 @@ export class Controls {
       el.addEventListener('pointercancel', set(false));
       el.addEventListener('lostpointercapture', () => { this.btn[key] = false; el.classList.remove('down'); });
     };
-    bindBtn('btn-gas', 'gas');
     bindBtn('btn-hb', 'hb');
+
+    // Gaspedal stufenlos: je weiter oben der Finger auf dem Pedal, desto mehr Gas.
+    // Ganz unten = MIN_GAS, ganz oben = Vollgas. Der Finger darf beim Halten rauf/runter rutschen.
+    this.gasEl = document.getElementById('btn-gas');
+    this.gasFill = document.getElementById('gas-fill');
+    this.gasAmount = 0;
+    let gasPid = null;
+    const gasFromY = (e) => {
+      const r = this.gasEl.getBoundingClientRect();
+      const rel = Math.max(0, Math.min(1, 1 - (e.clientY - r.top) / r.height));
+      return MIN_GAS + (1 - MIN_GAS) * rel;
+    };
+    this.gasEl.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      gasPid = e.pointerId; this.gasEl.setPointerCapture?.(e.pointerId);
+      this.btn.gas = true; this.gasAmount = gasFromY(e); this.touchUsed = true;
+    });
+    this.gasEl.addEventListener('pointermove', (e) => {
+      if (e.pointerId !== gasPid) return;
+      e.preventDefault();
+      this.gasAmount = gasFromY(e);
+    });
+    const gasEnd = (e) => { if (e.pointerId !== gasPid) return; gasPid = null; this.btn.gas = false; this.gasAmount = 0; };
+    this.gasEl.addEventListener('pointerup', gasEnd);
+    this.gasEl.addEventListener('pointercancel', gasEnd);
+    this.gasEl.addEventListener('lostpointercapture', gasEnd);
     bindBtn('btn-brake', 'brake');
 
     // Lenkrad: Winkel des Daumens um die Radmitte wird aufsummiert ("kurbeln")
@@ -66,10 +92,15 @@ export class Controls {
     const kbGas = k.KeyW || k.ArrowUp, kbBrake = k.KeyS || k.ArrowDown;
     const kbL = k.KeyA || k.ArrowLeft, kbR = k.KeyD || k.ArrowRight;
     // Tasten lassen die Bildschirm-Pedale mit aufleuchten
-    document.getElementById('btn-gas').classList.toggle('down', !!(this.btn.gas || kbGas));
     document.getElementById('btn-brake').classList.toggle('down', !!(this.btn.brake || kbBrake));
     document.getElementById('btn-hb').classList.toggle('down', !!(this.btn.hb || k.Space));
-    this.throttle = this.btn.gas || kbGas ? 1 : 0;
+    // Tastatur: W/↑ = Vollgas, mit Shift nur halbes Gas
+    const kbAmount = kbGas ? (k.ShiftLeft || k.ShiftRight ? 0.5 : 1) : 0;
+    this.throttle = Math.max(this.btn.gas ? this.gasAmount : 0, kbAmount);
+    // Pedal kippt je nach Gasstellung nach hinten, Füllstand zeigt die Menge
+    this.gasEl.classList.toggle('down', this.throttle > 0);
+    this.gasEl.style.transform = `perspective(400px) rotateX(${(this.throttle * 22).toFixed(1)}deg)`;
+    this.gasFill.style.height = `${(this.throttle * 100).toFixed(1)}%`;
     this.brake = this.btn.brake || kbBrake ? 1 : 0;
     this.handbrake = !!(this.btn.hb || k.Space);
     this.horn = !!(this.hornBtn || k.KeyH);
