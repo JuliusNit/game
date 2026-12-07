@@ -47,6 +47,11 @@ Doku: [Kernidee](docs/kernidee.md) · [Sessions](docs/sessions/)
 
 Neueste oben. Jede Session trägt hier ein, was sich geändert hat (Details in [docs/sessions/](docs/sessions/)).
 
+### 2026-12-07 – Stufenloses Gaspedal mit Pedal-Optik
+- Gas ist jetzt stufenlos: je weiter oben der Finger auf dem Gaspedal, desto mehr Gas (ganz unten 15 %, ganz oben Vollgas). Der Finger kann beim Halten rauf und runter rutschen.
+- Pedal-Optik für Gas und Bremse: Metallrahmen, geriffelte Gummiplatte, Gelenk unten. Das Gaspedal kippt je nach Gasstellung nach hinten, ein grüner Füllstand zeigt die Gasmenge.
+- Tastatur: W/↑ = Vollgas, Shift + W/↑ = halbes Gas.
+
 ### 2026-12-07 – Schräge Straßen statt Stufen
 - Steigende Straßen (Auffahrten, Zubringer-Rampen, Serpentine, Touge-Abfahrt, Übergänge) sind jetzt glatte Schrägen statt 1-m-Treppen. Optik: eigene schräge Fahrbahnflächen mit denselben Pixel-Texturen und Markierungen; darunter bleiben die Blöcke.
 - Physik: `topAt()` liefert auf schrägen Zellen die exakte, ungerundete Höhe (bilinear zwischen den Ecken). Das Auto rollt gleichmäßig hoch und runter, ohne Hüpfer oder Ruckeln; Hangabtrieb und Neigung wirken stetig.
