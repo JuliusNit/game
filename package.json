@@ -1,0 +1,28 @@
+{
+  "name": "voxel-drift-city",
+  "version": "0.1.0",
+  "description": "Voxel-Autospiel Prototyp (Three.js)",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "build:single": "SINGLE=1 vite build",
+    "preview": "vite preview"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/JuliusNit/game.git"
+  },
+  "bugs": {
+    "url": "https://github.com/JuliusNit/game/issues"
+  },
+  "homepage": "https://github.com/JuliusNit/game#readme",
+  "dependencies": {
+    "three": "^0.187.0"
+  },
+  "devDependencies": {
+    "vite": "^8.4.1",
+    "vite-plugin-singlefile": "^2.3.4"
+  },
+  "private": true,
+  "type": "module"
+}
