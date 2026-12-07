@@ -4,6 +4,9 @@ import { World, N, GROUND } from './world.js';
 import { MATERIALS } from './voxel.js';
 import { Sky, Clouds, SkidMarks, LampGlow, waterTime } from './effects.js';
 import { Traffic } from './traffic.js';
+import './textures.js';
+import { Props } from './props.js';
+import { Interior, buildPerson, animatePerson } from './interior.js';
 import { buildCarModel } from './carModel.js';
 import { Car } from './car.js';
 import { Controls } from './controls.js';
@@ -20,6 +23,10 @@ const wrapAngle = (a) => { while (a > Math.PI) a -= 2 * Math.PI; while (a < -Mat
 
 // ---------- Grundgerüst ----------
 const state = loadState();
+if (state.infinite === undefined) state.infinite = true; // Testmodus (Julius' Wunsch), abschaltbar unter „Werte“
+const canAfford = (p) => state.infinite || state.money >= p;
+const spend = (p) => { if (!canAfford(p)) return false; if (!state.infinite) state.money -= p; return true; };
+const moneyText = () => (state.infinite ? '∞ €' : fmt(state.money));
 if (!['pixel', 'sharp', 'fast'].includes(state.quality)) state.quality = 'pixel';
 const renderer = new THREE.WebGLRenderer({ canvas: $('game'), antialias: false, powerPreference: 'high-performance' });
 renderer.shadowMap.type = THREE.PCFShadowMap;
@@ -64,7 +71,7 @@ let stats = computeStats(state);
 let player, playerModel;
 const police = [];
 let night = !!state.night;
-let sky, clouds, skids, lampGlow, traffic;
+let sky, clouds, skids, lampGlow, traffic, props;
 const SUN_DIR = new THREE.Vector3(55, 48, 30).normalize();
 
 // ---------- Rauch-Partikel ----------
@@ -160,6 +167,7 @@ function init() {
   skids = new SkidMarks(city);
   lampGlow = new LampGlow(city, world.lamps || []);
   traffic = new Traffic(city, world, 14);
+  props = new Props(city, world);
   minimapBg = world.minimapCanvas();
   for (const p of world.places) {
     const color = { garage: 0xf39c12, bank: 0x27ae60, tuning: 0xe74c3c, moebel: 0x3498db }[p.type];
@@ -229,7 +237,7 @@ function enterGarage(first = false) {
   resize();
 }
 
-function leaveGarage() {
+function leaveGarage(first = false) {
   mode = 'city';
   garage.setCar(null);
   city.add(playerModel.group);
@@ -244,26 +252,74 @@ function leaveGarage() {
   camState.init = false;
   audio.start();
   resize();
+  if (!first) startWalk('in', gp);
 }
 
+const interiors = {};
+let interior = null;
 function openShop(kind) {
   game.overlay = kind;
+  mode = 'interior';
+  interior = interiors[kind] ||= new Interior(kind);
+  $('hud').classList.add('hidden');
   uiContext = kind;
   uiTab = kind === 'tuning' ? 'tuning' : kind === 'moebel' ? 'decor' : 'bank';
   $('garage-ui').classList.remove('hidden');
   $('g-title').textContent = { tuning: 'Tuning-Shop', moebel: 'Möbelhaus', bank: 'Bank' }[kind];
-  $('b-drive').textContent = '⬅ Weiterfahren';
+  $('b-drive').textContent = '⬅ Zurück zum Auto';
   renderUI();
+  resize();
 }
 function closeShop() {
   game.overlay = null;
+  mode = 'city';
   $('garage-ui').classList.add('hidden');
-  game.ignoreMarker = game.nearMarker;
+  $('hud').classList.remove('hidden');
+  startWalk('in', game.walkPlace);
+  resize();
 }
+
+// ---------- Aussteigen / Einsteigen ----------
+let walker = null;
+function startWalk(dir, place) {
+  if (!walker) { walker = buildPerson(); walker.traverse((o) => { if (o.isMesh) o.castShadow = true; }); }
+  city.add(walker);
+  const s = Math.sin(player.heading), c = Math.cos(player.heading);
+  // Fahrertür: links vom Auto
+  const carSide = { x: player.x + c * 1.4, z: player.z - s * 1.4 };
+  const door = { x: place.door.x, z: place.door.z + (place.door.z < place.z ? 0.6 : -0.6) };
+  game.walk = { dir, place, t: 0, from: dir === 'out' ? carSide : door, to: dir === 'out' ? door : carSide };
+  $('b-enter').classList.add('hidden');
+}
+function updateWalk(dt, t) {
+  const w = game.walk;
+  w.t += dt;
+  const dist = Math.hypot(w.to.x - w.from.x, w.to.z - w.from.z);
+  const dur = Math.max(0.8, dist / 3.2);
+  const k = Math.min(1, w.t / dur);
+  const x = w.from.x + (w.to.x - w.from.x) * k, z = w.from.z + (w.to.z - w.from.z) * k;
+  walker.position.set(x, world.topAt(x, z), z);
+  walker.rotation.y = Math.atan2(w.to.x - w.from.x, w.to.z - w.from.z);
+  animatePerson(walker, t, k < 1);
+  if (k >= 1) {
+    city.remove(walker);
+    game.walk = null;
+    if (w.dir === 'out') { game.walkPlace = w.place; if (w.place.type === 'garage') enterGarage(); else openShop(w.place.type); }
+    else game.ignoreMarker = game.nearMarker;
+  }
+}
+$('b-enter').addEventListener('click', () => {
+  const m = game.nearMarker;
+  if (!m || game.walk) return;
+  if (game.wanted > 0) { toast('Erst die Polizei abhängen!', '#e74c3c'); return; }
+  audio.start();
+  const place = world.places.find((p) => p.type === m.kind && Math.hypot(p.x - m.x, p.z - m.z) < 1);
+  startWalk('out', place);
+});
 
 $('b-drive').addEventListener('click', () => {
   audio.start();
-  if (mode === 'garage') leaveGarage(); else closeShop();
+  if (mode === 'garage') leaveGarage(); else if (mode === 'interior') closeShop();
 });
 
 function tabsFor(ctx) {
@@ -277,11 +333,11 @@ function itemButton(owned, installed, price, locked, lockText) {
   if (installed) return `<button class="cur" disabled>Aktiv</button>`;
   if (owned) return `<button class="own" data-act="install">Einbauen</button>`;
   if (locked) return `<button class="lock" disabled>🔒 ${lockText}</button>`;
-  return `<button data-act="buy" ${state.money < price ? 'disabled' : ''}>${fmt(price)}</button>`;
+  return `<button data-act="buy" ${!canAfford(price) ? 'disabled' : ''}>${fmt(price)}</button>`;
 }
 
 function renderUI() {
-  $('g-money').textContent = fmt(state.money) + (state.bank ? `  ·  Bank ${fmt(state.bank)}` : '');
+  $('g-money').textContent = moneyText() + (state.bank ? `  ·  Bank ${fmt(state.bank)}` : '');
   $('g-rep').textContent = repTitle(state.rep) + ` · Werkzeug Stufe ${toolLevel(state)}`;
   const tabs = tabsFor(uiContext);
   if (!tabs.find((t) => t[0] === uiTab)) uiTab = tabs[0][0];
@@ -324,6 +380,7 @@ function renderUI() {
     for (const [k, v] of Object.entries(d)) h += `<div class="stat"><span>${k}</span><b>${v}</b></div>`;
     h += `<div class="cat">Eingebaut</div>`;
     for (const [k, cat] of Object.entries(PARTS)) h += `<div class="stat"><span>${cat.name}</span><span>${cat.items[state.installed[k]].name}</span></div>`;
+    h += `<div class="cat">Testmodus</div><div class="item ${state.infinite ? 'inst' : ''}"><div class="nm">Unendlich Geld<div class="ds">Alles kaufen ohne zu bezahlen. Zum Testen.</div></div><button class="own" data-act="inf">${state.infinite ? 'An' : 'Aus'}</button></div>`;
     h += `<div class="cat">Spielstand</div><div class="item"><div class="nm">Neues Spiel<div class="ds">Löscht Geld, Teile und Garage.</div></div><button class="lock" data-act="reset" style="background:#c0392b;color:#fff">Zurücksetzen</button></div>`;
   } else if (uiTab === 'bank') {
     h += `<div class="bankbox"><div>Bargeld: <b>${fmt(state.money)}</b></div><div>Konto: <b>${fmt(state.bank)}</b></div>
@@ -344,6 +401,7 @@ $('tab-body').addEventListener('click', (e) => {
     if (btn.dataset.confirm) { Object.assign(state, defaultState()); state.quality = 'pixel'; saveState(state); rebuildPlayerModel(); garage.build(state); renderUI(); return; }
     btn.dataset.confirm = 1; btn.textContent = 'Wirklich?'; return;
   }
+  if (act === 'inf') { state.infinite = !state.infinite; saveState(state); renderUI(); return; }
   if (act === 'dep' || act === 'wd' || act === 'dep1' || act === 'wd1') {
     if (act === 'dep') { state.bank += state.money; state.money = 0; }
     if (act === 'wd') { state.money += state.bank; state.bank = 0; }
@@ -354,18 +412,18 @@ $('tab-body').addEventListener('click', (e) => {
   const kind = row.dataset.kind, k = row.dataset.k, i = +row.dataset.i;
   if (kind === 'part') {
     const it = PARTS[k].items[i];
-    if (act === 'buy') { if (state.money < it.price) return; state.money -= it.price; state.owned[k].push(i); audio.cash(); }
+    if (act === 'buy') { if (!spend(it.price)) return; state.owned[k].push(i); audio.cash(); }
     state.installed[k] = i;
     rebuildPlayerModel();
   } else if (kind === 'paint') {
     const p = PAINTS[i];
-    if (act === 'buy') { if (state.money < p.price) return; state.money -= p.price; state.paintsOwned.push(i); audio.cash(); }
+    if (act === 'buy') { if (!spend(p.price)) return; state.paintsOwned.push(i); audio.cash(); }
     state.paint = i; rebuildPlayerModel();
   } else if (kind === 'neon') {
     state.neon = i; rebuildPlayerModel(); garage.build(state);
   } else if (kind === 'decor') {
     const it = DECOR[k].items[i];
-    if (act === 'buy') { if (state.money < it.price) return; state.money -= it.price; state.decorOwned[k].push(i); audio.cash(); }
+    if (act === 'buy') { if (!spend(it.price)) return; state.decorOwned[k].push(i); audio.cash(); }
     state.decor[k] = i;
     garage.build(state);
   }
@@ -482,7 +540,7 @@ function updatePolice(dt, t) {
   }
 }
 function busted() {
-  const fine = Math.round(state.money * 0.3);
+  const fine = state.infinite ? 0 : Math.round(state.money * 0.3);
   state.money -= fine;
   state.rep = clamp(state.rep - 4, -100, 100);
   if (game.job) { removeMarker(game.job.marker); game.job = null; }
@@ -553,6 +611,7 @@ function updateDrift(dt) {
 }
 
 // ---------- Kamera ----------
+const CAM_LEVELS = [{ d: 10.5, h: 7.2, n: 'Nah' }, { d: 13, h: 12, n: 'Hoch' }, { d: 16, h: 18, n: 'Sehr hoch' }];
 const camState = { init: false, yaw: 0, pos: new THREE.Vector3(), shake: 0 };
 function updateCamera(dt) {
   const vel = worldVel(player);
@@ -566,8 +625,9 @@ function updateCamera(dt) {
   if (!camState.init) { camState.yaw = yaw; }
   camState.yaw += wrapAngle(yaw - camState.yaw) * Math.min(1, dt * 2.6);
   // höhere, etwas versetzte Verfolgerkamera (Blick schräg von oben)
-  const dist = 10.5 + Math.min(4, sp * 0.07);
-  const height = 7.2 + Math.min(2.5, sp * 0.04);
+  const z = CAM_LEVELS[state.cam ?? 1];
+  const dist = z.d + Math.min(4, sp * 0.07);
+  const height = z.h + Math.min(2.5, sp * 0.04);
   const target = new THREE.Vector3(player.x - Math.sin(camState.yaw) * dist, player.y + height, player.z - Math.cos(camState.yaw) * dist);
   // Kamera nicht in Gebäude schieben: Sichtlinie prüfen und ggf. näher ran
   const base = new THREE.Vector3(player.x, player.y + 1.5, player.z);
@@ -628,10 +688,27 @@ function drawMinimap() {
   mm.beginPath(); mm.moveTo(S / 2, S / 2 - 10); mm.lineTo(S / 2 + 7, S / 2 + 8); mm.lineTo(S / 2, S / 2 + 4); mm.lineTo(S / 2 - 7, S / 2 + 8); mm.closePath(); mm.fill();
 }
 
+function drawBigMap() {
+  const cv = $('bigmap'), ctx = cv.getContext('2d');
+  const S = cv.width, k = S / N;
+  ctx.imageSmoothingEnabled = false;
+  ctx.drawImage(minimapBg, 0, 0, S, S);
+  const dot = (x, z, r, col) => { ctx.fillStyle = '#000'; ctx.fillRect(x * k - r - 2, z * k - r - 2, 2 * r + 4, 2 * r + 4); ctx.fillStyle = col; ctx.fillRect(x * k - r, z * k - r, 2 * r, 2 * r); };
+  for (const m of markers) dot(m.x, m.z, m.kind === 'target' ? 9 : 7, '#' + m.color.toString(16).padStart(6, '0'));
+  for (const p of police) dot(p.car.x, p.car.z, 6, '#3b7bff');
+  // Spieler-Pfeil
+  ctx.save(); ctx.translate(player.x * k, player.z * k); ctx.rotate(-player.heading + Math.PI);
+  ctx.fillStyle = '#fff'; ctx.strokeStyle = '#000'; ctx.lineWidth = 3;
+  ctx.beginPath(); ctx.moveTo(0, -14); ctx.lineTo(10, 12); ctx.lineTo(0, 6); ctx.lineTo(-10, 12); ctx.closePath(); ctx.stroke(); ctx.fill();
+  ctx.restore();
+}
+
 // ---------- Stadt-Update ----------
 function updateCity(dt, t) {
   controls.update(dt, player);
-  const inp = game.overlay ? { throttle: 0, brake: 1, handbrake: false, steer: 0 } : controls.input();
+  // beim Aus-/Einsteigen steht das Auto mit angezogener Handbremse (kein Rückwärtsrollen mehr)
+  const inp = game.walk ? { throttle: 0, brake: 0, handbrake: true, steer: 0 } : controls.input();
+  if (game.walk) updateWalk(dt, t);
   player.update(dt, inp);
   if (player.impact > 6) { camState.shake = Math.min(1, player.impact * 0.07); audio.burst(0.3, 150, Math.min(0.5, player.impact * 0.03)); }
   if (player.shifted) { if (player.shifted === 'up' && stats.boost > 0) audio.burst(0.12, 3000, 0.05); player.shifted = null; }
@@ -646,6 +723,7 @@ function updateCity(dt, t) {
   clouds.update(dt);
   waterTime.value = t;
   lampGlow.update(dt, player.x, player.z, night);
+  props.update(dt, player.x, player.z);
   player.syncModel(playerModel);
   // Unterboden-Neon flackert leicht
   if (playerModel.underglow) playerModel.underglow.light.intensity = night ? 10 : 3;
@@ -675,19 +753,23 @@ function updateCity(dt, t) {
   game.nearMarker = null;
   for (const m of [...markers]) {
     m.mesh.children[1].rotation.z += dt;
-    m.mesh.children[0].visible = Math.hypot(m.x - camera.position.x, m.z - camera.position.z) > 9;
+    m.mesh.children[0].visible = Math.hypot(m.x - player.x, m.z - player.z) > 22;
     const d = Math.hypot(m.x - player.x, m.z - player.z);
     if (d < 4.2) {
       game.nearMarker = m;
       if (game.ignoreMarker === m) continue;
       if (player.speed > 9) continue;
-      if (m.kind === 'garage') { if (game.wanted > 0) { toast('Erst die Polizei abhängen!', '#e74c3c'); game.ignoreMarker = m; } else enterGarage(); return; }
-      if (m.kind === 'bank' || m.kind === 'tuning' || m.kind === 'moebel') { if (!game.overlay) { if (game.wanted > 0) { toast('Mit Polizei im Nacken? Lieber nicht.', '#e74c3c'); game.ignoreMarker = m; } else openShop(m.kind); } continue; }
+      if (m.kind === 'garage' || m.kind === 'bank' || m.kind === 'tuning' || m.kind === 'moebel') continue; // Knopf „Aussteigen“
       if ((m.kind === 'legal' || m.kind === 'crime') && !game.job) { startJob(m); continue; }
       if (m.kind === 'target' && game.job && game.job.marker === m) { completeJob(); continue; }
     }
   }
   if (game.ignoreMarker && (!game.nearMarker || game.nearMarker !== game.ignoreMarker)) game.ignoreMarker = null;
+  // Aussteigen-Knopf nur im Kreis vor Garage/Laden/Bank und fast im Stand
+  const nm = game.nearMarker;
+  const canEnter = nm && ['garage', 'bank', 'tuning', 'moebel'].includes(nm.kind) && player.speed < 2.5 && !game.walk;
+  $('b-enter').classList.toggle('hidden', !canEnter);
+  if (canEnter) $('b-enter').textContent = '🚶 Aussteigen: ' + ({ garage: 'Garage', bank: 'Bank', tuning: 'Tuning-Shop', moebel: 'Möbelhaus' }[nm.kind]);
 
   // Job-Anzeige + Zielpfeil
   if (game.job) {
@@ -718,7 +800,7 @@ function updateCity(dt, t) {
   $('rpm').style.width = (player.rpm / stats.maxRpm * 100).toFixed(1) + '%';
   $('boostbar').style.display = stats.boost > 0 ? '' : 'none';
   $('boost').style.width = (player.boost / Math.max(0.01, stats.boost) * 100).toFixed(0) + '%';
-  $('money').textContent = fmt(state.money);
+  $('money').textContent = moneyText();
   $('rep-title').textContent = repTitle(state.rep);
   $('rep-fill').style.left = (50 + state.rep / 2) + '%';
   $('wanted').textContent = '★'.repeat(game.wanted);
@@ -736,6 +818,10 @@ function resetToSafe() {
 
 // HUD-Knöpfe
 $('b-night').addEventListener('click', () => setNight(!night));
+$('b-cam').addEventListener('click', () => { state.cam = ((state.cam ?? 1) + 1) % CAM_LEVELS.length; saveState(state); toast('Kamera: ' + CAM_LEVELS[state.cam].n); });
+// Minikarte antippen = große Karte
+$('minimap').addEventListener('click', () => { $('bigmap-wrap').classList.remove('hidden'); drawBigMap(); });
+$('bigmap-wrap').addEventListener('click', () => $('bigmap-wrap').classList.add('hidden'));
 if (!isTouch) $('b-touch').classList.remove('hidden');
 $('b-touch').addEventListener('click', () => {
   document.body.classList.toggle('desktop');
@@ -772,8 +858,11 @@ function resize() {
   garage.camera.aspect = w / h;
   // Garage: Raum nach links schieben, damit das Panel rechts Platz hat
   const panelW = Math.min(w * 0.46, 460);
-  garage.camera.setViewOffset(w, h, panelW / 2, 0, w, h);
-  garage.camera.updateProjectionMatrix();
+  for (const c of [garage.camera, ...Object.values(interiors).map((i) => i.camera)]) {
+    c.aspect = w / h;
+    c.setViewOffset(w, h, panelW / 2, 0, w, h);
+    c.updateProjectionMatrix();
+  }
 }
 window.addEventListener('resize', resize);
 window.addEventListener('orientationchange', () => setTimeout(resize, 300));
@@ -791,6 +880,9 @@ function frame(now) {
     player.throttle = 0; player.boost = 0;
     audio.update(player, { garage: true, muted });
     renderer.render(garage.scene, garage.camera);
+  } else if (mode === 'interior') {
+    interior.update(dt);
+    renderer.render(interior.scene, interior.camera);
   } else {
     updateCity(dt, t);
     renderer.render(city, camera);
@@ -804,4 +896,4 @@ setTimeout(() => {
 }, 50);
 
 // Debug-Zugriff für Tests
-window.__game = { get player() { return player; }, get state() { return state; }, get mode() { return mode; }, leaveGarage, enterGarage, setNight, world: () => world, game, police };
+window.__game = { renderer, city, get player() { return player; }, get state() { return state; }, get mode() { return mode; }, leaveGarage, enterGarage, setNight, world: () => world, game, police };

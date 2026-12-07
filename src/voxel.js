@@ -29,7 +29,7 @@ const AO_CURVE = [0.5, 0.68, 0.84, 1.0];
 export function meshVoxels({ x0 = 0, y0 = 0, z0 = 0, x1, y1, z1, get, palette, scale = 1, offset = [0, 0, 0], ao = true }) {
   const groups = {};
   const col = new THREE.Color();
-  const isOpaque = (id) => id !== 0 && (palette[id].group || 'solid') !== 'water';
+  const isOpaque = (id) => id !== 0 && !palette[id].hidden && (palette[id].group || 'solid') !== 'water';
 
   for (let x = x0; x < x1; x++) {
     for (let z = z0; z < z1; z++) {
@@ -37,16 +37,17 @@ export function meshVoxels({ x0 = 0, y0 = 0, z0 = 0, x1, y1, z1, get, palette, s
         const id = get(x, y, z);
         if (!id) continue;
         const p = palette[id];
+        if (p.hidden) continue; // nur Kollision, wird separat (fein) dargestellt
         const g = p.group || 'solid';
         for (let f = 0; f < 6; f++) {
           const F = FACES[f];
           const nid = get(x + F.n[0], y + F.n[1], z + F.n[2]);
           if (g === 'water') {
-            if (nid) continue; // Wasser nur zur Luft hin zeichnen
+            if (nid && !palette[nid].hidden) continue; // Wasser nur zur Luft hin zeichnen
           } else if (isOpaque(nid)) continue;
 
           let G = groups[g];
-          if (!G) G = groups[g] = { pos: [], nor: [], colr: [], idx: [] };
+          if (!G) G = groups[g] = { pos: [], nor: [], colr: [], idx: [], tile: [] };
           const base = G.pos.length / 3;
           const j = p.jitter ?? 0.07;
           const shade = 1 - j / 2 + hash3(x, y, z) * j;
@@ -56,6 +57,7 @@ export function meshVoxels({ x0 = 0, y0 = 0, z0 = 0, x1, y1, z1, get, palette, s
             const c = F.c[k];
             G.pos.push((x + c[0]) * scale + offset[0], (y + c[1]) * scale + offset[1], (z + c[2]) * scale + offset[2]);
             G.nor.push(F.n[0], F.n[1], F.n[2]);
+            G.tile.push(p.tile || 0);
             let a = 3;
             if (ao && g !== 'water' && g !== 'glow') {
               // Nachbarn in der Ebene der Fläche prüfen
@@ -93,6 +95,7 @@ export function meshVoxels({ x0 = 0, y0 = 0, z0 = 0, x1, y1, z1, get, palette, s
     geo.setAttribute('position', new THREE.Float32BufferAttribute(G.pos, 3));
     geo.setAttribute('normal', new THREE.Float32BufferAttribute(G.nor, 3));
     geo.setAttribute('color', new THREE.Float32BufferAttribute(G.colr, 3));
+    geo.setAttribute('tile', new THREE.Float32BufferAttribute(G.tile, 1));
     geo.setIndex(G.pos.length / 3 > 65535 ? new THREE.Uint32BufferAttribute(G.idx, 1) : new THREE.Uint16BufferAttribute(G.idx, 1));
     geo.computeBoundingSphere();
     geo.computeBoundingBox();

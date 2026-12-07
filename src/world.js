@@ -18,33 +18,33 @@ export const B = {
 
 export const PALETTE = [];
 const P = (id, color, extra = {}) => (PALETTE[id] = { color, ...extra });
-P(B.GRASS, 0x5fa83b, { jitter: 0.16 });
-P(B.DIRT, 0x8a5a33, { jitter: 0.12 });
-P(B.STONE, 0x8b8f94, { jitter: 0.14 });
-P(B.ASPHALT, 0x3a3d42, { jitter: 0.1 });
-P(B.LINE, 0xe8d36a, { jitter: 0.05 });
-P(B.SIDEWALK, 0xa9a59c, { jitter: 0.1 });
+P(B.GRASS, 0x5fa83b, { jitter: 0.1, tile: 1 });
+P(B.DIRT, 0x8a5a33, { jitter: 0.08, tile: 2 });
+P(B.STONE, 0x8b8f94, { jitter: 0.08, tile: 3 });
+P(B.ASPHALT, 0x3a3d42, { jitter: 0.04, tile: 4 });
+P(B.LINE, 0xe8d36a, { jitter: 0.05, tile: 5 });
+P(B.SIDEWALK, 0xa9a59c, { jitter: 0.04, tile: 6 });
 P(B.WATER, 0x2f7fc4, { group: 'water', jitter: 0.12 });
-P(B.SAND, 0xd8c48a, { jitter: 0.1 });
-P(B.WALL1, 0xc9b79c); P(B.WALL2, 0xb5654a); P(B.WALL3, 0x8fa3b3);
-P(B.WALL4, 0xe0dccf); P(B.WALL5, 0x6d7a6a); P(B.WALL6, 0xd9a35b);
-P(B.WINDOW, 0x6fa4c9, { group: 'lit', jitter: 0.2 });
-P(B.WINDOW_DARK, 0x34495e, { jitter: 0.15 });
-P(B.ROOF, 0x55585c, { jitter: 0.12 });
-P(B.WOOD, 0x6b4a2b);
+P(B.SAND, 0xd8c48a, { jitter: 0.06, tile: 8 });
+P(B.WALL1, 0xc9b79c, { tile: 10, jitter: 0.04 }); P(B.WALL2, 0xb5654a, { tile: 9, jitter: 0.04 }); P(B.WALL3, 0x8fa3b3, { tile: 11, jitter: 0.03 });
+P(B.WALL4, 0xe0dccf, { tile: 10, jitter: 0.04 }); P(B.WALL5, 0x8a6a5a, { tile: 9, jitter: 0.04 }); P(B.WALL6, 0xd9a35b, { tile: 11, jitter: 0.03 });
+P(B.WINDOW, 0x6fa4c9, { group: 'lit', jitter: 0, tile: 40 });
+P(B.WINDOW_DARK, 0x34495e, { jitter: 0, tile: 41 });
+P(B.ROOF, 0x55585c, { jitter: 0.06, tile: 13 });
+P(B.WOOD, 0x6b4a2b, { hidden: true });
 P(B.LEAVES, 0x3f8a2e, { jitter: 0.22 });
 P(B.LEAVES2, 0x2f6e2a, { jitter: 0.22 });
-P(B.BRIDGE, 0x9a948a, { jitter: 0.08 });
-P(B.RAIL, 0xc0392b, { jitter: 0.05 });
-P(B.SNOW, 0xf2f4f5, { jitter: 0.05 });
-P(B.GDOOR, 0x7d7f82, { jitter: 0.04 });
+P(B.BRIDGE, 0x9a948a, { jitter: 0.04, tile: 16 });
+P(B.RAIL, 0xc0392b, { jitter: 0.03, tile: 20 });
+P(B.SNOW, 0xf2f4f5, { jitter: 0.03, tile: 19 });
+P(B.GDOOR, 0x7d7f82, { jitter: 0.02, tile: 17 });
 P(B.SIGN_BANK, 0x27ae60, { group: 'glow', jitter: 0.05 });
 P(B.SIGN_SHOP, 0xe74c3c, { group: 'glow', jitter: 0.05 });
 P(B.SIGN_GARAGE, 0xf39c12, { group: 'glow', jitter: 0.05 });
-P(B.LAMP, 0xfff1b8, { group: 'lit', jitter: 0.02 });
-P(B.POLE, 0x4a4d52, { jitter: 0.05 });
+P(B.LAMP, 0xfff1b8, { hidden: true });
+P(B.POLE, 0x4a4d52, { hidden: true });
 P(B.SIGN_DECO, 0x3498db, { group: 'glow', jitter: 0.05 });
-P(B.ROCK, 0x6f6a64, { jitter: 0.18 });
+P(B.ROCK, 0x6f6a64, { jitter: 0.1, tile: 18 });
 
 // --- Rauschen ---
 function vnoise(x, z, seed) {
@@ -213,8 +213,8 @@ export class World {
     // 3) Laternen entlang der Straßen
     for (const r of ROADS) {
       for (let t = 4; t < N - 4; t += 14) {
-        this.lamp(t, r - ROAD_HALF - 1);
-        this.lamp(r + ROAD_HALF, t);
+        this.lamp(t, r - ROAD_HALF - 1, 0);
+        this.lamp(r + ROAD_HALF, t, -Math.PI / 2);
       }
     }
     // 4) Bäume auf den Hügeln
@@ -252,30 +252,25 @@ export class World {
     return false;
   }
 
-  lamp(x, z) {
+  lamp(x, z, rot) {
     if (x < 0 || z < 0 || x >= N || z >= N) return;
     if (this.road[x + N * z] || this.water[x + N * z]) return;
     if (this.top[x + N * z] !== GROUND) return;
     for (let y = GROUND; y < GROUND + 5; y++) this.set(x, y, z, B.POLE);
     this.set(x, GROUND + 5, z, B.LAMP);
-    (this.lamps ||= []).push({ x: x + 0.5, y: GROUND + 5, z: z + 0.5 });
+    (this.lamps ||= []).push({ x: x + 0.5, y: GROUND + 5, z: z + 0.5, rot, hx: x + 0.5 + Math.sin(rot) * 1.3, hz: z + 0.5 + Math.cos(rot) * 1.3 });
   }
 
   tree(x, z, seed) {
     const h0 = this.top[x + N * z];
     const th = 3 + Math.floor(hash3(seed, 1, 1) * 3);
-    for (let y = 0; y < th; y++) this.set(x, h0 + y, z, B.WOOD);
-    const leaf = hash3(seed, 2, 2) < 0.5 ? B.LEAVES : B.LEAVES2;
-    const r = 2;
-    for (let dx = -r; dx <= r; dx++) for (let dz = -r; dz <= r; dz++) for (let dy = 0; dy <= 3; dy++) {
-      const d = Math.abs(dx) + Math.abs(dz) + Math.abs(dy - 1.5);
-      if (d <= 3.2 && !(dx === 0 && dz === 0 && dy < 1)) {
-        if (!this.get(x + dx, h0 + th - 1 + dy, z + dz)) this.set(x + dx, h0 + th - 1 + dy, z + dz, leaf);
-      }
-    }
+    // nur der Stamm zählt für die Kollision, das Modell wird fein (0,125 m) dargestellt
+    for (let y = 0; y < th + 2; y++) this.set(x, h0 + y, z, B.WOOD);
+    (this.trees ||= []).push({ x: x + 0.5, y: h0, z: z + 0.5, seed, scale: 0.85 + hash3(seed, 3, 3) * 0.4 });
   }
 
   buildPark(lx, lz) {
+    (this.parks ||= []).push({ lx, lz });
     for (let x = lx; x < lx + 14; x++) for (let z = lz; z < lz + 14; z++) {
       if (this.top[x + N * z] === GROUND && this.get(x, GROUND - 1, z) !== B.SIDEWALK && !this.water[x + N * z]) this.set(x, GROUND - 1, z, B.GRASS);
     }
@@ -295,6 +290,7 @@ export class World {
     const h = 6 + Math.floor(hash3(s, 3, 0) * 10 + centrality * 30 * hash3(s, 4, 0));
     const wall = B.WALL1 + Math.floor(hash3(s, 5, 0) * 6);
     const ox = lx + Math.floor((14 - w) / 2), oz = lz + Math.floor((14 - d) / 2);
+    (this.buildings ||= []).push({ ox, oz, w, d, h, s });
     for (let x = ox; x < ox + w; x++) for (let z = oz; z < oz + d; z++) {
       const edgeX = x === ox || x === ox + w - 1, edgeZ = z === oz || z === oz + d - 1;
       for (let y = GROUND; y < GROUND + h; y++) {

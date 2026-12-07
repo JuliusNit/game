@@ -34,6 +34,7 @@
       <canvas id="minimap" width="220" height="220"></canvas>
       <div class="btnrow">
         <button class="icon" id="b-garage" title="Zur Garage">🏠</button>
+        <button class="icon" id="b-cam" title="Kamera-Höhe">🎥</button>
         <button class="icon" id="b-night" title="Tag/Nacht">🌙</button>
         <button class="icon" id="b-sound" title="Ton">🔊</button>
         <button class="icon" id="b-quality" title="Grafik">⚙️</button>
@@ -41,6 +42,8 @@
         <button class="icon hidden" id="b-touch" title="Handy-Steuerung ein/aus">📱</button>
       </div>
     </div>
+    <button id="b-enter" class="big hidden">🚶 Aussteigen</button>
+    <div id="bigmap-wrap" class="hidden"><canvas id="bigmap" width="768" height="768"></canvas><div class="maphint">Karte · antippen zum Schließen<br><span style="color:#f1c40f">■</span> Lieferung <span style="color:#e74c3c">■</span> Mafia <span style="color:#2ecc71">■</span> Ziel <span style="color:#f39c12">■</span> Garage <span style="color:#27ae60">■</span> Bank <span style="color:#3498db">■</span> Möbel</div></div>
     <div id="speedo">
       <div id="spd">0</div><div class="unit">km/h</div>
       <div id="gear">1</div>

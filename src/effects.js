@@ -124,7 +124,7 @@ export class LampGlow {
     this.lamps = lamps;
     this.mesh = new THREE.InstancedMesh(new THREE.PlaneGeometry(9, 9), new THREE.MeshBasicMaterial({ map: radialTexture(), color: 0xffb347, transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending, depthWrite: false }), lamps.length);
     const d = new THREE.Object3D();
-    lamps.forEach((l, i) => { d.position.set(l.x, l.y - 5 + 0.05, l.z); d.rotation.set(-Math.PI / 2, 0, 0); d.updateMatrix(); this.mesh.setMatrixAt(i, d.matrix); });
+    lamps.forEach((l, i) => { d.position.set(l.hx, l.y - 5 + 0.05, l.hz); d.rotation.set(-Math.PI / 2, 0, 0); d.updateMatrix(); this.mesh.setMatrixAt(i, d.matrix); });
     this.mesh.visible = false;
     scene.add(this.mesh);
     this.points = [];
@@ -137,8 +137,8 @@ export class LampGlow {
     if (this.t > 0) return;
     this.t = 0.5;
     if (!night) { for (const p of this.points) p.visible = false; return; }
-    const near = this.lamps.map((l) => ({ l, d: (l.x - x) ** 2 + (l.z - z) ** 2 })).sort((a, b) => a.d - b.d).slice(0, this.points.length);
-    near.forEach((n, i) => { this.points[i].position.set(n.l.x, n.l.y - 0.5, n.l.z); this.points[i].visible = true; });
+    const near = this.lamps.map((l) => ({ l, d: (l.hx - x) ** 2 + (l.hz - z) ** 2 })).sort((a, b) => a.d - b.d).slice(0, this.points.length);
+    near.forEach((n, i) => { this.points[i].position.set(n.l.hx, n.l.y - 0.2, n.l.hz); this.points[i].visible = true; });
   }
 }
 
@@ -148,10 +148,17 @@ MATERIALS.water.onBeforeCompile = (sh) => {
   sh.uniforms.uTime = waterTime;
   sh.vertexShader = 'uniform float uTime;\nvarying vec3 vWPos;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
     vec4 wp = modelMatrix * vec4(transformed, 1.0);
-    transformed.y += sin(wp.x * 0.7 + uTime * 1.6) * 0.06 + cos(wp.z * 0.9 + uTime * 1.3) * 0.06;
+    transformed.y += sin(wp.z * 0.6 - uTime * 2.2) * 0.07 + cos(wp.x * 0.9 + uTime * 1.1) * 0.03;
     vWPos = wp.xyz;`);
   sh.fragmentShader = 'uniform float uTime;\nvarying vec3 vWPos;\n' + sh.fragmentShader.replace('#include <dithering_fragment>', `#include <dithering_fragment>
-    vec2 cell = floor(vWPos.xz * 2.0);
-    float sp = fract(sin(dot(cell, vec2(12.9898, 78.233)) + floor(uTime * 2.0)) * 43758.5453);
-    gl_FragColor.rgb += step(0.985, sp) * 0.35;`);
+    // Fluss fließt in +z-Richtung: wandernde Strömungsstreifen + Schaumpixel (8 Pixel pro Meter)
+    vec3 q = floor(vWPos * 8.0) / 8.0;
+    float flow = q.z - uTime * 2.2;
+    float wave = fract(flow * 0.18 + sin(q.x * 0.9 + q.z * 0.05) * 0.35);
+    float stripe = step(0.9, wave) * 0.16 + step(0.97, wave) * 0.12;
+    vec2 cell = floor(vec2(q.x * 2.0, flow * 2.0));
+    float sp = fract(sin(dot(cell, vec2(12.9898, 78.233))) * 43758.5453);
+    float foam = step(0.988, sp) * 0.4;
+    float dark = step(0.5, fract(flow * 0.07 + q.x * 0.03)) * 0.04;
+    gl_FragColor.rgb += vec3(stripe + foam) - dark;`);
 };
