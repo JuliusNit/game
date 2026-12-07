@@ -5,6 +5,14 @@ import { GROUND } from './world.js';
 
 const G = 9.81;
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
+// Reifenkurve: linear bis zum Haftmaximum, danach Abfall auf Gleitreibung
+function tire(alpha, C, cap, slide) {
+  const peak = cap / C;
+  const a = Math.abs(alpha);
+  if (a <= peak) return -C * alpha;
+  const k = Math.min(1, (a - peak) / 0.3);
+  return -Math.sign(alpha) * cap * (1 - (1 - slide) * k);
+}
 
 export class Car {
   constructor(stats, world) {
@@ -29,7 +37,7 @@ export class Car {
     this.wheelspin = false; this.slipR = 0; this.slipF = 0; this.beta = 0;
     this.roll = 0; this.pitch = 0; this.slope = 0; this.wheelRot = 0;
     this.impact = 0; this.reverse = false; this.airborne = false; this.inWater = false;
-    this.throttle = 0;
+    this.throttle = 0; this.driftMode = false; this.driftT = 0; this.offT = 0; this.initGrip = 1; this.backfire = 0; this.lastThrottle = 0;
   }
   get speed() { return Math.hypot(this.vx, this.vy); }
   get kmh() { return Math.abs(this.vx) * 3.6; }
@@ -98,9 +106,32 @@ export class Car {
     // --- Lenkung ---
     const spd = this.speed;
     this.beta = spd > 2 ? Math.atan2(this.vy, Math.abs(this.vx)) : 0;
-    const maxSteer = clamp(0.62 - clamp(spd / 40, 0, 1) * 0.4 + Math.abs(this.beta) * 0.9, 0.2, 0.66);
-    const steerTarget = -clamp(inp.steer || 0, -1, 1) * maxSteer;
-    this.steerAngle += (steerTarget - this.steerAngle) * Math.min(1, dt * 18);
+    const maxSteer = clamp(0.6 - clamp(spd / 40, 0, 1) * 0.36 + Math.abs(this.beta) * 1.0, 0.22, 0.7);
+    const steerIn = clamp(inp.steer || 0, -1, 1);
+    const steerTarget = -steerIn * maxSteer;
+    this.steerAngle += (steerTarget - this.steerAngle) * Math.min(1, dt * 22);
+
+    // --- Drift-Zustand (Arcade-Drift-Steuerung) ---
+    const absB = Math.abs(this.beta);
+    // Einleiten: Handbremse, oder schneller Lenkimpuls mit Gas (Feint), oder genug Leistung (Power-Over)
+    if (!this.driftMode && spd > 9 && !this.airborne) {
+      // Richtung: Lenken nach rechts dreht die Nase nach rechts → β > 0
+      const enter = () => { this.driftMode = true; this.driftDir = absB > 0.12 ? Math.sign(this.beta) : Math.sign(steerIn) || 1; };
+      if (inp.handbrake && Math.abs(steerIn) > 0.15) enter();
+      else if (throttle > 0.5 && Math.abs(steerIn) > 0.7 && spd > 13) { this.initGrip = 0.55; if (absB > 0.12) enter(); }
+      else if (throttle > 0.5 && absB > 0.3) enter();
+    }
+    if (this.driftMode && absB > 0.15) this.driftDir = Math.sign(this.beta);
+    if (this.driftMode) {
+      this.driftT += dt;
+      this.offT = throttle < 0.1 && !inp.handbrake ? this.offT + dt : 0;
+      if (spd < 6 || this.airborne || (absB < 0.1 && this.driftT > 0.4) || this.offT > 0.5) { this.driftMode = false; this.driftT = 0; }
+    }
+    this.initGrip += (1 - this.initGrip) * Math.min(1, dt * 1.8);
+    // Fehlzündung beim Gaswegnehmen bei hoher Drehzahl
+    if (this.lastThrottle > 0.5 && throttle < 0.1 && this.rpm > st.maxRpm * 0.7) this.backfire = 0.25;
+    this.backfire = Math.max(0, this.backfire - dt);
+    this.lastThrottle = throttle;
 
     // --- Boden ---
     const s = Math.sin(this.heading), c = Math.cos(this.heading);
@@ -139,11 +170,12 @@ export class Car {
       const longF = vfx * cd + vfy * sd, latF = -vfx * sd + vfy * cd;
       const aF = Math.atan2(latF, Math.max(Math.abs(longF), 1.2));
       const capF = st.muF * Nf * grip;
-      const FyF = clamp(-Cf * aF, -capF, capF);
+      const FyF = tire(aF, Cf, capF * 1.04, 0.9);
       // Hinterrad
       const latR = this.vy - b * this.w;
       const aR = Math.atan2(latR, Math.max(Math.abs(this.vx), 1.2));
-      const capR = st.muR * Nr * grip;
+      // im Drift mit Gas bleibt das Heck rutschig, damit der Drift hält
+      const capR = st.muR * Nr * grip * this.initGrip * (this.driftMode && throttle > 0.2 ? 0.8 : 1);
       let FxR = 0, capLatR = capR;
       this.wheelspin = false;
       if (inp.handbrake) {
@@ -155,7 +187,7 @@ export class Car {
         if (usage > 1) { this.wheelspin = true; FxR = Math.sign(Fd) * capLong * 0.92; capLatR = capR * 0.4; }
         else { FxR = Fd; const u = usage * 0.85; capLatR = capR * Math.sqrt(Math.max(0.16, 1 - u * u)); }
       }
-      const FyR = clamp(-Cr * aR, -capLatR, capLatR);
+      const FyR = tire(aR, Cr, capLatR, this.driftMode ? 0.8 : 0.95);
       // Bremse (Fußbremse wenn vorwärts rollend und nicht Rückwärtsgang)
       let Fb = 0;
       if (brake > 0 && !this.reverse) Fb = -Math.sign(this.vx) * Math.min(m * G * 0.95 * brake * grip, Math.abs(this.vx) * m / h);
@@ -170,13 +202,30 @@ export class Car {
       this.vy += (ay - this.w * this.vx) * h;
       let dw = (a * FyF * cd - b * FyR) / this.Iz;
       this.w += dw * h;
-      // kleine Stabilitätshilfe (macht Driften mit dem Daumen kontrollierbar)
-      this.w -= this.w * 0.35 * h;
-      // Drift-Assistent: verhindert Dreher jenseits ~40° Driftwinkel (außer bei Handbremse)
-      if (Math.abs(this.vx) > 4) {
-        const be = Math.atan2(this.vy, Math.abs(this.vx));
-        const lim = inp.handbrake ? 0.9 : 0.62;
-        if (Math.abs(be) > lim) this.w += (be - Math.sign(be) * lim) * 9 * h * Math.sign(this.vx);
+      this.w -= this.w * 0.2 * h;
+      const be = Math.atan2(this.vy, Math.max(0.5, Math.abs(this.vx)));
+      if (this.driftMode && this.vx > 4) {
+        // Driftwinkel folgt Gas + Lenkung: reinlenken = mehr Winkel, gegenlenken = weniger
+        const dir = this.driftDir || 1;
+        const rel = steerIn * dir;
+        const target = dir * clamp(0.34 + throttle * 0.24 + rel * 0.3 + (inp.handbrake ? 0.2 : 0), 0.08, 0.8);
+        // dβ/dt = ωv − ω  →  ω so wählen, dass β zum Zielwinkel läuft
+        const vAng = this.heading + be;
+        let wv = this.prevVAng === undefined ? this.w : (vAng - this.prevVAng) / h;
+        if (Math.abs(wv) > 6) wv = this.w;
+        this.wvS = (this.wvS ?? wv) + (wv - (this.wvS ?? wv)) * 0.15;
+        const wDesired = this.wvS - 3.0 * (target - be);
+        this.w += (wDesired - this.w) * Math.min(1, 7 * h);
+        this.prevVAng = vAng;
+        // Schwung halten: mit Gas verliert man im Drift kaum Tempo
+        const sp = Math.hypot(this.vx, this.vy);
+        const boost = throttle * 3.0 * Math.max(0, 1 - sp / 40);
+        this.vx += (this.vx / Math.max(1, sp)) * boost * h;
+        this.vy += (this.vy / Math.max(1, sp)) * boost * h;
+      } else if (Math.abs(this.vx) > 4 && Math.abs(be) > 0.75) {
+        this.prevVAng = undefined;
+        // Notbremse gegen Dreher
+        this.w += (be - Math.sign(be) * 0.75) * 9 * h * Math.sign(this.vx);
       }
       axAcc += ax; ayAcc += ay;
       this.slipF = aF; this.slipR = aR;
@@ -212,11 +261,11 @@ export class Car {
     this.ax = axAcc / N; this.ay = ayAcc / N;
     this.wheelRot += this.vx * dt / WHEEL_R;
     // Optik: Wanken/Nicken je nach Fahrwerk
-    const rollT = clamp(this.ay * 0.012 * st.roll, -0.12, 0.12);
+    const rollT = clamp(this.ay * 0.012 * st.roll + (this.driftMode ? -Math.sign(this.beta) * 0.035 : 0), -0.14, 0.14);
     const pitchT = clamp(-this.ax * 0.008 * st.roll, -0.08, 0.08);
     this.roll += (rollT - this.roll) * Math.min(1, dt * 6);
     this.pitch += (pitchT - this.pitch) * Math.min(1, dt * 6);
-    this.drifting = spd > 7 && Math.abs(this.beta) > 0.26 && !this.airborne;
+    this.drifting = spd > 7 && Math.abs(this.beta) > 0.22 && !this.airborne;
   }
 
   syncModel(model) {
@@ -225,7 +274,7 @@ export class Car {
     model.body.rotation.set(this.pitch, 0, this.roll);
     model.group.rotateX(-this.slope);
     for (const wh of model.wheels) {
-      wh.spin.rotation.x = this.wheelspin && !wh.front ? this.wheelRot * 2.5 : this.wheelRot;
+      wh.spin.rotation.x = (this.wheelspin || (this.driftMode && this.throttle > 0.3)) && !wh.front ? this.wheelRot * 2.5 : this.wheelRot;
       if (wh.front) wh.pivot.rotation.y = this.steerAngle;
     }
   }

@@ -98,7 +98,7 @@ export class Clouds {
 }
 
 export class SkidMarks {
-  constructor(scene, n = 1200) {
+  constructor(scene, n = 2400) {
     this.n = n; this.i = 0;
     this.mesh = new THREE.InstancedMesh(new THREE.PlaneGeometry(0.28, 0.5), new THREE.MeshBasicMaterial({ color: 0x111111, transparent: true, opacity: 0.55, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }), n);
     this.mesh.frustumCulled = false;
@@ -106,6 +106,26 @@ export class SkidMarks {
     for (let k = 0; k < n; k++) this.mesh.setMatrixAt(k, d.matrix);
     this.d = new THREE.Object3D();
     scene.add(this.mesh);
+  }
+  // durchgehende Spur: Segment vom letzten Punkt zum aktuellen
+  track(id, x, y, z, on) {
+    this.last ||= {};
+    const l = this.last[id];
+    if (!on) { this.last[id] = null; return; }
+    if (l) {
+      const dx = x - l.x, dz = z - l.z, d = Math.hypot(dx, dz);
+      if (d < 0.25) return;
+      if (d < 3) {
+        const dd = this.d;
+        dd.position.set((x + l.x) / 2, y + 0.03, (z + l.z) / 2);
+        dd.rotation.set(-Math.PI / 2, 0, Math.atan2(dx, dz));
+        dd.scale.set(1, (d + 0.05) / 0.5, 1);
+        dd.updateMatrix();
+        this.mesh.setMatrixAt(this.i = (this.i + 1) % this.n, dd.matrix);
+        this.mesh.instanceMatrix.needsUpdate = true;
+      }
+    }
+    this.last[id] = { x, z };
   }
   add(x, y, z, heading) {
     const d = this.d;

@@ -75,7 +75,7 @@ let sky, clouds, skids, lampGlow, traffic, props;
 const SUN_DIR = new THREE.Vector3(55, 48, 30).normalize();
 
 // ---------- Rauch-Partikel ----------
-const SMOKE_N = 140;
+const SMOKE_N = 320;
 const smokeMesh = new THREE.InstancedMesh(new THREE.BoxGeometry(0.6, 0.6, 0.6), new THREE.MeshLambertMaterial({ color: 0xdddddd, transparent: true, opacity: 0.55, depthWrite: false }), SMOKE_N);
 smokeMesh.frustumCulled = false;
 const smoke = Array.from({ length: SMOKE_N }, () => ({ life: 0, x: 0, y: -100, z: 0, vx: 0, vy: 0, vz: 0, s: 1 }));
@@ -84,14 +84,15 @@ const dummy = new THREE.Object3D();
 city.add(smokeMesh);
 function emitSmoke(x, y, z, vx, vz) {
   const p = smoke[smokeIdx = (smokeIdx + 1) % SMOKE_N];
-  p.life = 1; p.x = x; p.y = y; p.z = z; p.vx = vx * 0.2 + (Math.random() - 0.5); p.vz = vz * 0.2 + (Math.random() - 0.5); p.vy = 0.8 + Math.random() * 0.6; p.s = 0.5 + Math.random() * 0.4;
+  p.life = 1; p.x = x; p.y = y; p.z = z; p.vx = vx * 0.25 + (Math.random() - 0.5) * 1.5; p.vz = vz * 0.25 + (Math.random() - 0.5) * 1.5; p.vy = 0.5 + Math.random() * 0.7; p.s = 0.4 + Math.random() * 0.4;
 }
 function updateSmoke(dt) {
   for (let i = 0; i < SMOKE_N; i++) {
     const p = smoke[i];
     if (p.life > 0) {
-      p.life -= dt * 0.9; p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt;
-      p.s += dt * 2.2;
+      p.life -= dt * 0.55; p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt;
+      p.vx *= 1 - dt * 1.5; p.vz *= 1 - dt * 1.5;
+      p.s += dt * 2.6;
     }
     const s = p.life > 0 ? p.s * Math.min(1, p.life * 2) : 0.0001;
     dummy.position.set(p.x, p.life > 0 ? p.y : -100, p.z);
@@ -102,6 +103,11 @@ function updateSmoke(dt) {
   }
   smokeMesh.instanceMatrix.needsUpdate = true;
 }
+
+const flame = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.22, 0.5), new THREE.MeshBasicMaterial({ color: 0xffa21f }));
+const flameCore = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.12, 0.3), new THREE.MeshBasicMaterial({ color: 0xfff3a0 }));
+flame.add(flameCore); flame.visible = false;
+city.add(flame);
 
 // ---------- Marker (Läden, Jobs) ----------
 const markers = [];
@@ -589,8 +595,12 @@ function endDrift(lost = false) {
   if (lost) toast('Drift verloren!', '#e67e22');
   else {
     const pay = Math.floor(game.drift / 25);
-    state.money += pay; saveState(state);
-    toast(`Drift +${Math.floor(game.drift)} Punkte → +${fmt(pay)}`, '#f39c12');
+    if (!state.infinite) state.money += pay;
+    saveState(state);
+    const sc = game.drift;
+    const rating = sc > 12000 ? 'LEGENDÄR!' : sc > 6000 ? 'WAHNSINN!' : sc > 2500 ? 'STARK!' : sc > 900 ? 'SAUBER!' : 'NETT';
+    toast(`${rating}  +${Math.floor(sc)} Punkte → +${fmt(pay)}`, '#f39c12');
+    if (sc > 900) audio.cash();
   }
   game.drift = 0; game.driftCombo = 1; game.driftActive = false;
   $('drift').classList.add('hidden');
@@ -602,7 +612,10 @@ function updateDrift(dt) {
     game.drift += player.speed * Math.abs(player.beta) * dt * 9 * game.driftCombo;
     game.driftCombo = Math.min(5, game.driftCombo + dt * 0.25);
     $('drift').classList.remove('hidden');
-    $('drift').innerHTML = `${Math.floor(game.drift)}<small>DRIFT ×${game.driftCombo.toFixed(1)}</small>`;
+    const deg = Math.round(Math.abs(player.beta) * 57.3);
+    const cells = Math.min(10, Math.round(deg / 6));
+    $('drift').innerHTML = `${Math.floor(game.drift)}<small>DRIFT ×${game.driftCombo.toFixed(1)} · ${deg}°</small><div class="dmeter">${'<i class="on"></i>'.repeat(cells)}${'<i></i>'.repeat(10 - cells)}</div>`;
+    $('drift').style.transform = `scale(${1 + Math.min(0.35, game.driftCombo * 0.06)})`;
   } else if (game.driftActive) {
     game.driftIdle += dt;
     if (game.driftIdle > 1.3) endDrift(false);
@@ -619,14 +632,15 @@ function updateCamera(dt) {
   let yaw = player.heading;
   if (sp > 3 && player.vx > -1) {
     const vYaw = Math.atan2(vel.x, vel.z);
-    yaw = player.heading + wrapAngle(vYaw - player.heading) * 0.7;
+    yaw = player.heading + wrapAngle(vYaw - player.heading) * (player.driftMode ? 0.85 : 0.7);
   }
   if (player.vx < -2) yaw = player.heading;
   if (!camState.init) { camState.yaw = yaw; }
   camState.yaw += wrapAngle(yaw - camState.yaw) * Math.min(1, dt * 2.6);
   // höhere, etwas versetzte Verfolgerkamera (Blick schräg von oben)
   const z = CAM_LEVELS[state.cam ?? 1];
-  const dist = z.d + Math.min(4, sp * 0.07);
+  camState.drift = (camState.drift || 0) + ((player.driftMode ? Math.min(1, Math.abs(player.beta) * 2) : 0) - (camState.drift || 0)) * Math.min(1, dt * 3);
+  const dist = z.d + Math.min(4, sp * 0.07) + camState.drift * 2.5;
   const height = z.h + Math.min(2.5, sp * 0.04);
   const target = new THREE.Vector3(player.x - Math.sin(camState.yaw) * dist, player.y + height, player.z - Math.cos(camState.yaw) * dist);
   // Kamera nicht in Gebäude schieben: Sichtlinie prüfen und ggf. näher ran
@@ -728,12 +742,28 @@ function updateCity(dt, t) {
   // Unterboden-Neon flackert leicht
   if (playerModel.underglow) playerModel.underglow.light.intensity = night ? 10 : 3;
 
-  // Rauch
-  if ((player.drifting || player.wheelspin || (controls.handbrake && player.speed > 4)) && !player.airborne) {
+  // Rauch + durchgehende Reifenspuren an den Hinterrädern
+  const sliding = (player.drifting || player.wheelspin || (controls.handbrake && player.speed > 4)) && !player.airborne;
+  {
     const s = Math.sin(player.heading), c = Math.cos(player.heading);
     const v = worldVel(player);
-    for (const side of [-1, 1]) skids.add(player.x - s * 1.3 + c * side * 0.86, player.y, player.z - c * 1.3 - s * side * 0.86, player.heading);
-    for (const side of [-1, 1]) if (Math.random() < 0.7) emitSmoke(player.x - s * 1.4 + c * side * 0.9, player.y + 0.3, player.z - c * 1.4 - s * side * 0.9, v.x, v.z);
+    for (const side of [-1, 1]) {
+      const wx = player.x - s * 1.3 + c * side * 0.86, wz = player.z - c * 1.3 - s * side * 0.86;
+      skids.track(side, wx, player.y, wz, sliding);
+      if (sliding) {
+        const amount = Math.min(1, Math.abs(player.beta) * 1.6 + (player.wheelspin ? 0.6 : 0) + 0.2);
+        for (let i = 0; i < 2; i++) if (Math.random() < amount) emitSmoke(wx, player.y + 0.25, wz, v.x, v.z);
+      }
+    }
+    // Fehlzündung: Flamme aus dem Auspuff
+    if (player.backfire > 0) {
+      flame.visible = Math.random() < 0.8;
+      flame.position.set(player.x - s * 2.45 + c * 0.6, player.y + player.st.rideHeight + 0.2, player.z - c * 2.45 - s * 0.6);
+      flame.rotation.set(0, player.heading, 0);
+      flame.scale.setScalar(0.7 + Math.random() * 0.8);
+      if (!game.popT || game.popT <= 0) { audio.burst(0.06, 600, 0.35); game.popT = 0.07 + Math.random() * 0.06; }
+    } else flame.visible = false;
+    game.popT = (game.popT || 0) - dt;
   }
   for (const p of police) if (p.car.drifting && Math.random() < 0.3) emitSmoke(p.car.x, p.car.y + 0.3, p.car.z, 0, 0);
   updateSmoke(dt);

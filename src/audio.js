@@ -57,8 +57,8 @@ export class Audio {
     this.engGain.gain.setTargetAtTime(vol * (garage ? 0.05 : 0.09 + car.throttle * 0.1), t, 0.05);
     const slip = Math.max(Math.abs(car.beta) > 0.2 ? Math.min(1, Math.abs(car.beta)) : 0, car.wheelspin ? 0.7 : 0);
     const tire = !garage && car.speed > 4 && !car.airborne ? slip : 0;
-    this.tireGain.gain.setTargetAtTime(vol * tire * 0.22, t, 0.05);
-    this.tireFilter.frequency.setTargetAtTime(900 + car.speed * 8, t, 0.1);
+    this.tireGain.gain.setTargetAtTime(vol * tire * (car.driftMode ? 0.3 : 0.2), t, 0.05);
+    this.tireFilter.frequency.setTargetAtTime(750 + car.speed * 6 + Math.abs(car.beta) * 500 + Math.sin(t * 23) * 60, t, 0.05);
     this.turboGain.gain.setTargetAtTime(vol * car.boost * 0.025, t, 0.05);
     this.turbo.frequency.setTargetAtTime(2500 + car.boost * 3500, t, 0.1);
     // Abblasventil
