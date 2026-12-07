@@ -55,6 +55,7 @@ Neueste oben. Jede Session trägt hier ein, was sich geändert hat (Details in [
 - Autohaus mit 5 Modellen (Kompakt, Pickup, Coupé, V8, Supersportler), jedes mit eigenen Werten. Mehrere Autos besitzen und in der Garage wechseln.
 - Autos doppelt so fein (16 Voxel pro Meter): Türfugen, Griffe, Spiegel, Scheinwerfer je Modell, Kennzeichen, Auspuffrohre, Felgen-Designs mit Bremsscheibe und Bremssattel.
 - Neue Unterbodenbeleuchtung: weicher Lichtschein, LED-Leisten, echtes Licht.
+- Ab jetzt landet alles auf `main` (Regel in CLAUDE.md).
 - Sound: Hupe (Lenkradmitte / H), neuer Motorklang mit Obertönen und V8-Blubbern, Schaltgeräusche mit Zündunterbrechung, Abblasventil, Zughorn, hupender Verkehr.
 
 ### 2026-12-07 – Drift-Update
