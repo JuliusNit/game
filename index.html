@@ -8,6 +8,9 @@
   <meta name="theme-color" content="#0d0f12" />
   <title>Voxel Drift City – Prototyp</title>
   <meta name="claude:search" content="Spielbarer Prototyp eines Voxel-Autospiels für das Handy: man fährt in Third-Person durch eine Klötzchen-Stadt mit Fluss und Brücken, driftet, nimmt Lieferjobs oder Mafia-Aufträge an und flieht vor der Polizei. In der Garage mit fester Kamera tunt man Motor, Getriebe, Turbo, Fahrwerk, Licht und Bodykit. Steuerung per Touch mit Gas, Handbremse und kreisendem Lenkrad, am PC mit WASD." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@400;600;700&family=Press+Start+2P&display=swap" />
   <link rel="stylesheet" href="./src/style.css" />
 </head>
 <body>
@@ -46,18 +49,12 @@
     <!-- Touch-Steuerung -->
     <div id="touch">
       <div id="left-pad">
-        <div id="btn-brake" class="tbtn small">BREMSE<br><small>/ R</small></div>
+        <div id="btn-brake" class="tbtn small">BREMSE / R</div>
         <div id="btn-hb" class="tbtn hb">HAND-<br>BREMSE</div>
         <div id="btn-gas" class="tbtn gas">GAS</div>
       </div>
       <div id="wheel-zone">
-        <svg id="wheel" viewBox="-100 -100 200 200">
-          <circle r="88" fill="none" stroke="#1a1a1a" stroke-width="22" />
-          <circle r="88" fill="none" stroke="#3a3d42" stroke-width="14" />
-          <rect x="-6" y="-100" width="12" height="22" fill="#e74c3c" />
-          <path d="M-80,-8 L-25,-14 L25,-14 L80,-8 L80,10 L25,6 L14,40 L10,80 L-10,80 L-14,40 L-25,6 L-80,10 Z" fill="#2b2e33" />
-          <circle r="22" fill="#15171a" stroke="#555" stroke-width="3" />
-        </svg>
+        <canvas id="wheel" width="48" height="48"></canvas>
         <div id="wheel-hint">Daumen im Kreis bewegen</div>
       </div>
     </div>

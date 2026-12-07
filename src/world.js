@@ -258,6 +258,7 @@ export class World {
     if (this.top[x + N * z] !== GROUND) return;
     for (let y = GROUND; y < GROUND + 5; y++) this.set(x, y, z, B.POLE);
     this.set(x, GROUND + 5, z, B.LAMP);
+    (this.lamps ||= []).push({ x: x + 0.5, y: GROUND + 5, z: z + 0.5 });
   }
 
   tree(x, z, seed) {

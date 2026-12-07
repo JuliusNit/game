@@ -129,7 +129,7 @@ export function computeStats(s) {
   return {
     mass,
     torque: e.torque, maxRpm: e.maxRpm, cyl: e.cyl, scoop: !!e.scoop,
-    ratios: g.ratios, final: g.final, shiftTime: g.shift,
+    ratios: g.ratios, final: g.final * 1.17, shiftTime: g.shift,
     boost: t.boost, lag: t.lag, turbo: t.boost > 0,
     rideHeight: su.height, roll: su.roll,
     muF: ti.front * su.grip * bk.grip, muR: ti.rear * su.grip * bk.grip,

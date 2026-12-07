@@ -2,6 +2,8 @@
 import * as THREE from 'three';
 import { World, N, GROUND } from './world.js';
 import { MATERIALS } from './voxel.js';
+import { Sky, Clouds, SkidMarks, LampGlow, waterTime } from './effects.js';
+import { Traffic } from './traffic.js';
 import { buildCarModel } from './carModel.js';
 import { Car } from './car.js';
 import { Controls } from './controls.js';
@@ -18,19 +20,27 @@ const wrapAngle = (a) => { while (a > Math.PI) a -= 2 * Math.PI; while (a < -Mat
 
 // ---------- Grundgerüst ----------
 const state = loadState();
-if (state.quality === 'auto') state.quality = isTouch ? 'low' : 'high';
+if (!['pixel', 'sharp', 'fast'].includes(state.quality)) state.quality = 'pixel';
 const renderer = new THREE.WebGLRenderer({ canvas: $('game'), antialias: false, powerPreference: 'high-performance' });
 renderer.shadowMap.type = THREE.PCFShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.15;
 const audio = new Audio();
 const controls = new Controls();
 let muted = false;
 
+const QUALITY_NAMES = { pixel: 'Pixel-Look (Schatten an)', sharp: 'Scharf (Schatten an)', fast: 'Schnell (Schatten aus)' };
+function pixelRatio() {
+  if (state.quality === 'pixel') return Math.max(0.25, Math.min(window.devicePixelRatio, 300 / window.innerHeight));
+  if (state.quality === 'sharp') return Math.min(window.devicePixelRatio, 2);
+  return 1;
+}
 function applyQuality() {
-  const hi = state.quality === 'high';
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio, hi ? 2 : 1));
-  renderer.shadowMap.enabled = hi;
-  sun.castShadow = hi;
-  $('b-quality').classList.toggle('off', !hi);
+  const sh = state.quality !== 'fast';
+  renderer.shadowMap.enabled = sh;
+  sun.castShadow = sh;
+  $('game').style.imageRendering = state.quality === 'pixel' ? 'pixelated' : 'auto';
+  $('b-quality').classList.toggle('off', state.quality === 'fast');
   // Materialien neu kompilieren
   for (const m of Object.values(MATERIALS)) m.needsUpdate = true;
   resize();
@@ -42,7 +52,7 @@ const camera = new THREE.PerspectiveCamera(62, 1, 0.1, 400);
 const hemi = new THREE.HemisphereLight(0xcfe8ff, 0x6a5a3a, 1.2);
 city.add(hemi);
 const sun = new THREE.DirectionalLight(0xfff2d6, 2.2);
-sun.shadow.mapSize.set(1024, 1024);
+sun.shadow.mapSize.set(2048, 2048);
 const sc = sun.shadow.camera; sc.left = -45; sc.right = 45; sc.top = 45; sc.bottom = -45; sc.near = 1; sc.far = 200;
 sun.shadow.bias = -0.0008;
 city.add(sun, sun.target);
@@ -54,6 +64,8 @@ let stats = computeStats(state);
 let player, playerModel;
 const police = [];
 let night = !!state.night;
+let sky, clouds, skids, lampGlow, traffic;
+const SUN_DIR = new THREE.Vector3(55, 48, 30).normalize();
 
 // ---------- Rauch-Partikel ----------
 const SMOKE_N = 140;
@@ -143,6 +155,11 @@ function init() {
   world = new World();
   worldMesh = world.buildMeshes();
   city.add(worldMesh);
+  sky = new Sky(city);
+  clouds = new Clouds(city, N);
+  skids = new SkidMarks(city);
+  lampGlow = new LampGlow(city, world.lamps || []);
+  traffic = new Traffic(city, world, 14);
   minimapBg = world.minimapCanvas();
   for (const p of world.places) {
     const color = { garage: 0xf39c12, bank: 0x27ae60, tuning: 0xe74c3c, moebel: 0x3498db }[p.type];
@@ -164,6 +181,7 @@ function rebuildPlayerModel() {
   if (playerModel) playerModel.group.parent?.remove(playerModel.group);
   playerModel = buildCarModel(stats);
   playerModel.headlight.visible = night;
+  playerModel.beam.visible = night && mode === 'city';
   if (mode === 'garage') garage.setCar(playerModel);
   else city.add(playerModel.group);
   playerModel.group.traverse((o) => { if (o.isMesh) o.castShadow = true; });
@@ -171,17 +189,18 @@ function rebuildPlayerModel() {
 
 function setNight(v) {
   night = v; state.night = v; saveState(state);
-  const sky = v ? 0x0a1022 : 0x9fd4ff;
-  city.background = new THREE.Color(sky);
-  city.fog = new THREE.Fog(sky, v ? 30 : 70, v ? 150 : 260);
+  const fogCol = v ? 0x121a3a : 0xc9e4fb;
+  city.background = new THREE.Color(fogCol);
+  city.fog = new THREE.Fog(fogCol, v ? 25 : 60, v ? 150 : 240);
+  sky?.set(v); clouds?.set(v);
   hemi.intensity = v ? 0.28 : 1.2;
   hemi.color.set(v ? 0x6f84c4 : 0xcfe8ff);
   sun.intensity = v ? 0.25 : 2.2;
   sun.color.set(v ? 0x8ea8ff : 0xfff2d6);
   MATERIALS.lit.emissive.set(v ? 0xffc766 : 0x000000);
   MATERIALS.lit.emissiveIntensity = v ? 0.9 : 0;
-  if (playerModel) playerModel.headlight.visible = v;
-  for (const p of police) p.model.headlight.visible = v;
+  if (playerModel) { playerModel.headlight.visible = v; playerModel.beam.visible = v && mode === 'city'; }
+  for (const p of police) { p.model.headlight.visible = v; p.model.beam.visible = v; }
   $('b-night').textContent = v ? '☀️' : '🌙';
 }
 
@@ -200,6 +219,7 @@ function enterGarage(first = false) {
   for (const w of playerModel.wheels) { w.spin.rotation.x = 0; if (w.front) w.pivot.rotation.y = 0.35; }
   garage.setCar(playerModel);
   playerModel.headlight.visible = true;
+  playerModel.beam.visible = false;
   $('hud').classList.add('hidden');
   $('garage-ui').classList.remove('hidden');
   $('g-title').textContent = 'Deine Garage';
@@ -214,6 +234,7 @@ function leaveGarage() {
   garage.setCar(null);
   city.add(playerModel.group);
   playerModel.headlight.visible = night;
+  playerModel.beam.visible = night;
   const gp = world.places.find((p) => p.type === 'garage');
   player.reset(gp.x, gp.z + (gp.z > gp.door.z ? 0 : 0), Math.PI / 2);
   game.lastSafe = { x: gp.x, z: gp.z, h: Math.PI / 2 };
@@ -320,7 +341,7 @@ $('tab-body').addEventListener('click', (e) => {
   const act = btn.dataset.act;
   const row = btn.closest('.item');
   if (act === 'reset') {
-    if (btn.dataset.confirm) { Object.assign(state, defaultState()); state.quality = isTouch ? 'low' : 'high'; saveState(state); rebuildPlayerModel(); garage.build(state); renderUI(); return; }
+    if (btn.dataset.confirm) { Object.assign(state, defaultState()); state.quality = 'pixel'; saveState(state); rebuildPlayerModel(); garage.build(state); renderUI(); return; }
     btn.dataset.confirm = 1; btn.textContent = 'Wirklich?'; return;
   }
   if (act === 'dep' || act === 'wd' || act === 'dep1' || act === 'wd1') {
@@ -414,6 +435,7 @@ function spawnPolice() {
   car.reset(p.x, p.z, Math.atan2(player.x - p.x, player.z - p.z));
   const model = buildCarModel(policeStats, { police: true });
   model.headlight.visible = night;
+  model.beam.visible = night;
   city.add(model.group);
   police.push({ car, model, stuck: 0, rev: 0 });
 }
@@ -538,13 +560,28 @@ function updateCamera(dt) {
   let yaw = player.heading;
   if (sp > 3 && player.vx > -1) {
     const vYaw = Math.atan2(vel.x, vel.z);
-    yaw = player.heading + wrapAngle(vYaw - player.heading) * 0.55;
+    yaw = player.heading + wrapAngle(vYaw - player.heading) * 0.7;
   }
   if (player.vx < -2) yaw = player.heading;
   if (!camState.init) { camState.yaw = yaw; }
-  camState.yaw += wrapAngle(yaw - camState.yaw) * Math.min(1, dt * 4);
-  const dist = 8.2 + Math.min(3, sp * 0.05);
-  const target = new THREE.Vector3(player.x - Math.sin(camState.yaw) * dist, player.y + 3.4, player.z - Math.cos(camState.yaw) * dist);
+  camState.yaw += wrapAngle(yaw - camState.yaw) * Math.min(1, dt * 2.6);
+  // höhere, etwas versetzte Verfolgerkamera (Blick schräg von oben)
+  const dist = 10.5 + Math.min(4, sp * 0.07);
+  const height = 7.2 + Math.min(2.5, sp * 0.04);
+  const target = new THREE.Vector3(player.x - Math.sin(camState.yaw) * dist, player.y + height, player.z - Math.cos(camState.yaw) * dist);
+  // Kamera nicht in Gebäude schieben: Sichtlinie prüfen und ggf. näher ran
+  const base = new THREE.Vector3(player.x, player.y + 1.5, player.z);
+  for (let k = 1; k <= 12; k++) {
+    const f = k / 12;
+    const px = base.x + (target.x - base.x) * f, pz = base.z + (target.z - base.z) * f;
+    const py = base.y + (target.y - base.y) * f;
+    if (world.topAt(px, pz) > py - 0.6) {
+      const ff = Math.max(0.25, (k - 1.5) / 12);
+      target.lerpVectors(base, target, ff);
+      target.y = Math.max(target.y, base.y + 3);
+      break;
+    }
+  }
   const top = world.topAt(target.x, target.z);
   if (top + 1.2 > target.y) target.y = top + 1.2;
   if (!camState.init) { camState.pos.copy(target); camState.init = true; }
@@ -555,12 +592,13 @@ function updateCamera(dt) {
     camera.position.x += (Math.random() - 0.5) * camState.shake * 0.6;
     camera.position.y += (Math.random() - 0.5) * camState.shake * 0.6;
   }
-  camera.lookAt(player.x + Math.sin(camState.yaw) * 2.5, player.y + 1.1, player.z + Math.cos(camState.yaw) * 2.5);
-  const fov = 62 + Math.min(16, sp * 0.3);
+  camera.lookAt(player.x + Math.sin(camState.yaw) * 3.5, player.y + 0.6, player.z + Math.cos(camState.yaw) * 3.5);
+  const fov = 58 + Math.min(14, sp * 0.25);
   if (Math.abs(camera.fov - fov) > 0.1) { camera.fov += (fov - camera.fov) * Math.min(1, dt * 3); camera.updateProjectionMatrix(); }
   // Sonne folgt dem Spieler (Schattenbereich)
-  sun.position.set(player.x + 40, player.y + 70, player.z + 25);
+  sun.position.set(player.x + SUN_DIR.x * 90, player.y + SUN_DIR.y * 90, player.z + SUN_DIR.z * 90);
   sun.target.position.set(player.x, player.y, player.z);
+  sky.follow(camera, SUN_DIR);
 }
 
 // ---------- Minikarte ----------
@@ -569,7 +607,7 @@ function drawMinimap() {
   const S = 220, R = 70; // zeigt 140 m
   mm.save();
   mm.clearRect(0, 0, S, S);
-  mm.beginPath(); mm.arc(S / 2, S / 2, S / 2, 0, Math.PI * 2); mm.clip();
+  mm.beginPath(); mm.rect(0, 0, S, S); mm.clip();
   mm.translate(S / 2, S / 2);
   mm.rotate(player.heading + Math.PI);
   mm.scale(S / (2 * R), S / (2 * R));
@@ -599,6 +637,15 @@ function updateCity(dt, t) {
   if (player.shifted) { if (player.shifted === 'up' && stats.boost > 0) audio.burst(0.12, 3000, 0.05); player.shifted = null; }
   updatePolice(dt, t);
   carCollisions();
+  traffic.update(dt, player, night);
+  traffic.collide(player, (imp) => {
+    endDrift(true);
+    if (imp > 3) { audio.burst(0.3, 160, Math.min(0.5, imp * 0.04)); camState.shake = Math.min(1, imp * 0.07); }
+    if (imp > 7 && game.wanted > 0 && game.wanted < 3) { setWanted(game.wanted + 1); toast('Unfall mit Polizei im Nacken: mehr Fahndung!', '#e74c3c'); }
+  });
+  clouds.update(dt);
+  waterTime.value = t;
+  lampGlow.update(dt, player.x, player.z, night);
   player.syncModel(playerModel);
   // Unterboden-Neon flackert leicht
   if (playerModel.underglow) playerModel.underglow.light.intensity = night ? 10 : 3;
@@ -607,6 +654,7 @@ function updateCity(dt, t) {
   if ((player.drifting || player.wheelspin || (controls.handbrake && player.speed > 4)) && !player.airborne) {
     const s = Math.sin(player.heading), c = Math.cos(player.heading);
     const v = worldVel(player);
+    for (const side of [-1, 1]) skids.add(player.x - s * 1.3 + c * side * 0.86, player.y, player.z - c * 1.3 - s * side * 0.86, player.heading);
     for (const side of [-1, 1]) if (Math.random() < 0.7) emitSmoke(player.x - s * 1.4 + c * side * 0.9, player.y + 0.3, player.z - c * 1.4 - s * side * 0.9, v.x, v.z);
   }
   for (const p of police) if (p.car.drifting && Math.random() < 0.3) emitSmoke(p.car.x, p.car.y + 0.3, p.car.z, 0, 0);
@@ -689,7 +737,11 @@ function resetToSafe() {
 // HUD-Knöpfe
 $('b-night').addEventListener('click', () => setNight(!night));
 $('b-sound').addEventListener('click', () => { muted = !muted; $('b-sound').textContent = muted ? '🔇' : '🔊'; audio.start(); });
-$('b-quality').addEventListener('click', () => { state.quality = state.quality === 'high' ? 'low' : 'high'; saveState(state); applyQuality(); toast(state.quality === 'high' ? 'Grafik: hoch (Schatten an)' : 'Grafik: schnell (Schatten aus)'); });
+$('b-quality').addEventListener('click', () => {
+  const order = ['pixel', 'sharp', 'fast'];
+  state.quality = order[(order.indexOf(state.quality) + 1) % 3]; saveState(state); applyQuality();
+  toast('Grafik: ' + QUALITY_NAMES[state.quality]);
+});
 $('b-reset').addEventListener('click', () => {
   // nächster Straßenpunkt
   let best = null, bd = 1e9;
@@ -709,6 +761,7 @@ window.addEventListener('keydown', (e) => {
 // ---------- Größe ----------
 function resize() {
   const w = window.innerWidth, h = window.innerHeight;
+  renderer.setPixelRatio(pixelRatio());
   renderer.setSize(w, h, false);
   camera.aspect = w / h; camera.updateProjectionMatrix();
   garage.camera.aspect = w / h;

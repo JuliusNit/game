@@ -28,6 +28,7 @@ export class Controls {
     // Lenkrad: Winkel des Daumens um die Radmitte wird aufsummiert ("kurbeln")
     const zone = document.getElementById('wheel-zone');
     this.wheelEl = document.getElementById('wheel');
+    drawPixelWheel(this.wheelEl);
     let pid = null, lastAng = 0;
     const center = () => {
       const r = this.wheelEl.getBoundingClientRect();
@@ -82,4 +83,29 @@ export class Controls {
 
   get steer() { return this.wheelDeg / MAX_WHEEL; }
   input() { return { throttle: this.throttle, brake: this.brake, handbrake: this.handbrake, steer: this.steer }; }
+}
+
+// Lenkrad als Pixel-Art (48x48), wird per CSS skaliert
+function drawPixelWheel(cv) {
+  const ctx = cv.getContext?.('2d');
+  if (!ctx) return;
+  const S = 48, c = 23.5;
+  const px = (x, y, col) => { ctx.fillStyle = col; ctx.fillRect(x, y, 1, 1); };
+  for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
+    const dx = x - c, dy = y - c, r = Math.hypot(dx, dy);
+    const light = (-dx - dy) / (r || 1); // Licht von oben links
+    let col = null;
+    if (r <= 23.5 && r > 22.3) col = '#0b0c0e';
+    else if (r <= 22.3 && r > 17.6) col = light > 0.5 ? '#5a606a' : light > -0.3 ? '#3d424a' : '#2a2d33';
+    else if (r <= 17.6 && r > 16.5) col = '#0b0c0e';
+    // Speichen
+    else if (r <= 16.5 && Math.abs(dy) <= 2.5 && Math.abs(dx) > 5) col = Math.abs(dy) > 1.5 ? '#0b0c0e' : '#33373e';
+    else if (r <= 16.5 && dy > 4 && Math.abs(dx) <= 3) col = Math.abs(dx) > 2 ? '#0b0c0e' : '#33373e';
+    // Nabe
+    if (r <= 6.5) col = r > 5.5 ? '#0b0c0e' : (dx + dy < -2 ? '#4a505a' : '#25282d');
+    if (r <= 2.2) col = '#f39c12';
+    // rote Markierung oben
+    if (y >= 1 && y <= 6 && x >= 21 && x <= 26) col = (x === 21 || x === 26 || y === 1 || y === 6) ? '#0b0c0e' : '#e74c3c';
+    if (col) px(x, y, col);
+  }
 }
