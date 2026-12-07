@@ -21,7 +21,7 @@ Ein Handyspiel in einer Welt aus Voxeln (3D-Pixeln), in dem man in einer Stadt l
 - Die Garage bleibt bewusst klein und billig am Anfang (Julius findet sie so gut).
 
 ## Steuerung (Handy, quer)
-- Links: Gas, Handbremse, Bremse/Rückwärts.
+- Links: Gas, Handbremse, Bremse/Rückwärts. Gas und Bremse sehen aus wie echte Pedale; das Gaspedal ist stufenlos (Finger weiter oben = mehr Gas).
 - Rechts: Lenkrad, das man mit dem Daumen im Kreis „kurbelt“. Loslassen = Rückstellung zur Mitte; im Drift lenken die Vorderräder automatisch gegen.
 
 ## Technik (aktuell)
