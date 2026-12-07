@@ -14,3 +14,8 @@
 ## Offen
 - Auf einem echten Handy testen, ob 15 % Minimalgas sich gut anfühlt (Wert `MIN_GAS` in `controls.js`).
 - Bremse ist weiterhin an/aus; könnte genauso stufenlos werden.
+
+## Nachtrag: Pedalform
+- Wunsch: Die Pedale sollen auch die Form echter Pedale haben.
+- Umgesetzt: `clip-path`-Formen mit drei Schichten (`.pedal-plate` = schwarzer Umriss, `::before` = Metallrand, `.pedal-face` = Gummi). Das Gaspedal ist ein Stehpedal (oben breit, unten schmal, mit Gelenk), die Bremse ein Hängepedal mit Hebelarm. Die Formen stehen als `--shape` in `style.css` und sind leicht anpassbar.
+- Im Browser geprüft (Screenshot), keine Konsolenfehler.
