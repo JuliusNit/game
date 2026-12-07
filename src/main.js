@@ -14,7 +14,7 @@ import { Car } from './car.js';
 import { Controls } from './controls.js';
 import { Garage } from './garage.js';
 import { Audio } from './audio.js';
-import { PARTS, PAINTS, NEONS, DECOR, loadState, saveState, computeStats, displayStats, toolLevel, repTitle, defaultState } from './tuning.js';
+import { PARTS, PAINTS, NEONS, DECOR, CARS, carById, switchCar, loadState, saveState, computeStats, displayStats, toolLevel, repTitle, defaultState } from './tuning.js';
 
 const $ = (id) => document.getElementById(id);
 const isTouch = matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window;
@@ -40,7 +40,7 @@ let muted = false;
 
 const QUALITY_NAMES = { pixel: 'Pixel-Look (Schatten an)', sharp: 'Scharf (Schatten an)', fast: 'Schnell (Schatten aus)' };
 function pixelRatio() {
-  if (state.quality === 'pixel') return Math.max(0.25, Math.min(window.devicePixelRatio, 300 / window.innerHeight));
+  if (state.quality === 'pixel') return Math.max(0.25, Math.min(window.devicePixelRatio, 420 / window.innerHeight));
   if (state.quality === 'sharp') return Math.min(window.devicePixelRatio, 2);
   return 1;
 }
@@ -182,6 +182,7 @@ function init() {
   lampGlow = new LampGlow(city, world.lamps || []);
   lights = new TrafficLights(city, world);
   traffic = new Traffic(city, world, 30, 14, lights);
+  traffic.onHonk = (c) => audio.otherHorn(0.12 * Math.max(0, 1 - Math.hypot(c.x - player.x, c.z - player.z) / 40));
   props = new Props(city, world);
   railway = new Railway(city, world);
   train = new Train(city, world);
@@ -236,11 +237,12 @@ function setNight(v) {
 }
 
 // ---------- Garage / Läden UI ----------
-let uiTab = 'tuning';
+let uiTab = 'car';
 let uiContext = 'garage'; // 'garage' | 'tuning' | 'moebel' | 'bank'
 
 function enterGarage(first = false) {
   mode = 'garage';
+  audio.horn(false);
   uiContext = 'garage';
   clearPolice();
   if (game.job) { failJob('Auftrag abgebrochen'); }
@@ -255,7 +257,7 @@ function enterGarage(first = false) {
   $('garage-ui').classList.remove('hidden');
   $('g-title').textContent = 'Deine Garage';
   $('b-drive').textContent = '🚗 Losfahren';
-  if (!first) uiTab = 'tuning';
+  if (!first) uiTab = 'car';
   renderUI();
   resize();
 }
@@ -286,9 +288,10 @@ function openShop(kind) {
   interior = interiors[kind] ||= new Interior(kind);
   $('hud').classList.add('hidden');
   uiContext = kind;
-  uiTab = kind === 'tuning' ? 'tuning' : kind === 'moebel' ? 'decor' : 'bank';
+  uiTab = kind === 'tuning' ? 'tuning' : kind === 'moebel' ? 'decor' : kind === 'autohaus' ? 'cars' : 'bank';
   $('garage-ui').classList.remove('hidden');
-  $('g-title').textContent = { tuning: 'Tuning-Shop', moebel: 'Möbelhaus', bank: 'Bank' }[kind];
+  $('g-title').textContent = { tuning: 'Tuning-Shop', moebel: 'Möbelhaus', bank: 'Bank', autohaus: 'Autohaus' }[kind];
+  preview = null; showPreview();
   $('b-drive').textContent = '⬅ Zurück zum Auto';
   renderUI();
   resize();
@@ -346,8 +349,9 @@ $('b-drive').addEventListener('click', () => {
 });
 
 function tabsFor(ctx) {
-  if (ctx === 'garage') return [['tuning', 'Tuning'], ['paint', 'Lack'], ['decor', 'Garage'], ['stats', 'Werte']];
-  if (ctx === 'tuning') return [['tuning', 'Teile'], ['paint', 'Lack'], ['stats', 'Werte']];
+  if (ctx === 'garage') return [['car', 'Auto'], ['decor', 'Garage'], ['stats', 'Werte']];
+  if (ctx === 'tuning') return [['tuning', 'Teile'], ['paint', 'Lack & Neon'], ['stats', 'Werte']];
+  if (ctx === 'autohaus') return [['cars', 'Modelle']];
   if (ctx === 'moebel') return [['decor', 'Einrichtung']];
   return [['bank', 'Konto']];
 }
@@ -366,14 +370,41 @@ function renderUI() {
   if (!tabs.find((t) => t[0] === uiTab)) uiTab = tabs[0][0];
   $('tabs').innerHTML = tabs.map(([k, n]) => `<button data-tab="${k}" class="${k === uiTab ? 'on' : ''}">${n}</button>`).join('');
   let h = '';
-  if (uiTab === 'tuning') {
-    if (uiContext === 'garage') h += `<div class="note">Teile kaufen und einbauen. Bessere Teile brauchen bessere Werkstatt-Werkzeuge (Tab „Garage“).</div>`;
+  const sel = (k, i) => (preview && preview.k === k && preview.i === i ? ' sel' : '');
+  if (uiTab === 'car') {
+    // Garage: nur eigene Autos und bereits gekaufte Teile wechseln
+    h += `<div class="cat">Deine Autos</div>`;
+    for (const c of CARS.filter((c) => state.cars.includes(c.id))) {
+      const cur = state.car === c.id;
+      h += `<div class="item ${cur ? 'inst' : ''}" data-kind="car" data-id="${c.id}"><div class="nm">${c.name}<div class="ds">${c.desc}</div></div>${cur ? '<button class="cur" disabled>Fährt</button>' : '<button class="own" data-act="drive">Nehmen</button>'}</div>`;
+    }
+    h += `<div class="note">Neue Teile, Lack und Felgen gibt es im <b style="color:#e74c3c">Tuning-Shop</b>, neue Autos im <b style="color:#b06bff">Autohaus</b>. Hier baust du nur ein, was du schon hast.</div>`;
+    for (const [k, cat] of Object.entries(PARTS)) {
+      const own = cat.items.map((it, i) => [it, i]).filter(([, i]) => state.owned[k].includes(i));
+      h += `<div class="cat">${cat.name}</div>`;
+      for (const [it, i] of own) {
+        const inst = state.installed[k] === i;
+        h += `<div class="item ${inst ? 'inst' : ''}" data-kind="part" data-k="${k}" data-i="${i}"><div class="nm">${it.name}<div class="ds">${it.desc || ''}</div></div>${inst ? '<button class="cur" disabled>Drin</button>' : '<button class="own" data-act="install">Einbauen</button>'}</div>`;
+      }
+    }
+    h += `<div class="cat">Lack</div>`;
+    PAINTS.forEach((p, i) => { if (!state.paintsOwned.includes(i)) return; const inst = state.paint === i; h += `<div class="item ${inst ? 'inst' : ''}" data-kind="paint" data-i="${i}"><div class="swatch" style="background:#${p.color.toString(16).padStart(6, '0')}"></div><div class="nm">${p.name}</div>${inst ? '<button class="cur" disabled>Drauf</button>' : '<button class="own" data-act="install">Lackieren</button>'}</div>`; });
+  } else if (uiTab === 'cars') {
+    h += `<div class="note">Tippe ein Modell an, um es auf dem Drehteller anzusehen.</div>`;
+    for (const c of CARS) {
+      const own = state.cars.includes(c.id);
+      const st2 = computeStats({ ...defaultState(), car: c.id });
+      const d = displayStats(st2);
+      h += `<div class="item${sel('car', c.id)}" data-kind="carshop" data-id="${c.id}"><div class="nm">${c.name}<div class="ds">${c.desc}<br>${d.PS} PS · ${d['Gewicht']} · Spitze ${d['Spitze ca.']}</div></div>${own ? '<button class="cur" disabled>In Garage</button>' : `<button data-act="buycar" ${!canAfford(c.price) ? 'disabled' : ''}>${fmt(c.price)}</button>`}</div>`;
+    }
+  } else if (uiTab === 'tuning') {
+    h += `<div class="note">Teil antippen = auf der Bühne ansehen. Kaufen baut es direkt ein. Bessere Teile brauchen bessere Werkzeuge in deiner Garage.</div>`;
     for (const [k, cat] of Object.entries(PARTS)) {
       h += `<div class="cat">${cat.name}</div>`;
       cat.items.forEach((it, i) => {
         const owned = state.owned[k].includes(i), inst = state.installed[k] === i;
         const locked = it.tool > toolLevel(state);
-        h += `<div class="item ${inst ? 'inst' : ''}" data-kind="part" data-k="${k}" data-i="${i}"><div class="nm">${it.name}<div class="ds">${it.desc || ''}</div></div>${itemButton(owned, inst, it.price, locked, 'Werkzeug ' + it.tool)}</div>`;
+        h += `<div class="item ${inst ? 'inst' : ''}${sel(k, i)}" data-kind="part" data-k="${k}" data-i="${i}"><div class="nm">${it.name}<div class="ds">${it.desc || ''}</div></div>${itemButton(owned, inst, it.price, locked, 'Werkzeug ' + it.tool)}</div>`;
       });
     }
   } else if (uiTab === 'paint') {
@@ -417,7 +448,16 @@ function renderUI() {
 $('tabs').addEventListener('click', (e) => { const t = e.target.closest('[data-tab]'); if (t) { uiTab = t.dataset.tab; renderUI(); } });
 $('tab-body').addEventListener('click', (e) => {
   const btn = e.target.closest('button[data-act]');
-  if (!btn) return;
+  if (!btn) {
+    // Zeile antippen = Vorschau im Laden
+    const row = e.target.closest('.item');
+    if (!row || mode !== 'interior') return;
+    if (row.dataset.kind === 'part') { preview = { k: row.dataset.k, i: +row.dataset.i }; showPreview(); }
+    else if (row.dataset.kind === 'paint') { preview = { k: 'paint', i: +row.dataset.i }; showPreview(); }
+    else if (row.dataset.kind === 'carshop') { preview = { k: 'car', i: row.dataset.id }; showPreview(); }
+    renderUI();
+    return;
+  }
   const act = btn.dataset.act;
   const row = btn.closest('.item');
   if (act === 'reset') {
@@ -433,6 +473,13 @@ $('tab-body').addEventListener('click', (e) => {
     saveState(state); audio.cash(); renderUI(); return;
   }
   const kind = row.dataset.kind, k = row.dataset.k, i = +row.dataset.i;
+  if (act === 'drive') { switchCar(state, row.dataset.id); saveState(state); rebuildPlayerModel(); renderUI(); return; }
+  if (act === 'buycar') {
+    const c = carById(row.dataset.id);
+    if (!spend(c.price)) return;
+    state.cars.push(c.id); switchCar(state, c.id); saveState(state); rebuildPlayerModel(); audio.cash();
+    toast(`${c.name} gekauft! Steht in deiner Garage.`, '#b06bff'); renderUI(); return;
+  }
   if (kind === 'part') {
     const it = PARTS[k].items[i];
     if (act === 'buy') { if (!spend(it.price)) return; state.owned[k].push(i); audio.cash(); }
@@ -452,8 +499,26 @@ $('tab-body').addEventListener('click', (e) => {
   }
   saveState(state);
   if (mode === 'garage') for (const w of playerModel.wheels) if (w.front) w.pivot.rotation.y = 0.35;
+  if (mode === 'interior') { preview = null; showPreview(); }
   renderUI();
 });
+
+// Vorschau-Auto im Laden (Tuning: dein Auto mit dem angetippten Teil, Autohaus: das Modell)
+let preview = null;
+function showPreview() {
+  if (!interior) return;
+  if (interior.kind === 'tuning') {
+    const s2 = JSON.parse(JSON.stringify(state));
+    if (preview && preview.k === 'paint') s2.paint = preview.i;
+    else if (preview) s2.installed[preview.k] = preview.i;
+    interior.setCar(buildCarModel(computeStats(s2)));
+  } else if (interior.kind === 'autohaus') {
+    const id = preview ? preview.i : (CARS.find((c) => !state.cars.includes(c.id)) || CARS[0]).id;
+    const s2 = { ...defaultState(), car: id, paint: [0, 2, 4, 6, 3][CARS.findIndex((c) => c.id === id)] ?? 0 };
+    interior.setCar(buildCarModel(computeStats(s2)));
+    if (!preview) preview = { k: 'car', i: id };
+  }
+}
 
 // ---------- Jobs ----------
 function startJob(m) {
@@ -694,7 +759,7 @@ function updateCamera(dt) {
 
 // ---------- Navi-Route ----------
 // Ziel: gesetzter Wegpunkt, sonst aktueller Auftrag. Route wird regelmäßig neu berechnet.
-const routeDots = new THREE.InstancedMesh(new THREE.BoxGeometry(0.5, 0.06, 0.5), new THREE.MeshBasicMaterial({ color: 0xb06bff, transparent: true, opacity: 0.85 }), 60);
+const routeDots = new THREE.InstancedMesh(new THREE.BoxGeometry(0.75, 0.06, 0.75), new THREE.MeshBasicMaterial({ color: 0xb06bff, transparent: true, opacity: 0.9 }), 60);
 routeDots.frustumCulled = false; routeDots.count = 0;
 city.add(routeDots);
 function updateRoute(dt, force = false) {
@@ -795,7 +860,13 @@ function updateCity(dt, t) {
   if (game.walk) updateWalk(dt, t);
   player.update(dt, inp);
   if (player.impact > 6) { camState.shake = Math.min(1, player.impact * 0.07); audio.burst(0.3, 150, Math.min(0.5, player.impact * 0.03)); }
-  if (player.shifted) { if (player.shifted === 'up' && stats.boost > 0) audio.burst(0.12, 3000, 0.05); player.shifted = null; }
+  if (player.shifted) { audio.shift(player.shifted, stats); player.shifted = null; }
+  audio.horn(controls.horn && !game.walk);
+  if (train.boxes && train.boxes[0] && world.railCrossing) {
+    const L0 = train.boxes[0], dc = Math.abs(L0.x - world.railCrossing.x);
+    if (dc < 150 && !game.trainHorned) { game.trainHorned = true; audio.trainHorn(0.3 * Math.max(0, 1 - Math.hypot(L0.x - player.x, L0.z - player.z) / 260)); }
+    if (dc > 220) game.trainHorned = false;
+  }
   updatePolice(dt, t);
   carCollisions();
   lights.update(dt);
@@ -816,7 +887,7 @@ function updateCity(dt, t) {
   props.update(dt, player.x, player.z);
   player.syncModel(playerModel);
   // Unterboden-Neon flackert leicht
-  if (playerModel.underglow) playerModel.underglow.light.intensity = night ? 10 : 3;
+  if (playerModel.underglow) { playerModel.underglow.light.intensity = night ? 10 : 3; playerModel.underglow.plane.material.opacity = (night ? 0.95 : 0.55) * (0.9 + Math.sin(t * 3) * 0.1); }
 
   // Rauch + durchgehende Reifenspuren an den Hinterrädern
   const sliding = (player.drifting || player.wheelspin || (controls.handbrake && player.speed > 4)) && !player.airborne;
@@ -834,7 +905,8 @@ function updateCity(dt, t) {
     // Fehlzündung: Flamme aus dem Auspuff
     if (player.backfire > 0) {
       flame.visible = Math.random() < 0.8;
-      flame.position.set(player.x - s * 2.45 + c * 0.6, player.y + player.st.rideHeight + 0.2, player.z - c * 2.45 - s * 0.6);
+      const back = -playerModel.dims.rear + 0.12;
+      flame.position.set(player.x - s * back + c * 0.5, player.y + player.st.rideHeight + 0.13, player.z - c * back - s * 0.5);
       flame.rotation.set(0, player.heading, 0);
       flame.scale.setScalar(0.7 + Math.random() * 0.8);
       if (!game.popT || game.popT <= 0) { audio.burst(0.06, 600, 0.35); game.popT = 0.07 + Math.random() * 0.06; }
@@ -1025,4 +1097,4 @@ setTimeout(() => {
 }, 50);
 
 // Debug-Zugriff für Tests
-window.__game = { renderer, city, get player() { return player; }, get state() { return state; }, get mode() { return mode; }, leaveGarage, enterGarage, setNight, world: () => world, game, police };
+window.__game = { renderer, city, get player() { return player; }, get state() { return state; }, get mode() { return mode; }, leaveGarage, enterGarage, setNight, openShop, closeShop, rebuildPlayerModel, switchCar, get playerModel() { return playerModel; }, camera, world: () => world, game, police };

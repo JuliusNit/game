@@ -29,7 +29,8 @@ export class Controls {
     const zone = document.getElementById('wheel-zone');
     this.wheelEl = document.getElementById('wheel');
     drawPixelWheel(this.wheelEl);
-    let pid = null, lastAng = 0;
+    let pid = null, lastAng = 0, hornId = null;
+    this.hornBtn = false;
     const center = () => {
       const r = this.wheelEl.getBoundingClientRect();
       return { x: r.left + r.width / 2, y: r.top + r.height / 2, r: r.width / 2 };
@@ -37,6 +38,8 @@ export class Controls {
     const angOf = (e) => { const c = center(); return { a: Math.atan2(e.clientY - c.y, e.clientX - c.x) * 180 / Math.PI, d: Math.hypot(e.clientX - c.x, e.clientY - c.y) / c.r }; };
     zone.addEventListener('pointerdown', (e) => {
       e.preventDefault();
+      // Mitte des Lenkrads = Hupe
+      if (angOf(e).d < 0.3) { hornId = e.pointerId; this.hornBtn = true; zone.setPointerCapture?.(e.pointerId); return; }
       if (pid !== null) return;
       pid = e.pointerId; zone.setPointerCapture?.(e.pointerId);
       lastAng = angOf(e).a; this.wheelHeld = true; this.touchUsed = true;
@@ -52,7 +55,7 @@ export class Controls {
       if (d < 0.18) return; // zu nah an der Mitte -> Winkel unzuverlässig
       this.wheelDeg = Math.max(-MAX_WHEEL, Math.min(MAX_WHEEL, this.wheelDeg + delta));
     });
-    const end = (e) => { if (e.pointerId !== pid) return; pid = null; this.wheelHeld = false; };
+    const end = (e) => { if (e.pointerId === hornId) { hornId = null; this.hornBtn = false; return; } if (e.pointerId !== pid) return; pid = null; this.wheelHeld = false; };
     zone.addEventListener('pointerup', end);
     zone.addEventListener('pointercancel', end);
   }
@@ -69,6 +72,7 @@ export class Controls {
     this.throttle = this.btn.gas || kbGas ? 1 : 0;
     this.brake = this.btn.brake || kbBrake ? 1 : 0;
     this.handbrake = !!(this.btn.hb || k.Space);
+    this.horn = !!(this.hornBtn || k.KeyH);
 
     if (kbL || kbR) {
       const dir = (kbR ? 1 : 0) - (kbL ? 1 : 0);

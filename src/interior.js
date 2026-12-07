@@ -2,8 +2,6 @@
 // Auflösung 0,25 m, Details (Figur, Auto) 0,125 m.
 import * as THREE from 'three';
 import { VoxGrid, geometriesToGroup, hash3 } from './voxel.js';
-import { buildCarModel } from './carModel.js';
-import { computeStats, defaultState } from './tuning.js';
 
 const S = 0.25, GX = 48, GY = 24, GZ = 40;
 const OFF = [-GX / 2 * S, 0, -GZ / 2 * S];
@@ -48,7 +46,7 @@ export class Interior {
     this.time = 0;
     this.build();
     this.person = buildPerson();
-    this.person.position.set(...({ bank: [-1.2, 0, 1.6], tuning: [2.6, 0, 1.4], moebel: [2.4, 0, 1.8] }[kind]));
+    this.person.position.set(...({ bank: [-1.2, 0, 1.6], tuning: [2.6, 0, 1.4], moebel: [2.4, 0, 1.8], autohaus: [3.2, 0, 1.8] }[kind]));
     this.person.rotation.y = Math.PI;
     this.scene.add(this.person);
   }
@@ -126,6 +124,20 @@ export class Interior {
       // Hebebühne-Platte
       g.box(6, 1, 12, 26, 1, 30, 8);
       plant(44, 34);
+    } else if (k === 'autohaus') {
+      floor((x, z) => (Math.hypot(x + 0.5 - 18, z + 0.5 - 20) < 9.5 ? (Math.hypot(x + 0.5 - 18, z + 0.5 - 20) > 8.6 ? 20 : 15) : ((x >> 2) + (z >> 2)) % 2 ? 1 : 24));
+      walls((a, y, side) => (side === 'b' ? (y < 15 && a > 2 && a < GX - 3 && a % 8 ? 30 : 24) : y === 1 ? 17 : 24));
+      ceilingLights(10);
+      // Drehteller in der Mitte (Plattform)
+      for (let x = 0; x < GX; x++) for (let z = 0; z < GZ; z++) if (Math.hypot(x + 0.5 - 18, z + 0.5 - 20) < 8.6) g.set(x, 1, z, 17);
+      // zwei kleine Podeste mit Pflanzen, Theke, Logo
+      g.box(36, 1, 24, 46, 4, 28, 24); g.box(36, 5, 24, 46, 5, 28, 26);
+      g.box(40, 6, 25, 42, 8, 26, 15);
+      for (let x = 30; x < 44; x++) for (let y = 14; y < 20; y++) { const e = (y === 14 || y === 19 || x === 30 || x === 43); if (e && (x + y) % 2 === 0) g.set(x, y, 1, 18); }
+      for (let x = 32; x < 42; x++) g.set(x, 17, 1, 26);
+      // Reifenstapel + Ölfässer als Deko
+      for (const [x, z] of [[40, 4], [43, 4]]) for (let y = 1; y < 7; y++) for (let dx = 0; dx < 3; dx++) for (let dz = 0; dz < 3; dz++) g.set(x + dx, y, z + dz, y % 2 ? 19 : 20);
+      plant(2, 34); plant(2, 4); plant(44, 34);
     } else { // moebel
       floor((x, z) => ((x + (z >> 2) * 3) % 6 === 0 ? 4 : 23));
       walls((a, y) => (y === 1 ? 5 : 24));
@@ -156,20 +168,22 @@ export class Interior {
     if (k === 'tuning') { const n = new THREE.PointLight(0xff3030, 6, 10, 1.5); n.position.set(0, 4.5, -4); this.scene.add(n); }
     this.scene.add(new THREE.HemisphereLight(0xffffff, 0x555555, 0.6));
     this.scene.add(new THREE.AmbientLight(0xffffff, 0.25));
-    if (k === 'tuning') {
-      // Ausstellungsauto: voll getunt
-      const s = defaultState();
-      s.installed = { engine: 3, gearbox: 2, turbo: 2, suspension: 2, tires: 3, lights: 2, bodykit: 2 }; s.paint = 3;
-      const car = buildCarModel(computeStats(s));
-      car.group.position.set(-2.0, 0.25, 1.0); car.group.rotation.y = 0.5;
-      this.showCar = car.group;
-      this.scene.add(car.group);
-    }
+    if (k === 'autohaus') { const sp = new THREE.SpotLight(0xffffff, 60, 20, 0.6, 0.5, 1); sp.position.set(-1.5, 5.5, 3); sp.target.position.set(-1.5, 0, 0); this.scene.add(sp, sp.target); }
+  }
+
+  // Auto im Laden zeigen (Tuning: dein Auto auf der Bühne, Autohaus: Vorschau auf dem Drehteller)
+  setCar(model) {
+    if (this.showCar) this.scene.remove(this.showCar);
+    this.showCar = model ? model.group : null;
+    if (!model) return;
+    model.headlight.visible = false;
+    if (this.kind === 'autohaus') model.group.position.set(-1.5, 0.25, 0); else model.group.position.set(-2.0, 0.25, 1.0);
+    this.scene.add(model.group);
   }
 
   update(dt) {
     this.time += dt;
-    if (this.showCar) this.showCar.rotation.y = 0.5 + Math.sin(this.time * 0.3) * 0.4;
+    if (this.showCar) this.showCar.rotation.y = this.kind === 'autohaus' ? this.time * 0.45 : 0.5 + Math.sin(this.time * 0.3) * 0.4;
     animatePerson(this.person, this.time, false);
     this.person.rotation.y = Math.PI + Math.sin(this.time * 0.5) * 0.15;
   }

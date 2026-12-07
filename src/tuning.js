@@ -45,6 +45,14 @@ export const PARTS = {
       { name: 'LED + Unterboden-Neon', price: 1500, tool: 2, color: 0xf4f8ff, intensity: 120, range: 95, underglow: true, desc: 'Neon unterm Auto (Farbe unter Lack wählbar).' },
     ],
   },
+  rims: {
+    name: 'Felgen', items: [
+      { name: 'Stahlfelgen', price: 0, tool: 1, rim: 'steel', desc: 'Mit Radkappe. Erfüllt ihren Zweck.' },
+      { name: '5-Speichen Sport', price: 700, tool: 1, rim: 'five', desc: 'Klassisch, zeigt die Bremse.' },
+      { name: 'Kreuzspeichen (Mesh)', price: 1600, tool: 2, rim: 'mesh', desc: 'Filigranes Netz-Design.' },
+      { name: 'Deep Dish', price: 2200, tool: 2, rim: 'deep', desc: 'Breites Chrom-Horn, schwarze Speichen.' },
+    ],
+  },
   bodykit: {
     name: 'Bodykit', items: [
       { name: 'Serie', price: 0, tool: 1, grip: 1.0, drag: 1.0, desc: 'Original-Karosserie.' },
@@ -65,6 +73,16 @@ export const PAINTS = [
   { name: 'Lila', color: 0x8e44ad, price: 500 },
   { name: 'Mintgrün', color: 0x7fe0c2, price: 600 },
 ];
+// Autohaus: Modelle mit eigenen Grundwerten (Teile wirken zusätzlich)
+export const CARS = [
+  { id: 'kompakt', body: 'kompakt', name: 'Pixel Kompakt', price: 0, mass: 0, torque: 1.0, grip: 1.0, rpm: 0, desc: 'Dein Startauto. Leicht, ehrlich, verzeiht viel.' },
+  { id: 'pickup', body: 'pickup', name: 'Ranger Pickup', price: 14000, mass: 380, torque: 1.35, grip: 0.95, rpm: -400, ride: 0.1, desc: 'Schwer, hoch, viel Drehmoment. Ladefläche inklusive.' },
+  { id: 'coupe', body: 'coupe', name: 'Kaze S Coupé', price: 18000, mass: -60, torque: 1.18, grip: 1.06, rpm: 500, desc: 'Japanisches Drift-Coupé. Dreht hoch, liegt flach.' },
+  { id: 'muscle', body: 'muscle', name: 'Thunder V8', price: 32000, mass: 190, torque: 1.55, grip: 0.96, rpm: -600, cyl: 8, bias: 0.56, desc: 'Amerikanischer V8. Laut, quer, unvernünftig.' },
+  { id: 'super', body: 'super', name: 'Veloce GT', price: 85000, mass: -30, torque: 1.95, grip: 1.2, rpm: 900, bias: 0.44, desc: 'Mittelmotor-Supersportler. Sehr schnell, sehr flach.' },
+];
+export const carById = (id) => CARS.find((c) => c.id === id) || CARS[0];
+
 export const NEONS = [0x00e5ff, 0xff2bd6, 0x39ff14, 0xff3b1f, 0x8a5cff];
 
 // Garagen-Einrichtung: Stufe 0 = nichts/Start
@@ -101,7 +119,7 @@ export function defaultState() {
   for (const k of Object.keys(PARTS)) { owned[k] = [0]; installed[k] = 0; }
   const decor = {}, decorOwned = {};
   for (const k of Object.keys(DECOR)) { decor[k] = 0; decorOwned[k] = [0]; }
-  return { money: 2000, bank: 0, rep: 0, owned, installed, paint: 0, paintsOwned: [0], neon: 0, decor, decorOwned, night: false, quality: 'auto' };
+  return { money: 2000, bank: 0, rep: 0, owned, installed, paint: 0, paintsOwned: [0], neon: 0, decor, decorOwned, night: false, quality: 'auto', car: 'kompakt', cars: ['kompakt'], setups: {} };
 }
 
 let memoryStore = null;
@@ -114,7 +132,17 @@ export function loadState() {
   for (const k of Object.keys(d)) if (s[k] === undefined) s[k] = d[k];
   for (const k of Object.keys(d.owned)) { if (!s.owned[k]) s.owned[k] = [0]; if (s.installed[k] === undefined) s.installed[k] = 0; }
   for (const k of Object.keys(d.decor)) { if (s.decor[k] === undefined) s.decor[k] = 0; if (!s.decorOwned[k]) s.decorOwned[k] = [0]; }
+  if (!s.cars.includes(s.car)) s.car = s.cars[0] || 'kompakt';
   return s;
+}
+// Auto wechseln: Einbau/Lack des aktuellen Autos merken, den des neuen laden
+export function switchCar(s, id) {
+  s.setups[s.car] = { installed: { ...s.installed }, paint: s.paint, neon: s.neon };
+  const su = s.setups[id];
+  s.car = id;
+  if (su) { s.installed = { ...su.installed }; s.paint = su.paint; s.neon = su.neon; }
+  else { for (const k of Object.keys(s.installed)) s.installed[k] = 0; }
+  for (const k of Object.keys(PARTS)) if (s.installed[k] === undefined) s.installed[k] = 0;
 }
 export function saveState(s) {
   try { localStorage.setItem(SAVE_KEY, JSON.stringify(s)); } catch { memoryStore = JSON.parse(JSON.stringify(s)); }
@@ -124,19 +152,21 @@ export function toolLevel(s) { return s.decor.tool + 1; }
 // Aus installierten Teilen Fahrwerte berechnen
 export function computeStats(s) {
   const I = (k) => PARTS[k].items[s.installed[k]];
-  const e = I('engine'), g = I('gearbox'), t = I('turbo'), su = I('suspension'), ti = I('tires'), l = I('lights'), bk = I('bodykit');
-  const mass = 1150 + (e.mass || 0) + (bk.wide ? 25 : 0);
+  const e = I('engine'), g = I('gearbox'), t = I('turbo'), su = I('suspension'), ti = I('tires'), l = I('lights'), bk = I('bodykit'), rm = I('rims');
+  const car = carById(s.car);
+  const mass = 1150 + car.mass + (e.mass || 0) + (bk.wide ? 25 : 0);
   return {
-    mass,
-    torque: e.torque, maxRpm: e.maxRpm, cyl: e.cyl, scoop: !!e.scoop,
+    mass, body: car.body, carName: car.name,
+    rim: rm.rim, caliper: s.installed.tires > 0 ? 0xd32f2f : 0x5e6266,
+    torque: Math.round(e.torque * car.torque), maxRpm: e.maxRpm + car.rpm, cyl: car.cyl || e.cyl, scoop: !!e.scoop,
     ratios: g.ratios, final: g.final * 1.17, shiftTime: g.shift,
     boost: t.boost, lag: t.lag, turbo: t.boost > 0,
-    rideHeight: su.height, roll: su.roll,
-    muF: ti.front * su.grip * bk.grip, muR: ti.rear * su.grip * bk.grip,
+    rideHeight: su.height + (car.ride || 0), roll: su.roll,
+    muF: ti.front * su.grip * bk.grip * car.grip, muR: ti.rear * su.grip * bk.grip * car.grip,
     drag: 0.42 * bk.drag,
     light: l, underglow: l.underglow,
     lip: !!bk.lip, skirts: !!bk.skirts, wide: !!bk.wide, wing: !!bk.wing,
-    frontBias: e.mass ? 0.58 : 0.53,
+    frontBias: (car.bias ?? 0.53) + (e.mass ? 0.05 : 0),
     paint: PAINTS[s.paint].color, neon: NEONS[s.neon],
   };
 }

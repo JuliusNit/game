@@ -91,6 +91,9 @@ export class Traffic {
   blockedAhead(c, player) {
     const fx = Math.sin(c.heading), fz = Math.cos(c.heading);
     let blocked = false;
+    // vom Spieler blockiert -> nach einer Weile hupen
+    { const rx = player.x - c.x, rz = player.z - c.z, al = rx * fx + rz * fz, sd = Math.abs(rx * fz - rz * fx);
+      if (al > 0 && al < 9 && sd < 2) { c.honkT = (c.honkT || 0) + this.dt; if (c.honkT > 2.5) { c.honkT = -5; this.onHonk && this.onHonk(c); } } else if (c.honkT > 0) c.honkT = 0; }
     const check = (ox, oz, r) => {
       const rx = ox - c.x, rz = oz - c.z;
       const along = rx * fx + rz * fz, side = Math.abs(rx * fz - rz * fx);
@@ -103,6 +106,7 @@ export class Traffic {
   }
 
   update(dt, player, night) {
+    this.dt = dt;
     for (const c of this.cars) {
       if (c.mode === 'hw') { this.updateHw(c, dt, player, night); continue; }
       if (!c.path.length) c.after();

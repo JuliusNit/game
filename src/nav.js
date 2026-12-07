@@ -10,7 +10,15 @@ export class Nav {
     for (let j = 0; j < M; j++) for (let i = 0; i < M; i++) {
       let r = 0;
       for (let dz = 0; dz < C; dz++) for (let dx = 0; dx < C; dx++) if (world.road[i * C + dx + N * (j * C + dz)] && !world.water[i * C + dx + N * (j * C + dz)]) r++;
-      this.ok[i + M * j] = r >= 2 ? 1 : 0;
+      this.ok[i + M * j] = r >= 4 ? 1 : 0;
+    }
+    // Kosten: Ränder teurer, damit die Route in der Straßenmitte bleibt
+    this.cost = new Float32Array(M * M).fill(1);
+    for (let j = 1; j < M - 1; j++) for (let i = 1; i < M - 1; i++) {
+      if (!this.ok[i + M * j]) continue;
+      let e = 0;
+      for (let dj = -2; dj <= 2; dj++) for (let di = -2; di <= 2; di++) { const a = i + di, b = j + dj; if (a < 0 || b < 0 || a >= M || b >= M || !this.ok[a + M * b]) e = Math.max(e, 3 - Math.max(Math.abs(di), Math.abs(dj))); }
+      this.cost[i + M * j] = 1 + e * 0.8;
     }
     this.g = new Float32Array(M * M);
     this.from = new Int32Array(M * M);
@@ -59,7 +67,7 @@ export class Nav {
         const m = a + M * b;
         if (!this.ok[m] || this.closed[m] === gen) continue;
         if (di && dj && (!this.ok[i + di + M * j] || !this.ok[i + M * (j + dj)])) continue;
-        const ng = this.g[n] + (di && dj ? Math.SQRT2 : 1);
+        const ng = this.g[n] + (di && dj ? Math.SQRT2 : 1) * this.cost[m];
         if (this.stamp[m] !== gen || ng < this.g[m]) { this.stamp[m] = gen; this.g[m] = ng; this.from[m] = n; push(m, ng + h(m) * 1.05); }
       }
     }
