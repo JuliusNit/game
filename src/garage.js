@@ -1,12 +1,14 @@
 // Garage: Voxel-Raum mit fester Kamera. Einrichtung hängt vom Spielstand ab.
-// Raum und Möbel in 0,125-m-Voxeln (so fein wie die Autos).
+// Raum und Möbel in 0,0625-m-Voxeln – exakt die Auflösung des Spielerautos.
+// Die Möbel sind in Grob-Koordinaten (0,125 m) angelegt und werden mit box()/set()
+// verdoppelt; Boden, Wände, Poster, Zylinder und Kleinteile sind direkt fein (fb/fs).
 import * as THREE from 'three';
-import { VoxGrid, geometriesToGroup, hash3 } from './voxel.js';
+import { VoxGrid, meshVoxels, geometriesToGroup, hash3 } from './voxel.js';
 import { NEONS } from './tuning.js';
 
-const F = 0.125;
+const F = 0.0625;                              // = VS des Spielerautos
 const GX = 104, GY = 44, GZ = 88;               // 13 × 5,5 × 11 m
-const OFF = [-GX / 2 * F, -4 * F, -GZ / 2 * F + 1]; // Bodenoberkante bei y = 0
+const OFF = [-GX * F, -8 * F, -GZ * F + 1];    // Bodenoberkante bei y = 0 (Gitter ist 2× so groß)
 // Innenraum: x 4..99, y ab 4, z ab 4 (Rückwand bei z < 4)
 const X0 = 4, X1 = GX - 5, Y0 = 4, Y1 = GY - 5, Z0 = 4;
 
@@ -65,111 +67,137 @@ export class Garage {
     const posterCols = [0xe74c3c, 0xf39c12, 0x2ecc71, 0x3498db, 0x9b59b6, 0xecf0f1, 0x1abc9c, 0x111111];
     posterCols.forEach((c, i) => set(30 + i, c, { jitter: 0.02 }));
 
-    const g = new VoxGrid(GX, GY, GZ);
-    const box = (a, b, c, d2, e, f, v) => g.box(a, b, c, d2, e, f, v);
+    const g = new VoxGrid(GX * 2, GY * 2, GZ * 2);
+    // fein (0,0625 m)
+    const fb = (a, b, c, d2, e, f, v) => g.box(a, b, c, d2, e, f, v);
+    const fs = (x, y, z, v) => g.set(x, y, z, v);
+    // grob (0,125 m) → 2×2×2 feine Voxel
+    const box = (a, b, c, d2, e, f, v) => g.box(a * 2, b * 2, c * 2, d2 * 2 + 1, e * 2 + 1, f * 2 + 1, v);
+    const cset = (x, y, z, v) => box(x, y, z, x, y, z, v);
+    // Zylinder: Mittelpunkt/Radius in Grob-Einheiten, gerastert fein (runder)
     const cylY = (cx, cz, r, y0, y1, v, rin = -1) => { // stehender Zylinder (optional Ring)
-      for (let x = Math.floor(cx - r); x <= cx + r; x++) for (let z = Math.floor(cz - r); z <= cz + r; z++) {
-        const dd = Math.hypot(x + 0.5 - cx, z + 0.5 - cz);
-        if (dd <= r && dd > rin) for (let y = y0; y <= y1; y++) g.set(x, y, z, v);
+      const C = cx * 2, Z = cz * 2, R = r * 2, RI = rin * 2;
+      for (let x = Math.floor(C - R); x <= C + R; x++) for (let z = Math.floor(Z - R); z <= Z + R; z++) {
+        const dd = Math.hypot(x + 0.5 - C, z + 0.5 - Z);
+        if (dd <= R && dd > RI) for (let y = y0 * 2; y <= y1 * 2 + 1; y++) g.set(x, y, z, v);
       }
     };
     const cylX = (cy, cz, r, x0, x1, v) => { // liegender Zylinder entlang X
-      for (let y = Math.floor(cy - r); y <= cy + r; y++) for (let z = Math.floor(cz - r); z <= cz + r; z++) {
-        if (Math.hypot(y + 0.5 - cy, z + 0.5 - cz) <= r) for (let x = x0; x <= x1; x++) g.set(x, y, z, v);
+      const C = cy * 2, Z = cz * 2, R = r * 2;
+      for (let y = Math.floor(C - R); y <= C + R; y++) for (let z = Math.floor(Z - R); z <= Z + R; z++) {
+        if (Math.hypot(y + 0.5 - C, z + 0.5 - Z) <= R) for (let x = x0 * 2; x <= x1 * 2 + 1; x++) g.set(x, y, z, v);
       }
     };
 
-    // --- Boden ---
-    for (let x = 0; x < GX; x++) for (let z = 0; z < GZ; z++) {
+    // --- Boden (fein: Fugen 1 Voxel = 6 cm) ---
+    for (let x = 0; x < GX * 2; x++) for (let z = 0; z < GZ * 2; z++) {
       let id = 6;
       if (d.floor === 0) {
-        id = hash3(x >> 3, 1, z >> 3) < 0.5 ? 6 : 6;
-        if (x % 32 === 0 || z % 32 === 0) id = 7;                       // Dehnfugen
-        const crack = Math.abs(Math.sin(x * 0.21 + 1.3) * 5 + 30 - z) < 0.6 && x > 50 && x < 80;
+        if (x % 64 === 0 || z % 64 === 0) id = 7;                       // Dehnfugen
+        const crack = Math.abs(Math.sin(x * 0.105 + 1.3) * 10 + 60 + Math.sin(x * 0.7) * 1.2 - z) < 0.6 && x > 100 && x < 160;
         if (crack) id = 7;
-        const oil = Math.hypot(x - 56, (z - 40) * 1.3) < 6 + hash3(x, 2, z) * 2;
+        const oil = Math.hypot(x - 112, (z - 80) * 1.3) < 12 + hash3(x >> 1, 2, z >> 1) * 4;
         if (oil && hash3(x, 3, z) < 0.85) id = 28;
+        else if (Math.hypot(x - 126, z - 70) < 3 || Math.hypot(x - 100, z - 92) < 2) id = 28; // Tropfen
       }
-      if (d.floor === 1) id = (x % 6 === 0 || z % 6 === 0) ? 9 : 8;      // Fliesen mit Fuge
-      if (d.floor === 2) id = ((x >= 8 && x <= 9) || (x >= 94 && x <= 95) || (z >= 8 && z <= 9)) ? 11 : 10;
-      if (d.floor === 3) id = ((x >> 2) + (z >> 2)) % 2 ? 12 : 13;
-      box(x, 0, z, x, Y0 - 1, z, id);
+      if (d.floor === 1) id = (x % 12 === 0 || z % 12 === 0) ? 9 : 8;    // Fliesen 75 cm mit Fuge
+      if (d.floor === 2) id = ((x >= 16 && x <= 18) || (x >= 189 && x <= 191) || (z >= 16 && z <= 18)) ? 11 : 10;
+      if (d.floor === 3) id = ((x >> 3) + (z >> 3)) % 2 ? 12 : 13;
+      fb(x, Y0 * 2 - 2, z, x, Y0 * 2 - 1, z, id);
     }
 
-    // --- Wände (hinten, links, rechts) + Decke ---
+    // --- Wände (hinten, links, rechts) + Decke, fein: Ziegel 31 × 12 cm mit 6-cm-Fugen ---
     const wallId = (a, y) => {
+      const yy = y - Y0 * 2;
       if (d.walls === 0) {
-        const row = Math.floor((y - Y0) / 3);
-        if ((y - Y0) % 3 === 2) return 2;                               // Lagerfuge
+        const row = Math.floor(yy / 3);
+        if (yy % 3 === 2) return 2;                                     // Lagerfuge
         const sh = row % 2 ? 3 : 0;
         if ((a + sh) % 6 === 5) return 2;                               // Stoßfuge
         const n = hash3(Math.floor((a + sh) / 6), row, 5);
         return n < 0.33 ? 1 : n < 0.66 ? 26 : 27;
       }
-      if (d.walls === 1) return 3;
-      if (y >= 17 && y <= 18) return 5;
-      if (y === 16 || y === 19) return 20;
+      if (d.walls === 1) return hash3(a >> 1, y >> 1, 9) < 0.08 ? 7 : 3; // Putz mit Flecken
+      if (y >= 34 && y <= 37) return 5;
+      if (y === 32 || y === 39) return 20;
+      if (y < Y0 * 2 + 3) return 39;                                    // Sockelleiste
       return 4;
     };
-    for (let y = Y0; y < GY; y++) {
-      for (let x = 0; x < GX; x++) box(x, y, 0, x, y, Z0 - 1, wallId(x, y));
-      for (let z = 0; z < GZ; z++) { box(0, y, z, X0 - 1, y, z, wallId(z, y)); box(X1 + 1, y, z, GX - 1, y, z, wallId(z, y)); }
+    const IX0 = X0 * 2, IX1 = X1 * 2 + 1, IZ0 = Z0 * 2;
+    for (let y = Y0 * 2; y < GY * 2; y++) {
+      for (let x = 0; x < GX * 2; x++) fb(x, y, IZ0 - 2, x, y, IZ0 - 1, wallId(x, y));
+      for (let z = 0; z < GZ * 2; z++) { const w = wallId(z, y); fb(IX0 - 2, y, z, IX0 - 1, y, z, w); fb(IX1 + 1, y, z, IX1 + 2, y, z, w); }
     }
-    box(0, Y1 + 1, 0, GX - 1, GY - 1, GZ - 1, 24);
-    for (let x = 12; x < GX; x += 24) box(x, Y1 - 1, Z0, x + 1, Y1, GZ - 1, 39); // Deckenträger
+    fb(0, Y1 * 2 + 2, 0, GX * 2 - 1, Y1 * 2 + 3, GZ * 2 - 1, 24);
+    for (let x = 12; x < GX; x += 24) {                                 // Deckenträger als I-Profil
+      fb(x * 2, Y1 * 2 - 2, IZ0, x * 2 + 3, Y1 * 2 - 2, GZ * 2 - 1, 39);
+      fb(x * 2 + 1, Y1 * 2 - 1, IZ0, x * 2 + 2, Y1 * 2 + 1, GZ * 2 - 1, 39);
+      fb(x * 2, Y1 * 2 + 1, IZ0, x * 2 + 3, Y1 * 2 + 1, GZ * 2 - 1, 39);
+      for (let z = IZ0 + 6; z < GZ * 2; z += 24) fs(x * 2 + 1, Y1 * 2 - 3, z, 17); // Nieten
+    }
 
     // --- Rolltor in der Rückwand ---
     box(32, Y0, Z0 - 1, 71, 31, Z0 - 1, 25);
-    for (let y = Y0; y <= 31; y += 2) box(32, y, Z0, 71, y, Z0, 17);   // Lamellen
+    for (let y = Y0 * 2; y <= 63; y += 3) fb(64, y, IZ0, 143, y, IZ0, 17); // Lamellen (fein)
     box(30, Y0, Z0, 31, 33, Z0 + 1, 39); box(72, Y0, Z0, 73, 33, Z0 + 1, 39); // Führungsschienen
     box(30, 32, Z0, 73, 35, Z0 + 2, 39);                                // Wickelkasten
-    box(50, 6, Z0 + 1, 53, 6, Z0 + 1, 42);                              // Griff
+    fb(100, 13, IZ0 + 1, 107, 13, IZ0 + 2, 42); fb(100, 12, IZ0 + 1, 100, 12, IZ0 + 1, 42); fb(107, 12, IZ0 + 1, 107, 12, IZ0 + 1, 42); // Griff
+    fb(102, 9, IZ0 + 1, 105, 10, IZ0 + 1, 17); fs(103, 9, IZ0 + 2, 45);  // Schloss
 
     // --- Licht ---
     if (d.light === 0) {
-      box(52, 30, 44, 52, Y1, 44, 45);                                  // Kabel
+      fb(105, 60, 89, 105, Y1 * 2 + 1, 89, 45);                         // Kabel
       box(51, 28, 43, 53, 29, 45, 39);                                  // Fassung
       box(51, 26, 43, 53, 27, 45, 14);                                  // Glühbirne
       const p = new THREE.PointLight(0xffd59a, 14, 18, 1.4); p.position.set(0, 4.0, 1.5); this.lights.add(p);
     } else if (d.light === 1) {
       for (const z of [20, 44, 68]) {
         box(24, Y1 - 1, z - 1, 79, Y1 - 1, z + 1, 17);                  // Gehäuse
-        box(25, Y1 - 2, z, 78, Y1 - 2, z, 14);                          // Röhre
-        box(36, Y1, z, 36, Y1, z, 45); box(67, Y1, z, 67, Y1, z, 45);
+        fb(50, Y1 * 2 - 3, z * 2, 157, Y1 * 2 - 3, z * 2 + 1, 14);      // Röhre (fein)
+        fb(73, Y1 * 2, z * 2, 73, Y1 * 2 + 1, z * 2, 45); fb(135, Y1 * 2, z * 2, 135, Y1 * 2 + 1, z * 2, 45); // Aufhängung
       }
       const p = new THREE.PointLight(0xf2f7ff, 26, 22, 1.2); p.position.set(0, 4.2, 1); this.lights.add(p);
       const p2 = new THREE.PointLight(0xf2f7ff, 12, 18, 1.2); p2.position.set(0, 4.2, -3.5); this.lights.add(p2);
     } else {
       for (let x = 16; x < GX - 16; x += 16) for (const z of [20, 40, 60]) {
         box(x - 1, Y1, z - 1, x + 6, Y1, z + 6, 39);                    // Rahmen
-        box(x, Y1 - 1 + 0, z, x + 5, Y1 - 1 + 0, z + 5, 14);            // LED-Panel
+        fb(x * 2, Y1 * 2 - 1, z * 2, x * 2 + 11, Y1 * 2 - 1, z * 2 + 11, 14); // LED-Panel
+        fb(x * 2 + 5, Y1 * 2 - 1, z * 2, x * 2 + 6, Y1 * 2 - 1, z * 2 + 11, 17); fb(x * 2, Y1 * 2 - 1, z * 2 + 5, x * 2 + 11, Y1 * 2 - 1, z * 2 + 6, 17); // Raster
       }
-      for (let z = Z0; z < GZ; z++) { g.set(X0, Y0 + 1, z, 15); g.set(X1, Y0 + 1, z, 15); }
-      for (let x = X0; x <= X1; x++) g.set(x, Y0 + 1, Z0, 15);
+      fb(IX0, Y0 * 2 + 3, IZ0, IX0, Y0 * 2 + 3, GZ * 2 - 1, 15); fb(IX1, Y0 * 2 + 3, IZ0, IX1, Y0 * 2 + 3, GZ * 2 - 1, 15); // RGB-Streifen fein
+      fb(IX0, Y0 * 2 + 3, IZ0, IX1, Y0 * 2 + 3, IZ0, 15);
       const p = new THREE.PointLight(0xffffff, 34, 24, 1.1); p.position.set(0, 4.3, 1); this.lights.add(p);
       const p2 = new THREE.PointLight(neon, 10, 12, 1.5); p2.position.set(0, 0.6, -2); this.lights.add(p2);
     }
     const hemi = new THREE.HemisphereLight(0xffffff, 0x444444, d.light === 0 ? 0.25 : 0.55);
     this.lights.add(hemi);
 
-    // --- Poster: 16 × 20 Pixel, Auto-Motiv mit Schriftzug und Rahmen ---
+    // --- Poster: 32 × 40 feine Pixel (2 × 2,5 m), Auto-Motiv mit Schriftzug und Rahmen ---
     const poster = (px, py, pz, axis, seed) => {
       const bg = 30 + Math.floor(hash3(seed, 1, 1) * 7);
       const car = 30 + ((bg - 30 + 3) % 7), wheel = 37, text = bg === 35 ? 37 : 35;
-      for (let a = 0; a < 16; a++) for (let b = 0; b < 20; b++) {
+      const W = 32, Hh = 40;
+      const inCar = (a, b) => {                                          // Seitenansicht mit runder Haube
+        if (b >= 10 && b <= 15 && a >= 4 && a <= 27) return !(b === 15 && (a < 6 || a > 25));
+        if (b >= 16 && b <= 20) { const l = 10 + (b - 16), r = 22 - (b - 16) * 0.6; return a >= l && a <= r; }
+        return false;
+      };
+      for (let a = 0; a < W; a++) for (let b = 0; b < Hh; b++) {
         let id = bg;
-        if (a === 0 || a === 15 || b === 0 || b === 19) id = 37;       // Rahmen
-        else if (b >= 5 && b <= 7 && a >= 2 && a <= 13) id = car;       // Karosserie
-        else if (b >= 8 && b <= 9 && a >= 5 && a <= 10) id = car;       // Dach
-        else if (b === 8 && (a === 6 || a === 9)) id = 35;
-        else if (b >= 3 && b <= 4 && (a === 4 || a === 5 || a === 10 || a === 11)) id = wheel; // Räder
-        else if (b >= 14 && b <= 16 && a >= 3 && a <= 12 && hash3(seed, a, b) < 0.6) id = text; // Schrift
-        else if (b === 2 && hash3(seed, a, 4) < 0.3) id = 36;           // Straße
-        if (axis === 'z') g.set(px + a, py + b, pz, id); else g.set(px, py + b, pz + a, id);
+        if (a === 0 || a === W - 1 || b === 0 || b === Hh - 1) id = 37;  // Rahmen
+        else if (Math.hypot(a - 9.5, b - 9.5) < 3.2 || Math.hypot(a - 22.5, b - 9.5) < 3.2) id = Math.hypot(a - 9.5, b - 9.5) < 1.2 || Math.hypot(a - 22.5, b - 9.5) < 1.2 ? 35 : wheel; // Räder + Felge
+        else if (inCar(a, b)) id = (b === 18 || b === 19) && a >= 13 && a <= 20 ? 35 : car; // Karosserie + Fenster
+        else if (b === 13 && a === 26) id = 31;                         // Scheinwerfer
+        else if (b === 13 && a === 5) id = 30;                          // Rücklicht
+        else if (b >= 27 && b <= 33 && a >= 5 && a <= 26 && (a % 4 !== 3) && hash3(seed, a, b >> 1) < 0.62) id = text; // Schrift
+        else if (b >= 4 && b <= 5) id = 36 === bg ? 37 : 36;            // Straße
+        else if (b === 3 && a % 6 < 3) id = 35;                         // Mittelstreifen
+        else if (b > 22 && hash3(seed, a, b) < 0.015) id = 35;          // Sterne
+        if (axis === 'z') fs(px + a, py + b, pz, id); else fs(px, py + b, pz + a, id);
       }
     };
-    if (d.poster >= 1) poster(76, 16, Z0, 'z', 3);
-    if (d.poster >= 2) { poster(10, 16, Z0, 'z', 7); poster(X0, 16, 24, 'x', 11); poster(X1, 16, 48, 'x', 19); }
+    if (d.poster >= 1) poster(152, 32, IZ0, 'z', 3);
+    if (d.poster >= 2) { poster(20, 32, IZ0, 'z', 7); poster(IX0, 32, 48, 'x', 11); poster(IX1, 32, 96, 'x', 19); }
 
     // --- Werkstatt (links hinten) – Werkzeugstufe ---
     // Werkbank: Holzplatte, Beine, Ablage, Schubladen, Schraubstock
@@ -182,7 +210,7 @@ export class Garage {
     box(7, 13, 28, 7, 13, 32, 42); box(7, 13, 26, 7, 13, 27, 17);       // Schraubendreher
     if (d.tool >= 1) {
       box(4, 16, 8, 4, 30, 35, 16);                                     // Lochwand
-      for (let y = 17; y <= 29; y += 2) for (let z = 9; z <= 34; z += 2) g.set(5, y, z, 45);
+      for (let y = 33; y <= 60; y += 2) for (let z = 17; z <= 70; z += 2) fs(10, y, z, 45); // Lochraster (fein)
       for (let i = 0; i < 6; i++) {                                     // Schraubenschlüssel, nach Größe
         const z = 10 + i * 2, len = 3 + i;
         box(5, 27 - len, z, 5, 27, z, 17); box(5, 27 - len - 1, z, 5, 27 - len - 1, z + 1, 17);
@@ -224,7 +252,7 @@ export class Garage {
       for (let z = 52; z <= 79; z += 9) box(90, 9, z + 1, 97, 9, z + 7, 40); // Sitzkissen
       box(97, 9, 52, 99, 16, 79, 19);                                   // Lehne
       box(90, 6, 50, 99, 11, 51, 40); box(90, 6, 80, 99, 11, 81, 40);   // Armlehnen
-      for (const z of [51, 80]) for (const x of [90, 98]) g.set(x, Y0 + 1, z, 29), g.set(x, Y0, z, 29);
+      for (const z of [51, 80]) for (const x of [90, 98]) cset(x, Y0 + 1, z, 29), cset(x, Y0, z, 29);
     }
     if (d.sofa === 2) {                                                 // Ledersofa + Couchtisch
       box(90, 6, 48, 99, 8, 79, 20);
@@ -248,7 +276,7 @@ export class Garage {
     }
     if (d.gym >= 2) {
       for (const x of [4, 18]) { box(x, Y0, 44, x + 1, 27, 47, 17); box(x - 1, Y0, 43, x + 2, Y0, 48, 39); } // Rack
-      for (let y = 10; y <= 24; y += 3) { g.set(6, y, 45, 42); g.set(17, y, 45, 42); } // Ablagestifte
+      for (let y = 10; y <= 24; y += 3) { cset(6, y, 45, 42); cset(17, y, 45, 42); } // Ablagestifte
       box(2, 23, 45, 21, 23, 45, 39);                                   // Langhantel
       for (const x of [2, 3, 20, 21]) box(x, 20, 43, x, 26, 47, 21);    // Scheiben
       cylY(30, 80, 3, 10, 26, 23);                                      // Boxsack
@@ -256,7 +284,12 @@ export class Garage {
       box(30, 27, 80, 30, Y1, 80, 39);                                  // Kette
     }
 
-    this.room = geometriesToGroup(g.mesh(pal, F, OFF), { castShadow: false });
+    // Außenseiten von Wänden/Decke/Boden sieht die Kamera nie: Alles außerhalb des Raums gilt
+    // beim Meshen als massiv, so entstehen dort keine Flächen.
+    const RX0 = IX0 - 2, RX1 = IX1 + 2, RY0 = Y0 * 2 - 2, RY1 = Y1 * 2 + 3, RZ0 = IZ0 - 2;
+    const get = (x, y, z) => (x < RX0 || x > RX1 || y < RY0 || y > RY1 || z < RZ0 || z >= GZ * 2) ? (z >= GZ * 2 ? 0 : 6) : g.get(x, y, z);
+    const geos = meshVoxels({ x0: RX0, y0: RY0, z0: RZ0, x1: RX1 + 1, y1: RY1 + 1, z1: GZ * 2, get, palette: pal, scale: F, offset: OFF });
+    this.room = geometriesToGroup(geos, { castShadow: false });
     this.scene.add(this.room);
   }
 
