@@ -13,7 +13,7 @@ import { PARTS, PAINTS, NEONS, DECOR, loadState, saveState, computeStats, displa
 
 const $ = (id) => document.getElementById(id);
 const isTouch = matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window;
-if (!isTouch) document.body.classList.add('desktop');
+// Handy-Layout wird auch am PC angezeigt (Maus + Tasten), per 📱-Knopf ausblendbar
 const fmt = (n) => Math.round(n).toLocaleString('de-DE') + ' €';
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 const wrapAngle = (a) => { while (a > Math.PI) a -= 2 * Math.PI; while (a < -Math.PI) a += 2 * Math.PI; return a; };
@@ -736,6 +736,11 @@ function resetToSafe() {
 
 // HUD-Knöpfe
 $('b-night').addEventListener('click', () => setNight(!night));
+if (!isTouch) $('b-touch').classList.remove('hidden');
+$('b-touch').addEventListener('click', () => {
+  document.body.classList.toggle('desktop');
+  $('b-touch').classList.toggle('off', document.body.classList.contains('desktop'));
+});
 $('b-sound').addEventListener('click', () => { muted = !muted; $('b-sound').textContent = muted ? '🔇' : '🔊'; audio.start(); });
 $('b-quality').addEventListener('click', () => {
   const order = ['pixel', 'sharp', 'fast'];

@@ -17,3 +17,8 @@
 ## Offen
 - Performance auf echten Handys prüfen (Schatten + Verkehr).
 - Autoform weiter verfeinern (mehrere Karosserie-Typen?).
+
+## Nachtrag: Handy-Layout am PC
+- Die Touch-Steuerung (Pedale + Lenkrad) wird jetzt auch am PC angezeigt. Das Lenkrad lässt sich mit gedrückter Maus im Kreis kurbeln, die Pedale per Klick bedienen.
+- W/S/Leertaste lassen die Pedale auf dem Bildschirm mit aufleuchten, A/D drehen das Lenkrad sichtbar.
+- Der 📱-Knopf (nur am PC) blendet die Bildschirm-Steuerung aus und wieder ein.

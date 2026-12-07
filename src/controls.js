@@ -62,6 +62,10 @@ export class Controls {
     const k = this.keys;
     const kbGas = k.KeyW || k.ArrowUp, kbBrake = k.KeyS || k.ArrowDown;
     const kbL = k.KeyA || k.ArrowLeft, kbR = k.KeyD || k.ArrowRight;
+    // Tasten lassen die Bildschirm-Pedale mit aufleuchten
+    document.getElementById('btn-gas').classList.toggle('down', !!(this.btn.gas || kbGas));
+    document.getElementById('btn-brake').classList.toggle('down', !!(this.btn.brake || kbBrake));
+    document.getElementById('btn-hb').classList.toggle('down', !!(this.btn.hb || k.Space));
     this.throttle = this.btn.gas || kbGas ? 1 : 0;
     this.brake = this.btn.brake || kbBrake ? 1 : 0;
     this.handbrake = !!(this.btn.hb || k.Space);
