@@ -3,11 +3,14 @@ import * as THREE from 'three';
 import { World, N, GROUND, CMIN, CMAX } from './world.js';
 import { MATERIALS } from './voxel.js';
 import { Sky, Clouds, SkidMarks, LampGlow, waterTime } from './effects.js';
+import { GameClock, smoothstep } from './time.js';
+import { SEASON, seasonState, applySeasonUniforms, Weather } from './seasons.js';
 import { Traffic } from './traffic.js';
 import { Railway, Train, TrafficLights, Cacti, Pedestrians } from './worldfx.js';
 import { Nav } from './nav.js';
 import './textures.js';
 import { Props } from './props.js';
+import { Barriers } from './barriers.js';
 import { Interior, buildPerson, animatePerson } from './interior.js';
 import { buildCarModel } from './carModel.js';
 import { Car } from './car.js';
@@ -73,9 +76,87 @@ let mode = 'garage';
 let stats = computeStats(state);
 let player, playerModel;
 const police = [];
-let night = !!state.night;
-let sky, clouds, skids, lampGlow, traffic, props;
+let night = false;
+let sky, clouds, skids, lampGlow, traffic, props, weather;
 const SUN_DIR = new THREE.Vector3(55, 48, 30).normalize();
+
+// ---------- Tageszeiten + Jahreszeiten ----------
+// 1 Spieltag = 20 echte Minuten, 3 Tage je Jahreszeit. Uhrzeit wird im Spielstand gespeichert.
+const clock = new GameClock({ minutes: state.time ?? 8 * 60, speed: 1.2, daysPerSeason: 3 });
+let tod = clock.snapshot();
+let seasonSt = seasonState(tod, clock.daysPerSeason);
+let saveTimeT = 0, clockText = '';
+clock.on('season', (s) => { if (mode === 'city') toast(`${s.season.icon} Der ${s.season.name} beginnt`, '#ffd34d'); });
+
+// Farbverläufe über die Sonnenhöhe (-1 Mitternacht … 0 Horizont … 1 Mittag)
+const ramp = (keys) => {
+  const cols = keys.map(([x, h]) => [x, new THREE.Color(h)]);
+  const out = new THREE.Color();
+  return (x) => {
+    if (x <= cols[0][0]) return out.copy(cols[0][1]);
+    for (let i = 0; i < cols.length - 1; i++) if (x <= cols[i + 1][0]) return out.lerpColors(cols[i][1], cols[i + 1][1], (x - cols[i][0]) / (cols[i + 1][0] - cols[i][0]));
+    return out.copy(cols[cols.length - 1][1]);
+  };
+};
+const SKY_TOP = ramp([[-1, 0x050a1c], [-0.2, 0x0b1430], [0, 0x34437c], [0.15, 0x4f86cf], [0.4, 0x3d88dc]]);
+const SKY_HOR = ramp([[-1, 0x141d40], [-0.2, 0x1f2a55], [0, 0xf08a5a], [0.12, 0xf6c08a], [0.35, 0xd6ecff]]);
+const FOG = ramp([[-1, 0x0f1733], [-0.2, 0x1a2348], [0, 0xb7826e], [0.15, 0xd9c8b6], [0.4, 0xc9e4fb]]);
+const SUN_COL = ramp([[0, 0xff8a3c], [0.2, 0xffd48a], [0.5, 0xfff0b0]]);
+const SUN_LIGHT = ramp([[0, 0xff9a5a], [0.25, 0xffe0b0], [0.6, 0xfff2d6]]);
+const MOON = new THREE.Color(0xdfe8ff), GREY = new THREE.Color(0x8d939b), tmpA = new THREE.Color(), tmpB = new THREE.Color(), tmpC = new THREE.Color();
+const CLOUD_NIGHT = new THREE.Color(0x283050), CLOUD_DAY = new THREE.Color(0xffffff), CLOUD_RAIN = new THREE.Color(0x8a9098);
+const CLOUD_EM_NIGHT = new THREE.Color(0x0a0f1e), CLOUD_EM_DAY = new THREE.Color(0x9aa8b8);
+
+function applyDaylight(s, st) {
+  const h = s.sunHeight, L = s.light;
+  const overcast = st.clouds * 0.7 + st.precip * 0.3; // 0 klar … 1 grau
+  // Sonne (tags) bzw. Mond (nachts) wandert von Osten (+x) nach Westen (−x), leicht im Süden
+  const a = Math.PI * s.arc;
+  const elev = Math.sin(a) * (s.isDay ? s.sunElevation : 0.7);
+  SUN_DIR.set(Math.cos(a), elev, 0.45).normalize();
+  // Himmel
+  const grey = overcast * 0.55;
+  tmpA.copy(SKY_TOP(h)).lerp(GREY, grey * L);
+  tmpB.copy(SKY_HOR(h)).lerp(GREY, grey * L);
+  tmpC.copy(s.isDay ? SUN_COL(h) : MOON).multiplyScalar(1 - overcast * 0.8);
+  sky.setColors(tmpA, tmpB, tmpC, (1 - smoothstep(0, 0.5, L)) * (1 - st.clouds * 0.85));
+  // Nebel (bei Regen/Schnee dichter)
+  const fogCol = FOG(h).lerp(GREY, grey * L);
+  city.background.copy(fogCol);
+  city.fog.color.copy(fogCol);
+  city.fog.near = (25 + 35 * L) * (1 - st.precip * 0.4);
+  city.fog.far = (150 + 90 * L) * (1 - st.precip * 0.35);
+  // Licht: Sonne tags, schwaches Mondlicht nachts; Schatten fällt nie von unten
+  const day = smoothstep(-0.05, 0.3, h);
+  sun.intensity = (s.isDay ? 2.2 * day : 0.25 * smoothstep(0, 0.3, -h)) * (1 - overcast * 0.6) + 0.02;
+  sun.color.copy(s.isDay ? SUN_LIGHT(h) : tmpA.set(0x8ea8ff));
+  if (SUN_DIR.y < 0.15) { SUN_DIR.y = 0.15; SUN_DIR.normalize(); }
+  hemi.intensity = (0.28 + 0.92 * L) * (1 - overcast * 0.15) + st.snow * 0.15 * L; // Schnee hellt auf
+  hemi.color.lerpColors(tmpA.set(0x6f84c4), tmpB.set(0xcfe8ff), L);
+  // Wolken: nachts dunkel, bei Regen grau, Deckkraft nach Bewölkung
+  const cc = tmpA.lerpColors(CLOUD_NIGHT, CLOUD_DAY, L).lerp(CLOUD_RAIN, overcast * 0.6);
+  clouds.setLook(cc, tmpB.lerpColors(CLOUD_EM_NIGHT, CLOUD_EM_DAY, L).multiplyScalar(1 - overcast * 0.4), 0.45 + 0.5 * st.clouds);
+  // Fenster leuchten stufenlos auf
+  MATERIALS.lit.emissiveIntensity = 0.9 * (1 - smoothstep(0.25, 0.65, L));
+  // Laternen, Scheinwerfer usw. schalten bei Dämmerung (mit Abstand, damit nichts flackert)
+  if (!night && L < 0.38) setNight(true);
+  else if (night && L > 0.48) setNight(false);
+}
+
+function updateClockHud() {
+  const s = tod;
+  const icon = seasonSt.weather.icon || (s.light > 0.4 ? '☀️' : '🌙');
+  const txt = `${icon} ${s.time} · ${s.season.name}, Tag ${s.dayOfSeason}`;
+  if (txt !== clockText) { clockText = txt; $('clock').textContent = txt; $('clock').title = `${s.phase} · ${seasonSt.weather.name} · Jahr ${s.year}`; }
+}
+// Testen: N = Tag/Nacht vorspulen, J = nächste Jahreszeit (oder Uhr antippen)
+function skipDayNight() {
+  tod = clock.skipToHour(tod.light > 0.45 ? tod.sunset + 1.2 : tod.sunrise + 1.5);
+  toast(`${tod.time} · ${tod.phase}`);
+}
+function skipSeason() {
+  tod = clock.skipSeason();
+}
 
 // ---------- Rauch-Partikel ----------
 const SMOKE_N = 320;
@@ -178,12 +259,16 @@ function init() {
   city.add(worldMesh);
   sky = new Sky(city);
   clouds = new Clouds(city, N);
+  weather = new Weather(city);
+  city.background = new THREE.Color(0xc9e4fb);
+  city.fog = new THREE.Fog(0xc9e4fb, 60, 240);
   skids = new SkidMarks(city);
   lampGlow = new LampGlow(city, world.lamps || []);
   lights = new TrafficLights(city, world);
   traffic = new Traffic(city, world, 30, 14, lights);
   traffic.onHonk = (c) => audio.otherHorn(0.12 * Math.max(0, 1 - Math.hypot(c.x - player.x, c.z - player.z) / 40));
   props = new Props(city, world);
+  new Barriers(city, world);
   railway = new Railway(city, world);
   train = new Train(city, world);
   cacti = new Cacti(city, world);
@@ -201,7 +286,9 @@ function init() {
   player = new Car(stats, world);
   rebuildPlayerModel();
   garage.build(state);
-  setNight(night);
+  setNight(tod.light < 0.43);
+  applySeasonUniforms(seasonSt);
+  applyDaylight(tod, seasonSt);
   applyQuality();
   enterGarage(true);
   $('loading').classList.add('hidden');
@@ -219,18 +306,11 @@ function rebuildPlayerModel() {
   playerModel.group.traverse((o) => { if (o.isMesh) o.castShadow = true; });
 }
 
+// Schaltet alles, was nachts an ist (Scheinwerfer, Laternen, Fenster). Himmel, Licht und Nebel
+// laufen stufenlos über applyDaylight() nach der Spieluhr.
 function setNight(v) {
-  night = v; state.night = v; saveState(state);
-  const fogCol = v ? 0x121a3a : 0xc9e4fb;
-  city.background = new THREE.Color(fogCol);
-  city.fog = new THREE.Fog(fogCol, v ? 25 : 60, v ? 150 : 240);
-  sky?.set(v); clouds?.set(v);
-  hemi.intensity = v ? 0.28 : 1.2;
-  hemi.color.set(v ? 0x6f84c4 : 0xcfe8ff);
-  sun.intensity = v ? 0.25 : 2.2;
-  sun.color.set(v ? 0x8ea8ff : 0xfff2d6);
-  MATERIALS.lit.emissive.set(v ? 0xffc766 : 0x000000);
-  MATERIALS.lit.emissiveIntensity = v ? 0.9 : 0;
+  night = v;
+  MATERIALS.lit.emissive.set(0xffc766);
   if (playerModel) { playerModel.headlight.visible = v; playerModel.beam.visible = v && mode === 'city'; }
   for (const p of police) { p.model.headlight.visible = v; p.model.beam.visible = v; }
   $('b-night').textContent = v ? '☀️' : '🌙';
@@ -722,7 +802,7 @@ function updateCamera(dt) {
   // höhere, etwas versetzte Verfolgerkamera (Blick schräg von oben)
   const z = CAM_LEVELS[state.cam ?? 1];
   camState.drift = (camState.drift || 0) + ((player.driftMode ? Math.min(1, Math.abs(player.beta) * 2) : 0) - (camState.drift || 0)) * Math.min(1, dt * 3);
-  const dist = z.d + Math.min(4, sp * 0.07) + camState.drift * 2.5;
+  const dist = z.d + Math.min(4, sp * 0.07) + camState.drift * 1.0;
   const height = z.h + Math.min(2.5, sp * 0.04);
   const target = new THREE.Vector3(player.x - Math.sin(camState.yaw) * dist, player.y + height, player.z - Math.cos(camState.yaw) * dist);
   // Kamera nicht in Gebäude schieben: Sichtlinie prüfen und ggf. näher ran
@@ -882,6 +962,7 @@ function updateCity(dt, t) {
     if (imp > 7 && game.wanted > 0 && game.wanted < 3) { setWanted(game.wanted + 1); toast('Unfall mit Polizei im Nacken: mehr Fahndung!', '#e74c3c'); }
   });
   clouds.update(dt);
+  weather.update(dt, player.x, player.y, player.z, seasonSt, tod.light);
   waterTime.value = t;
   lampGlow.update(dt, player.x, player.z, night);
   props.update(dt, player.x, player.z);
@@ -997,7 +1078,8 @@ function resetToSafe() {
 }
 
 // HUD-Knöpfe
-$('b-night').addEventListener('click', () => setNight(!night));
+$('b-night').addEventListener('click', skipDayNight);
+$('clock').addEventListener('click', skipSeason);
 $('b-cam').addEventListener('click', () => { state.cam = ((state.cam ?? 1) + 1) % CAM_LEVELS.length; saveState(state); toast('Kamera: ' + CAM_LEVELS[state.cam].n); });
 // Minikarte antippen = große Karte
 $('minimap').addEventListener('click', () => { $('bigmap-wrap').classList.remove('hidden'); drawBigMap(); });
@@ -1045,7 +1127,8 @@ $('b-garage').addEventListener('click', () => { if (game.wanted > 0) { toast('Er
 window.addEventListener('pointerdown', () => audio.start(), { once: false, passive: true });
 window.addEventListener('keydown', (e) => {
   audio.start();
-  if (e.code === 'KeyN') setNight(!night);
+  if (e.code === 'KeyN') skipDayNight();
+  if (e.code === 'KeyJ') skipSeason();
   if (e.code === 'KeyR' && mode === 'city') $('b-reset').click();
   if (e.code === 'Enter' && mode === 'garage') leaveGarage();
 });
@@ -1072,9 +1155,18 @@ window.addEventListener('orientationchange', () => setTimeout(resize, 300));
 let last = performance.now(), t = 0;
 function frame(now) {
   requestAnimationFrame(frame);
-  const dt = Math.min(0.05, (now - last) / 1000);
+  const realDt = Math.min(1, (now - last) / 1000); // echte Zeit für die Spieluhr (auch bei Rucklern)
+  const dt = Math.min(0.05, realDt);
   last = now; t += dt;
   if (!world) return;
+  // Spieluhr läuft immer (auch in Garage und Läden)
+  tod = clock.update(realDt);
+  seasonSt = seasonState(tod, clock.daysPerSeason);
+  saveTimeT -= dt;
+  if (saveTimeT <= 0) { saveTimeT = 5; state.time = clock.minutes; saveState(state); }
+  // Jahreszeiten-Effekte nur draußen (Garage und Läden teilen sich die Materialien)
+  SEASON.uSeasonOn.value = mode === 'city' ? 1 : 0;
+  if (mode === 'city') { applySeasonUniforms(seasonSt); applyDaylight(tod, seasonSt); updateClockHud(); }
   if (mode === 'garage') {
     garage.update(dt);
     player.rpm += ((900 + Math.max(0, Math.sin(t * 0.7)) * 0) - player.rpm) * dt * 3;
@@ -1097,4 +1189,4 @@ setTimeout(() => {
 }, 50);
 
 // Debug-Zugriff für Tests
-window.__game = { renderer, city, get player() { return player; }, get state() { return state; }, get mode() { return mode; }, leaveGarage, enterGarage, setNight, openShop, closeShop, rebuildPlayerModel, switchCar, get playerModel() { return playerModel; }, camera, world: () => world, game, police };
+window.__game = { renderer, city, get player() { return player; }, get state() { return state; }, get mode() { return mode; }, leaveGarage, enterGarage, setNight, skipDayNight, skipSeason, clock, get tod() { return tod; }, get season() { return seasonSt; }, openShop, closeShop, rebuildPlayerModel, switchCar, get playerModel() { return playerModel; }, camera, world: () => world, game, police };

@@ -7,7 +7,7 @@ import { GROUND } from './world.js';
 const FINE = 0.125;
 
 // Instanced-Gruppe aus Geometrien (eine InstancedMesh je Materialgruppe)
-class Instanced {
+export class Instanced {
   constructor(scene, geos, capacity, { shadow = true } = {}) {
     this.meshes = [];
     for (const k of Object.keys(geos)) {
@@ -38,13 +38,14 @@ pal(2, 0x22252a, { jitter: 0.05 });  // Gehäuse
 pal(3, 0xfff1b8, { group: 'lit', jitter: 0 }); // Leuchte
 pal(4, 0x5b3d24, { jitter: 0.12 });  // Rinde
 pal(5, 0x6e4a2c, { jitter: 0.12 });
-pal(6, 0x3f8a2e, { jitter: 0.18 });  // Blätter
-pal(7, 0x2f6e2a, { jitter: 0.18 });
-pal(8, 0x5aa83a, { jitter: 0.18 });
-pal(9, 0xe74c3c, { jitter: 0.05 });  // Blüten
-pal(10, 0xf1c40f, { jitter: 0.05 });
-pal(11, 0xecf0f1, { jitter: 0.05 });
-pal(12, 0x8e44ad, { jitter: 0.05 });
+pal(6, 0x3f8a2e, { jitter: 0.18, tile: 30 });  // Blätter (Kachel 30 = Laub, siehe seasons)
+pal(7, 0x2f6e2a, { jitter: 0.18, tile: 30 });
+pal(20, 0x2f6e2a, { jitter: 0.18, tile: 31 }); // Tannennadeln (immergrün)
+pal(8, 0x5aa83a, { jitter: 0.18, tile: 30 });
+pal(9, 0xe74c3c, { jitter: 0.05, tile: 32 });  // Blüten
+pal(10, 0xf1c40f, { jitter: 0.05, tile: 32 });
+pal(11, 0xecf0f1, { jitter: 0.05, tile: 32 });
+pal(12, 0x8e44ad, { jitter: 0.05, tile: 32 });
 pal(13, 0x7a5230, { jitter: 0.08 }); // Holz Bank
 pal(14, 0xb8bcc2, { jitter: 0.05 }); // Metall hell
 pal(15, 0x6b6f75, { jitter: 0.05 }); // Metall dunkel
@@ -82,7 +83,7 @@ function treeModel(variant, res) {
     : variant === 1
       ? [[0, 3.2, 0, 1.6], [0, 4.4, 0, 1.25], [0, 5.4, 0, 0.85], [0, 6.2, 0, 0.45]] // Tanne-artig
       : [[0, 4.6, 0, 2.2], [1.1, 4.1, 0.6, 1.3], [-1.1, 4.0, 0.3, 1.2], [0.3, 4.2, -1.1, 1.3]];
-  const leafA = variant === 1 ? 7 : 6, leafB = variant === 2 ? 8 : 7;
+  const leafA = variant === 1 ? 20 : 6, leafB = variant === 1 ? 20 : variant === 2 ? 8 : 7;
   for (const [bx, by, bz, br] of blobs) {
     const cx = c + bx / res, cy = by / res, cz = c + bz / res, rr = br / res;
     for (let x = Math.floor(cx - rr); x <= cx + rr; x++) for (let y = Math.floor(cy - rr); y <= cy + rr; y++) for (let z = Math.floor(cz - rr); z <= cz + rr; z++) {

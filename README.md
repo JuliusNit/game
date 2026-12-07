@@ -17,7 +17,8 @@ npm run build:single # eine einzige HTML-Datei nach dist-single/
 - **Handy:** links GAS, HANDBREMSE (zum Driften) und BREMSE/R (bremsen, im Stand rückwärts). Rechts das Lenkrad: Daumen im Kreis bewegen, um es zu drehen. Loslassen = Lenkrad dreht von selbst zurück (im Drift Richtung Gegenlenken).
 - **Hupe:** Mitte des Lenkrads antippen (PC: H).
 - **Navi:** Minikarte antippen, dann auf der großen Karte ein Ziel antippen. Eine Pixel-Linie zeigt die kürzeste Route. Durch den Kreis fahren = angekommen bzw. Auftrag erledigt.
-- **PC:** W/S Gas/Bremse, A/D lenken, Leertaste Handbremse, H Hupe, R zurücksetzen, N Tag/Nacht, Enter losfahren.
+- **PC:** W/S Gas/Bremse, A/D lenken, Leertaste Handbremse, H Hupe, R zurücksetzen, N zum Abend/Morgen vorspulen, J nächste Jahreszeit, Enter losfahren.
+- **Uhr:** oben links (Uhrzeit, Jahreszeit, Wetter). Antippen = nächste Jahreszeit (zum Testen).
 
 ## Aufbau
 
@@ -26,6 +27,8 @@ npm run build:single # eine einzige HTML-Datei nach dist-single/
 | `src/voxel.js` | Voxel-Mesher (Flächen-Culling, Ambient Occlusion, Farbrauschen) |
 | `src/world.js` | Prozedurale Welt (640 × 640 m): Stadtraster, Highway, Wüste, Berg mit Serpentinen, Fluss, Bahn, Läden |
 | `src/worldfx.js` | Gleise, Zug, Bahnübergang, Ampeln, Fußgänger, Kakteen |
+| `src/time.js` | Spieluhr: Uhrzeit, Tagesphasen, Jahreszeiten, Sonnenstand, Tageslänge |
+| `src/seasons.js` | Jahreszeiten-Werte (Gras, Laub, Blüten, Schnee), Wetter pro Tag, Regen-/Schnee-/Laub-Partikel |
 | `src/nav.js` | Navi: kürzeste Route über das Straßennetz (A*) |
 | `src/traffic.js` | Stadtverkehr (hält an Ampeln) und Highway-Verkehr |
 | `src/interior.js` | Innenräume (Bank, Tuning-Shop, Möbelhaus, Autohaus) |
@@ -43,6 +46,28 @@ Doku: [Kernidee](docs/kernidee.md) · [Sessions](docs/sessions/)
 ## Änderungen
 
 Neueste oben. Jede Session trägt hier ein, was sich geändert hat (Details in [docs/sessions/](docs/sessions/)).
+
+### 2026-12-07 – Schräge Straßen statt Stufen
+- Steigende Straßen (Auffahrten, Zubringer-Rampen, Serpentine, Touge-Abfahrt, Übergänge) sind jetzt glatte Schrägen statt 1-m-Treppen. Optik: eigene schräge Fahrbahnflächen mit denselben Pixel-Texturen und Markierungen; darunter bleiben die Blöcke.
+- Physik: `topAt()` liefert auf schrägen Zellen die exakte, ungerundete Höhe (bilinear zwischen den Ecken). Das Auto rollt gleichmäßig hoch und runter, ohne Hüpfer oder Ruckeln; Hangabtrieb und Neigung wirken stetig.
+
+### 2026-12-07 – Fahrphysik: Drift nur mit Handbremse, kein Zurückziehen mehr
+- Driften startet nur noch mit der Handbremse: Leertaste/Handbremse einmal antippen und lenken (der Tipp gilt noch 0,45 s, falls erst danach gelenkt wird). Ohne Handbremse fährt das Auto normal mit Grip – Traktions- und Stabilitätshilfe fangen das Heck ein, Vollgas in der Kurve bricht nicht mehr aus.
+- Fehler behoben, der das Auto im Drift „nach hinten/außen gezogen“ hat: Die Drehung des Autos wurde in der Physik doppelt gerechnet (Scheinkraft m·v·ω gegen die Kurve). Das Auto rutschte im Drift fast geradeaus seitwärts und verlor viel Tempo. Normales Lenken reagiert dadurch auch direkter.
+- Hinterreifen im Drift realistisch: durchdrehende Räder, die Reibkraft wirkt gegen die Rutschrichtung und schiebt das Auto um die Kurve. Vorderräder lenken im Drift automatisch gegen; reinlenken = Drift enger, gegenlenken = weiter. Gas weg = Auto fängt sich, Fußbremse beendet den Drift.
+- Gemessen (Startauto, Vollgas): ~35–42° Driftwinkel, ~0,9 g Querbeschleunigung, Tempo sinkt nur leicht statt ~10 km/h pro Sekunde.
+- Kamera zieht im Drift weniger weit zurück; Lenkrad stellt sich im Drift auf die Mitte zurück.
+
+### 2026-12-07 – Feine Geländer, Leitplanken und Garage
+- Brückengeländer und Leitplanken sind jetzt feine Modelle (0,125 m) statt roter 1-m-Blöcke: drei Brückenarten (grünes Stahlgeländer, Steinbalustrade, rotes Fachwerk), Betonschutzwand mit Rückstrahlern am Highway, Stahlschutzplanke an Bergstraßen. Sie folgen Kurven und Diagonalen lückenlos (neue Datei `src/barriers.js`).
+- Garage komplett in 0,125-m-Voxeln: echte Backsteinwand, Rolltor mit Lamellen, Werkbank mit Schraubstock und Schubladen, Lochwand mit Werkzeug, Werkzeugwagen, 2-Säulen-Hebebühne, Kompressor, Reifenstapel, Ölfass, Couch/Ledersofa mit Tisch, Hantelbank, Rack, Boxsack, Pixel-Poster.
+- Liste der Objekte nach Auflösung: [docs/objekte-aufloesung.md](docs/objekte-aufloesung.md).
+
+### 2026-12-07 – Tageszeiten und Jahreszeiten
+- Fließender Tag-Nacht-Zyklus statt Schalter: Sonne und Mond wandern, Morgen- und Abendrot, Sterne. Laternen, Scheinwerfer und Fenster gehen in der Dämmerung von selbst an. 1 Spieltag = 20 Minuten, Uhrzeit wird gespeichert.
+- Jahreszeiten (je 3 Spieltage): Baumblüte im Frühling, Herbstlaub mit fallenden Blättern, kahle Bäume und Schnee im Winter, Gras färbt sich mit. Tage im Sommer länger als im Winter.
+- Wetter pro Tag: klar, bewölkt, Regen bzw. Schneefall.
+- Uhr-Anzeige im HUD. Testen: N = vorspulen zum Abend/Morgen, J oder Uhr antippen = nächste Jahreszeit.
 
 ### 2026-12-07 – Große Welt, Autohaus, Tuning-Shop, feinere Autos, Sounds
 - Welt 640 × 640 m statt 256 × 256 m. Stadt in der Mitte mit vierspurigen Hauptachsen und Außenring, Zebrastreifen.

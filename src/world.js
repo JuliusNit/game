@@ -44,8 +44,8 @@ P(B.WINDOW_DARK, 0x34495e, { jitter: 0, tile: 41 });
 P(B.ROOF, 0x55585c, { jitter: 0.06, tile: 13 });
 P(B.WOOD, 0x6b4a2b, { hidden: true });
 P(B.INVIS, 0x000000, { hidden: true });
-P(B.LEAVES, 0x3f8a2e, { jitter: 0.22 });
-P(B.LEAVES2, 0x2f6e2a, { jitter: 0.22 });
+P(B.LEAVES, 0x3f8a2e, { jitter: 0.22, tile: 31 });
+P(B.LEAVES2, 0x2f6e2a, { jitter: 0.22, tile: 31 });
 P(B.BRIDGE, 0x9a948a, { jitter: 0.04, tile: 16 });
 P(B.CONCRETE, 0xb3b0a8, { jitter: 0.03, tile: 16 });
 P(B.RAIL, 0xc0392b, { jitter: 0.03, tile: 20 });
@@ -145,7 +145,7 @@ export class World {
     this.water = new Uint8Array(N * N);    // 1 = Wassersäule
     this.road = new Uint8Array(N * N);     // 1 = Straße/Brücke
     this.places = [];
-    this.lamps = []; this.trees = []; this.cacti = []; this.buildings = []; this.parks = []; this.blocks = [];
+    this.lamps = []; this.barriers = []; this.trees = []; this.cacti = []; this.buildings = []; this.parks = []; this.blocks = [];
     this.generate();
   }
   idx(x, y, z) { return x + N * (y + H * z); }
@@ -195,10 +195,12 @@ export class World {
     // --- Pfade stempeln ---
     const kind = new Uint8Array(NN);        // 0 nichts, 1 Straße, 2 Highway, 4 Platz, 5 Bahn
     const roadY = new Int16Array(NN);
+    const roadF = new Float32Array(NN);   // exakte (ungerundete) Fahrbahnhöhe für schräge Straßen
+    this.roadF = roadF;
     const lat = new Float32Array(NN), along = new Float32Array(NN).fill(99), sArr = new Float32Array(NN);
     const pid = new Uint8Array(NN);
     const blendT = new Float32Array(NN).fill(9), blendY = new Float32Array(NN);
-    const edgeY = new Int16Array(NN).fill(-1), edgeG = new Uint8Array(NN);
+    const edgeY = new Int16Array(NN).fill(-1), edgeG = new Uint8Array(NN), edgeA = new Float32Array(NN); // edgeA: Winkel zur Straße hin
     const paths = [];
     this.paths = paths;
     const stamp = (path, o) => {
@@ -214,16 +216,16 @@ export class World {
           if (a <= half) {
             const ex = cx + 0.5 - p.x, ez = cz + 0.5 - p.z;
             const al = Math.abs(ex * p.tx + ez * p.tz);
-            if (kind[c] === 5 && k !== 5) { kind[c] = k; roadY[c] = Math.round(p.y); pid[c] = 255; }
+            if (kind[c] === 5 && k !== 5) { kind[c] = k; roadY[c] = Math.round(p.y); roadF[c] = p.y; pid[c] = 255; }
             else if (kind[c] && pid[c] !== id) { pid[c] = 255; } // Überlappung (Kreuzung)
             else if (!kind[c] || al < along[c]) {
-              kind[c] = k; roadY[c] = Math.round(p.y); pid[c] = id;
+              kind[c] = k; roadY[c] = Math.round(p.y); roadF[c] = p.y; pid[c] = id;
               lat[c] = ex * p.nx + ez * p.nz; along[c] = al; sArr[c] = p.s;
             }
             blendT[c] = 0; blendY[c] = p.y;
           } else {
             const t = (a - half) / blend;
-            if (a <= half + 1.25 && guard) { const yy = Math.round(p.y); if (yy > edgeY[c]) { edgeY[c] = yy; edgeG[c] = guard; } }
+            if (a <= half + 1.25 && guard) { const yy = Math.round(p.y); if (yy > edgeY[c]) { edgeY[c] = yy; edgeG[c] = guard; const sg = off > 0 ? -1 : 1; edgeA[c] = Math.atan2(sg * p.nx, sg * p.nz); } }
             if (t < blendT[c]) { blendT[c] = t; blendY[c] = p.y; }
           }
         }
@@ -306,7 +308,7 @@ export class World {
         let dist;
         if (circle) dist = Math.max(0, Math.hypot(x + 0.5 - cx, z + 0.5 - cz) - (x1 - x0) / 2);
         else dist = Math.hypot(Math.max(x0 - x - 0.5, 0, x + 0.5 - x1), Math.max(z0 - z - 0.5, 0, z + 0.5 - z1));
-        if (dist === 0) { if (kind[c] !== 2) { kind[c] = 4; roadY[c] = y; pid[c] = 254; } blendT[c] = 0; blendY[c] = y; }
+        if (dist === 0) { if (kind[c] !== 2) { kind[c] = 4; roadY[c] = y; roadF[c] = y; pid[c] = 254; } blendT[c] = 0; blendY[c] = y; }
         else { const t = dist / 12; if (t < blendT[c]) { blendT[c] = t; blendY[c] = y; } }
       }
     };
@@ -332,7 +334,7 @@ export class World {
         const cr = this.cityRoad(x, z);
         let k = kind[c];
         let ry = roadY[c];
-        if (cr && (!k || k === 5)) { k = 1; ry = GROUND; pid[c] = 253; }
+        if (cr && (!k || k === 5)) { k = 1; ry = GROUND; roadF[c] = GROUND; pid[c] = 253; }
         const riverCell = rdx < 6;
         const riverBed = () => {
           const bed = GROUND - 4;
@@ -443,8 +445,16 @@ export class World {
       const wasWater = this.water[c];
       if (wasWater) { this.water[c] = 0; this.set(x, gy - 1, z, B.BRIDGE); }
       else for (let y = this.top[c]; y < gy; y++) this.set(x, y, z, B.CONCRETE);
-      this.set(x, gy, z, wasWater ? B.RAIL : B.GUARD);
+      // Sichtbar ist nur das feine Modell (src/barriers.js); die Blöcke bleiben als Kollision
+      this.set(x, gy, z, B.INVIS);
       this.set(x, gy + 1, z, B.INVIS);
+      let ang = edgeA[c];
+      if (edgeY[c] < 0) { // Richtung zur Straße aus den Nachbarn
+        let rx = 0, rz = 0;
+        for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) if ((dx || dz) && isRoadAt(x + dx, z + dz)) { rx += dx; rz += dz; }
+        ang = Math.atan2(rx, rz);
+      }
+      this.barriers.push({ x: x + 0.5, y: gy, z: z + 0.5, ang, type: wasWater ? 'bridge' : edgeG[c] === 2 ? 'wall' : 'beam' });
       this.top[c] = gy + 2;
     }
 
@@ -554,6 +564,93 @@ export class World {
     for (let i = 0; i < hw.pts.length; i += 90) { const p = hw.pts[i]; this.farPoints.push({ x: p.x + p.nx * 3.5, z: p.z + p.nz * 3.5 }); }
     this.farPoints.push({ x: 83, z: 300 }, { x: 604, z: 330 }, { x: 320, z: 50 });
     this.farPoints = this.farPoints.filter((p) => this.isRoad(p.x, p.z) && !this.isWater(p.x, p.z));
+    this.buildRoadSlopes();
+  }
+
+  // Schräge Fahrbahn statt 1-m-Stufen: Jede Gitterecke bekommt den Mittelwert der exakten
+  // Höhen der angrenzenden Straßenzellen. Zellen, deren Ecken nicht alle auf Blockhöhe liegen,
+  // werden als schräges Viereck gezeichnet (oberste Blöcke entfernt, darunter bleibt alles).
+  // topAt() interpoliert auf diesen Zellen bilinear, das Auto rollt also glatt hoch und runter.
+  buildRoadSlopes() {
+    const N1 = N + 1;
+    const cH = new Float32Array(N1 * N1);
+    for (let j = 0; j <= N; j++) for (let i = 0; i <= N; i++) {
+      let sum = 0, n = 0;
+      for (let dz = -1; dz <= 0; dz++) for (let dx = -1; dx <= 0; dx++) {
+        const x = i + dx, z = j + dz;
+        if (x < 0 || z < 0 || x >= N || z >= N) continue;
+        const c = x + N * z;
+        if (this.road[c]) { sum += this.roadF[c]; n++; }
+      }
+      cH[i + N1 * j] = n ? sum / n : -1;
+    }
+    this.cornerH = cH;
+    this.slopeCell = new Uint8Array(N * N);
+    this.slopeTop = new Uint8Array(N * N);
+    this.slopeInfo = [];
+    for (let z = 0; z < N; z++) for (let x = 0; x < N; x++) {
+      const c = x + N * z;
+      if (!this.road[c]) continue;
+      const t = this.top[c];
+      const h = [cH[x + N1 * z], cH[x + 1 + N1 * z], cH[x + N1 * (z + 1)], cH[x + 1 + N1 * (z + 1)]];
+      if (h.every((v) => Math.abs(v - t) < 0.02)) continue;
+      // Nur Straßen, deren Oberkante wirklich die Fahrbahn ist (nichts drauf gebaut)
+      const topId = this.get(x, t - 1, z);
+      if (topId !== B.ASPHALT && topId !== B.LINE && topId !== B.LINE_W && topId !== B.RAIL) continue;
+      const fl = Math.floor(Math.min(...h) - 0.001);
+      for (let y = fl; y < t; y++) this.set(x, y, z, 0);
+      const subId = this.get(x, fl - 1, z) || B.CONCRETE;
+      this.slopeCell[c] = 1;
+      this.slopeTop[c] = topId;
+      this.slopeInfo.push({ x, z, h, fl, topId, subId });
+    }
+  }
+
+  // Mesh der schrägen Fahrbahnzellen (gleiche Attribute wie der Voxel-Mesher → gleiche Pixel-Texturen)
+  buildSlopeMesh() {
+    const pos = [], nor = [], colr = [], tile = [], idx = [];
+    const col = new THREE.Color();
+    const quad = (v, n, id, x, y, z) => {
+      const p = PALETTE[id] || PALETTE[B.ASPHALT];
+      const j = p.jitter ?? 0.07;
+      const sh = 1 - j / 2 + hash3(x, y, z) * j;
+      col.setHex(p.color);
+      const base = pos.length / 3;
+      for (const q of v) { pos.push(q[0], q[1], q[2]); nor.push(n[0], n[1], n[2]); colr.push(col.r * sh, col.g * sh, col.b * sh); tile.push(p.tile || 0); }
+      idx.push(base, base + 1, base + 2, base, base + 2, base + 3);
+    };
+    for (const S of this.slopeInfo) {
+      const { x, z, h, fl, topId, subId } = S;
+      const [h00, h10, h01, h11] = h;
+      // Normale aus den Diagonalen (00→11) × (01→10)
+      const ax = 1, ay = h11 - h00, az = 1, bx = 1, by = h10 - h01, bz = -1;
+      let nx = ay * bz - az * by, ny = az * bx - ax * bz, nz = ax * by - ay * bx;
+      if (ny < 0) { nx = -nx; ny = -ny; nz = -nz; }
+      const l = Math.hypot(nx, ny, nz) || 1; nx /= l; ny /= l; nz /= l;
+      quad([[x, h01, z + 1], [x + 1, h11, z + 1], [x + 1, h10, z], [x, h00, z]], [nx, ny, nz], topId, x, fl, z);
+      // Seitenschürzen zu Nachbarn ohne Straße, damit keine Lücken unter der Kante sichtbar sind
+      const edges = [
+        [1, 0, [[x + 1, h11, z + 1], [x + 1, h10, z]], [1, 0, 0]],
+        [-1, 0, [[x, h00, z], [x, h01, z + 1]], [-1, 0, 0]],
+        [0, 1, [[x, h01, z + 1], [x + 1, h11, z + 1]], [0, 0, 1]],
+        [0, -1, [[x + 1, h10, z], [x, h00, z]], [0, 0, -1]],
+      ];
+      for (const [dx, dz, e, n] of edges) {
+        const xx = x + dx, zz = z + dz;
+        if (xx >= 0 && zz >= 0 && xx < N && zz < N && this.slopeCell[xx + N * zz]) continue;
+        if (Math.max(e[0][1], e[1][1]) <= fl + 0.01) continue;
+        quad([[e[0][0], fl, e[0][2]], [e[1][0], fl, e[1][2]], e[1], e[0]], n, subId, x, fl, z);
+      }
+    }
+    if (!pos.length) return null;
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    geo.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+    geo.setAttribute('color', new THREE.Float32BufferAttribute(colr, 3));
+    geo.setAttribute('tile', new THREE.Float32BufferAttribute(tile, 1));
+    geo.setIndex(new THREE.Uint32BufferAttribute(idx, 1));
+    geo.computeBoundingSphere(); geo.computeBoundingBox();
+    return geo;
   }
 
   isRoadCellNear(x, z, r) {
@@ -665,7 +762,13 @@ export class World {
   topAt(x, z) {
     const xi = Math.floor(x), zi = Math.floor(z);
     if (xi < 0 || zi < 0 || xi >= N || zi >= N) return 999;
-    return this.top[xi + N * zi];
+    const c = xi + N * zi;
+    if (this.slopeCell && this.slopeCell[c]) { // schräge Fahrbahn: bilinear zwischen den Ecken
+      const N1 = N + 1, cH = this.cornerH, u = x - xi, v = z - zi;
+      const a = cH[xi + N1 * zi], b = cH[xi + 1 + N1 * zi], d = cH[xi + N1 * (zi + 1)], e = cH[xi + 1 + N1 * (zi + 1)];
+      return (a * (1 - u) + b * u) * (1 - v) + (d * (1 - u) + e * u) * v;
+    }
+    return this.top[c];
   }
   isWater(x, z) {
     const xi = Math.floor(x), zi = Math.floor(z);
@@ -692,6 +795,8 @@ export class World {
         get: (x, y, z) => this.get(x, y, z), palette: PALETTE });
       group.add(geometriesToGroup(geos));
     }
+    const sg = this.buildSlopeMesh();
+    if (sg) group.add(geometriesToGroup({ solid: sg }));
     return group;
   }
 
@@ -705,6 +810,7 @@ export class World {
       const t = this.top[x + N * z];
       let id = 0;
       if (this.water[x + N * z]) id = B.WATER;
+      else if (this.slopeCell[x + N * z]) id = this.slopeTop[x + N * z];
       else for (let y = Math.min(H - 1, t); y >= 0 && !id; y--) { id = this.get(x, y, z); if (PALETTE[id]?.hidden) id = 0; }
       col.setHex(PALETTE[id]?.color ?? 0);
       const shade = this.water[x + N * z] ? 1 : 0.75 + Math.min(0.45, (t - GROUND) * 0.01);

@@ -1,10 +1,14 @@
 // Garage: Voxel-Raum mit fester Kamera. Einrichtung hängt vom Spielstand ab.
+// Raum und Möbel in 0,125-m-Voxeln (so fein wie die Autos).
 import * as THREE from 'three';
 import { VoxGrid, geometriesToGroup, hash3 } from './voxel.js';
 import { NEONS } from './tuning.js';
 
-const GX = 26, GY = 11, GZ = 22, S = 0.5;
-const OFF = [-GX / 2 * S, -S, -GZ / 2 * S + 1];
+const F = 0.125;
+const GX = 104, GY = 44, GZ = 88;               // 13 × 5,5 × 11 m
+const OFF = [-GX / 2 * F, -4 * F, -GZ / 2 * F + 1]; // Bodenoberkante bei y = 0
+// Innenraum: x 4..99, y ab 4, z ab 4 (Rückwand bei z < 4)
+const X0 = 4, X1 = GX - 5, Y0 = 4, Y1 = GY - 5, Z0 = 4;
 
 export class Garage {
   constructor() {
@@ -30,127 +34,229 @@ export class Garage {
     const neon = NEONS[state.neon];
     const pal = [];
     const set = (id, color, extra = {}) => (pal[id] = { color, ...extra });
-    // IDs
-    set(1, 0x8e4b36, { jitter: 0.12 }); // Backstein
+    set(1, 0x8e4b36, { jitter: 0.1 }); set(26, 0x7a3f2e, { jitter: 0.1 }); set(27, 0xa05a40, { jitter: 0.1 }); // Backstein
     set(2, 0x6b6660, { jitter: 0.05 }); // Fuge
     set(3, 0x9a9a96, { jitter: 0.06 }); // Putz
     set(4, 0xe9e9e6, { jitter: 0.03 }); // weiß
     set(5, 0xc0392b, { jitter: 0.03 }); // Rennstreifen
-    set(6, 0x7b7d7f, { jitter: 0.12 }); // Beton
-    set(7, 0x5b5d5f, { jitter: 0.1 });  // Riss
+    set(6, 0x7b7d7f, { jitter: 0.1 });  // Beton
+    set(7, 0x55575a, { jitter: 0.08 }); // Riss
+    set(28, 0x3d3a36, { jitter: 0.1 }); // Ölfleck
     set(8, 0xd5d5d0, { jitter: 0.04 }); set(9, 0xa9aaa6, { jitter: 0.04 }); // Fliesen
     set(10, 0x2c2f33, { jitter: 0.02 }); set(11, 0xf1c40f, { jitter: 0.02 }); // Epoxid + Linie
     set(12, 0x111111, { jitter: 0.02 }); set(13, 0xf5f5f5, { jitter: 0.02 }); // Schachbrett
     set(14, 0xfff3c4, { group: 'glow', jitter: 0 }); // Lampe
     set(15, neon, { group: 'glow', jitter: 0 });     // RGB-Streifen
-    set(16, 0x7a5230, { jitter: 0.08 }); // Holz
-    set(17, 0x9da3a8, { jitter: 0.06 }); // Metall
-    set(18, 0xb22222, { jitter: 0.05 }); // rot lackiert
-    set(19, 0x5a3b28, { jitter: 0.1 });  // alte Couch
-    set(20, 0x1d1d1f, { jitter: 0.05 }); // Leder
-    set(21, 0x2b2b2b, { jitter: 0.05 }); // Gummi/Hanteln
+    set(16, 0x7a5230, { jitter: 0.08 }); set(29, 0x5e3e24, { jitter: 0.08 }); // Holz hell / dunkel
+    set(17, 0x9da3a8, { jitter: 0.05 }); // Metall
+    set(39, 0x55595e, { jitter: 0.05 }); // Metall dunkel
+    set(18, 0xb22222, { jitter: 0.04 }); // rot lackiert
+    set(19, 0x6b4630, { jitter: 0.08 }); set(40, 0x5a3b28, { jitter: 0.08 }); // alte Couch
+    set(20, 0x1d1d1f, { jitter: 0.04 }); set(41, 0x2c2c30, { jitter: 0.04 }); // Leder
+    set(21, 0x2b2b2b, { jitter: 0.05 }); // Gummi/Reifen
     set(22, 0x3355aa, { jitter: 0.05 }); // Bank-Polster
     set(23, 0x8a1c1c, { jitter: 0.05 }); // Boxsack
     set(24, 0x26282b, { jitter: 0.05 }); // Decke
-    set(25, 0x4a4d52, { jitter: 0.04 }); // Tor
-    // Poster-Farben
+    set(25, 0x4a4d52, { jitter: 0.03 }); // Tor
+    set(42, 0xe8a33a, { jitter: 0.03 }); // Gelb (Hebebühne, Griffe)
+    set(43, 0x2a5d8f, { jitter: 0.05 }); // blaues Fass
+    set(44, 0xdddddd, { jitter: 0.02 }); // Tasse / Manometer
+    set(45, 0x1a1a1a, { jitter: 0.02 }); // Lochwand-Loch / Kabel
     const posterCols = [0xe74c3c, 0xf39c12, 0x2ecc71, 0x3498db, 0x9b59b6, 0xecf0f1, 0x1abc9c, 0x111111];
     posterCols.forEach((c, i) => set(30 + i, c, { jitter: 0.02 }));
 
     const g = new VoxGrid(GX, GY, GZ);
-    // Boden
+    const box = (a, b, c, d2, e, f, v) => g.box(a, b, c, d2, e, f, v);
+    const cylY = (cx, cz, r, y0, y1, v, rin = -1) => { // stehender Zylinder (optional Ring)
+      for (let x = Math.floor(cx - r); x <= cx + r; x++) for (let z = Math.floor(cz - r); z <= cz + r; z++) {
+        const dd = Math.hypot(x + 0.5 - cx, z + 0.5 - cz);
+        if (dd <= r && dd > rin) for (let y = y0; y <= y1; y++) g.set(x, y, z, v);
+      }
+    };
+    const cylX = (cy, cz, r, x0, x1, v) => { // liegender Zylinder entlang X
+      for (let y = Math.floor(cy - r); y <= cy + r; y++) for (let z = Math.floor(cz - r); z <= cz + r; z++) {
+        if (Math.hypot(y + 0.5 - cy, z + 0.5 - cz) <= r) for (let x = x0; x <= x1; x++) g.set(x, y, z, v);
+      }
+    };
+
+    // --- Boden ---
     for (let x = 0; x < GX; x++) for (let z = 0; z < GZ; z++) {
       let id = 6;
-      if (d.floor === 0) id = hash3(x, 1, z) < 0.08 ? 7 : 6;
-      if (d.floor === 1) id = ((x >> 1) + (z >> 1)) % 2 ? 8 : 9;
-      if (d.floor === 2) id = (x === 2 || x === GX - 3 || z === 2) ? 11 : 10;
-      if (d.floor === 3) id = ((x >> 1) + (z >> 1)) % 2 ? 12 : 13;
-      g.set(x, 0, z, id);
+      if (d.floor === 0) {
+        id = hash3(x >> 3, 1, z >> 3) < 0.5 ? 6 : 6;
+        if (x % 32 === 0 || z % 32 === 0) id = 7;                       // Dehnfugen
+        const crack = Math.abs(Math.sin(x * 0.21 + 1.3) * 5 + 30 - z) < 0.6 && x > 50 && x < 80;
+        if (crack) id = 7;
+        const oil = Math.hypot(x - 56, (z - 40) * 1.3) < 6 + hash3(x, 2, z) * 2;
+        if (oil && hash3(x, 3, z) < 0.85) id = 28;
+      }
+      if (d.floor === 1) id = (x % 6 === 0 || z % 6 === 0) ? 9 : 8;      // Fliesen mit Fuge
+      if (d.floor === 2) id = ((x >= 8 && x <= 9) || (x >= 94 && x <= 95) || (z >= 8 && z <= 9)) ? 11 : 10;
+      if (d.floor === 3) id = ((x >> 2) + (z >> 2)) % 2 ? 12 : 13;
+      box(x, 0, z, x, Y0 - 1, z, id);
     }
-    // Wände (hinten z=0, links x=0, rechts x=GX-1), Decke
-    const wallId = (a, y) => {
-      if (d.walls === 0) return ((y % 2 === 0 ? a % 4 === 0 : (a + 2) % 4 === 0)) ? 2 : 1;
-      if (d.walls === 1) return 3;
-      return y === 4 ? 5 : 4;
-    };
-    for (let y = 1; y < GY; y++) {
-      for (let x = 0; x < GX; x++) g.set(x, y, 0, wallId(x, y));
-      for (let z = 0; z < GZ; z++) { g.set(0, y, z, wallId(z, y)); g.set(GX - 1, y, z, wallId(z, y)); }
-    }
-    for (let x = 0; x < GX; x++) for (let z = 0; z < GZ; z++) g.set(x, GY - 1, z, 24);
-    // Rolltor in der Rückwand
-    g.box(8, 1, 0, 17, 7, 0, 25);
-    for (let y = 1; y <= 7; y += 2) g.box(8, y, 0, 17, y, 0, 17);
 
-    // Licht
+    // --- Wände (hinten, links, rechts) + Decke ---
+    const wallId = (a, y) => {
+      if (d.walls === 0) {
+        const row = Math.floor((y - Y0) / 3);
+        if ((y - Y0) % 3 === 2) return 2;                               // Lagerfuge
+        const sh = row % 2 ? 3 : 0;
+        if ((a + sh) % 6 === 5) return 2;                               // Stoßfuge
+        const n = hash3(Math.floor((a + sh) / 6), row, 5);
+        return n < 0.33 ? 1 : n < 0.66 ? 26 : 27;
+      }
+      if (d.walls === 1) return 3;
+      if (y >= 17 && y <= 18) return 5;
+      if (y === 16 || y === 19) return 20;
+      return 4;
+    };
+    for (let y = Y0; y < GY; y++) {
+      for (let x = 0; x < GX; x++) box(x, y, 0, x, y, Z0 - 1, wallId(x, y));
+      for (let z = 0; z < GZ; z++) { box(0, y, z, X0 - 1, y, z, wallId(z, y)); box(X1 + 1, y, z, GX - 1, y, z, wallId(z, y)); }
+    }
+    box(0, Y1 + 1, 0, GX - 1, GY - 1, GZ - 1, 24);
+    for (let x = 12; x < GX; x += 24) box(x, Y1 - 1, Z0, x + 1, Y1, GZ - 1, 39); // Deckenträger
+
+    // --- Rolltor in der Rückwand ---
+    box(32, Y0, Z0 - 1, 71, 31, Z0 - 1, 25);
+    for (let y = Y0; y <= 31; y += 2) box(32, y, Z0, 71, y, Z0, 17);   // Lamellen
+    box(30, Y0, Z0, 31, 33, Z0 + 1, 39); box(72, Y0, Z0, 73, 33, Z0 + 1, 39); // Führungsschienen
+    box(30, 32, Z0, 73, 35, Z0 + 2, 39);                                // Wickelkasten
+    box(50, 6, Z0 + 1, 53, 6, Z0 + 1, 42);                              // Griff
+
+    // --- Licht ---
     if (d.light === 0) {
-      g.box(12, GY - 2, 10, 13, GY - 2, 11, 14);
+      box(52, 30, 44, 52, Y1, 44, 45);                                  // Kabel
+      box(51, 28, 43, 53, 29, 45, 39);                                  // Fassung
+      box(51, 26, 43, 53, 27, 45, 14);                                  // Glühbirne
       const p = new THREE.PointLight(0xffd59a, 14, 18, 1.4); p.position.set(0, 4.0, 1.5); this.lights.add(p);
     } else if (d.light === 1) {
-      for (const z of [5, 11, 17]) g.box(6, GY - 2, z, 19, GY - 2, z, 14);
+      for (const z of [20, 44, 68]) {
+        box(24, Y1 - 1, z - 1, 79, Y1 - 1, z + 1, 17);                  // Gehäuse
+        box(25, Y1 - 2, z, 78, Y1 - 2, z, 14);                          // Röhre
+        box(36, Y1, z, 36, Y1, z, 45); box(67, Y1, z, 67, Y1, z, 45);
+      }
       const p = new THREE.PointLight(0xf2f7ff, 26, 22, 1.2); p.position.set(0, 4.2, 1); this.lights.add(p);
       const p2 = new THREE.PointLight(0xf2f7ff, 12, 18, 1.2); p2.position.set(0, 4.2, -3.5); this.lights.add(p2);
     } else {
-      for (let x = 4; x < GX - 4; x += 4) for (const z of [5, 10, 15]) g.box(x, GY - 2, z, x + 1, GY - 2, z + 1, 14);
-      for (let z = 1; z < GZ; z++) { g.set(1, 1, z, 15); g.set(GX - 2, 1, z, 15); }
-      for (let x = 1; x < GX - 1; x++) g.set(x, 1, 1, 15);
+      for (let x = 16; x < GX - 16; x += 16) for (const z of [20, 40, 60]) {
+        box(x - 1, Y1, z - 1, x + 6, Y1, z + 6, 39);                    // Rahmen
+        box(x, Y1 - 1 + 0, z, x + 5, Y1 - 1 + 0, z + 5, 14);            // LED-Panel
+      }
+      for (let z = Z0; z < GZ; z++) { g.set(X0, Y0 + 1, z, 15); g.set(X1, Y0 + 1, z, 15); }
+      for (let x = X0; x <= X1; x++) g.set(x, Y0 + 1, Z0, 15);
       const p = new THREE.PointLight(0xffffff, 34, 24, 1.1); p.position.set(0, 4.3, 1); this.lights.add(p);
       const p2 = new THREE.PointLight(neon, 10, 12, 1.5); p2.position.set(0, 0.6, -2); this.lights.add(p2);
     }
     const hemi = new THREE.HemisphereLight(0xffffff, 0x444444, d.light === 0 ? 0.25 : 0.55);
     this.lights.add(hemi);
 
-    // Poster (Pixelbilder an der Rückwand / linken Wand)
+    // --- Poster: 16 × 20 Pixel, Auto-Motiv mit Schriftzug und Rahmen ---
     const poster = (px, py, pz, axis, seed) => {
-      const bg = 30 + Math.floor(hash3(seed, 1, 1) * 8);
-      for (let a = 0; a < 4; a++) for (let b = 0; b < 5; b++) {
+      const bg = 30 + Math.floor(hash3(seed, 1, 1) * 7);
+      const car = 30 + ((bg - 30 + 3) % 7), wheel = 37, text = bg === 35 ? 37 : 35;
+      for (let a = 0; a < 16; a++) for (let b = 0; b < 20; b++) {
         let id = bg;
-        // simples Auto-Motiv
-        if (b === 1 && a > 0 && a < 4) id = 30 + ((bg - 30 + 3) % 8);
-        if (b === 2 && a > 0 && a < 3) id = 30 + ((bg - 30 + 3) % 8);
-        if (b === 0 && (a === 1 || a === 3)) id = 37;
-        if (b === 4 && hash3(seed, a, 2) < 0.5) id = 35;
+        if (a === 0 || a === 15 || b === 0 || b === 19) id = 37;       // Rahmen
+        else if (b >= 5 && b <= 7 && a >= 2 && a <= 13) id = car;       // Karosserie
+        else if (b >= 8 && b <= 9 && a >= 5 && a <= 10) id = car;       // Dach
+        else if (b === 8 && (a === 6 || a === 9)) id = 35;
+        else if (b >= 3 && b <= 4 && (a === 4 || a === 5 || a === 10 || a === 11)) id = wheel; // Räder
+        else if (b >= 14 && b <= 16 && a >= 3 && a <= 12 && hash3(seed, a, b) < 0.6) id = text; // Schrift
+        else if (b === 2 && hash3(seed, a, 4) < 0.3) id = 36;           // Straße
         if (axis === 'z') g.set(px + a, py + b, pz, id); else g.set(px, py + b, pz + a, id);
       }
     };
-    if (d.poster >= 1) poster(19, 4, 1, 'z', 3);
-    if (d.poster >= 2) { poster(3, 4, 1, 'z', 7); poster(1, 4, 6, 'x', 11); poster(GX - 2, 4, 12, 'x', 19); }
+    if (d.poster >= 1) poster(76, 16, Z0, 'z', 3);
+    if (d.poster >= 2) { poster(10, 16, Z0, 'z', 7); poster(X0, 16, 24, 'x', 11); poster(X1, 16, 48, 'x', 19); }
 
-    // Werkstatt (links hinten) – Werkzeugstufe
-    g.box(1, 1, 2, 2, 2, 8, 16);                 // Werkbank
-    g.set(2, 3, 3, 17); g.set(2, 3, 5, 18); g.set(2, 3, 7, 17);
+    // --- Werkstatt (links hinten) – Werkzeugstufe ---
+    // Werkbank: Holzplatte, Beine, Ablage, Schubladen, Schraubstock
+    box(4, 11, 8, 11, 12, 35, 16);
+    for (const z of [8, 35]) for (const x of [4, 11]) box(x, Y0, z, x, 10, z, 39);
+    box(4, 6, 8, 11, 6, 35, 29);                                        // Ablage
+    for (let z = 12; z <= 30; z += 6) { box(11, 8, z, 11, 10, z + 4, 29); box(12, 9, z + 1, 12, 9, z + 3, 17); } // Schubladen + Griffe
+    box(8, 13, 12, 10, 14, 15, 39); box(11, 13, 13, 12, 13, 14, 17);    // Schraubstock
+    box(6, 13, 22, 9, 13, 22, 18); box(6, 13, 23, 6, 14, 23, 39);       // Hammer
+    box(7, 13, 28, 7, 13, 32, 42); box(7, 13, 26, 7, 13, 27, 17);       // Schraubendreher
     if (d.tool >= 1) {
-      g.box(1, 4, 2, 1, 7, 8, 16);                // Lochwand
-      for (let z = 2; z <= 8; z += 2) for (let y = 4; y <= 7; y += 2) g.set(2, y, z, hash3(z, y, 3) < 0.5 ? 17 : 18);
-      g.box(4, 1, 1, 5, 3, 2, 18);                // Werkzeugwagen
-      g.box(4, 2, 1, 5, 2, 2, 17);
+      box(4, 16, 8, 4, 30, 35, 16);                                     // Lochwand
+      for (let y = 17; y <= 29; y += 2) for (let z = 9; z <= 34; z += 2) g.set(5, y, z, 45);
+      for (let i = 0; i < 6; i++) {                                     // Schraubenschlüssel, nach Größe
+        const z = 10 + i * 2, len = 3 + i;
+        box(5, 27 - len, z, 5, 27, z, 17); box(5, 27 - len - 1, z, 5, 27 - len - 1, z + 1, 17);
+      }
+      box(5, 22, 24, 5, 27, 24, 29); box(5, 26, 23, 5, 27, 26, 39);     // Hammer
+      box(5, 19, 28, 5, 26, 33, 17); box(5, 19, 28, 5, 26, 28, 29);     // Säge
+      box(5, 18, 29, 5, 18, 33, 39);
+      // Werkzeugwagen mit Schubladen, Griffen, Rollen
+      box(16, 6, 4, 25, 16, 11, 18);
+      for (let y = 8; y <= 15; y += 2) { box(16, y, 12, 25, y, 12, 39); box(19, y + 1, 12, 22, y + 1, 12, 17); }
+      box(16, 17, 4, 25, 17, 11, 17); box(15, 17, 4, 15, 18, 11, 17);   // Deckel + Schiebegriff
+      for (const x of [17, 24]) for (const z of [5, 10]) box(x, Y0, z, x, 5, z, 21);
     }
     if (d.tool >= 2) {
-      // Hebebühnen-Säulen neben dem Auto
-      g.box(6, 1, 10, 6, 8, 10, 18); g.box(19, 1, 10, 19, 8, 10, 18);
-      g.box(5, 1, 10, 7, 1, 10, 17); g.box(18, 1, 10, 20, 1, 10, 17);
-      // Kompressor + Reifenregal
-      g.box(GX - 4, 1, 1, GX - 2, 3, 2, 18);
-      for (let y = 1; y < 7; y += 2) g.box(GX - 5, y, 1, GX - 5, y + 1, 3, 21);
-    }
-    // Sofa (rechte Wand vorne)
-    if (d.sofa === 1) { g.box(GX - 3, 1, 13, GX - 2, 2, 19, 19); g.box(GX - 2, 3, 13, GX - 2, 3, 19, 19); }
-    if (d.sofa === 2) {
-      g.box(GX - 3, 1, 12, GX - 2, 1, 19, 20); g.box(GX - 2, 2, 12, GX - 2, 3, 19, 20);
-      g.box(GX - 3, 2, 12, GX - 3, 2, 12, 20); g.box(GX - 3, 2, 19, GX - 3, 2, 19, 20);
-      g.box(GX - 6, 1, 14, GX - 5, 1, 17, 16);
-    }
-    // Gym (linke Wand vorne)
-    if (d.gym >= 1) {
-      g.box(2, 1, 14, 3, 1, 18, 22); g.set(2, 1, 15, 21); g.set(3, 2, 12, 21); g.set(3, 1, 12, 21);
-      g.box(1, 1, 20, 2, 1, 20, 21);
-    }
-    if (d.gym >= 2) {
-      g.box(1, 1, 11, 1, 6, 11, 17); g.box(4, 1, 11, 4, 6, 11, 17); g.box(1, 5, 11, 4, 5, 11, 21);
-      g.box(5, 2, 19, 6, 6, 20, 23); g.box(5, 7, 19, 5, GY - 2, 19, 17);
+      // 2-Säulen-Hebebühne links und rechts vom Auto
+      for (const x of [22, 78]) {
+        box(x, Y0, 38, x + 4, Y0, 46, 39);                              // Fußplatte
+        box(x + 1, Y0 + 1, 40, x + 3, 36, 43, 42);                      // Säule
+        box(x + 1, 37, 39, x + 3, 37, 44, 39);                          // Kappe
+        box(x + 2, 10, 44, x + 2, 10, 54, 39); box(x + 2, 10, 30, x + 2, 10, 39, 39); // Tragarme
+        box(x + 1, 11, 54, x + 3, 11, 54, 21); box(x + 1, 11, 30, x + 3, 11, 30, 21); // Gummiteller
+      }
+      box(26, 12, 41, 26, 16, 42, 39);                                  // Hydraulik
+      box(24, 35, 41, 80, 35, 42, 45);                                  // Synchronseil oben
+      // Kompressor: liegender Kessel, Motor, Manometer, Räder
+      cylX(10, 9, 3.5, 86, 98, 18);
+      box(88, 14, 7, 92, 17, 11, 39); box(93, 15, 8, 95, 16, 10, 17);
+      box(96, 14, 9, 96, 15, 10, 44);
+      for (const x of [87, 97]) box(x, Y0, 6, x, 6, 6, 21);
+      // Reifenstapel
+      for (let i = 0; i < 4; i++) cylY(84, 20, 4.5, Y0 + i * 3, Y0 + i * 3 + 2, 21, 2);
+      // Ölfass
+      cylY(96, 22, 3, Y0, 14, 43); cylY(96, 22, 3, 15, 15, 39); cylY(96, 22, 3, 9, 9, 39);
     }
 
-    this.room = geometriesToGroup(g.mesh(pal, S, OFF), { castShadow: false });
+    // --- Sofa (rechte Wand vorne) ---
+    if (d.sofa === 1) {                                                 // alte Couch mit Kissen
+      box(90, 6, 52, 99, 8, 79, 19);
+      for (let z = 52; z <= 79; z += 9) box(90, 9, z + 1, 97, 9, z + 7, 40); // Sitzkissen
+      box(97, 9, 52, 99, 16, 79, 19);                                   // Lehne
+      box(90, 6, 50, 99, 11, 51, 40); box(90, 6, 80, 99, 11, 81, 40);   // Armlehnen
+      for (const z of [51, 80]) for (const x of [90, 98]) g.set(x, Y0 + 1, z, 29), g.set(x, Y0, z, 29);
+    }
+    if (d.sofa === 2) {                                                 // Ledersofa + Couchtisch
+      box(90, 6, 48, 99, 8, 79, 20);
+      for (let z = 48; z <= 79; z += 8) box(90, 9, z, 96, 9, z + 6, 41);
+      box(97, 9, 48, 99, 17, 79, 20);
+      for (let y = 10; y <= 16; y += 3) box(96, y, 48, 96, y, 79, 41);  // Steppnähte
+      box(88, 6, 46, 99, 12, 47, 20); box(88, 6, 80, 99, 12, 81, 20);
+      for (const z of [47, 80]) box(89, Y0, z, 89, 5, z, 17);
+      box(76, 9, 56, 85, 9, 71, 29);                                    // Tischplatte
+      for (const x of [77, 84]) for (const z of [57, 70]) box(x, Y0, z, x, 8, z, 39);
+      box(79, 10, 60, 80, 11, 61, 44); box(82, 10, 64, 84, 10, 68, 32); // Tasse + Zeitschrift
+    }
+
+    // --- Gym (linke Wand vorne) ---
+    if (d.gym >= 1) {
+      box(8, 9, 56, 15, 10, 75, 22);                                    // Polster
+      for (const z of [58, 73]) { box(11, Y0, z, 12, 8, z, 39); box(9, Y0, z, 14, Y0, z, 39); }
+      const dumbbell = (x, z) => { box(x, Y0 + 1, z, x + 5, Y0 + 1, z, 39); box(x, Y0, z - 1, x, Y0 + 2, z + 1, 21); box(x + 5, Y0, z - 1, x + 5, Y0 + 2, z + 1, 21); };
+      dumbbell(18, 60); dumbbell(18, 64);
+      box(4, Y0, 80, 11, Y0, 87, 21);                                   // Matte
+    }
+    if (d.gym >= 2) {
+      for (const x of [4, 18]) { box(x, Y0, 44, x + 1, 27, 47, 17); box(x - 1, Y0, 43, x + 2, Y0, 48, 39); } // Rack
+      for (let y = 10; y <= 24; y += 3) { g.set(6, y, 45, 42); g.set(17, y, 45, 42); } // Ablagestifte
+      box(2, 23, 45, 21, 23, 45, 39);                                   // Langhantel
+      for (const x of [2, 3, 20, 21]) box(x, 20, 43, x, 26, 47, 21);    // Scheiben
+      cylY(30, 80, 3, 10, 26, 23);                                      // Boxsack
+      cylY(30, 80, 3, 26, 26, 20); cylY(30, 80, 3, 10, 10, 20);
+      box(30, 27, 80, 30, Y1, 80, 39);                                  // Kette
+    }
+
+    this.room = geometriesToGroup(g.mesh(pal, F, OFF), { castShadow: false });
     this.scene.add(this.room);
   }
 

@@ -79,9 +79,10 @@ export class Controls {
       this.wheelDeg += dir * 520 * dt;
       this.wheelDeg = Math.max(-MAX_WHEEL, Math.min(MAX_WHEEL, this.wheelDeg));
     } else if (!this.wheelHeld) {
-      // Lenkrad dreht sich von selbst zurück – im Drift Richtung Gegenlenken
+      // Lenkrad dreht sich von selbst zurück. Im Drift auf Mitte (das Auto lenkt dort selbst
+      // gegen), sonst leicht Richtung Gegenlenken wie Nachlauf beim echten Auto
       let target = 0;
-      if (car && car.speed > 6) target = Math.max(-MAX_WHEEL, Math.min(MAX_WHEEL, -car.beta / 0.6 * MAX_WHEEL * 0.8));
+      if (car && car.speed > 6 && !car.driftMode) target = Math.max(-MAX_WHEEL, Math.min(MAX_WHEEL, -car.beta / 0.6 * MAX_WHEEL * 0.8));
       const rate = 900 * dt;
       const d = target - this.wheelDeg;
       this.wheelDeg += Math.max(-rate, Math.min(rate, d));

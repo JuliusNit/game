@@ -15,6 +15,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 #rep-fill { position: absolute; top: -3px; width: 4px; height: 12px; background: #fff; border-radius: 2px; left: 50%; }
 
 #hud { position: fixed; inset: 0; pointer-events: none; z-index: 10; }
+#clock { pointer-events: auto; cursor: pointer; white-space: nowrap; }
 #hud-left { position: absolute; left: calc(8px + env(safe-area-inset-left)); top: 8px; display: flex; flex-direction: column; gap: 6px; align-items: flex-start; }
 #wanted { font-size: 22px; letter-spacing: 2px; text-shadow: 0 0 6px #f00; min-height: 26px; }
 #hud-center { position: absolute; left: 50%; top: 8px; transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: 6px; width: 46vw; }

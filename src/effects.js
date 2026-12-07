@@ -66,6 +66,11 @@ export class Sky {
     u.sunCol.value.set(night ? 0xdfe8ff : 0xfff0b0);
     u.night.value = night ? 1 : 0;
   }
+  // stufenlos (Tageszeiten): Farben als THREE.Color, stars 0..1
+  setColors(top, horizon, sunCol, stars) {
+    const u = this.uniforms;
+    u.top.value.copy(top); u.horizon.value.copy(horizon); u.sunCol.value.copy(sunCol); u.night.value = stars;
+  }
   follow(cam, sunDir) {
     this.mesh.position.copy(cam.position);
     this.uniforms.sunDir.value.copy(sunDir);
@@ -95,6 +100,8 @@ export class Clouds {
     if (this.mesh.position.x > this.size * 0.6) this.mesh.position.x = -this.size * 0.6;
   }
   set(night) { this.mat.emissive.set(night ? 0x0a0f1e : 0x9aa8b8); this.mat.color.set(night ? 0x283050 : 0xffffff); }
+  // stufenlos: Farbe, Eigenleuchten und Deckkraft (Bewölkung)
+  setLook(color, emissive, opacity) { this.mat.color.copy(color); this.mat.emissive.copy(emissive); this.mat.opacity = opacity; }
 }
 
 export class SkidMarks {
