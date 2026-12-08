@@ -1,6 +1,6 @@
 # Kernidee – Voxel Drift City (Arbeitstitel)
 
-_Stand: 2026-12-08 (LKW, Tanklaster-Explosionen, Schießen) · wird nach jeder Session aktualisiert_
+_Stand: 2026-12-08 (Pixel-Sonne, Abendrot, aufziehende Wolken) · wird nach jeder Session aktualisiert_
 
 ## In einem Satz
 Ein Handyspiel in einer Welt aus Voxeln (3D-Pixeln), in dem man in einer Stadt lebt, Autos tunt und driftet, mit Jobs Geld verdient und damit Auto und Garage hochrüstet – legal oder kriminell.
@@ -14,16 +14,17 @@ Ein Handyspiel in einer Welt aus Voxeln (3D-Pixeln), in dem man in einer Stadt l
 6. **Polizei:** verfolgt einen nach Straftaten (z. B. Tanklaster sprengen, auf Polizei schießen). Abhängen oder festgenommen werden (Bargeld weg, Bankgeld sicher).
 
 ## Look
-- **Alles ist Pixel/Voxel:** Feste Regel: Alles hat die Auflösung des Spielerautos, 16 Voxel pro Meter (0,0625 m); große Flächen bekommen Pixel-Texturen in derselben Auflösung, gröber nur als Detailstufe in der Ferne. Umgesetzt: Spielerautos, Motoren und Tuningteile, die ganze Garage, die Welt-Texturen (16 px/m), Straßenmarkierungen und alle Fassadendetails. Noch offen (Liste in docs/objekte-aufloesung.md): Verkehr, Laternen, Pflanzen, Geländer, Läden innen (0,125–0,25 m). Auch die Bedienoberfläche ist Pixel-Stil.
+- **Alles ist Pixel/Voxel:** Feste Regel: Alles hat die Auflösung des Spielerautos, 16 Voxel pro Meter (0,0625 m); große Flächen bekommen Pixel-Texturen in derselben Auflösung, gröber nur als Detailstufe in der Ferne. Umgesetzt: Spielerautos, Motoren und Tuningteile, die ganze Garage, alle Laden-Innenräume mit Personal, die Spielfigur und Fußgänger, Läden außen (3D-Schilder, Schaufenster), Welt-Texturen (16 px/m), Straßenmarkierungen, Fassadendetails, Laternen, Straßenmöbel, Pflanzen, Geländer, Ampeln, Zug, Schilderbrücken; Verkehr und Polizei nah in 16 Voxel/m. Das 1-m-Weltgitter bleibt (Kollision, Leistung) und bekommt seine Feinheit über Texturen und feine 3D-Deko. Offene Reste: docs/objekte-aufloesung.md. Auch die Bedienoberfläche ist Pixel-Stil.
 - Kamera schräg von oben hinter dem Auto, nicht flach von hinten.
-- Stimmung: Himmel mit Wolken, Schatten, fließender Tag-Nacht-Zyklus (Morgen- und Abendrot, Laternen, Scheinwerfer, Neon).
+- Stimmung: fließender Tag-Nacht-Zyklus. Sonne und Mond sind flache 2D-Pixelscheiben, die Sonne geht im Osten auf und im Westen unter. Bei Auf- und Untergang glüht der Horizont rot, Voxel-Wolken (ziehen je nach Wetter auf und ab) leuchten rot, die ganze Stadt liegt in rotem Licht mit langen Schatten nach Sonnenstand. Nachts Laternen, Scheinwerfer, Neon, Sterne.
 - Jahreszeiten (je 3 Spieltage, 1 Tag = 20 Minuten): Baumblüte, Sommergrün, Herbstlaub, Schnee und kahle Bäume. Wetter je Tag (klar, bewölkt, Regen, Schneefall).
 - Die Garage bleibt bewusst klein und billig am Anfang (Julius findet sie so gut).
 
 ## Steuerung (Handy, quer)
 - Links: Gas, Handbremse, Bremse/Rückwärts. Gas, Bremse und Handbremse sind Pixel-Art wie das Lenkrad (Pedale und Hebel); das Gaspedal ist stufenlos (Finger weiter oben = mehr Gas).
 - Rechts: Lenkrad, das man mit dem Daumen im Kreis „kurbelt“. Loslassen = Rückstellung zur Mitte; im Drift lenken die Vorderräder automatisch gegen.
-- Zu Fuß (🚶-Knopf / E = aussteigen): rechts ein Knopf im großen Kreis zum Laufen, links der SCHUSS-Knopf. Geschossen wird nur zu Fuß, mit der Waffe aus dem Waffenladen. Läden kann man zu Fuß direkt betreten.
+- Zu Fuß (🚶-Knopf / E = aussteigen): rechts ein Knopf im großen Kreis zum Laufen, links der SCHUSS-Knopf. Geschossen wird nur zu Fuß, mit der Waffe aus dem Waffenladen (Magazin + Vorrat, Nachladen, Munition im Laden). Läden kann man zu Fuß direkt betreten. Wischen auf dem Bildschirm dreht und neigt die Kamera.
+- Leben: 100 Punkte. Angefahren werden, Explosionen, Stürze und harte Unfälle kosten Leben, man erholt sich langsam; bei 0 wacht man neben dem Auto wieder auf (kein Game Over).
 
 ## Technik (aktuell)
 - Web-Prototyp mit Three.js + Vite, läuft im Handy-Browser. Alles prozedural per Code (keine externen Modelle), Sounds per WebAudio synthetisch.
@@ -39,5 +40,5 @@ Ein Handyspiel in einer Welt aus Voxeln (3D-Pixeln), in dem man in einer Stadt l
 - Fahrverhalten am echten Handy feinjustieren (Lenkrad-Empfindlichkeit, Drift-Assistent).
 - Rennen/Events auf Driftplatz und Bergstraße.
 - Schadensmodell (Beulen, abfallende Teile) auf die neue Stoßphysik aufsetzen; Leben/Schaden für den Spieler bei Explosionen.
-- Schießen ausbauen: freies Zielen, Polizei schießt zurück, Munition, Leben/Schaden für die Figur, Fußgänger reagieren auf Schüsse.
+- Schießen ausbauen: Zielen nach oben/unten, Polizei schießt zurück, Fußgänger reagieren auf Schüsse, Krankenhaus/Heilung kaufen.
 - Wetter aufs Fahren wirken lassen (Schnee/Regen = weniger Grip), Events je Jahreszeit (z. B. Winter-Drift).

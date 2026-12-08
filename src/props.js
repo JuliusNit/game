@@ -1,7 +1,8 @@
-// Feine Deko-Modelle (0,125 m Voxel, wie die Autos), per Instancing gezeichnet:
+// Feine Deko-Modelle (16 Voxel/m = 0,0625 m, wie die Autos), per Instancing gezeichnet:
 // Laternen, Bäume (mit Detailstufen), Büsche, Blumen, Bänke, Klimageräte, Dachaufbauten.
 import * as THREE from 'three';
-import { VoxGrid, MATERIALS, hash3 } from './voxel.js';
+import { VoxGrid, MATERIALS, hash3, geometriesToGroup } from './voxel.js';
+import { FONT, textWidth } from './pixelfont.js';
 import { GROUND } from './geo.js';
 
 const FINE = 0.125;
@@ -54,15 +55,30 @@ pal(17, 0x2e7d32, { jitter: 0.08 }); // Mülleimer grün
 pal(18, 0xc0392b, { jitter: 0.04 }); // Hydrant rot
 pal(19, 0xd65a5a, { jitter: 0.05 }); // Antennen-Licht
 
+// Hilfen für 16-Voxel/m-Modelle: runde Querschnitte
+const V16 = 0.0625;
+function cyl(g, cx, cz, r, y0, y1, id, rin = -1) {
+  for (let x = Math.floor(cx - r); x <= Math.ceil(cx + r); x++) for (let z = Math.floor(cz - r); z <= Math.ceil(cz + r); z++) {
+    const d = Math.hypot(x + 0.5 - cx, z + 0.5 - cz);
+    if (d <= r && d > rin) for (let y = y0; y <= y1; y++) g.set(x, y, z, typeof id === 'function' ? id(x, y, z, d) : id);
+  }
+}
+
+// Laterne (16 Voxel/m): achteckiger Sockel, runder Mast mit Verjüngung, gebogener Ausleger, Leuchtenkopf
 function lampModel() {
-  const g = new VoxGrid(10, 46, 16);
-  g.box(2, 0, 0, 5, 1, 3, 1);            // Sockel
-  g.box(3, 2, 1, 4, 43, 2, 1);           // Mast
-  g.box(3, 42, 3, 4, 43, 12, 1);         // Ausleger
-  g.box(2, 40, 10, 5, 41, 14, 2);        // Leuchtengehäuse
-  g.box(3, 39, 11, 4, 39, 13, 3);        // Leuchtfläche
-  g.set(3, 44, 1, 1); g.set(4, 44, 2, 1);
-  return g.greedy(PAL, FINE, [-4 * FINE, 0, -1.5 * FINE]);
+  const g = new VoxGrid(12, 96, 34);
+  const cx = 6, cz = 5;
+  cyl(g, cx, cz, 3.4, 0, 1, 2); cyl(g, cx, cz, 2.8, 2, 7, 1); cyl(g, cx, cz, 3.2, 8, 8, 2); // Sockel + Wulst
+  cyl(g, cx, cz, 1.6, 9, 60, 1); cyl(g, cx, cz, 1.2, 61, 88, 1);                          // Mast, oben schlanker
+  cyl(g, cx, cz, 1.7, 40, 40, 2);                                                           // Schelle
+  // Ausleger: Bogen nach +z, dann waagrecht
+  for (let i = 0; i <= 10; i++) { const a = i / 10 * Math.PI / 2; g.box(cx - 1, Math.round(84 + Math.sin(a) * 6), Math.round(cz + 1 + (1 - Math.cos(a)) * 6), cx, Math.round(84 + Math.sin(a) * 6), Math.round(cz + 1 + (1 - Math.cos(a)) * 6), 1); }
+  g.box(cx - 1, 90, cz + 7, cx, 90, cz + 20, 1);
+  // Leuchtenkopf: flaches Gehäuse, Leuchtfläche unten, Deckel
+  g.box(cx - 3, 87, cz + 17, cx + 2, 89, cz + 26, 2); g.box(cx - 2, 90, cz + 18, cx + 1, 90, cz + 25, 2);
+  g.box(cx - 2, 86, cz + 18, cx + 1, 86, cz + 25, 3);
+  cyl(g, cx, cz, 1.2, 89, 89, 2);
+  return g.greedy(PAL, V16, [-cx * V16, 0, -(cz + 0.5) * V16]);
 }
 
 function treeModel(variant, res) {
@@ -95,51 +111,69 @@ function treeModel(variant, res) {
   return g.mesh(PAL, res, [-c * res, 0, -c * res], res < 0.3);
 }
 
-function bushModel(seed) {
-  const g = new VoxGrid(14, 9, 14);
-  for (let x = 0; x < 14; x++) for (let y = 0; y < 9; y++) for (let z = 0; z < 14; z++) {
-    const d = Math.hypot(x - 6.5, (y - 2) * 1.3, z - 6.5);
-    const n = hash3(x + seed, y, z);
-    if (d < 6 - n * 1.5 && y >= 0) g.set(x, y, z, n < 0.5 ? 6 : 8);
-    if (d < 6.2 && d > 5 && n > 0.93 && y > 2) g.set(x, y, z, 9 + (seed % 4));
+function bushModel(seed) { // Busch: dichte Blattmasse mit Löchern, einzelne Blüten (16 Voxel/m)
+  const g = new VoxGrid(28, 18, 28);
+  for (let x = 0; x < 28; x++) for (let y = 0; y < 18; y++) for (let z = 0; z < 28; z++) {
+    const d = Math.hypot(x + 0.5 - 14, (y + 0.5 - 4) * 1.3, z + 0.5 - 14);
+    const n = hash3(x + seed, y, z), n2 = hash3(x >> 1, y >> 1, (z >> 1) + seed);
+    if (d < 12.5 - n2 * 3 && !(d > 10 && n < 0.25)) g.set(x, y, z, n < 0.45 ? 6 : n < 0.8 ? 8 : 7);
+    if (d < 12.6 && d > 10.5 && n > 0.985 && y > 4) g.set(x, y, z, 9 + (seed % 4));
   }
-  return g.mesh(PAL, FINE, [-7 * FINE, 0, -7 * FINE]);
+  for (let y = 0; y < 3; y++) g.box(13, y, 13, 14, y, 14, 4); // Stamm unten
+  return g.mesh(PAL, V16, [-14 * V16, 0, -14 * V16]);
 }
-function flowerModel() {
-  const g = new VoxGrid(8, 4, 8);
-  for (let i = 0; i < 8; i++) {
-    const x = Math.floor(hash3(i, 1, 2) * 8), z = Math.floor(hash3(i, 3, 4) * 8);
-    g.set(x, 0, z, 8); g.set(x, 1, z, 8); g.set(x, 2, z, 9 + (i % 4));
+function flowerModel() { // Blumenbeet: Stiele, Blätter, Blüten als Kreuz aus 5 Voxeln
+  const g = new VoxGrid(16, 9, 16);
+  for (let i = 0; i < 14; i++) {
+    const x = 1 + Math.floor(hash3(i, 1, 2) * 14), z = 1 + Math.floor(hash3(i, 3, 4) * 14), h = 4 + Math.floor(hash3(i, 5, 6) * 3);
+    g.box(x, 0, z, x, h, z, 7); g.set(x + 1, 2, z, 8); g.set(x - 1, 3, z, 8);
+    const c = 9 + (i % 4);
+    g.set(x, h + 1, z, 10); g.set(x + 1, h + 1, z, c); g.set(x - 1, h + 1, z, c); g.set(x, h + 1, z + 1, c); g.set(x, h + 1, z - 1, c);
   }
-  return g.mesh(PAL, FINE, [-4 * FINE, 0, -4 * FINE]);
+  return g.mesh(PAL, V16, [-8 * V16, 0, -8 * V16]);
 }
-function benchModel() {
-  const g = new VoxGrid(14, 8, 5);
-  g.box(1, 0, 1, 1, 3, 3, 15); g.box(12, 0, 1, 12, 3, 3, 15);
-  g.box(0, 3, 0, 13, 3, 3, 13); g.box(0, 4, 4, 13, 7, 4, 13);
-  return g.mesh(PAL, FINE, [-7 * FINE, 0, -2.5 * FINE]);
+function benchModel() { // Parkbank 1,75 m: Gusseisen-Wangen, 3 Sitz- und 3 Lehnenlatten mit Fugen
+  const g = new VoxGrid(28, 16, 10);
+  for (const x of [2, 25]) {
+    g.box(x, 0, 1, x, 6, 2, 15); g.box(x, 0, 7, x, 6, 8, 15);         // Beine
+    g.box(x, 6, 1, x, 6, 8, 15);                                       // Sitzträger
+    for (let y = 7; y <= 15; y++) g.set(x, y, 8 + Math.floor((y - 7) / 5), 15); // Lehnenstütze leicht nach hinten
+    g.box(x, 10, 1, x, 10, 7, 15); g.box(x, 7, 1, x, 9, 1, 15);       // Armlehne
+  }
+  for (const z of [1, 4, 7]) g.box(0, 7, z, 27, 7, z + 1, 13);        // Sitzlatten
+  for (const y of [9, 12, 15]) g.box(0, y, 9, 27, y + 1, 9, 13);      // Lehnenlatten
+  return g.mesh(PAL, V16, [-14 * V16, 0, -5 * V16]);
 }
-function binModel() {
-  const g = new VoxGrid(4, 7, 4);
-  g.box(0, 0, 0, 3, 5, 3, 17); g.box(0, 6, 0, 3, 6, 3, 15); g.box(1, 1, 0, 2, 4, 0, 15);
-  return g.mesh(PAL, FINE, [-2 * FINE, 0, -2 * FINE]);
+function binModel() { // Mülleimer rund mit Rippen, Rand, dunkler Öffnung, Pfosten
+  const g = new VoxGrid(10, 16, 10);
+  cyl(g, 5, 5, 4.2, 1, 12, (x, y, z) => (Math.atan2(z - 4.5, x - 4.5) * 3 | 0) % 2 ? 17 : 17, 3.2);
+  cyl(g, 5, 5, 4.6, 12, 13, 15, 3.4); cyl(g, 5, 5, 3.4, 1, 1, 16);
+  for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2; g.box(Math.round(4.5 + Math.cos(a) * 4.4), 2, Math.round(4.5 + Math.sin(a) * 4.4), Math.round(4.5 + Math.cos(a) * 4.4), 11, Math.round(4.5 + Math.sin(a) * 4.4), 15); }
+  cyl(g, 5, 5, 1.6, 0, 0, 15);
+  return g.mesh(PAL, V16, [-5 * V16, 0, -5 * V16]);
 }
-function hydrantModel() {
-  const g = new VoxGrid(4, 6, 4);
-  g.box(1, 0, 1, 2, 4, 2, 18); g.box(0, 2, 1, 3, 2, 2, 18); g.box(1, 5, 1, 2, 5, 2, 14);
-  return g.mesh(PAL, FINE, [-2 * FINE, 0, -2 * FINE]);
+function hydrantModel() { // Überflurhydrant: Fußflansch, Körper, zwei Abgänge, Haube mit Mutter
+  const g = new VoxGrid(10, 14, 10);
+  cyl(g, 5, 5, 3.2, 0, 0, 14); cyl(g, 5, 5, 2.2, 1, 10, 18); cyl(g, 5, 5, 2.8, 6, 6, 18);
+  cyl(g, 5, 5, 2.6, 11, 11, 18); cyl(g, 5, 5, 1.8, 12, 12, 18); g.box(4, 13, 4, 5, 13, 5, 14);
+  g.box(0, 7, 4, 9, 8, 5, 18); g.box(0, 7, 4, 0, 8, 5, 14); g.box(9, 7, 4, 9, 8, 5, 14); // Abgänge mit Kappen
+  return g.mesh(PAL, V16, [-5 * V16, 0, -5 * V16]);
 }
-function acModel() {
-  const g = new VoxGrid(8, 6, 4);
-  g.box(0, 0, 0, 7, 5, 3, 14);
-  for (let x = 1; x < 7; x++) for (let y = 1; y < 5; y++) if ((x + y) % 2) g.set(x, y, 3, 16);
-  return g.mesh(PAL, FINE, [-4 * FINE, 0, 0]);
+function acModel() { // Klimagerät: Gehäuse, Lüftungsschlitze, rundes Gebläsegitter, Wandkonsole
+  const g = new VoxGrid(16, 12, 9);
+  g.box(0, 1, 1, 15, 11, 7, 14);
+  for (let y = 3; y < 10; y += 2) g.box(1, y, 8, 5, y, 8, 15);
+  for (let x = 6; x < 16; x++) for (let y = 1; y < 12; y++) { const d = Math.hypot(x + 0.5 - 10.5, y + 0.5 - 6); if (d < 4.2) g.set(x, y, 8, d < 1.2 ? 15 : (x + y) % 2 ? 16 : 0); if (d < 4.2 && d > 3.4) g.set(x, y, 8, 15); }
+  g.box(1, 0, 0, 2, 0, 8, 15); g.box(13, 0, 0, 14, 0, 8, 15); g.box(1, 0, 0, 2, 4, 0, 15); g.box(13, 0, 0, 14, 4, 0, 15);
+  return g.mesh(PAL, V16, [-8 * V16, 0, 0]);
 }
-function roofVentModel() {
-  const g = new VoxGrid(10, 10, 10);
-  g.box(1, 0, 1, 8, 3, 8, 15); g.box(2, 4, 2, 7, 4, 7, 16);
-  g.box(8, 0, 8, 8, 9, 8, 14); g.set(8, 9, 8, 19);
-  return g.mesh(PAL, FINE, [-5 * FINE, 0, -5 * FINE]);
+function roofVentModel() { // Dachlüfter: Sockel, Lamellen, Haube, Antenne mit Licht
+  const g = new VoxGrid(20, 20, 20);
+  g.box(2, 0, 2, 17, 2, 17, 15);
+  for (let y = 3; y < 8; y++) for (let x = 3; x <= 16; x++) for (let z = 3; z <= 16; z++) if (x === 3 || x === 16 || z === 3 || z === 16) g.set(x, y, z, y % 2 ? 16 : 14);
+  g.box(4, 3, 4, 15, 7, 15, 16); g.box(2, 8, 2, 17, 8, 17, 14); g.box(5, 9, 5, 14, 9, 14, 14);
+  g.box(17, 0, 17, 17, 18, 17, 14); g.set(17, 19, 17, 19);
+  return g.mesh(PAL, V16, [-10 * V16, 0, -10 * V16]);
 }
 
 // ---------- Fassadendetails (0,0625 m wie das Spielerauto) ----------
@@ -273,6 +307,67 @@ function signModel(k) {
   return fine(g, W / 2, -H);
 }
 
+// ---------- Läden: Schaufensterrahmen, Tür, Schild mit 3D-Buchstaben (16 Voxel/m) ----------
+// Liegt genau über den Pixel-Texturen der Fassade (Rahmen, Sockel, Kämpfer) und steht 1–2 Voxel vor.
+export function storefrontGroup(sf) {
+  const W = sf.w * 16, H = (sf.sign.y - sf.y + 1) * 16 + 2, Dp = 6;
+  const pl = [];
+  const P = (color, extra = {}) => (pl.push({ color, jitter: 0.03, ...extra }), pl.length - 1);
+  pl.push(null);
+  const FRAME = P(0x46484c), PLINTH = P(0x3c3e42), STONE = P(0xb9b4a8), CHROME = P(0xd0d5db), BOARD = P(0x1d1f22);
+  const SC = P(sf.sign.color), GLOW = P(sf.sign.color, { group: 'glow', jitter: 0 }), RAIL = P(0x7d8086), RIB = P(0x9aa0a6);
+  const g = new VoxGrid(W, H, Dp);
+  const S = (u, y, d, v) => g.set(sf.dir > 0 ? u : W - 1 - u, y, d, v);
+  const Bx = (u0, y0, d0, u1, y1, d1, v) => { for (let u = u0; u <= u1; u++) for (let y = y0; y <= y1; y++) for (let d = d0; d <= d1; d++) S(u, y, d, v); };
+  const kindAt = new Map(sf.cells.map(([a, yy, k]) => [a + ',' + yy, k]));
+  const isGlass = (k) => k === 'shop' || k === 'shopHi';
+  for (const [a, yy, k] of sf.cells) {
+    const u0 = a * 16, y0 = yy * 16;
+    if (isGlass(k)) {
+      // Pfosten links/rechts (Textur-Spalte 0 und 15), 2 Voxel tief
+      Bx(u0, y0, 0, u0, y0 + 15, 1, FRAME); Bx(u0 + 15, y0, 0, u0 + 15, y0 + 15, 1, FRAME);
+      if (k === 'shop' && !isGlass(kindAt.get(a + ',' + (yy - 1)) || '')) { Bx(u0, y0, 0, u0 + 15, y0 + 2, 1, PLINTH); Bx(u0, y0 + 2, 0, u0 + 15, y0 + 2, 2, FRAME); } // Sockel + Sims
+      else if (k === 'shop') Bx(u0, y0 + 2, 0, u0 + 15, y0 + 2, 0, FRAME);
+      if (k === 'shopHi') { Bx(u0, y0 + 14, 0, u0 + 15, y0 + 15, 1, FRAME); Bx(u0, y0 + 9, 0, u0 + 15, y0 + 9, 0, FRAME); } // Sturz + Kämpfer
+    } else if (k === 'archHi') {
+      for (let px = 0; px < 16; px++) for (let py = 0; py < 16; py++) { const d = Math.hypot(px - 7.5, py - 15.5); if (d >= 6.5 && d < 8) S(u0 + px, y0 + 15 - py, 0, STONE); }
+      Bx(u0 + 7, y0 + 7, 0, u0 + 8, y0 + 9, 1, STONE); // Schlussstein
+    } else if (k === 'garage') {
+      for (let y = y0; y < y0 + 16; y += 3) Bx(u0, y, 0, u0 + 15, y, 0, RIB);
+      Bx(u0, y0, 0, u0, y0 + 15, 1, RAIL); Bx(u0 + 15, y0, 0, u0 + 15, y0 + 15, 1, RAIL);
+    } else if (k === 'tallLo') {
+      Bx(u0 + 3, y0 + 1, 0, u0 + 12, y0 + 2, 2, STONE); // Fensterbank
+      Bx(u0 + 4, y0 + 3, 0, u0 + 4, y0 + 15, 0, STONE); Bx(u0 + 11, y0 + 3, 0, u0 + 11, y0 + 15, 0, STONE);
+    } else if (k === 'tallHi') {
+      Bx(u0 + 2, y0 + 13, 0, u0 + 13, y0 + 15, 1, STONE); // Verdachung
+      Bx(u0 + 4, y0, 0, u0 + 4, y0 + 12, 0, STONE); Bx(u0 + 11, y0, 0, u0 + 11, y0 + 12, 0, STONE);
+    }
+  }
+  // Tür: Mittelstoß der zwei Flügel, senkrechte Chrom-Griffe auf Abstandshaltern
+  if (sf.type !== 'garage') {
+    const uc = (sf.door[0] + sf.door[1] / 2) * 16;
+    Bx(uc - 1, 3, 0, uc, 31, 1, FRAME);
+    for (const u of [uc - 4, uc + 3]) { Bx(u, 14, 3, u, 22, 3, CHROME); S(u, 15, 2, CHROME); S(u, 21, 2, CHROME); }
+  }
+  // Schild: Platte, farbiger Rahmen, leuchtende Buchstaben (2×2 Voxel je Pixel, 1 Voxel erhaben)
+  const sy = (sf.sign.y - sf.y) * 16, su0 = sf.sign.a0 * 16, su1 = sf.sign.a1 * 16 - 1;
+  Bx(su0, sy, 0, su1, sy + 15, 2, BOARD);
+  Bx(su0, sy, 3, su1, sy, 3, SC); Bx(su0, sy + 15, 3, su1, sy + 15, 3, SC); Bx(su0, sy, 3, su0, sy + 15, 3, SC); Bx(su1, sy, 3, su1, sy + 15, 3, SC);
+  const str = sf.sign.text, sc = 2, tw = textWidth(str, sc);
+  let cx = su0 + Math.floor((su1 - su0 + 1 - tw) / 2);
+  for (const ch of str) {
+    const m = FONT[ch] || FONT[' '];
+    // Leserichtung: bei Tür nach −z ist die Fassade gedreht, also Buchstabenfolge spiegeln
+    const U = (u) => (sf.dir > 0 ? u : su0 + su1 - u);
+    for (let r = 0; r < 7; r++) for (let c = 0; c < 5; c++) if (m[r][c] === '1') for (const k of [0, 1]) Bx(U(cx + c * sc + k), sy + 14 - r * sc - 1, 3, U(cx + c * sc + k), sy + 14 - r * sc, 4, GLOW);
+    cx += 6 * sc;
+  }
+  const grp = geometriesToGroup(g.greedy(pl, F16, [0, 0, 0]));
+  grp.position.set(sf.dir > 0 ? sf.x0 : sf.x0 + sf.w, sf.y, sf.z);
+  grp.rotation.y = sf.dir > 0 ? 0 : Math.PI;
+  return grp;
+}
+
 export class Props {
   constructor(scene, world) {
     this.scene = scene; this.world = world;
@@ -282,7 +377,8 @@ export class Props {
 
     // Bäume mit drei Detailstufen
     this.trees = (world.trees || []).map((t) => ({ ...t, v: t.pine ? 1 : Math.floor(hash3(t.seed, 9, 9) * 3) }));
-    this.treeNear = [0, 1, 2].map((v) => new Instanced(scene, treeModel(v, FINE), this.trees.filter((t) => t.v === v).length));
+    this.treeNear = [0, 1, 2].map((v) => new Instanced(scene, treeModel(v, V16), this.trees.filter((t) => t.v === v).length));
+    this.treeNear2 = [0, 1, 2].map((v) => new Instanced(scene, treeModel(v, FINE), this.trees.filter((t) => t.v === v).length));
     this.treeMid = [0, 1, 2].map((v) => new Instanced(scene, treeModel(v, 0.25), this.trees.filter((t) => t.v === v).length));
     this.treeFar = [0, 1, 2].map((v) => new Instanced(scene, treeModel(v, 0.5), this.trees.filter((t) => t.v === v).length, { shadow: false }));
     this.lodT = 0;
@@ -360,6 +456,7 @@ export class Props {
     put(antennaModel(), ant.map((d) => new THREE.Matrix4().compose(new THREE.Vector3(d.x, d.y + 0.18, d.z), new THREE.Quaternion(), new THREE.Vector3(1, d.h, 1))));
     const sg = byK(D.sign || [], [0, 1, 2, 3, 4], (d) => { const [x, z] = along(d, 0.5); return mtx(x, d.y, z, d.ang); });
     sg.forEach((m, k) => put(signModel(k), m, { shadow: false }));
+    for (const sf of D.storefront || []) scene.add(storefrontGroup(sf));
   }
 
   update(dt, px, pz) {
@@ -367,15 +464,15 @@ export class Props {
     if (this.lodT > 0) return;
     this.lodT = 0.4;
     for (let v = 0; v < 3; v++) {
-      // Detailstufen: nah 0,125 m (wie Auto), mittel 0,25 m, fern 0,5 m
-      const near = [], mid = [], far = [];
+      // Detailstufen: nah 0,0625 m (wie Auto), dann 0,125 m, mittel 0,25 m, fern 0,5 m
+      const near = [], near2 = [], mid = [], far = [];
       for (const t of this.trees) {
         if (t.v !== v) continue;
         const m = mtx(t.x, t.y, t.z, t.seed, t.scale);
         const d2 = (t.x - px) ** 2 + (t.z - pz) ** 2;
-        (d2 < 30 * 30 ? near : d2 < 80 * 80 ? mid : far).push(m);
+        (d2 < 18 * 18 ? near : d2 < 35 * 35 ? near2 : d2 < 80 * 80 ? mid : far).push(m);
       }
-      this.treeNear[v].set(near); this.treeMid[v].set(mid); this.treeFar[v].set(far);
+      this.treeNear[v].set(near); this.treeNear2[v].set(near2); this.treeMid[v].set(mid); this.treeFar[v].set(far);
     }
   }
 }

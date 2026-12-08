@@ -110,8 +110,11 @@ const ramp = (keys) => {
 const SKY_TOP = ramp([[-1, 0x050a1c], [-0.2, 0x0b1430], [0, 0x34437c], [0.15, 0x4f86cf], [0.4, 0x3d88dc]]);
 const SKY_HOR = ramp([[-1, 0x141d40], [-0.2, 0x1f2a55], [0, 0xf08a5a], [0.12, 0xf6c08a], [0.35, 0xd6ecff]]);
 const FOG = ramp([[-1, 0x0f1733], [-0.2, 0x1a2348], [0, 0xb7826e], [0.15, 0xd9c8b6], [0.4, 0xc9e4fb]]);
-const SUN_COL = ramp([[0, 0xff8a3c], [0.2, 0xffd48a], [0.5, 0xfff0b0]]);
-const SUN_LIGHT = ramp([[0, 0xff9a5a], [0.25, 0xffe0b0], [0.6, 0xfff2d6]]);
+const SUN_COL = ramp([[0, 0xff4a1c], [0.08, 0xff7a30], [0.25, 0xffd48a], [0.5, 0xfff0b0]]);
+const SUN_LIGHT = ramp([[0, 0xff5226], [0.1, 0xff8448], [0.3, 0xffd8a8], [0.6, 0xfff2d6]]);
+const GLOW = ramp([[-0.3, 0x5a2a5a], [-0.08, 0xc8402a], [0, 0xff4e1e], [0.15, 0xff9a40], [0.4, 0xffc070]]);
+const CLOUD_GLOW = ramp([[-0.25, 0x6a2058], [-0.06, 0xd02848], [0.04, 0xff2a1a], [0.25, 0xff6a30]]);
+const VIS_DIR = new THREE.Vector3(), GLOW_DIR = new THREE.Vector3(), DUSK_HEMI = new THREE.Color(0xffa07a), tmpD = new THREE.Color();
 const MOON = new THREE.Color(0xdfe8ff), GREY = new THREE.Color(0x8d939b), tmpA = new THREE.Color(), tmpB = new THREE.Color(), tmpC = new THREE.Color();
 const CLOUD_NIGHT = new THREE.Color(0x283050), CLOUD_DAY = new THREE.Color(0xffffff), CLOUD_RAIN = new THREE.Color(0x8a9098);
 const CLOUD_EM_NIGHT = new THREE.Color(0x0a0f1e), CLOUD_EM_DAY = new THREE.Color(0x9aa8b8);
@@ -123,28 +126,40 @@ function applyDaylight(s, st) {
   const a = Math.PI * s.arc;
   const elev = Math.sin(a) * (s.isDay ? s.sunElevation : 0.7);
   SUN_DIR.set(Math.cos(a), elev, 0.45).normalize();
+  VIS_DIR.copy(SUN_DIR); // sichtbares Gestirn: darf unter den Horizont sinken
+  // Abend-/Morgenrot hängt an der echten Sonne, auch wenn sie schon unter dem Horizont ist
+  if (s.isDay) GLOW_DIR.copy(SUN_DIR); else GLOW_DIR.set(s.hour > 12 ? -1 : 1, 0, 0.45).normalize();
+  const dusk = (1 - smoothstep(0.02, 0.42, Math.abs(h))) * (1 - overcast * 0.55);
+  const glowCol = tmpD.copy(GLOW(h));
   // Himmel
   const grey = overcast * 0.55;
   tmpA.copy(SKY_TOP(h)).lerp(GREY, grey * L);
   tmpB.copy(SKY_HOR(h)).lerp(GREY, grey * L);
   tmpC.copy(s.isDay ? SUN_COL(h) : MOON).multiplyScalar(1 - overcast * 0.8);
-  sky.setColors(tmpA, tmpB, tmpC, (1 - smoothstep(0, 0.5, L)) * (1 - st.clouds * 0.85));
+  sky.setColors(tmpA, tmpB, tmpC, (1 - smoothstep(0, 0.5, L)) * (1 - st.clouds * 0.85), s.isDay ? 0 : 1, glowCol, dusk * 0.95);
+  sky.uniforms.glowDir.value.copy(GLOW_DIR);
   // Nebel (bei Regen/Schnee dichter)
-  const fogCol = FOG(h).lerp(GREY, grey * L);
+  const fogCol = FOG(h).lerp(GREY, grey * L).lerp(glowCol, dusk * 0.35);
   city.background.copy(fogCol);
   city.fog.color.copy(fogCol);
   city.fog.near = (25 + 35 * L) * (1 - st.precip * 0.4);
   city.fog.far = (150 + 90 * L) * (1 - st.precip * 0.35);
   // Licht: Sonne tags, schwaches Mondlicht nachts; Schatten fällt nie von unten
-  const day = smoothstep(-0.05, 0.3, h);
-  sun.intensity = (s.isDay ? 2.2 * day : 0.25 * smoothstep(0, 0.3, -h)) * (1 - overcast * 0.6) + 0.02;
+  // tief stehende Sonne: schon kräftig, aber rot – die Stadt wird rot angestrahlt
+  const day = smoothstep(-0.02, 0.1, h) * (0.6 + 0.4 * smoothstep(0.1, 0.4, h));
+  sun.intensity = (s.isDay ? 2.3 * day : 0.25 * smoothstep(0, 0.3, -h)) * (1 - overcast * 0.6) + 0.02;
   sun.color.copy(s.isDay ? SUN_LIGHT(h) : tmpA.set(0x8ea8ff));
-  if (SUN_DIR.y < 0.15) { SUN_DIR.y = 0.15; SUN_DIR.normalize(); }
+  if (SUN_DIR.y < 0.1) { SUN_DIR.y = 0.1; SUN_DIR.normalize(); } // lange Abendschatten, aber nie von unten
   hemi.intensity = (0.28 + 0.92 * L) * (1 - overcast * 0.15) + st.snow * 0.15 * L; // Schnee hellt auf
-  hemi.color.lerpColors(tmpA.set(0x6f84c4), tmpB.set(0xcfe8ff), L);
+  hemi.color.lerpColors(tmpA.set(0x6f84c4), tmpB.set(0xcfe8ff), L).lerp(DUSK_HEMI, dusk * 0.55);
   // Wolken: nachts dunkel, bei Regen grau, Deckkraft nach Bewölkung
   const cc = tmpA.lerpColors(CLOUD_NIGHT, CLOUD_DAY, L).lerp(CLOUD_RAIN, overcast * 0.6);
-  clouds.setLook(cc, tmpB.lerpColors(CLOUD_EM_NIGHT, CLOUD_EM_DAY, L).multiplyScalar(1 - overcast * 0.4), 0.45 + 0.5 * st.clouds);
+  const cGlow = CLOUD_GLOW(h);
+  cc.lerp(cGlow, dusk * 0.6); // Abend-/Morgenrot färbt die Wolken
+  clouds.setLook(cc, tmpB.lerpColors(CLOUD_EM_NIGHT, CLOUD_EM_DAY, L).multiplyScalar(1 - overcast * 0.4), 0.6 + 0.35 * st.clouds, GLOW_DIR, cGlow, dusk);
+  // Wolken ziehen im Lauf des Tages auf und wieder ab (zusätzlich zum Wetter)
+  const drift = 0.14 * Math.sin((s.day * 1440 + s.hour * 60) / 1440 * Math.PI * 2 * 3 + s.day * 1.7);
+  clouds.setCover(Math.min(1, Math.max(0, 0.12 + 0.88 * st.clouds + drift)));
   // Fenster leuchten stufenlos auf
   MATERIALS.lit.emissiveIntensity = 0.9 * (1 - smoothstep(0.25, 0.65, L));
   // Laternen, Scheinwerfer usw. schalten bei Dämmerung (mit Abstand, damit nichts flackert)
@@ -219,6 +234,7 @@ function onTankerExplode(c) {
   audio.burst(2.2, 70, 0.95 * vol); audio.burst(0.7, 320, 0.6 * vol); audio.burst(1.4, 1200, 0.25 * vol);
   camState.shake = Math.min(1, Math.max(camState.shake, 1.4 - d / 90));
   const k = game.walk ? 0 : blastCar(player, c.x, c.y, c.z);
+  if (k > 0 && !game.foot) hurt(Math.round(20 + 60 * k), 'Explosion');
   for (const p of police) blastCar(p.car, c.x, c.y, c.z);
   footBlast(c.x, c.z, 20);
   if (k > 0) endDrift(true);
@@ -287,14 +303,55 @@ function rocketHit(x, y, z, car, cop) {
   if (copHit) policeShot();
   footBlast(x, z, 8);
 }
+// ---------- Munition: Magazin + Vorrat je Waffe ----------
+function ammoOf(id) {
+  const W = weaponById(id);
+  if (state.mag[id] === undefined) { state.mag[id] = W.mag; state.ammo[id] = W.mag * 3; }
+  return { mag: state.mag[id], res: state.ammo[id], W };
+}
+function startReload() {
+  const f = game.foot, a = ammoOf(state.weapon);
+  if (!f || f.reload > 0 || a.mag >= a.W.mag) return;
+  if (a.res <= 0) { toast('Keine Munition mehr – Nachschub im Waffenladen', '#f39c12'); return; }
+  f.reload = a.W.reload;
+  audio.beep(420, 0.05, 0.08, 'square');
+}
+function updateReload(dt) {
+  const f = game.foot;
+  if (!f || !(f.reload > 0)) return;
+  f.reload -= dt;
+  if (f.reload <= 0) {
+    const a = ammoOf(state.weapon), n = Math.min(a.W.mag - a.mag, a.res);
+    state.mag[state.weapon] += n; state.ammo[state.weapon] -= n; f.reload = 0;
+    audio.beep(760, 0.05, 0.08, 'square'); saveState(state);
+  }
+}
+function weaponHud() {
+  const f = game.foot;
+  if (!f) return;
+  const a = ammoOf(state.weapon);
+  const txt = `🔫 ${a.W.name}  ${f.reload > 0 ? 'lädt nach …' : a.mag + ' / ' + a.res}`;
+  if ($('weapon-hud').textContent !== txt) $('weapon-hud').textContent = txt;
+  $('weapon-hud').style.color = a.mag === 0 && !(f.reload > 0) ? '#ff6b5a' : '';
+}
 function updateShooting(dt) {
   shootCd -= dt;
   const f = game.foot;
-  if (!f || !controls.fire || shootCd > 0 || f.down > 0) return;
-  const W = weaponById(state.weapon);
+  updateReload(dt);
+  if (!f) return;
+  // beim Schießen schaut die Figur dorthin, wohin die Kamera schaut
+  if (controls.fire && f.down <= 0) f.h += wrapAngle(camState.yaw - f.h) * Math.min(1, dt * 18);
+  if (!controls.fire || shootCd > 0 || f.down > 0 || f.reload > 0) return;
+  const W = weaponById(state.weapon), am = ammoOf(W.id);
+  if (am.mag <= 0) {
+    shootCd = 0.35; audio.beep(180, 0.04, 0.06, 'square'); // Klick
+    if (am.res > 0) startReload(); else toast('Keine Munition mehr – Nachschub im Waffenladen', '#f39c12');
+    return;
+  }
+  state.mag[W.id]--;
   shootCd = W.rate;
   // zum Ziel drehen (Zielhilfe), dann aus der Hand schießen
-  const aim = aimAssist(f.x, f.z, f.h, W.range);
+  const aim = aimAssist(f.x, f.z, camState.yaw, W.range);
   if (aim !== null) f.h = aim;
   f.recoil = 1;
   const s = Math.sin(f.h), c = Math.cos(f.h);
@@ -305,6 +362,41 @@ function updateShooting(dt) {
   else if (W.id === 'schrot') { audio.burst(0.18, 180, 0.55); audio.burst(0.08, 1800, 0.35); }
   else if (W.id === 'sniper') { audio.burst(0.25, 140, 0.55); audio.burst(0.06, 3200, 0.35); }
   else { audio.burst(0.05, W.dmg > 1 ? 1800 : 2600, 0.3); audio.burst(0.1, W.dmg > 1 ? 200 : 260, 0.35); }
+}
+
+// ---------- Leben: 100 Punkte, bei 0 bewusstlos und neben dem Auto wieder wach ----------
+let hpRegenT = 0;
+function hurt(n, why) {
+  if (!(n > 0) || mode !== 'city') return;
+  game.hp = Math.max(0, game.hp - n); hpRegenT = 7;
+  const el = $('hurt');
+  el.style.transition = 'none'; el.style.opacity = Math.min(1, 0.35 + n / 60).toFixed(2);
+  requestAnimationFrame(() => requestAnimationFrame(() => { el.style.transition = 'opacity 0.9s'; el.style.opacity = 0; }));
+  if (game.hp <= 0) knockedOut(why);
+}
+function knockedOut(why) {
+  game.hp = 100;
+  if (game.job) failJob('Auftrag verloren');
+  clearPolice();
+  audio.burst(0.6, 120, 0.4);
+  const f = game.foot;
+  if (f) {
+    const s = Math.sin(player.heading), c = Math.cos(player.heading);
+    let x = player.x + c * 1.5, z = player.z - s * 1.5;
+    if (footBlocked(x, z, player.y)) { x = player.x - c * 1.5; z = player.z + s * 1.5; }
+    Object.assign(f, { x, z, y: world.topAt(x, z, player.y + 0.5), vy: 0, down: 0, kx: 0, kz: 0, reload: 0 });
+    camState.yaw = player.heading;
+  } else resetToSafe();
+  setTimeout(() => toast(`💫 Bewusstlos (${why})! Du wachst neben deinem Auto auf`, '#e74c3c'), 50);
+}
+function updateHealth(dt) {
+  hpRegenT -= dt;
+  if (hpRegenT <= 0 && game.hp < 100) game.hp = Math.min(100, game.hp + 4 * dt); // erholt sich langsam
+  const show = !!game.foot || game.hp < 100;
+  $('health').classList.toggle('hidden', !show);
+  if (!show) return;
+  const txt = '❤ ' + Math.ceil(game.hp);
+  if ($('hp-txt').textContent !== txt) { $('hp-txt').textContent = txt; $('hp-fill').style.width = game.hp + '%'; $('hp-fill').style.background = game.hp < 30 ? '#ff3b2b' : '#e74c3c'; }
 }
 
 // ---------- Zu Fuß: aussteigen, laufen, einsteigen ----------
@@ -321,10 +413,11 @@ function equipFootGun() {
   if (footGun) arm.remove(footGun);
   footGun = buildWeaponModel(state.weapon);
   footGun.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(new THREE.Vector3(0, -1, 0), new THREE.Vector3(0, 0, 1), new THREE.Vector3(-1, 0, 0)));
-  footGun.position.set(0.06, -0.68 + footGun.userData.L * GRIP[state.weapon], 0.12);
+  footGun.position.set(0.06, -0.57 + footGun.userData.L * GRIP[state.weapon], -0.09); // Griff in der Faust (Figur in 16 Voxel/m)
   footGun.traverse((o) => { if (o.isMesh) o.castShadow = true; });
   arm.add(footGun);
-  $('weapon-hud').textContent = '🔫 ' + weaponById(state.weapon).name;
+  if (game.foot) game.foot.reload = 0;
+  weaponHud();
 }
 function footBlocked(x, z, y) {
   for (const [ox, oz] of [[FOOT_R, 0], [-FOOT_R, 0], [0, FOOT_R], [0, -FOOT_R]]) {
@@ -341,7 +434,8 @@ function exitCar() {
   let x = player.x + c * 1.5, z = player.z - s * 1.5;
   if (footBlocked(x, z, player.y)) { x = player.x - c * 1.5; z = player.z + s * 1.5; }
   if (footBlocked(x, z, player.y)) { toast('Hier kann man nicht aussteigen', '#f39c12'); return; }
-  game.foot = { x, z, y: world.topAt(x, z, player.y + 0.5), vy: 0, h: player.heading, down: 0, recoil: 0, kx: 0, kz: 0, bustOk: true };
+  game.foot = { x, z, y: world.topAt(x, z, player.y + 0.5), vy: 0, h: player.heading, down: 0, recoil: 0, kx: 0, kz: 0, reload: 0 };
+  camState.pitch = 0.45; camState.dragT = 0;
   city.add(footWalker());
   equipFootGun();
   endDrift(true);
@@ -374,6 +468,7 @@ function footBlast(x, z, R) {
   if (d > R) return;
   const k = 1 - d / R;
   f.down = Math.max(f.down, 1 + 1.5 * k); f.kx = dx / (d || 1) * 9 * k; f.kz = dz / (d || 1) * 9 * k; f.vy = 4 * k;
+  hurt(Math.round(15 + 85 * k), 'Explosion');
 }
 // Figur aus einem Fahrzeug-Kasten schieben; schnelle Fahrzeuge werfen sie um
 function footPushBox(f, bx, bz, h, hl, hw, speed) {
@@ -384,7 +479,10 @@ function footPushBox(f, bx, bz, h, hl, hw, speed) {
   if (pf < ps) { const m = Math.sign(fwd) * pf; f.x += s * m; f.z += c * m; } else { const m = Math.sign(side) * ps; f.x += c * m; f.z -= s * m; }
   if (speed > 4 && f.down <= 0) {
     f.down = 1.6; const n = Math.hypot(dx, dz) || 1; f.kx = dx / n * speed * 0.6; f.kz = dz / n * speed * 0.6; f.vy = 3;
-    audio.burst(0.2, 200, 0.4); toast('Autsch! Angefahren', '#e74c3c');
+    // Schaden nach Tempo: 36 km/h ≈ 50, ab ~65 km/h bewusstlos
+    const dmg = Math.round((speed - 3) * 7);
+    audio.burst(0.2, 200, 0.4); toast(`Autsch! Angefahren (−${dmg})`, '#e74c3c');
+    hurt(dmg, 'angefahren');
   }
 }
 function updateFoot(dt, t) {
@@ -410,7 +508,7 @@ function updateFoot(dt, t) {
     if (!footBlocked(f.x, nz, f.y)) f.z = nz;
     moving = true;
     // Kamera dreht langsam mit, wenn man nach vorn läuft
-    camState.yaw += wrapAngle(f.h - camState.yaw) * Math.min(1, dt * 1.6 * Math.max(0, mv.y));
+    if (camState.dragT <= 0 && !controls.fire) camState.yaw += wrapAngle(f.h - camState.yaw) * Math.min(1, dt * 1.6 * Math.max(0, mv.y));
     f.anim = (f.anim || 0) + dt * v * 2.2;
   }
   // Fahrzeuge schieben die Figur weg (Verkehr, Polizei, eigenes Auto)
@@ -423,8 +521,10 @@ function updateFoot(dt, t) {
   if (Math.abs(player.y - f.y) < 2) footPushBox(f, player.x, player.z, player.heading, 2.3, 0.95, player.speed);
   // Höhe: Stufen hoch, sonst fallen
   const ground = world.topAt(f.x, f.z, f.y + 0.6);
-  if (ground >= f.y - 0.05 || ground > f.y - 0.3 && f.vy <= 0) { f.y = ground; f.vy = Math.max(0, f.vy); }
-  if (f.vy > 0 || f.y > ground) { f.vy -= 20 * dt; f.y = Math.max(ground, f.y + f.vy * dt); if (f.y === ground) f.vy = 0; }
+  // Sturz: Aufprall schneller als 9 m/s (≈ 2 m Fallhöhe) tut weh
+  const land = (vy) => { if (vy < -9) { hurt(Math.round((-vy - 9) * 10), 'Sturz'); audio.burst(0.15, 160, 0.35); } };
+  if (ground >= f.y - 0.05 || ground > f.y - 0.3 && f.vy <= 0) { land(f.vy); f.y = ground; f.vy = Math.max(0, f.vy); }
+  if (f.vy > 0 || f.y > ground) { f.vy -= 20 * dt; f.y = Math.max(ground, f.y + f.vy * dt); if (f.y === ground) { land(f.vy); f.vy = 0; } }
 
   // Figur stellen
   w.position.set(f.x, f.y, f.z);
@@ -484,7 +584,7 @@ city.add(arrowHolder);
 const game = {
   job: null, wanted: 0, escapeT: 0, bustT: 0,
   drift: 0, driftCombo: 1, driftIdle: 0, driftActive: false,
-  lastSafe: null, overlay: null, toastT: 0, nearMarker: null,
+  lastSafe: null, overlay: null, toastT: 0, nearMarker: null, hp: 100,
 };
 const LEGAL = ['Pizza', 'Pakete', 'Blumen', 'Ersatzteile', 'Medikamente', 'Getränke'];
 const CRIME = ['heiße Ware', 'gestohlene Felgen', 'einen Koffer ohne Fragen', 'Schmuggelware'];
@@ -646,7 +746,7 @@ function closeShop() {
     game.foot.y = world.topAt(game.foot.x, game.foot.z, game.foot.y + 0.6);
     camState.yaw = game.foot.h;
     equipFootGun();
-  } else startWalk('in', game.walkPlace);
+  } else if (game.walkPlace) startWalk('in', game.walkPlace);
   resize();
 }
 
@@ -690,6 +790,7 @@ $('b-enter').addEventListener('click', () => {
   const place = world.places.find((p) => p.type === m.kind && Math.hypot(p.x - m.x, p.z - m.z) < 1);
   startWalk('out', place);
 });
+$('btn-reload').addEventListener('pointerdown', (e) => { e.preventDefault(); startReload(); });
 $('b-foot').addEventListener('click', () => { audio.start(); if (game.foot) enterCar(); else exitCar(); });
 
 $('b-drive').addEventListener('click', () => {
@@ -827,8 +928,14 @@ function renderUI() {
     for (const W of WEAPONS) {
       const own = state.weapons.includes(W.id), cur = state.weapon === W.id;
       const sheet = W.id === selId ? `<div class="sheet"><div class="bars">${row('Schaden', W.dmg * W.pellets / 7, W.pellets > 1 ? W.pellets + ' × ' + W.dmg : W.blast ? 'Explosion' : W.dmg + (W.dmg === 3 ? ' (Tanklaster sofort)' : ''))}${row('Feuerrate', 1 / W.rate / 14, (1 / W.rate).toFixed(1).replace('.', ',') + ' /s')}${row('Reichweite', W.range / 320, W.range + ' m')}${row('Genauigkeit', 1 - W.spread / 0.14, Math.round((1 - W.spread / 0.14) * 100) + ' %')}</div></div>` : '';
-      const btn = cur ? '<button class="cur" disabled>Dabei</button>' : own ? '<button class="own" data-act="equipgun">Nehmen</button>' : `<button data-act="buygun" ${!canAfford(W.price) ? 'disabled' : ''}>${fmt(W.price)}</button>`;
-      h += `<div class="item ${cur ? 'inst' : ''}${W.id === selId ? ' sel' : ''}" data-kind="gun" data-id="${W.id}"><div class="nm">${W.name}<div class="ds">${W.desc}</div>${sheet}</div>${btn}</div>`;
+      let btn = cur ? '<button class="cur" disabled>Dabei</button>' : own ? '<button class="own" data-act="equipgun">Nehmen</button>' : `<button data-act="buygun" ${!canAfford(W.price) ? 'disabled' : ''}>${fmt(W.price)}</button>`;
+      let ammo = `<div class="ds">Magazin ${W.mag} · Nachladen ${W.reload.toFixed(1).replace('.', ',')} s</div>`;
+      if (own) {
+        const a = ammoOf(W.id);
+        ammo = `<div class="ds">Munition: <b>${a.mag} / ${a.res}</b> · Magazin ${W.mag}</div>`;
+        btn = `<div class="btncol">${btn}<button data-act="ammo" ${!canAfford(W.packPrice) ? 'disabled' : ''}>+${W.pack} Schuss · ${fmt(W.packPrice)}</button></div>`;
+      }
+      h += `<div class="item ${cur ? 'inst' : ''}${W.id === selId ? ' sel' : ''}" data-kind="gun" data-id="${W.id}"><div class="nm">${W.name}<div class="ds">${W.desc}</div>${ammo}${sheet}</div>${btn}</div>`;
     }
   } else if (uiTab === 'bank') {
     h += `<div class="bankbox"><div>Bargeld: <b>${fmt(state.money)}</b></div><div>Konto: <b>${fmt(state.bank)}</b></div>
@@ -878,9 +985,15 @@ $('tab-body').addEventListener('click', (e) => {
     toast(`${carById(id).name} ist jetzt dein Auto!`, '#f39c12'); renderUI(); return;
   }
   if (act === 'drive') { switchCar(state, row.dataset.id); saveState(state); rebuildPlayerModel(); renderUI(); return; }
+  if (act === 'ammo') {
+    const W = weaponById(row.dataset.id);
+    if (!spend(W.packPrice)) return;
+    ammoOf(W.id); state.ammo[W.id] += W.pack; saveState(state); audio.cash();
+    toast(`+${W.pack} Schuss für ${W.name}`, '#9acd32'); renderUI(); return;
+  }
   if (act === 'buygun' || act === 'equipgun') {
     const W = weaponById(row.dataset.id);
-    if (act === 'buygun') { if (!spend(W.price)) return; state.weapons.push(W.id); audio.cash(); toast(`${W.name} gekauft!`, '#9acd32'); }
+    if (act === 'buygun') { if (!spend(W.price)) return; state.weapons.push(W.id); ammoOf(W.id); audio.cash(); toast(`${W.name} gekauft! Mit ${W.mag * 4} Schuss`, '#9acd32'); }
     state.weapon = W.id; saveState(state);
     preview = { k: 'gun', i: W.id }; showPreview(); renderUI(); return;
   }
@@ -996,7 +1109,7 @@ function spawnPolice() {
   if (!p) p = randomRoadPoint(player, 40);
   const car = new Car(policeStats, world);
   car.reset(p.x, p.z, Math.atan2(player.x - p.x, player.z - p.z), p.y);
-  const model = buildCarModel(policeStats, { police: true });
+  const model = buildCarModel(policeStats, { police: true, res: 1 / 16 }); // Polizei kommt nah ran: Auflösung wie das Spielerauto
   model.headlight.visible = night;
   model.beam.visible = night;
   city.add(model.group);
@@ -1124,25 +1237,53 @@ function updateDrift(dt) {
 
 // ---------- Kamera ----------
 const CAM_LEVELS = [{ d: 10.5, h: 7.2, n: 'Nah' }, { d: 13, h: 12, n: 'Hoch' }, { d: 16, h: 18, n: 'Sehr hoch' }];
-const camState = { init: false, yaw: 0, pos: new THREE.Vector3(), shake: 0 };
-// Kamera zu Fuß: tiefer und näher hinter der Figur
-const FOOT_CAM = [{ d: 4.6, h: 2.3 }, { d: 6.5, h: 4.2 }, { d: 9.5, h: 7.5 }];
+const camState = { init: false, yaw: 0, pitch: 0.45, dragT: 0, pos: new THREE.Vector3(), shake: 0 };
+// Kamera zu Fuß: kreist um die Figur. Wischen auf dem Bildschirm (oder Maus ziehen) dreht sie
+// waagrecht (yaw) und senkrecht (pitch); Abstand nach Kamerastufe bzw. Mausrad
+const FOOT_DIST = [4.8, 7, 11];
+const PITCH_MIN = -0.25, PITCH_MAX = 1.35;
+{
+  const drags = new Map();
+  $('game').addEventListener('pointerdown', (e) => {
+    if (mode !== 'city' || !game.foot) return;
+    drags.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    try { $('game').setPointerCapture(e.pointerId); } catch {}
+  });
+  $('game').addEventListener('pointermove', (e) => {
+    const d = drags.get(e.pointerId);
+    if (!d || !game.foot) return;
+    const sens = 5.5 / Math.max(window.innerWidth, 400);
+    camState.yaw -= (e.clientX - d.x) * sens;
+    camState.pitch = clamp(camState.pitch + (e.clientY - d.y) * sens, PITCH_MIN, PITCH_MAX);
+    d.x = e.clientX; d.y = e.clientY; camState.dragT = 4;
+  });
+  const up = (e) => drags.delete(e.pointerId);
+  $('game').addEventListener('pointerup', up); $('game').addEventListener('pointercancel', up);
+  $('game').addEventListener('wheel', (e) => { if (!game.foot) return; e.preventDefault(); camState.footDist = clamp((camState.footDist ?? FOOT_DIST[state.cam ?? 1]) * (e.deltaY > 0 ? 1.12 : 0.89), 2.5, 16); }, { passive: false });
+}
 function updateFootCamera(dt) {
-  const f = game.foot, z = FOOT_CAM[state.cam ?? 1] || FOOT_CAM[1];
-  const target = new THREE.Vector3(f.x - Math.sin(camState.yaw) * z.d, f.y + z.h, f.z - Math.cos(camState.yaw) * z.d);
-  const base = new THREE.Vector3(f.x, f.y + 1.6, f.z);
+  const f = game.foot;
+  camState.dragT -= dt;
+  const dist = camState.footDist ?? FOOT_DIST[state.cam ?? 1] ?? 7, p = camState.pitch;
+  const head = f.y + 1.5;
+  const target = new THREE.Vector3(f.x - Math.sin(camState.yaw) * Math.cos(p) * dist, head + Math.sin(p) * dist, f.z - Math.cos(camState.yaw) * Math.cos(p) * dist);
+  const base = new THREE.Vector3(f.x, head, f.z);
   for (let k = 1; k <= 12; k++) {
     const q = k / 12, px = base.x + (target.x - base.x) * q, pz = base.z + (target.z - base.z) * q, py = base.y + (target.y - base.y) * q;
     if (world.topAt(px, pz, py) > py - 0.4) { target.lerpVectors(base, target, Math.max(0.15, (k - 1.5) / 12)); break; }
   }
-  camState.pos.lerp(target, Math.min(1, dt * 8));
+  const gTop = world.topAt(target.x, target.z, target.y);
+  if (target.y < gTop + 0.3) target.y = gTop + 0.3; // nicht unter den Boden
+  camState.pos.lerp(target, Math.min(1, dt * 12));
   camera.position.copy(camState.pos);
   if (camState.shake > 0) {
     camState.shake = Math.max(0, camState.shake - dt * 2.5);
     camera.position.x += (Math.random() - 0.5) * camState.shake * 0.6;
     camera.position.y += (Math.random() - 0.5) * camState.shake * 0.6;
   }
-  camera.lookAt(f.x + Math.sin(camState.yaw) * 2.5, f.y + 1.3, f.z + Math.cos(camState.yaw) * 2.5);
+  // Blickpunkt etwas vor der Figur; beim Blick nach oben hebt er sich mit
+  const ahead = 2.5 * Math.cos(p);
+  camera.lookAt(f.x + Math.sin(camState.yaw) * ahead, head - 0.2 - Math.min(0, p) * 4, f.z + Math.cos(camState.yaw) * ahead);
   if (Math.abs(camera.fov - 60) > 0.1) { camera.fov += (60 - camera.fov) * Math.min(1, dt * 3); camera.updateProjectionMatrix(); }
   sun.position.set(f.x + SUN_DIR.x * 90, f.y + SUN_DIR.y * 90, f.z + SUN_DIR.z * 90);
   sun.target.position.set(f.x, f.y, f.z);
@@ -1193,7 +1334,7 @@ function updateCamera(dt) {
   // Sonne folgt dem Spieler (Schattenbereich)
   sun.position.set(player.x + SUN_DIR.x * 90, player.y + SUN_DIR.y * 90, player.z + SUN_DIR.z * 90);
   sun.target.position.set(player.x, player.y, player.z);
-  sky.follow(camera, SUN_DIR);
+  sky.follow(camera, VIS_DIR);
 }
 
 // ---------- Navi-Route ----------
@@ -1427,6 +1568,9 @@ function updateCity(dt, t) {
   const focus = game.foot ? footProxy() : player; // um wen herum Verkehr, Bäume, Wetter laufen
   player.update(dt, inp);
   if (player.impact > 6) { camState.shake = Math.min(1, player.impact * 0.07); audio.burst(0.3, 150, Math.min(0.5, player.impact * 0.03)); }
+  if (player.impact > 12 && !game.foot) hurt(Math.round((player.impact - 12) * 2.5), 'Unfall');
+  updateHealth(dt);
+  weaponHud();
   if (player.shifted) { audio.shift(player.shifted, stats); player.shifted = null; }
   audio.horn(controls.horn && !game.walk && !game.foot);
   if (train.boxes && train.boxes[0] && world.railCrossing) {
@@ -1456,6 +1600,10 @@ function updateCity(dt, t) {
   lampGlow.update(dt, focus.x, focus.z, night);
   props.update(dt, focus.x, focus.z);
   player.syncModel(playerModel);
+  // Bremslicht: Rücklicht-Schein hinten heller, solange man bremst
+  const braking = !game.foot && controls.brake > 0 && player.speed > 0.5;
+  if (playerModel.tailMat) playerModel.tailMat.opacity = braking ? 1 : 0.55;
+  if (playerModel.tailLight) playerModel.tailLight.intensity = braking ? 5 : 2.2;
   // Unterboden-Neon flackert leicht
   if (playerModel.underglow) { playerModel.underglow.light.intensity = night ? 10 : 3; playerModel.underglow.plane.material.opacity = (night ? 0.95 : 0.55) * (0.9 + Math.sin(t * 3) * 0.1); }
 
@@ -1607,7 +1755,7 @@ window.addEventListener('keydown', (e) => {
   audio.start();
   if (e.code === 'KeyN') skipDayNight();
   if (e.code === 'KeyJ') skipSeason();
-  if (e.code === 'KeyR' && mode === 'city') $('b-reset').click();
+  if (e.code === 'KeyR' && mode === 'city') { if (game.foot) startReload(); else $('b-reset').click(); }
   if (e.code === 'KeyE' && mode === 'city' && !e.repeat) { if (game.foot && game.enterAction) $('b-enter').click(); else $('b-foot').click(); }
   if (e.code === 'Enter' && mode === 'garage') leaveGarage();
 });
@@ -1694,4 +1842,4 @@ setTimeout(() => {
 }, 50);
 
 // Debug-Zugriff für Tests
-window.__game = { renderer, city, get player() { return player; }, get state() { return state; }, get mode() { return mode; }, leaveGarage, enterGarage, setNight, skipDayNight, skipSeason, clock, get tod() { return tod; }, get season() { return seasonSt; }, openShop, closeShop, rebuildPlayerModel, switchCar, get playerModel() { return playerModel; }, camera, world: () => world, game, police, get traffic() { return traffic; }, controls, fx, exitCar, enterCar, get interior() { return interior; }, step: (n = 1, dt = 1 / 60) => { for (let i = 0; i < n; i++) { t += dt; updateCity(dt, t); } } };
+window.__game = { renderer, city, get clouds() { return clouds; }, get sky() { return sky; }, get player() { return player; }, get state() { return state; }, get mode() { return mode; }, leaveGarage, enterGarage, setNight, skipDayNight, skipSeason, clock, get tod() { return tod; }, get season() { return seasonSt; }, openShop, closeShop, rebuildPlayerModel, switchCar, get playerModel() { return playerModel; }, camera, world: () => world, game, police, get traffic() { return traffic; }, controls, fx, exitCar, enterCar, get interior() { return interior; }, step: (n = 1, dt = 1 / 60) => { for (let i = 0; i < n; i++) { t += dt; updateCity(dt, t); } } };
