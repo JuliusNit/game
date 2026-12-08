@@ -55,6 +55,8 @@ Doku: [Kernidee](docs/kernidee.md) · [Sessions](docs/sessions/)
 
 ## Änderungen
 
+- 2026-12-08 – Supra: die zwei äußeren Scheinwerfer-Voxel zeigen hinter dem Glas das dunkle Gehäuse statt einer Linse.
+
 - 2026-12-08 – Supra: äußere Linse wieder da und jetzt oben wie unten 3 Voxel breit (Voxel darüber ist auch Linse hinter Glas statt Karosserie).
 
 - 2026-12-08 – Porsche 964: Front neu (Kotflügel höher als die Haube, Haube fällt nach vorn ab, Stoßstange steht vor), kleine runde Scheinwerfer ohne Rahmen stehen aus den Kotflügeln, Chrom-Reflektor und Linse hinter gewölbtem Glas. Supra: grauer Linsen-Voxel außen unten durch Karosserie ersetzt. CLAUDE.md Regel 6: vor jeder Meldung aus mehreren Winkeln prüfen.
