@@ -107,7 +107,7 @@ export const DECOR = {
   tool: { name: 'Werkstatt-Werkzeug', items: [
     { name: 'Alte Werkbank', price: 0, desc: 'Werkzeugstufe 1' },
     { name: 'Werkzeugwagen + Wand', price: 2500, desc: 'Werkzeugstufe 2 – schaltet bessere Teile frei' },
-    { name: 'Hebebühne + Kompressor', price: 8000, desc: 'Werkzeugstufe 3 – alle Teile' },
+    { name: 'Profi-Werkzeug + Kompressor', price: 8000, desc: 'Werkzeugstufe 3 – alle Teile' },
   ] },
   walls: { name: 'Wände', items: [
     { name: 'Roher Backstein', price: 0 }, { name: 'Verputzt', price: 600 }, { name: 'Weiß + Rennstreifen', price: 1500 },
@@ -217,6 +217,7 @@ export function computeStats(s) {
     boost: t.boost, lag: t.lag, turbo: t.boost > 0 || eng.turbos > 0, turboKind: t.turbo || null, stockTurbos: eng.turbos,
     scoop: t.turbo === 'roots', exhaust: ex.pipe || null, exLoud: ex.loud,
     rideHeight: Math.max(0.05, (car.ride ?? 0.14) + su.height), roll: su.roll,
+    rideBase: Math.max(0.05, (car.ride ?? 0.14) + Math.min(...PARTS.suspension.items.map((x) => x.height))), // Karosserie-Bezug: tiefstes Fahrwerk
     muF: ti.front * su.grip * bk.grip * car.grip, muR: ti.rear * su.grip * bk.grip * car.grip,
     drag: cal.cd * bk.drag * (hd.drag || 1), noHood: !!hd.off, wheelR: cal.wr, wb: car.wb, engineAt: car.engineAt || 'front',
     light: l, underglow: l.underglow,
