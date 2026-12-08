@@ -12,7 +12,7 @@
   - Spitzwinklige Kreuzungen: Freiraum `clear = (h_i+h_j)/sin(Winkel)+1` (max. 24 m) in `world.js`.
   - Alle Pfade mit 0,5 m Punktabstand (vorher übersprungene Zellen).
   - `roadmarks.js`: Markierungen auf fremder Fahrbahn werden ausgelassen (`foreign`). Rest: wenige Zellen an Boulevard-Ecken.
-- **Diagonale** endet am Sternplatz (205,300); der Abschnitt nach Nordosten zur Brückenallee ist weg, dort sind jetzt zwei ganze Blöcke (Wunsch von Julius: "zwei Blöcke, nicht die Fitzel").
+- **Diagonale**: erst nördlich des Sternplatzes entfernt (Missverständnis), dann auf Julius' Skizze hin richtig umgesetzt: „Diagonale Nord“ gerade vom Sternplatz (205,300) zur Brückenallee am Ufer; W265 endet an der Westachse, WV248 hat keine Stücke zwischen z = 230 und 300. Ergebnis: zwei dreieckige Blöcke statt Splitter.
 - **Hängebrücke** (`landmarks.js`): Hänger nur über Wasser, Seitenfeld-Seile fallen zur Kaimauer ab und enden in Betonankern.
 - **Rampen** (`citygen.js` `FEEDERS`, `world.js`): Rampen erreichen den Boden in der Achse eines eigenen Zubringers (Ost x=514, Süd x=372, Südwest x=248), der als T-Kreuzung ins Netz geht. Tiefe Deck-/Geländerzellen über Straße werden entfernt.
 - **Karte** (`main.js`, `index.html`, `style.css`): `mapView` mit Zoom 1–8, Ziehen verschiebt, Mausrad/Pinch/+/− zoomt, Antippen setzt/löscht Wegpunkt, ✕ schließt. 12×12-Pixel-Symbole (weiß auf farbigem Abzeichen) auf großer und Minikarte. Alte Farblegende entfernt.

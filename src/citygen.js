@@ -63,9 +63,11 @@ export function cityLayout() {
   add('Hafenboulevard', 'boulevard', poly([[CMIN, 395], [556, 395]]), { bigBridge: true });
   add('Ostachse', 'avenue', poly([[420, CMIN], [420, CMAX]]));
   add('Brückenallee', 'avenue', poly([[CMIN, 230], [CMAX, 230]]));
-  // Diagonale: rechtwinklig vom Ring schräg bis zum Sternplatz (endet dort, damit nördlich
-  // davon ganze Blöcke statt Splitter entstehen)
+  // Diagonale: rechtwinklig vom Ring schräg zum Sternplatz, von dort gerade nach Nordosten bis zur
+  // Brückenallee am Fluss. Im Feld zwischen Westachse, Brückenallee, Ufer und Wüstenallee gibt es
+  // keine weiteren Straßen: die Diagonale teilt es in zwei dreieckige Blöcke.
   add('Diagonale', 'avenue', curve([[CMIN, 345], [166, 343], [205, 300]]));
+  add('Diagonale Nord', 'avenue', poly([[205, 300], [qW(230) + 0.5, 230]]));
   add('Wüstenallee', 'avenue', poly([[96, 300], [qW(300) + 1, 300]]));
   // Uferstraßen beidseits des Flusses (folgen dem Becken)
   for (const side of [-1, 1]) {
@@ -74,9 +76,13 @@ export function cityLayout() {
     add(side < 0 ? 'Westufer' : 'Ostufer', 'street', buildPath(pts, false, 0.5), { quay: side });
   }
   // Wohnstraßen West
-  // W345 beginnt erst an der Westachse (westlich davon läuft die Diagonale zum Ring)
-  for (const [z, cls, x0] of [[190, 'street', CMIN], [265, 'lane', CMIN], [345, 'street', 205], [440, 'street', CMIN]]) add('W' + z, cls, poly([[x0, z], [qW(z) + 1, z]]));
-  for (const [za, zb] of vertPieces(248, CMIN, CMAX, -1, [CMIN, 190, 230, 265, 345, 395, 440, CMAX])) add('WV248', 'street', poly([[248, za], [248, zb]]));
+  // W345 beginnt erst an der Westachse (westlich davon läuft die Diagonale zum Ring),
+  // W265 endet an der Westachse (östlich davon liegt das Diagonalen-Feld)
+  for (const [z, cls, x0, x1] of [[190, 'street', CMIN], [265, 'lane', CMIN, 205], [345, 'street', 205], [440, 'street', CMIN]]) add('W' + z, cls, poly([[x0, z], [x1 ?? qW(z) + 1, z]]));
+  for (const [za, zb] of vertPieces(248, CMIN, CMAX, -1, [CMIN, 190, 230, 265, 345, 395, 440, CMAX])) {
+    // nicht durch das Diagonalen-Feld (230–300)
+    for (const [a, b] of [[za, Math.min(zb, 230)], [Math.max(za, 300), zb]]) if (b - a > 12) add('WV248', 'street', poly([[248, a], [248, b]]));
+  }
   add('WV172', 'lane', poly([[172, 230], [172, 300]])); // Gasse im Nordwesten
   // Wohnstraßen Ost
   for (const [z, cls] of [[190, 'street'], [275, 'street'], [335, 'lane'], [440, 'street']]) add('E' + z, cls, poly([[qE(z) - 1, z], [CMAX, z]]));
