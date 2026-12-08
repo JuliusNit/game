@@ -179,7 +179,7 @@ MATERIALS.water.onBeforeCompile = (sh) => {
     vWPos = wp.xyz;`);
   sh.fragmentShader = 'uniform float uTime;\nvarying vec3 vWPos;\n' + sh.fragmentShader.replace('#include <dithering_fragment>', `#include <dithering_fragment>
     // Fluss fließt in +z-Richtung: wandernde Strömungsstreifen + Schaumpixel (8 Pixel pro Meter)
-    vec3 q = floor(vWPos * 8.0) / 8.0;
+    vec3 q = floor(vWPos * 16.0) / 16.0;
     float flow = q.z - uTime * 2.2;
     float wave = fract(flow * 0.18 + sin(q.x * 0.9 + q.z * 0.05) * 0.35);
     float stripe = step(0.9, wave) * 0.16 + step(0.97, wave) * 0.12;

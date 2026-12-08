@@ -2,7 +2,7 @@
 // Laternen, Bäume (mit Detailstufen), Büsche, Blumen, Bänke, Klimageräte, Dachaufbauten.
 import * as THREE from 'three';
 import { VoxGrid, MATERIALS, hash3 } from './voxel.js';
-import { GROUND } from './world.js';
+import { GROUND } from './geo.js';
 
 const FINE = 0.125;
 
@@ -62,7 +62,7 @@ function lampModel() {
   g.box(2, 40, 10, 5, 41, 14, 2);        // Leuchtengehäuse
   g.box(3, 39, 11, 4, 39, 13, 3);        // Leuchtfläche
   g.set(3, 44, 1, 1); g.set(4, 44, 2, 1);
-  return g.mesh(PAL, FINE, [-4 * FINE, 0, -1.5 * FINE]);
+  return g.greedy(PAL, FINE, [-4 * FINE, 0, -1.5 * FINE]);
 }
 
 function treeModel(variant, res) {
@@ -142,6 +142,137 @@ function roofVentModel() {
   return g.mesh(PAL, FINE, [-5 * FINE, 0, -5 * FINE]);
 }
 
+// ---------- Fassadendetails (0,0625 m wie das Spielerauto) ----------
+// Lokale Lage: +Z zeigt von der Wand nach außen, X entlang der Wand, y = 0 an der Ankerhöhe.
+const F16 = 0.0625;
+pal(21, 0xd9d0bd, { jitter: 0.04 }); // Stuck hell
+pal(22, 0xbfb59f, { jitter: 0.04 }); // Stuck Schatten
+pal(23, 0x24272b, { jitter: 0.03 }); // Schmiedeeisen
+pal(24, 0x9ea3a8, { jitter: 0.03 }); // Beton Balkon
+pal(25, 0x7d8388, { jitter: 0.03 });
+pal(26, 0xc7ccd1, { jitter: 0.02 }); // Aluminium
+pal(27, 0x9fd3e8, { jitter: 0.02 }); // Glas
+pal(28, 0x8a5a36, { jitter: 0.1 });  // Holz Tank
+pal(29, 0x5c3b22, { jitter: 0.08 });
+pal(30, 0xf3f3ef, { jitter: 0.02 }); // weiß
+const AWN = [0xc0392b, 0x2e7d32, 0x1f5fa8, 0xe67e22, 0x7b1f3a];
+AWN.forEach((c, i) => pal(31 + i, c, { jitter: 0.03 }));
+const SIGN = [0xd63031, 0x0984e3, 0x00a37a, 0xfdcb6e, 0x6c5ce7];
+SIGN.forEach((c, i) => pal(36 + i, c, { jitter: 0.02 }));
+pal(41, 0xfff6d8, { group: 'lit', jitter: 0 }); // Leuchtschrift
+
+const fine = (g, cx, y0 = 0) => g.greedy(PAL, F16, [-cx * F16, y0 * F16, 0]);
+
+function corniceModel(k) {
+  if (k === 1) { // Büro: schlanke Alu-Attika
+    const g = new VoxGrid(16, 5, 3);
+    g.box(0, 0, 0, 15, 4, 1, 26); g.box(0, 4, 0, 15, 4, 2, 25);
+    return fine(g, 8, -5);
+  }
+  const g = new VoxGrid(16, 12, 8); // Altbau: Kranzgesims mit Zahnschnitt
+  g.box(0, 9, 0, 15, 11, 7, 21);
+  g.box(0, 7, 0, 15, 8, 5, 22);
+  g.box(0, 5, 0, 15, 6, 3, 21);
+  for (let x = 0; x < 16; x += 3) g.box(x, 3, 0, x + 1, 4, 2, 21); // Zahnschnitt
+  g.box(0, 0, 0, 15, 1, 1, 22);
+  return fine(g, 8, -12);
+}
+function balconyModel(k) {
+  if (k === 1) { // Plattenbau: Betonbalkon mit Brüstungsplatte
+    const g = new VoxGrid(34, 17, 20);
+    g.box(0, 0, 0, 33, 2, 19, 24);
+    g.box(0, 3, 18, 33, 15, 19, 25);
+    g.box(0, 3, 0, 1, 15, 19, 24); g.box(32, 3, 0, 33, 15, 19, 24);
+    g.box(2, 13, 18, 31, 13, 19, 30);
+    return fine(g, 17);
+  }
+  const g = new VoxGrid(24, 18, 13); // Altbau: Steinplatte auf Konsolen, Schmiedeeisengitter
+  g.box(0, 0, 0, 23, 1, 12, 21);
+  for (const x of [2, 20]) for (let i = 0; i < 6; i++) g.box(x, -i - 1 + 0, 0, x + 1, -i - 1, 5 - i, 22);
+  g.box(0, 16, 12, 23, 17, 12, 23); g.box(0, 16, 0, 0, 17, 12, 23); g.box(23, 16, 0, 23, 17, 12, 23);
+  for (let x = 0; x < 24; x += 2) g.box(x, 2, 12, x, 15, 12, 23);
+  for (let z = 0; z < 12; z += 2) { g.box(0, 2, z, 0, 15, z, 23); g.box(23, 2, z, 23, 15, z, 23); }
+  for (let x = 4; x < 20; x += 4) { g.set(x + 1, 9, 12, 23); g.set(x + 1, 8, 12, 23); g.set(x - 1, 9, 12, 23); g.set(x - 1, 8, 12, 23); } // Schnörkel
+  g.box(0, 6, 12, 23, 6, 12, 23);
+  return fine(g, 12);
+}
+function balconyConsoles() { // Konsolen liegen unter y=0 → eigenes Gitter mit Versatz
+  const g = new VoxGrid(24, 7, 7);
+  for (const x of [2, 20]) for (let i = 0; i < 6; i++) g.box(x, 6 - i, 0, x + 1, 6 - i, 5 - i, 22);
+  return fine(g, 12, -7);
+}
+function awningModel(k) {
+  const g = new VoxGrid(16, 14, 18);
+  const c = 31 + k;
+  for (let z = 0; z < 16; z++) {
+    const y = 13 - Math.floor(z * 0.55);
+    for (let x = 0; x < 16; x++) g.set(x, y, z, (x >> 2) & 1 ? 30 : c);
+  }
+  for (let x = 0; x < 16; x++) for (let y = 0; y < 4; y++) {
+    const yy = 13 - Math.floor(15 * 0.55) - y;
+    if (!(y === 3 && x % 4 === 2)) g.set(x, yy, 16, (x >> 2) & 1 ? 30 : c); // Volant mit Zacken
+  }
+  g.box(0, 13, 0, 15, 13, 0, 23);
+  return fine(g, 8, -13);
+}
+function canopyModel(k) {
+  if (k === 1) { // Büro: großes Glasvordach mit Stahlträgern
+    const g = new VoxGrid(64, 6, 32);
+    g.box(0, 3, 0, 63, 3, 31, 27);
+    g.box(0, 4, 0, 63, 5, 1, 26); g.box(0, 4, 30, 63, 5, 31, 26);
+    for (let x = 0; x < 64; x += 15) g.box(x, 2, 0, x + 1, 5, 31, 26);
+    g.box(0, 0, 0, 63, 1, 0, 26);
+    return fine(g, 32);
+  }
+  const g = new VoxGrid(36, 8, 16); // Altbau: Zinkblech-Vordach mit Konsolen
+  g.box(0, 6, 0, 35, 7, 15, 26);
+  g.box(0, 5, 14, 35, 5, 15, 25);
+  for (const x of [1, 34]) for (let i = 0; i < 6; i++) g.set(x, 5 - i, Math.max(0, 10 - i * 2), 23);
+  for (const x of [1, 34]) for (let z = 0; z < 12; z++) g.set(x, 5 - Math.floor(z / 2), z, 23);
+  return fine(g, 18);
+}
+function tankModel() {
+  const g = new VoxGrid(36, 72, 36);
+  const c = 18;
+  for (const [lx, lz] of [[6, 6], [29, 6], [6, 29], [29, 29]]) g.box(lx, 0, lz, lx + 1, 30, lz + 1, 23);
+  for (let y = 10; y < 12; y++) for (let i = 6; i < 30; i++) { g.set(i, y, 6, 23); g.set(i, y, 29, 23); g.set(6, y, i, 23); g.set(29, y, i, 23); }
+  for (let y = 31; y < 64; y++) for (let x = 0; x < 36; x++) for (let z = 0; z < 36; z++) {
+    const d = Math.hypot(x + 0.5 - c, z + 0.5 - c);
+    if (d < 16 && d > 14.5) g.set(x, y, z, (y - 31) % 11 === 0 ? 23 : (Math.floor(Math.atan2(z - c, x - c) * 10) & 1 ? 28 : 29));
+    if (y === 31 && d < 16) g.set(x, y, z, 29);
+  }
+  for (let y = 64; y < 72; y++) for (let x = 0; x < 36; x++) for (let z = 0; z < 36; z++) if (Math.hypot(x + 0.5 - c, z + 0.5 - c) < 16 - (y - 64) * 2) g.set(x, y, z, 29);
+  return g.greedy(PAL, F16, [-c * F16, 0, -c * F16]);
+}
+function antennaModel() { // 1 m hoch, wird in y skaliert
+  const g = new VoxGrid(6, 16, 6);
+  g.box(2, 0, 2, 3, 15, 3, 15);
+  for (let y = 2; y < 16; y += 4) { g.box(0, y, 2, 5, y, 3, 14); }
+  return g.greedy(PAL, F16, [-3 * F16, 0, -3 * F16]);
+}
+function antennaBase() {
+  const g = new VoxGrid(16, 3, 16);
+  g.box(2, 0, 2, 13, 2, 13, 15);
+  g.box(7, 2, 7, 8, 2, 8, 19);
+  return g.greedy(PAL, F16, [-8 * F16, 0, -8 * F16]);
+}
+function signModel(k) {
+  const W = 64, H = 14;
+  const g = new VoxGrid(W, H, 3);
+  g.box(0, 0, 0, W - 1, H - 1, 1, 36 + k);
+  g.box(0, 0, 2, W - 1, 0, 2, 23); g.box(0, H - 1, 2, W - 1, H - 1, 2, 23);
+  // Pixel-Schriftzug (Platzhalter-Buchstaben aus Zufallsmuster, 3×5 je Zeichen)
+  let x = 6;
+  for (let ch = 0; ch < 12 && x < W - 6; ch++) {
+    for (let cy = 0; cy < 7; cy++) for (let cx = 0; cx < 3; cx++) {
+      const on = cx === 0 || hash3(ch + k * 13, cy, cx) < 0.45 || (cy === 0 && cx < 2) || (cy === 6 && hash3(ch, k, 3) < 0.5);
+      if (on) g.set(x + cx, 3 + cy, 2, 41);
+    }
+    x += 5;
+  }
+  return fine(g, W / 2, -H);
+}
+
 export class Props {
   constructor(scene, world) {
     this.scene = scene; this.world = world;
@@ -149,62 +280,86 @@ export class Props {
     const lamps = world.lamps || [];
     new Instanced(scene, lampModel(), lamps.length).set(lamps.map((l) => mtx(l.x, l.by ?? GROUND, l.z, l.rot)));
 
-    // Bäume mit zwei Detailstufen
+    // Bäume mit drei Detailstufen
     this.trees = (world.trees || []).map((t) => ({ ...t, v: t.pine ? 1 : Math.floor(hash3(t.seed, 9, 9) * 3) }));
     this.treeNear = [0, 1, 2].map((v) => new Instanced(scene, treeModel(v, FINE), this.trees.filter((t) => t.v === v).length));
     this.treeMid = [0, 1, 2].map((v) => new Instanced(scene, treeModel(v, 0.25), this.trees.filter((t) => t.v === v).length));
     this.treeFar = [0, 1, 2].map((v) => new Instanced(scene, treeModel(v, 0.5), this.trees.filter((t) => t.v === v).length, { shadow: false }));
     this.lodT = 0;
 
-    // Parks: Büsche, Blumen, Bänke
+    // Parks: Büsche, Blumen, Bänke (Plätze legt die Stadtplanung fest)
     const bushes = [], flowers = [], benches = [];
-    for (const p of world.parks || []) {
-      const s = p.lx * 13 + p.lz;
-      for (let i = 0; i < 5; i++) {
-        const x = p.lx + 1.5 + hash3(s, i, 1) * 11, z = p.lz + 1.5 + hash3(s, i, 2) * 11;
-        if (world.topAt(x, z) === GROUND && !world.isWater(x, z)) bushes.push(mtx(x, GROUND, z, hash3(s, i, 3) * 6, 0.8 + hash3(s, i, 4) * 0.6));
-      }
-      for (let i = 0; i < 10; i++) {
-        const x = p.lx + 1 + hash3(s, i, 5) * 12, z = p.lz + 1 + hash3(s, i, 6) * 12;
-        if (world.topAt(x, z) === GROUND && !world.isWater(x, z)) flowers.push(mtx(x, GROUND, z, hash3(s, i, 7) * 6));
-      }
-      const bx = p.lx + 7, bz = p.lz + 3;
-      if (world.topAt(bx, bz) === GROUND) benches.push(mtx(bx, GROUND, bz, 0));
+    for (const p of world.parkSpots || []) {
+      const s = Math.floor(p.x * 7 + p.z * 13);
+      if (p.kind === 'bush') bushes.push(mtx(p.x, GROUND, p.z, p.rot, 0.7 + hash3(s, 1, 4) * 0.6));
+      else if (p.kind === 'flower') flowers.push(mtx(p.x, GROUND, p.z, p.rot));
+      else benches.push(mtx(p.x, GROUND, p.z, p.rot));
     }
     new Instanced(scene, bushModel(1), bushes.length).set(bushes);
     new Instanced(scene, flowerModel(), flowers.length, { shadow: false }).set(flowers);
     new Instanced(scene, benchModel(), benches.length).set(benches);
 
-    // Gehweg: Mülleimer + Hydranten neben Laternen
+    // Gehweg: Mülleimer + Hydranten entlang der Bordsteinkante neben Laternen
     const bins = [], hyd = [];
+    const freeWalk = (x, z) => world.topAt(x, z, GROUND) === GROUND && !world.isRoad(x, z, GROUND) && !world.get(Math.floor(x), GROUND, Math.floor(z));
     lamps.forEach((l, i) => {
       if (!l.city) return;
-      const off = l.rot === 0 ? [1.6, 0] : [0, 1.6];
-      if (i % 3 === 0) bins.push(mtx(l.x + off[0], GROUND, l.z + off[1], l.rot));
-      if (i % 5 === 2) hyd.push(mtx(l.x - off[0], GROUND, l.z - off[1], 0));
+      const ax = Math.cos(l.rot), az = -Math.sin(l.rot); // entlang der Straße
+      const bx = l.x + ax * 1.6, bz = l.z + az * 1.6, hx = l.x - ax * 2.2, hz = l.z - az * 2.2;
+      if (i % 3 === 0 && freeWalk(bx, bz)) bins.push(mtx(bx, GROUND, bz, l.rot));
+      if (i % 5 === 2 && freeWalk(hx, hz)) hyd.push(mtx(hx, GROUND, hz, 0));
     });
     new Instanced(scene, binModel(), bins.length).set(bins);
     new Instanced(scene, hydrantModel(), hyd.length).set(hyd);
 
-    // Gebäude: Klimageräte an Fassaden, Lüfter/Antennen auf Dächern
+    // Klimageräte an Seiten- und Rückwänden (nicht an Altbau-Straßenfassaden), Lüfter auf Flachdächern
     const acs = [], vents = [];
     for (const b of world.buildings || []) {
-      const n = Math.floor(hash3(b.s, 11, 1) * 4);
+      if (b.type === 'house' || b.type === 'special' || b.type === 'parking') continue;
+      const fh = b.fh || 3.2;
+      const n = Math.floor(hash3(b.s, 11, 1) * (b.type === 'platte' ? 6 : 3));
       for (let i = 0; i < n; i++) {
         const side = Math.floor(hash3(b.s, i, 12) * 4);
-        const along = 1 + Math.floor(hash3(b.s, i, 13) * ((side < 2 ? b.w : b.d) - 2) / 3) * 3; // Spalte ohne Fenster
-        const level = 1 + Math.floor(hash3(b.s, i, 14) * Math.max(1, Math.floor(b.h / 4) - 1));
-        const y = GROUND + level * 4 + 0.1;
-        if (y > GROUND + b.h - 1) continue;
-        if (side === 0) acs.push(mtx(b.ox + along + 0.5, y, b.oz, Math.PI));
-        if (side === 1) acs.push(mtx(b.ox + along + 0.5, y, b.oz + b.d, 0));
-        if (side === 2) acs.push(mtx(b.ox, y, b.oz + along + 0.5, -Math.PI / 2));
-        if (side === 3) acs.push(mtx(b.ox + b.w, y, b.oz + along + 0.5, Math.PI / 2));
+        const len = side < 2 ? b.w : b.d;
+        if (len < 4) continue;
+        const along = 1 + Math.floor(hash3(b.s, i, 13) * (len - 2));
+        const level = 1 + Math.floor(hash3(b.s, i, 14) * Math.max(1, (b.F || 3) - 1));
+        const y = GROUND + level * fh - 0.45;
+        if (y > GROUND + b.h - 1.5) continue;
+        let x, z, r;
+        if (side === 0) { x = b.ox + along + 0.5; z = b.oz; r = Math.PI; }
+        else if (side === 1) { x = b.ox + along + 0.5; z = b.oz + b.d; r = 0; }
+        else if (side === 2) { x = b.ox; z = b.oz + along + 0.5; r = -Math.PI / 2; }
+        else { x = b.ox + b.w; z = b.oz + along + 0.5; r = Math.PI / 2; }
+        const ox = x + Math.sin(r) * 0.6, oz = z + Math.cos(r) * 0.6;
+        if (world.get(Math.floor(ox), Math.floor(y), Math.floor(oz))) continue; // Nachbarhaus
+        if (world.isRoad(ox, oz, GROUND) && b.type === 'altbau') continue;
+        acs.push(mtx(x, y, z, r));
       }
-      if (hash3(b.s, 15, 1) < 0.7) vents.push(mtx(b.ox + b.w * 0.7, GROUND + b.h + 1, b.oz + b.d * 0.35, hash3(b.s, 16, 1) * 3));
+      if (b.flatRoof && hash3(b.s, 15, 1) < 0.7) vents.push(mtx(b.ox + b.w * 0.7, GROUND + b.h, b.oz + b.d * 0.35, hash3(b.s, 16, 1) * 3));
     }
     new Instanced(scene, acModel(), acs.length).set(acs);
     new Instanced(scene, roofVentModel(), vents.length).set(vents);
+
+    // Fassadendetails der Stadtplanung
+    const D = world.details || {};
+    const along = (d, off) => (Math.abs(Math.sin(d.ang)) < 0.5 ? [d.x + off, d.z] : [d.x, d.z + off]);
+    const byK = (list, kinds, fn) => kinds.map((k) => list.filter((d) => (d.k | 0) === k).map(fn));
+    const put = (geo, mats, opt) => { if (mats.length) new Instanced(scene, geo, mats.length, opt).set(mats); };
+    const cor = byK(D.cornice || [], [0, 1], (d) => { const [x, z] = along(d, 0.5); return mtx(x, d.y, z, d.ang); });
+    put(corniceModel(0), cor[0]); put(corniceModel(1), cor[1]);
+    const bal = byK(D.balcony || [], [0, 1], (d) => { const [x, z] = d.k ? [d.x, d.z] : along(d, 0.5); return mtx(x, d.y, z, d.ang); });
+    put(balconyModel(0), bal[0]); put(balconyConsoles(), bal[0]); put(balconyModel(1), bal[1]);
+    const awn = byK(D.awning || [], [0, 1, 2, 3, 4], (d) => mtx(d.x, d.y, d.z, d.ang));
+    awn.forEach((m, k) => put(awningModel(k), m));
+    const can = byK(D.canopy || [], [0, 1], (d) => mtx(d.x, d.y, d.z, d.ang));
+    put(canopyModel(0), can[0]); put(canopyModel(1), can[1]);
+    put(tankModel(), (D.tank || []).map((d) => mtx(d.x, d.y, d.z, 0)));
+    const ant = D.antenna || [];
+    put(antennaBase(), ant.map((d) => mtx(d.x, d.y, d.z, 0)));
+    put(antennaModel(), ant.map((d) => new THREE.Matrix4().compose(new THREE.Vector3(d.x, d.y + 0.18, d.z), new THREE.Quaternion(), new THREE.Vector3(1, d.h, 1))));
+    const sg = byK(D.sign || [], [0, 1, 2, 3, 4], (d) => { const [x, z] = along(d, 0.5); return mtx(x, d.y, z, d.ang); });
+    sg.forEach((m, k) => put(signModel(k), m, { shadow: false }));
   }
 
   update(dt, px, pz) {

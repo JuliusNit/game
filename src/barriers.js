@@ -20,7 +20,7 @@ pal(9, 0xffb300, { group: 'lit', jitter: 0 }); // Rückstrahler
 pal(10, 0x1f2326, { jitter: 0.04 }); // Gummi / Kappe
 
 // Alle Modelle: 8 Voxel (1 m) entlang X, Straßenseite = +Z, Tiefe 6 Voxel.
-const finish = (g) => g.mesh(PAL, F, [-4 * F, 0, -3 * F]);
+const finish = (g) => g.greedy(PAL, F, [-4 * F, 0, -3 * F]);
 
 // Brücke A: grünes Stahlgeländer mit Stäben auf Betonkante
 function bridgeSteel() {
@@ -80,6 +80,18 @@ function steelBeam() {
   return finish(g);
 }
 
+// Kaimauer: schlankes Stahlgeländer mit Kugelpfosten und Handlauf (Promenade)
+function quayRail() {
+  const g = new VoxGrid(8, 9, 6);
+  g.box(0, 0, 0, 7, 0, 5, 2);          // Natursteinabdeckung
+  g.box(0, 1, 3, 0, 7, 3, 10);         // Pfosten
+  g.set(0, 8, 3, 8);                   // Kugelkopf
+  g.box(0, 7, 2, 7, 7, 3, 8);          // Handlauf
+  g.box(0, 3, 3, 7, 3, 3, 10);         // Knieholm
+  for (const x of [2, 4, 6]) g.box(x, 1, 3, x, 2, 3, 10);
+  return finish(g);
+}
+
 // Matrix mit Längsstreckung (Diagonalen schließen lückenlos an)
 const tmpQ = new THREE.Quaternion(), UP = new THREE.Vector3(0, 1, 0);
 function segMatrix(b) {
@@ -93,7 +105,7 @@ function clusterBridges(list) {
   const id = list.map((_, i) => i);
   const root = (i) => (id[i] === i ? i : (id[i] = root(id[i])));
   for (let i = 0; i < list.length; i++) for (let j = i + 1; j < list.length; j++) {
-    if (Math.abs(list[i].x - list[j].x) < 20 && Math.abs(list[i].z - list[j].z) < 20) id[root(i)] = root(j);
+    if (Math.abs(list[i].x - list[j].x) < 28 && Math.abs(list[i].z - list[j].z) < 28) id[root(i)] = root(j);
   }
   return list.map((_, i) => root(i));
 }
@@ -124,7 +136,9 @@ function alignToRun(list) {
 export class Barriers {
   constructor(scene, world) {
     const all = (world.barriers || []).map((b) => ({ ...b }));
-    alignToRun(all);
+    // Fahrbahndeck und Boden getrennt ausrichten (Leitwände liegen über Bodengeländern)
+    alignToRun(all.filter((b) => b.deck));
+    alignToRun(all.filter((b) => !b.deck));
     const bridges = all.filter((b) => b.type === 'bridge');
     const groups = clusterBridges(bridges);
     const byVariant = [[], [], []];
@@ -137,5 +151,7 @@ export class Barriers {
     const beams = all.filter((b) => b.type === 'beam').map(segMatrix);
     new Instanced(scene, concreteWall(), walls.length).set(walls);
     new Instanced(scene, steelBeam(), beams.length).set(beams);
+    const quays = all.filter((b) => b.type === 'quay').map(segMatrix);
+    new Instanced(scene, quayRail(), quays.length).set(quays);
   }
 }

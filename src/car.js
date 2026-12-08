@@ -1,7 +1,7 @@
 // Fahrphysik: Einspur-Modell mit Reifen-Schräglauf, Traktionskreis,
 // Handbremse, Hinterradantrieb, Schaltgetriebe (automatisch), Turbo.
 import { WHEEL_R, WHEELBASE } from './carModel.js';
-import { GROUND } from './world.js';
+import { GROUND } from './geo.js';
 
 import { resolve, CAR_HW, CAR_HL } from './physics.js';
 
@@ -36,7 +36,7 @@ export class Car {
   }
   reset(x, z, heading, y) {
     this.x = x; this.z = z; this.heading = heading;
-    this.y = y ?? (this.world ? this.world.topAt(x, z) : 0);
+    this.y = y ?? (this.world ? this.world.topAt(x, z, -100) : 0);
     this.vx = 0; this.vy = 0; this.w = 0; this.vY = 0;
     this.gear = 0; this.rpm = 900; this.boost = 0; this.shiftT = 0;
     this.steerAngle = 0; this.ax = 0; this.ay = 0;
@@ -59,7 +59,7 @@ export class Car {
       const [l, f] = p;
       // Welt: vorwärts=(s,c), links=(c,-s)
       const px = x + f * s + l * c, pz = z + f * c - l * s;
-      if (w.topAt(px, pz) > lim) out.push(p);
+      if (w.topAt(px, pz, this.y) > lim) out.push(p);
     }
     return out;
   }
@@ -154,7 +154,7 @@ export class Car {
     const s = Math.sin(this.heading), c = Math.cos(this.heading);
     const w = this.world;
     const lim = this.y + 1.1;
-    const sample = (f) => { const t = w.topAt(this.x + f * s, this.z + f * c); return t <= lim ? t : -1; };
+    const sample = (f) => { const t = w.topAt(this.x + f * s, this.z + f * c, this.y); return t <= lim ? t : -1; };
     const tF = sample(1.4), tR = sample(-1.4), tC = sample(0);
     const groundY = Math.max(tF, tR, tC, -50);
     if (groundY >= this.y - 0.05) {
@@ -287,7 +287,7 @@ export class Car {
             const px = this.x + f * sn + l * cs, pz = this.z + f * cs - l * sn;
             const qx = nx + f * Math.sin(nTh) + l * Math.cos(nTh), qz = nz + f * Math.cos(nTh) - l * Math.sin(nTh);
             const ddx = qx - px, ddz = qz - pz;
-            const bx = this.world.topAt(px + ddx, pz) > lim, bz = this.world.topAt(px, pz + ddz) > lim;
+            const bx = this.world.topAt(px + ddx, pz, this.y) > lim, bz = this.world.topAt(px, pz + ddz, this.y) > lim;
             let n0x = 0, n0z = 0;
             if (bx && !bz) n0x = -Math.sign(ddx);
             else if (bz && !bx) n0z = -Math.sign(ddz);

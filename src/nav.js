@@ -1,52 +1,64 @@
-// Navi: kürzeste Route über das Straßennetz (A* auf einem 2-m-Raster der Straßenzellen).
-import { N } from './world.js';
+// Navi: kürzeste Route über das Straßennetz (A* auf einem 2-m-Raster) mit zwei Ebenen:
+// Ebene 0 = Straßen am Boden, Ebene 1 = Stelzen-Highway und Rampen. Gewechselt wird nur
+// dort, wo eine Rampe den Boden erreicht.
+import { N, GROUND } from './geo.js';
 
-const C = 2, M = N / C;
+const C = 2, M = N / C, MM = M * M;
 
 export class Nav {
   constructor(world) {
     this.world = world;
-    this.ok = new Uint8Array(M * M);
+    this.ok = new Uint8Array(MM * 2);
+    this.hgt = new Float32Array(MM);   // Deckhöhe je Zelle (Ebene 1)
     for (let j = 0; j < M; j++) for (let i = 0; i < M; i++) {
-      let r = 0;
-      for (let dz = 0; dz < C; dz++) for (let dx = 0; dx < C; dx++) if (world.road[i * C + dx + N * (j * C + dz)] && !world.water[i * C + dx + N * (j * C + dz)]) r++;
+      let r = 0, d = 0, h = 0;
+      for (let dz = 0; dz < C; dz++) for (let dx = 0; dx < C; dx++) {
+        const c = i * C + dx + N * (j * C + dz);
+        if (world.road[c] && !world.water[c]) r++;
+        if (world.deckF[c] >= 0 && !world.deckRail[c]) { d++; h += world.deckF[c]; }
+      }
       this.ok[i + M * j] = r >= 4 ? 1 : 0;
+      if (d >= 3) { this.ok[MM + i + M * j] = 1; this.hgt[i + M * j] = h / d; }
     }
     // Kosten: Ränder teurer, damit die Route in der Straßenmitte bleibt
-    this.cost = new Float32Array(M * M).fill(1);
-    for (let j = 1; j < M - 1; j++) for (let i = 1; i < M - 1; i++) {
-      if (!this.ok[i + M * j]) continue;
+    this.cost = new Float32Array(MM * 2).fill(1);
+    for (let L = 0; L < 2; L++) for (let j = 1; j < M - 1; j++) for (let i = 1; i < M - 1; i++) {
+      if (!this.ok[L * MM + i + M * j]) continue;
       let e = 0;
-      for (let dj = -2; dj <= 2; dj++) for (let di = -2; di <= 2; di++) { const a = i + di, b = j + dj; if (a < 0 || b < 0 || a >= M || b >= M || !this.ok[a + M * b]) e = Math.max(e, 3 - Math.max(Math.abs(di), Math.abs(dj))); }
-      this.cost[i + M * j] = 1 + e * 0.8;
+      for (let dj = -2; dj <= 2; dj++) for (let di = -2; di <= 2; di++) { const a = i + di, b = j + dj; if (a < 0 || b < 0 || a >= M || b >= M || !this.ok[L * MM + a + M * b]) e = Math.max(e, 3 - Math.max(Math.abs(di), Math.abs(dj))); }
+      this.cost[L * MM + i + M * j] = (1 + e * 0.8) * (L ? 0.8 : 1); // Highway etwas „billiger“ (schneller)
     }
-    this.g = new Float32Array(M * M);
-    this.from = new Int32Array(M * M);
-    this.stamp = new Uint32Array(M * M);
-    this.closed = new Uint32Array(M * M);
+    this.g = new Float32Array(MM * 2);
+    this.from = new Int32Array(MM * 2);
+    this.stamp = new Uint32Array(MM * 2);
+    this.closed = new Uint32Array(MM * 2);
     this.gen = 0;
   }
-  nearest(x, z) {
+  // Nächster Rasterpunkt; y wählt die Ebene (über dem Deck → Ebene 1)
+  nearest(x, z, y) {
     const ci = Math.floor(x / C), cj = Math.floor(z / C);
+    const ii = Math.min(M - 1, Math.max(0, ci)), jj = Math.min(M - 1, Math.max(0, cj));
+    let layer = 0;
+    if (y !== undefined && this.ok[MM + ii + M * jj] && y > this.hgt[ii + M * jj] - 1.5 && y > GROUND + 1.5) layer = 1;
     for (let r = 0; r < 40; r++) {
       let best = -1, bd = 1e9;
       for (let dj = -r; dj <= r; dj++) for (let di = -r; di <= r; di++) {
         if (Math.max(Math.abs(di), Math.abs(dj)) !== r) continue;
         const i = ci + di, j = cj + dj;
-        if (i < 0 || j < 0 || i >= M || j >= M || !this.ok[i + M * j]) continue;
+        if (i < 0 || j < 0 || i >= M || j >= M || !this.ok[layer * MM + i + M * j]) continue;
         const d = di * di + dj * dj; if (d < bd) { bd = d; best = i + M * j; }
       }
-      if (best >= 0) return best;
+      if (best >= 0) return best + layer * MM;
     }
     return -1;
   }
-  // Liefert Liste von Weltpunkten {x,z} vom Start zum Ziel (oder null)
-  route(sx, sz, tx, tz) {
-    const s = this.nearest(sx, sz), t = this.nearest(tx, tz);
+  // Liefert Liste von Weltpunkten {x,z,y} vom Start zum Ziel (oder null)
+  route(sx, sz, tx, tz, sy, ty) {
+    const s = this.nearest(sx, sz, sy), t = this.nearest(tx, tz, ty);
     if (s < 0 || t < 0) return null;
     const gen = ++this.gen;
-    const ti = t % M, tj = (t / M) | 0;
-    const h = (n) => { const dx = Math.abs((n % M) - ti), dz = Math.abs(((n / M) | 0) - tj); return (dx + dz) + (Math.SQRT2 - 2) * Math.min(dx, dz); };
+    const tc = t % MM, ti = tc % M, tj = (tc / M) | 0;
+    const h = (n) => { const c = n % MM; const dx = Math.abs((c % M) - ti), dz = Math.abs(((c / M) | 0) - tj); return ((dx + dz) + (Math.SQRT2 - 2) * Math.min(dx, dz)) * 0.8; };
     // Binärer Heap
     const heap = [], pri = [];
     const push = (n, p) => { heap.push(n); pri.push(p); let i = heap.length - 1; while (i > 0) { const q = (i - 1) >> 1; if (pri[q] <= pri[i]) break; [heap[q], heap[i]] = [heap[i], heap[q]]; [pri[q], pri[i]] = [pri[i], pri[q]]; i = q; } };
@@ -54,28 +66,40 @@ export class Nav {
     this.g[s] = 0; this.stamp[s] = gen; this.from[s] = -1;
     push(s, h(s));
     let found = false, iter = 0;
-    while (heap.length && iter++ < 120000) {
+    const low = (c) => this.hgt[c] < GROUND + 0.9; // Rampenfuß
+    while (heap.length && iter++ < 200000) {
       const n = pop();
       if (this.closed[n] === gen) continue;
       this.closed[n] = gen;
       if (n === t) { found = true; break; }
-      const i = n % M, j = (n / M) | 0;
+      const L = n >= MM ? 1 : 0, c = n % MM;
+      const i = c % M, j = (c / M) | 0;
       for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) {
-        if (!di && !dj) continue;
         const a = i + di, b = j + dj;
         if (a < 0 || b < 0 || a >= M || b >= M) continue;
-        const m = a + M * b;
-        if (!this.ok[m] || this.closed[m] === gen) continue;
-        if (di && dj && (!this.ok[i + di + M * j] || !this.ok[i + M * (j + dj)])) continue;
-        const ng = this.g[n] + (di && dj ? Math.SQRT2 : 1) * this.cost[m];
-        if (this.stamp[m] !== gen || ng < this.g[m]) { this.stamp[m] = gen; this.g[m] = ng; this.from[m] = n; push(m, ng + h(m) * 1.05); }
+        const mc = a + M * b;
+        for (let L2 = 0; L2 < 2; L2++) {
+          if (!di && !dj && L2 === L) continue;
+          const m = L2 * MM + mc;
+          if (!this.ok[m] || this.closed[m] === gen) continue;
+          if (L2 !== L && !(L ? low(c) : low(mc))) continue;           // Ebenenwechsel nur am Rampenfuß
+          if (L && L2 && Math.abs(this.hgt[c] - this.hgt[mc]) > 1.2) continue; // keine Sprünge zwischen Deckteilen
+          if (L2 === L && di && dj && (!this.ok[L * MM + i + di + M * j] || !this.ok[L * MM + i + M * (j + dj)])) continue;
+          const ng = this.g[n] + (di && dj ? Math.SQRT2 : 1) * this.cost[m];
+          if (this.stamp[m] !== gen || ng < this.g[m]) { this.stamp[m] = gen; this.g[m] = ng; this.from[m] = n; push(m, ng + h(m) * 1.05); }
+        }
       }
     }
     if (!found) return null;
     const out = [];
-    for (let n = t; n >= 0; n = this.from[n]) { out.push({ x: (n % M) * C + C / 2, z: ((n / M) | 0) * C + C / 2 }); if (n === s) break; }
+    for (let n = t; n >= 0; n = this.from[n]) {
+      const c = n % MM;
+      const x = (c % M) * C + C / 2, z = ((c / M) | 0) * C + C / 2;
+      out.push({ x, z, y: n >= MM ? this.hgt[c] : this.world.topAt(x, z, -100) });
+      if (n === s) break;
+    }
     out.reverse();
-    out.push({ x: tx, z: tz });
+    out.push({ x: tx, z: tz, y: ty ?? out[out.length - 1].y });
     return out;
   }
 }

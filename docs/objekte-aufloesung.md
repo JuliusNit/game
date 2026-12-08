@@ -1,6 +1,6 @@
 # Objekte nach Auflösung – und was im echten Leben variiert
 
-Stand: 2026-12-07.
+Stand: 2026-12-08.
 
 ## Regel (fest, steht auch in `CLAUDE.md`)
 
@@ -14,11 +14,13 @@ Stand: 2026-12-07.
 | Was | Datei | Ist | Soll | Notiz |
 |---|---|---|---|---|
 | ~~Garage: Raum + Einrichtung~~ | `src/garage.js` | ~~0,125 m~~ → **0,0625 m** | 0,0625 m | erledigt 2026-12-07 (Ziegel, Fliesen, Poster, Fugen jetzt in 16 px/m) |
-| Welt-Texturen (Atlas) | `src/textures.js` | 8 px pro 1-m-Block = 0,125 m | 16 px pro Block | Atlas `P = 8` → 16, alle Kachel-Muster neu zeichnen |
+| ~~Welt-Texturen (Atlas)~~ | `src/textures.js` | ~~8 px pro Block~~ → **16 px pro Block** | 16 px pro Block | erledigt 2026-12-08 (alle Kacheln + Fassaden-Overlays neu, Wasser ebenfalls 16 px) |
+| ~~Fassadendetails, Straßenmarkierungen~~ | `src/props.js`, `src/roadmarks.js`, `src/landmarks.js` | – | 0,0625 m | neu 2026-12-08 direkt in 0,0625 m (Gesimse, Balkone, Markisen, Vordächer, Tanks, Schilder, Statue, Brunnen, Uhr) |
 | Welt-Gitter (Gelände, Gebäude, Straßen) | `src/world.js` | 1-m-Blöcke | Fläche mit 16-px-Textur, Details als 0,0625-m-Modelle | Gitter bleibt 1 m für Kollision/Performance, Regel wird über Textur + feine Deko erfüllt |
 | Verkehr + Polizei | `src/carModel.js` | 0,125 m | 0,0625 m | nah 0,0625 m, fern 0,125 m als LOD |
 | Laternen, Bänke, Mülleimer, Hydranten, Büsche, Bäume nah | `src/props.js` | 0,125 m | 0,0625 m | Bäume mittel 0,25 m ist ok (LOD) |
-| Geländer, Leitplanken | `src/barriers.js` | 0,125 m | 0,0625 m | |
+| Geländer, Leitplanken, Kaigeländer | `src/barriers.js` | 0,125 m | 0,0625 m | Kaigeländer neu, aber noch 0,125 m |
+| Schilderbrücken Highway | `src/landmarks.js` | 0,125 m | 0,0625 m | |
 | Ampeln, Bahn, Zug, Kakteen, Fußgänger | `src/worldfx.js` | 0,125 m (Zug-Teile 0,25 m) | 0,0625 m | |
 | Läden, Bank, Autohaus innen | `src/interior.js` | Raum 0,25 m, Figuren 0,125 m | 0,0625 m | wie die Garage umbauen |
 

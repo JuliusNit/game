@@ -104,6 +104,75 @@ export function meshVoxels({ x0 = 0, y0 = 0, z0 = 0, x1, y1, z1, get, palette, s
   return out;
 }
 
+
+// Greedy-Mesher für feine Modelle: gleiche, benachbarte Flächen werden zu Rechtecken
+// zusammengefasst (gleiche Auflösung, aber nur einen Bruchteil der Dreiecke). Ohne AO;
+// die Farbvariation (jitter) gilt je Rechteck statt je Voxel.
+export function meshGreedy({ sx, sy, sz, get, palette, scale = 1, offset = [0, 0, 0] }) {
+  const groups = {};
+  const dims = [sx, sy, sz];
+  const col = new THREE.Color();
+  const solid = (id) => id !== 0 && !palette[id].hidden;
+  for (let d = 0; d < 3; d++) {
+    const u = (d + 1) % 3, v = (d + 2) % 3;
+    const x = [0, 0, 0], q = [0, 0, 0]; q[d] = 1;
+    const W = dims[u], Hh = dims[v];
+    const mask = new Int32Array(W * Hh);
+    for (x[d] = -1; x[d] < dims[d];) {
+      let n = 0;
+      for (x[v] = 0; x[v] < Hh; x[v]++) for (x[u] = 0; x[u] < W; x[u]++) {
+        const a = x[d] >= 0 ? get(x[0], x[1], x[2]) : 0;
+        const b = x[d] < dims[d] - 1 ? get(x[0] + q[0], x[1] + q[1], x[2] + q[2]) : 0;
+        const sa = solid(a), sb = solid(b);
+        mask[n++] = sa && !sb ? a : sb && !sa ? -b : 0;
+      }
+      x[d]++;
+      n = 0;
+      for (let j = 0; j < Hh; j++) for (let i = 0; i < W;) {
+        const c = mask[n];
+        if (!c) { i++; n++; continue; }
+        let w = 1; while (i + w < W && mask[n + w] === c) w++;
+        let h = 1;
+        outer: for (; j + h < Hh; h++) for (let k = 0; k < w; k++) if (mask[n + k + h * W] !== c) break outer;
+        const id = Math.abs(c), p = palette[id], g = p.group || 'solid';
+        let G = groups[g];
+        if (!G) G = groups[g] = { pos: [], nor: [], colr: [], idx: [], tile: [] };
+        const base = G.pos.length / 3;
+        const P0 = [0, 0, 0]; P0[d] = x[d]; P0[u] = i; P0[v] = j;
+        const du = [0, 0, 0], dv = [0, 0, 0]; du[u] = w; dv[v] = h;
+        const corners = [P0, [P0[0] + du[0], P0[1] + du[1], P0[2] + du[2]], [P0[0] + du[0] + dv[0], P0[1] + du[1] + dv[1], P0[2] + du[2] + dv[2]], [P0[0] + dv[0], P0[1] + dv[1], P0[2] + dv[2]]];
+        const j0 = p.jitter ?? 0.07;
+        const shade = 1 - j0 / 2 + hash3(x[d] * 7 + (c > 0 ? 1 : 0), i * 3 + d, j * 5) * j0;
+        col.setHex(p.color);
+        for (const cr of corners) {
+          G.pos.push(cr[0] * scale + offset[0], cr[1] * scale + offset[1], cr[2] * scale + offset[2]);
+          G.nor.push(c > 0 ? q[0] : -q[0], c > 0 ? q[1] : -q[1], c > 0 ? q[2] : -q[2]);
+          G.colr.push(col.r * shade, col.g * shade, col.b * shade);
+          G.tile.push(p.tile || 0);
+        }
+        if (c > 0) G.idx.push(base, base + 1, base + 2, base, base + 2, base + 3);
+        else G.idx.push(base, base + 2, base + 1, base, base + 3, base + 2);
+        for (let l = 0; l < h; l++) for (let k = 0; k < w; k++) mask[n + k + l * W] = 0;
+        i += w; n += w;
+      }
+    }
+  }
+  const out = {};
+  for (const k of Object.keys(groups)) {
+    const G = groups[k];
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(G.pos, 3));
+    geo.setAttribute('normal', new THREE.Float32BufferAttribute(G.nor, 3));
+    geo.setAttribute('color', new THREE.Float32BufferAttribute(G.colr, 3));
+    geo.setAttribute('tile', new THREE.Float32BufferAttribute(G.tile, 1));
+    geo.setIndex(G.pos.length / 3 > 65535 ? new THREE.Uint32BufferAttribute(G.idx, 1) : new THREE.Uint16BufferAttribute(G.idx, 1));
+    geo.computeBoundingSphere();
+    geo.computeBoundingBox();
+    out[k] = geo;
+  }
+  return out;
+}
+
 // Gemeinsame Materialien
 export const MATERIALS = {
   solid: new THREE.MeshLambertMaterial({ vertexColors: true }),
@@ -141,6 +210,9 @@ export class VoxGrid {
   }
   box(xa, ya, za, xb, yb, zb, v) {
     for (let x = xa; x <= xb; x++) for (let y = ya; y <= yb; y++) for (let z = za; z <= zb; z++) this.set(x, y, z, v);
+  }
+  greedy(palette, scale, offset) {
+    return meshGreedy({ sx: this.sx, sy: this.sy, sz: this.sz, get: (x, y, z) => this.get(x, y, z), palette, scale, offset });
   }
   mesh(palette, scale, offset, ao = true) {
     return meshVoxels({ x1: this.sx, y1: this.sy, z1: this.sz, get: (x, y, z) => this.get(x, y, z), palette, scale, offset, ao });

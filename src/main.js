@@ -11,6 +11,8 @@ import { Nav } from './nav.js';
 import './textures.js';
 import { Props } from './props.js';
 import { Barriers } from './barriers.js';
+import { RoadMarks } from './roadmarks.js';
+import { Landmarks } from './landmarks.js';
 import { Interior, buildPerson, animatePerson } from './interior.js';
 import { buildCarModel } from './carModel.js';
 import { Car } from './car.js';
@@ -209,7 +211,8 @@ function makeBeacon(color) {
 }
 function addMarker(m) {
   m.mesh = makeBeacon(m.color);
-  m.mesh.position.set(m.x, world.topAt(m.x, m.z), m.z);
+  if (m.y === undefined) m.y = world.topAt(m.x, m.z, -100);
+  m.mesh.position.set(m.x, m.y, m.z);
   city.add(m.mesh);
   markers.push(m);
   return m;
@@ -251,8 +254,8 @@ function randomJobTarget(m) {
 }
 function spawnJobMarkers() {
   for (const m of markers.filter((m) => m.kind === 'legal' || m.kind === 'crime')) removeMarker(m);
-  for (let i = 0; i < 4; i++) { const p = randomRoadPoint(); addMarker({ kind: 'legal', x: p.x, z: p.z, color: 0xf1c40f }); }
-  for (let i = 0; i < 2; i++) { const p = randomRoadPoint(); addMarker({ kind: 'crime', x: p.x, z: p.z, color: 0xe74c3c }); }
+  for (let i = 0; i < 4; i++) { const p = randomRoadPoint(); addMarker({ kind: 'legal', x: p.x, z: p.z, y: p.y, color: 0xf1c40f }); }
+  for (let i = 0; i < 2; i++) { const p = randomRoadPoint(); addMarker({ kind: 'crime', x: p.x, z: p.z, y: p.y, color: 0xe74c3c }); }
 }
 
 // ---------- Initialisierung ----------
@@ -272,6 +275,8 @@ function init() {
   traffic.onHonk = (c) => audio.otherHorn(0.12 * Math.max(0, 1 - Math.hypot(c.x - player.x, c.z - player.z) / 40));
   props = new Props(city, world);
   new Barriers(city, world);
+  new RoadMarks(city, world);
+  new Landmarks(city, world);
   railway = new Railway(city, world);
   train = new Train(city, world);
   cacti = new Cacti(city, world);
@@ -279,7 +284,7 @@ function init() {
   nav = new Nav(world);
   // Spawnpunkte für Polizei überall im Straßennetz
   spawnPool = [...world.roadPoints];
-  for (const P of world.paths) if (P.k !== 5) for (let i = 0; i < P.path.pts.length; i += 60) { const q = P.path.pts[i]; if (world.isRoad(q.x, q.z) && !world.isWater(q.x, q.z)) spawnPool.push({ x: q.x, z: q.z }); }
+  for (const e of world.graph.edges) for (let s = 15; s < e.len - 15; s += 30) { const q = e.path.pts[Math.min(e.path.pts.length - 1, Math.round(s * 2))]; if (world.isRoad(q.x, q.z, q.y) && !world.isWater(q.x, q.z)) spawnPool.push({ x: q.x, z: q.z, y: world.topAt(q.x, q.z, q.y + 0.5) }); }
   minimapBg = world.minimapCanvas();
   for (const p of world.places) {
     const color = { garage: 0xf39c12, bank: 0x27ae60, tuning: 0xe74c3c, moebel: 0x3498db, autohaus: 0x9b59b6 }[p.type];
@@ -350,7 +355,7 @@ function leaveGarage(first = false) {
   playerModel.beam.visible = night;
   const gp = world.places.find((p) => p.type === 'garage');
   player.reset(gp.x, gp.z + (gp.z > gp.door.z ? 0 : 0), Math.PI / 2);
-  game.lastSafe = { x: gp.x, z: gp.z, h: Math.PI / 2 };
+  game.lastSafe = { x: gp.x, z: gp.z, y: player.y, h: Math.PI / 2 };
   game.ignoreMarker = markers.find((m) => m.kind === 'garage' && Math.hypot(m.x - gp.x, m.z - gp.z) < 1);
   $('hud').classList.remove('hidden');
   $('garage-ui').classList.add('hidden');
@@ -404,7 +409,7 @@ function updateWalk(dt, t) {
   const dur = Math.max(0.8, dist / 3.2);
   const k = Math.min(1, w.t / dur);
   const x = w.from.x + (w.to.x - w.from.x) * k, z = w.from.z + (w.to.z - w.from.z) * k;
-  walker.position.set(x, world.topAt(x, z), z);
+  walker.position.set(x, world.topAt(x, z, -100), z);
   walker.rotation.y = Math.atan2(w.to.x - w.from.x, w.to.z - w.from.z);
   animatePerson(walker, t, k < 1);
   if (k >= 1) {
@@ -655,7 +660,7 @@ function startJob(m) {
   const cargo = crime ? CRIME[Math.floor(Math.random() * CRIME.length)] : LEGAL[Math.floor(Math.random() * LEGAL.length)];
   const reward = crime ? 700 + dist * 6 : 120 + dist * 2.2;
   game.job = { crime, cargo, reward: Math.round(reward / 10) * 10, time: crime ? null : dist / 11 + 20, target };
-  game.job.marker = addMarker({ kind: 'target', x: target.x, z: target.z, color: 0x2ecc71 });
+  game.job.marker = addMarker({ kind: 'target', x: target.x, z: target.z, y: target.y, color: 0x2ecc71 });
   removeMarker(m);
   const p = randomRoadPoint(); addMarker({ kind: m.kind, x: p.x, z: p.z, color: m.color });
   if (crime) {
@@ -706,7 +711,7 @@ function spawnPolice() {
   }
   if (!p) p = randomRoadPoint(player, 40);
   const car = new Car(policeStats, world);
-  car.reset(p.x, p.z, Math.atan2(player.x - p.x, player.z - p.z));
+  car.reset(p.x, p.z, Math.atan2(player.x - p.x, player.z - p.z), p.y);
   const model = buildCarModel(policeStats, { police: true });
   model.headlight.visible = night;
   model.beam.visible = night;
@@ -857,14 +862,14 @@ function updateCamera(dt) {
     const f = k / 12;
     const px = base.x + (target.x - base.x) * f, pz = base.z + (target.z - base.z) * f;
     const py = base.y + (target.y - base.y) * f;
-    if (world.topAt(px, pz) > py - 0.6) {
+    if (world.topAt(px, pz, py) > py - 0.6) {
       const ff = Math.max(0.25, (k - 1.5) / 12);
       target.lerpVectors(base, target, ff);
       target.y = Math.max(target.y, base.y + 3);
       break;
     }
   }
-  const top = world.topAt(target.x, target.z);
+  const top = world.topAt(target.x, target.z, target.y);
   if (top + 1.2 > target.y) target.y = top + 1.2;
   if (!camState.init) { camState.pos.copy(target); camState.init = true; }
   camState.pos.lerp(target, Math.min(1, dt * 7));
@@ -898,7 +903,7 @@ function updateRoute(dt, force = false) {
   if (game.route) for (let i = 0; i < game.route.length; i++) { const p = game.route[i]; const d = (p.x - player.x) ** 2 + (p.z - player.z) ** 2; if (d < off) { off = d; bi = i; } }
   if (force || !game.route || game.routeFor !== tgt || game.routeT <= 0 || off > 14 * 14) {
     if (force || game.routeT <= 0 || game.routeFor !== tgt || off > 14 * 14) {
-      game.route = nav.route(player.x, player.z, tgt.x, tgt.z);
+      game.route = nav.route(player.x, player.z, tgt.x, tgt.z, player.y, tgt.y);
       game.routeFor = tgt; game.routeT = 1.5; bi = 0;
     }
   }
@@ -912,7 +917,7 @@ function updateRoute(dt, force = false) {
       const p = game.route[i];
       if ((p.x - player.x) ** 2 + (p.z - player.z) ** 2 > 70 * 70) break;
       if (i % 2) continue;
-      dm.makeTranslation(p.x, world.topAt(p.x, p.z) + 0.05, p.z);
+      dm.makeTranslation(p.x, world.topAt(p.x, p.z, (p.y ?? player.y) + 0.5) + 0.05, p.z);
       routeDots.setMatrixAt(n++, dm);
     }
     routeDots.instanceMatrix.needsUpdate = true;
@@ -1049,8 +1054,8 @@ function updateCity(dt, t) {
     toast('Platsch! Auto aus dem Fluss gezogen (−100 €)', '#3498db');
     state.money = Math.max(0, state.money - 100); saveState(state);
     resetToSafe();
-  } else if (world.isRoad(player.x, player.z) && player.speed < 25 && !player.airborne) {
-    game.lastSafe = { x: player.x, z: player.z, h: player.heading };
+  } else if (world.isRoad(player.x, player.z, player.y) && player.speed < 25 && !player.airborne) {
+    game.lastSafe = { x: player.x, z: player.z, y: player.y, h: player.heading };
   }
 
   updateDrift(dt);
@@ -1060,7 +1065,7 @@ function updateCity(dt, t) {
   for (const m of [...markers]) {
     m.mesh.children[1].rotation.z += dt;
     m.mesh.children[0].visible = Math.hypot(m.x - player.x, m.z - player.z) > 22;
-    const d = Math.hypot(m.x - player.x, m.z - player.z);
+    const d = Math.hypot(m.x - player.x, m.z - player.z) + (Math.abs((m.y ?? player.y) - player.y) > 3 ? 99 : 0);
     if (m.kind === 'target' && d < 4.6 && game.job && game.job.marker === m) { completeJob(); continue; }
     if (m.kind === 'waypoint' && d < 4.6) { removeMarker(m); game.waypoint = null; game.route = null; toast('Ziel erreicht!', '#b06bff'); audio.beep(880, 0.12); continue; }
     if (d < 4.2) {
@@ -1119,7 +1124,7 @@ function updateCity(dt, t) {
 
 function resetToSafe() {
   const s = game.lastSafe || { x: world.roadPoints[0].x, z: world.roadPoints[0].z, h: 0 };
-  player.reset(s.x, s.z, s.h);
+  player.reset(s.x, s.z, s.h, s.y);
   camState.init = false;
   endDrift(true);
 }
@@ -1167,7 +1172,7 @@ $('b-reset').addEventListener('click', () => {
   // nächster Straßenpunkt
   let best = null, bd = 1e9;
   for (const p of spawnPool) { const d = Math.hypot(p.x - player.x, p.z - player.z); if (d < bd) { bd = d; best = p; } }
-  game.lastSafe = { x: best.x, z: best.z, h: player.heading };
+  game.lastSafe = { x: best.x, z: best.z, y: best.y, h: player.heading };
   resetToSafe();
 });
 $('b-garage').addEventListener('click', () => { if (game.wanted > 0) { toast('Erst die Polizei abhängen!', '#e74c3c'); return; } enterGarage(); });

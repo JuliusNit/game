@@ -1,6 +1,6 @@
 # Kernidee – Voxel Drift City (Arbeitstitel)
 
-_Stand: 2026-12-08 (echte Autos und Motoren, echte Kollisionsphysik) · wird nach jeder Session aktualisiert_
+_Stand: 2026-12-08 (neue Stadt: Straßenhierarchie, Kreisverkehre, Hängebrücke, Stelzen-Highway, Wüste) · wird nach jeder Session aktualisiert_
 
 ## In einem Satz
 Ein Handyspiel in einer Welt aus Voxeln (3D-Pixeln), in dem man in einer Stadt lebt, Autos tunt und driftet, mit Jobs Geld verdient und damit Auto und Garage hochrüstet – legal oder kriminell.
@@ -10,11 +10,11 @@ Ein Handyspiel in einer Welt aus Voxeln (3D-Pixeln), in dem man in einer Stadt l
 2. **Fahren & Driften:** Third-Person-Kamera. Driften startet nur per Handbremse (einmal antippen + lenken), sonst fährt das Auto normal mit Grip. Im Drift halten Gas und Lenkung den Winkel, die Vorderräder lenken selbst gegen; Gas weg = Auto fängt sich. Driften bringt Punkte und etwas Geld. Zusammenstöße sind echte Physik (Masse, Drehimpuls, Reibung): Heck-Treffer drehen Autos, Verkehr wird weggeschoben, der Zug reißt alles mit.
 3. **Garage als Zuhause:** feste Kameraansicht. Startet billig (Backstein, eine Glühbirne). Kosmetische Upgrades (Poster, Licht, Boden, Wände, Sofa, Gym-Ecke) und Werkstatt-Werkzeug. Werkzeug-Stufe schaltet bessere Tuningteile frei.
 4. **Läden sind echte Orte:** vor dem Laden in den Kreis fahren, aussteigen, hineingehen. Innen (feste Kamera) einkaufen bzw. Bankgeschäfte.
-5. **Stadt & Welt:** Voxel-Stadt mit vierspurigen Straßen, Ampeln, Verkehr und Fußgängern, umgeben von Highway-Ring, Wüste mit Driftplatz, Berg mit Serpentinen und Bahnstrecke. Die Welt ist aus Blöcken, aber Straßen steigen als glatte Schrägen an (keine Treppenstufen), damit sich Fahren und Driften flüssig anfühlen. Navi per Karte. Läden, Banken. Legale Jobs (Lieferungen) oder Mafia-Aufträge (mehr Geld, Polizei jagt einen). Ruf steigt oder sinkt (vom „Niemand“ zur „Stadtlegende“ oder zum „Paten der Unterwelt“).
+5. **Stadt & Welt:** Ebenerdige Voxel-Stadt mit echter Straßenhierarchie (Boulevards mit begrüntem Mittelstreifen, Alleen, Straßen, Gassen), Ring mit runden Ecken, Diagonale, drei Kreisverkehren mit Denkmal (Obelisk, Gründer-Statue, Brunnen), Aussichtsturm, Bahnhof mit Uhrturm. Ein Fluss läuft tief eingeschnitten durch die Stadt, im Hafenbecken breit, mit Kaimauern und Uferpromenaden; der Hafenboulevard überquert ihn auf einer großen Hängebrücke (Pylone 40 m hoch, Maßstab einer echten Großbrücke, eigener Stil). Ein Stelzen-Highway (Fahrbahn 9 m über der Straße) schneidet die Nordost-Ecke ab, läuft außen um die halbe Stadt und verschwindet an beiden Enden in der Felswand; vier Rampen führen hinunter in die Stadt. Rundherum Wüste mit Canyon, Driftplatz, Berg mit Serpentinen und Bahnstrecke. Häuser in vielen Bauarten (Altbau, Büro, Plattenbau, Loft, Laden, Reihenhaus, Parkhaus) mit Türen, Schaufenstern, Balkonen, Gesimsen, Markisen. Die Welt ist aus 1-m-Blöcken mit 16-px-Texturen, Straßen steigen als glatte Schrägen an. Navi per Karte. Läden, Banken. Legale Jobs (Lieferungen) oder Mafia-Aufträge (mehr Geld, Polizei jagt einen). Ruf steigt oder sinkt (vom „Niemand“ zur „Stadtlegende“ oder zum „Paten der Unterwelt“).
 6. **Polizei:** verfolgt einen nach Straftaten. Abhängen oder festgenommen werden (Bargeld weg, Bankgeld sicher).
 
 ## Look
-- **Alles ist Pixel/Voxel:** Feste Regel: Alles hat die Auflösung des Spielerautos, 16 Voxel pro Meter (0,0625 m); große Flächen bekommen Pixel-Texturen in derselben Auflösung, gröber nur als Detailstufe in der Ferne. Umgesetzt: Spielerautos, Motoren und Tuningteile und die ganze Garage. Noch offen (Liste in docs/objekte-aufloesung.md): Verkehr, Laternen, Pflanzen, Geländer, Läden innen (0,125–0,25 m) und die Welt-Texturen (noch 8 Pixel pro Meter). Auch die Bedienoberfläche ist Pixel-Stil.
+- **Alles ist Pixel/Voxel:** Feste Regel: Alles hat die Auflösung des Spielerautos, 16 Voxel pro Meter (0,0625 m); große Flächen bekommen Pixel-Texturen in derselben Auflösung, gröber nur als Detailstufe in der Ferne. Umgesetzt: Spielerautos, Motoren und Tuningteile, die ganze Garage, die Welt-Texturen (16 px/m), Straßenmarkierungen und alle Fassadendetails. Noch offen (Liste in docs/objekte-aufloesung.md): Verkehr, Laternen, Pflanzen, Geländer, Läden innen (0,125–0,25 m). Auch die Bedienoberfläche ist Pixel-Stil.
 - Kamera schräg von oben hinter dem Auto, nicht flach von hinten.
 - Stimmung: Himmel mit Wolken, Schatten, fließender Tag-Nacht-Zyklus (Morgen- und Abendrot, Laternen, Scheinwerfer, Neon).
 - Jahreszeiten (je 3 Spieltage, 1 Tag = 20 Minuten): Baumblüte, Sommergrün, Herbstlaub, Schnee und kahle Bäume. Wetter je Tag (klar, bewölkt, Regen, Schneefall).
@@ -32,7 +32,8 @@ Ein Handyspiel in einer Welt aus Voxeln (3D-Pixeln), in dem man in einer Stadt l
 
 ## Offene Fragen / Ideen
 - Testmodus „unendlich Geld“ ist aktuell an (zum Ausprobieren).
-- Verkehrsregeln für den Spieler (Blitzer, rote Ampel = Polizei?), Fußgänger über die Straße.
+- Verkehrsregeln für den Spieler (Blitzer, rote Ampel = Polizei?), Fußgänger über die Straße (Zebrastreifen sind schon da).
+- Verkehr auch über die Highway-Rampen fahren lassen; mehr Gebäudedichte in der Innenstadt; Schilder mit echtem Text.
 - Modelle aus Datenbanken (.vox / MagicaVoxel) importieren, sobald Julius sie anbindet.
 - Fahrverhalten am echten Handy feinjustieren (Lenkrad-Empfindlichkeit, Drift-Assistent).
 - Rennen/Events auf Driftplatz und Bergstraße.

@@ -24,15 +24,22 @@ npm run build:single # eine einzige HTML-Datei nach dist-single/
 
 | Datei | Inhalt |
 |---|---|
-| `src/voxel.js` | Voxel-Mesher (Flächen-Culling, Ambient Occlusion, Farbrauschen) |
-| `src/world.js` | Prozedurale Welt (640 × 640 m): Stadtraster, Highway, Wüste, Berg mit Serpentinen, Fluss, Bahn, Läden |
+| `src/voxel.js` | Voxel-Mesher (Flächen-Culling, Ambient Occlusion, Farbrauschen) und Greedy-Mesher für feine Modelle |
+| `src/geo.js` | Grundmaße (Stadtniveau, Highway-Höhe, Fluss), Straßenklassen, Rauschen, Pfade |
+| `src/citygen.js` | Straßennetz (Hierarchie, Ring, Diagonale, Kreisverkehre), Straßengraph, Stelzen-Highway mit Rampen |
+| `src/world.js` | Prozedurale Welt (640 × 640 m) auf zwei Ebenen (Boden + Highway-Deck): Gelände, Fluss, Brücken, Wüste, Berg, Bahn |
+| `src/buildings.js` | Grundstücke, Haustypen mit Fassaden, Parks, Plätze, Denkmäler, Aussichtsturm, Hängebrücke, Bahnhof, Läden |
+| `src/blocks.js` | Block-Arten, Palette, Fassaden-Elemente (Türen, Schaufenster, Fenster) |
+| `src/textures.js` | Pixel-Textur-Atlas 16 px/m mit Fassaden-Overlays |
+| `src/roadmarks.js` | Feine Straßenmarkierungen, Bordsteine, Gullys, Zebrastreifen, Haltelinien |
+| `src/landmarks.js` | Statue, Brunnen, Bahnhofsuhr, Tragseile der Hängebrücke, Highway-Pfeilerköpfe, Schilderbrücken |
 | `src/worldfx.js` | Gleise, Zug, Bahnübergang, Ampeln, Fußgänger, Kakteen |
 | `src/time.js` | Spieluhr: Uhrzeit, Tagesphasen, Jahreszeiten, Sonnenstand, Tageslänge |
 | `src/seasons.js` | Jahreszeiten-Werte (Gras, Laub, Blüten, Schnee), Wetter pro Tag, Regen-/Schnee-/Laub-Partikel |
-| `src/nav.js` | Navi: kürzeste Route über das Straßennetz (A*) |
-| `src/traffic.js` | Stadtverkehr (hält an Ampeln) und Highway-Verkehr |
+| `src/nav.js` | Navi: kürzeste Route über das Straßennetz (A*, zwei Ebenen: Boden und Highway) |
+| `src/traffic.js` | Stadtverkehr auf dem Straßengraphen (Spuren, Abbiegen, Kreisverkehre, Ampeln) und Highway-Verkehr |
 | `src/interior.js` | Innenräume (Bank, Tuning-Shop, Möbelhaus, Autohaus) |
-| `src/props.js` | Feine Deko: Laternen, Bäume, Büsche, Bänke |
+| `src/props.js` | Feine Deko: Laternen, Bäume, Büsche, Bänke, Fassadendetails (Gesimse, Balkone, Markisen, Vordächer, Tanks, Schilder) |
 | `src/carModel.js` | Autos aus Form-Profilen, 0,0625-m-Voxel (Spieler) bzw. 0,125 m (Verkehr), 5 Modelle + Verkehrsmodelle |
 | `src/car.js` | Fahrphysik (Einspurmodell, Schräglauf, Traktionskreis, Getriebe, Turbo) |
 | `src/physics.js` | Stoßphysik: Autos als Kästen, Impuls mit Masse/Drehimpuls/Reibung (Auto, Verkehr, Zug, Wände) |
@@ -47,6 +54,20 @@ Doku: [Kernidee](docs/kernidee.md) · [Sessions](docs/sessions/)
 ## Änderungen
 
 Neueste oben. Jede Session trägt hier ein, was sich geändert hat (Details in [docs/sessions/](docs/sessions/)).
+
+### 2026-12-08 – Neue Stadt: Gelände, Straßennetz, Häuser, Stelzen-Highway
+- Stadt ist ebenerdig, der Fluss läuft tief eingeschnitten hindurch (Wasser 6 m unter der Straße), im Hafenbecken bis 86 m breit, mit Kaimauern, Promenaden und Geländern.
+- Große Hängebrücke über das Hafenbecken (Pylone 40 m hoch, Tragseile, Hänger, Versteifungsträger), weitere Brücken mit Pfeilern.
+- Straßenhierarchie statt Raster: Boulevards mit Mittelstreifen und Bäumen, Alleen, Straßen, Gassen; Ring mit runden Ecken, Diagonale, Uferstraßen; drei Kreisverkehre mit Obelisk, Gründer-Statue und Brunnen; Aussichtsturm im Park; Bahnhof mit Uhrturm.
+- Highway auf Stelzen (9 m hoch) statt auf dem Hügel: schneidet die Nordost-Ecke ab, läuft außen um die halbe Stadt, verschwindet an beiden Enden im Fels; vier Rampen in die Stadt, Schilderbrücken vor den Ausfahrten, Pfeiler mit Köpfen.
+- Wüste rund um die Stadt mit Canyon, Felsen, Kakteen; Berg mit Serpentinen bleibt.
+- Häuser: Altbau, Büro, Plattenbau, Loft, Laden, Reihenhaus mit Vorgarten, Parkhaus; Türen, Schaufenster, Garagentore, Fensterbänder in 16 px/m; dazu feine Gesimse, Balkone, Markisen, Vordächer, Wassertanks, Antennen, Ladenschilder.
+- Straßen fein statt fette Balken: Markierungen, Bordsteine, Rinnsteine, Gullys, Flicken, Zebrastreifen und Haltelinien an Ampeln, Highway-Linien.
+- Welt-Texturen jetzt 16 Pixel pro Meter (Feinheits-Regel erfüllt).
+- Verkehr fährt auf dem Straßengraphen: Spuren je Straßenklasse, Abbiegen auf Bögen, Kreisverkehre, Ampeln mit zwei Phasen, Wenden in Sackgassen; Highway-Autos wenden im Tunnel.
+- Navi rechnet auf zwei Ebenen (Boden und Highway, Wechsel über die Rampen); Auto, Kamera, Marker und Rücksetzpunkte kennen die Höhe (unter oder auf dem Highway).
+- Fußgänger laufen auf den Gehwegen entlang der Straßen, Bahnschranken reichen über den Boulevard.
+- Greedy-Mesher für feine Modelle: Szene von 13,6 auf 3,8 Mio. Dreiecke.
 
 ### 2026-12-08 – Echte Kollisionsphysik
 - Neues Modul `src/physics.js`: Zusammenstöße als Starrkörper-Stoß mit Masse, Drehimpuls, Stoßzahl und Reibung am echten Kontaktpunkt. Autos sind Kästen statt Kreise.

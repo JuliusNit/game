@@ -1,7 +1,7 @@
 // Belebte Welt: Gleise + Zug + Bahnübergang, Ampeln, Fußgänger, Kakteen.
 import * as THREE from 'three';
 import { VoxGrid, MATERIALS, hash3, geometriesToGroup } from './voxel.js';
-import { GROUND, ROADW } from './world.js';
+import { GROUND, CLS } from './geo.js';
 import { buildPerson, animatePerson } from './interior.js';
 import { boxContact, resolve, carBody, writeCar, knock } from './physics.js';
 
@@ -47,7 +47,7 @@ function trackModel() {
   const g = new VoxGrid(22, 2, 16);
   for (const z of [1, 6, 11]) g.box(0, 0, z, 21, 0, z + 2, 1);
   for (const x of [5, 16]) g.box(x, 1, 0, x, 1, 15, 2);
-  return g.mesh(PAL, FINE, [-11 * FINE, 0, -8 * FINE]);
+  return g.greedy(PAL, FINE, [-11 * FINE, 0, -8 * FINE]);
 }
 function cactusModel(v) {
   const h = 18 + v * 6;
@@ -77,7 +77,7 @@ export class Railway {
     for (let s = 1; s < path.len; s += 2) {
       const p = pathAt(path, s);
       if (p.x < 1 || p.x > 639) continue;
-      mats.push(mtx(p.x, world.topAt(p.x, p.z) - (world.isRoad(p.x, p.z) ? 0.12 : 0), p.z, Math.atan2(p.tx, p.tz)));
+      mats.push(mtx(p.x, world.topAt(p.x, p.z, -100) - (world.isRoad(p.x, p.z, -100) ? 0.12 : 0), p.z, Math.atan2(p.tx, p.tz)));
     }
     const ms = instanced(scene, trackModel(), mats.length, false);
     for (const m of ms) { mats.forEach((mt, i) => m.setMatrixAt(i, mt)); m.instanceMatrix.needsUpdate = true; }
@@ -126,18 +126,20 @@ export class Train {
     this.s = 40; this.dir = 1; this.speed = 0; this.wait = 0; this.maxSpeed = 19;
     this.crossing = world.railCrossing;
     // Bahnübergang: Schranken
-    const sb = new VoxGrid(2, 2, 56);
-    sb.box(0, 0, 0, 1, 1, 55, 7); for (let z = 0; z < 56; z += 8) sb.box(0, 0, z, 1, 1, z + 3, 8);
+    // Schranke über eine ganze Boulevard-Richtungsfahrbahn (9 m)
+    const AL = 72;
+    const sb = new VoxGrid(2, 2, AL);
+    sb.box(0, 0, 0, 1, 1, AL - 1, 7); for (let z = 0; z < AL; z += 8) sb.box(0, 0, z, 1, 1, z + 3, 8);
     const post = new VoxGrid(4, 10, 4); post.box(1, 0, 1, 2, 9, 2, 3); post.box(0, 7, 0, 3, 9, 0, 9);
     const geoArm = sb.mesh(PAL, FINE, [-FINE, -FINE, 0]);
     const geoPost = post.mesh(PAL, FINE, [-2 * FINE, 0, -2 * FINE]);
     this.barriers = [];
     const c = this.crossing;
     if (c) {
-      const y = world.topAt(c.x, c.z);
+      const post = CLS.boulevard.half + 1.2;
       for (const [side, dz] of [[-1, -5], [1, 5]]) {
         const base = new THREE.Group();
-        base.position.set(c.x + side * 8.2, y, c.z + dz);
+        base.position.set(c.x + side * post, world.topAt(c.x + side * post, c.z + dz, -100), c.z + dz);
         base.add(geometriesToGroup(geoPost));
         const pivot = new THREE.Group(); pivot.position.set(0, 1.0, 0);
         pivot.rotation.y = side < 0 ? Math.PI / 2 : -Math.PI / 2;
@@ -210,33 +212,34 @@ export class Train {
 }
 
 // ---------- Ampeln ----------
+// Je Ampelkreuzung des Straßengraphen zwei Phasen (Arme in ähnlicher Richtung gemeinsam).
 const CYCLE = 18;
-export function lightState(inter, axis, t) {
-  const p = (t + inter.off) % CYCLE;
-  if (axis === 'z') return p < 6 ? 'g' : p < 8 ? 'y' : 'r';
+export function lightState(node, phase, t) {
+  const p = (t + (node.off || 0)) % CYCLE;
+  if (phase === 0) return p < 6 ? 'g' : p < 8 ? 'y' : 'r';
   return p >= 9 && p < 15 ? 'g' : p >= 15 && p < 17 ? 'y' : 'r';
 }
 export class TrafficLights {
   constructor(scene, world) {
     this.world = world;
-    this.inters = world.intersections;
-    for (const it of this.inters) it.off = Math.floor(hash3(it.x, 5, it.z) * CYCLE);
     const heads = [];
-    for (const it of this.inters) {
-      for (const [axis, dir] of [['x', 1], ['x', -1], ['z', 1], ['z', -1]]) {
-        const tx = axis === 'x' ? dir : 0, tz = axis === 'z' ? dir : 0;
-        const nx = -tz, nz = tx;
-        const hCross = axis === 'x' ? it.hx : it.hz, hOwn = axis === 'x' ? it.hz : it.hx;
-        // Zufahrt vorhanden?
-        if (!world.isRoad(it.x - tx * (hCross + 6) + 0.01, it.z - tz * (hCross + 6) + 0.01)) continue;
-        const px = it.x - tx * (hCross + 1.3) + nx * (hOwn + 1), pz = it.z - tz * (hCross + 1.3) + nz * (hOwn + 1);
-        if (world.isRoad(px, pz)) continue;
-        heads.push({ it, axis, x: px, z: pz, y: world.topAt(px, pz), rot: Math.atan2(-tx, -tz) });
+    for (const n of world.graph.nodes) {
+      if (!n.lights) continue;
+      for (const arm of n.edges) {
+        const e = arm.e, P = e.path, L = P.len;
+        const dir = arm.end === 1 ? 1 : -1;          // Fahrtrichtung der ankommenden Spur
+        const s = arm.end === 1 ? L - n.clear - 4.2 : n.clear + 4.2;
+        if (s < 0 || s > L) continue;
+        const p = pathAt(P, s);
+        const lat = (e.half + 1.0) * dir;
+        const px = p.x + p.nx * lat, pz = p.z + p.nz * lat;
+        if (world.isRoad(px, pz, GROUND)) continue;
+        heads.push({ node: n, phase: arm.phase || 0, x: px, z: pz, y: world.topAt(px, pz, -100), rot: Math.atan2(-p.tx * dir, -p.tz * dir) });
       }
     }
     this.heads = heads;
     instanced(scene, lightPoleModel(), heads.length).forEach((m) => { heads.forEach((h, i) => m.setMatrixAt(i, mtx(h.x, h.y, h.z, h.rot))); m.instanceMatrix.needsUpdate = true; });
-    this.lamps = new THREE.InstancedMesh(new THREE.BoxGeometry(0.28, 0.28, 0.08), new THREE.MeshBasicMaterial(), heads.length * 3);
+    this.lamps = new THREE.InstancedMesh(new THREE.BoxGeometry(0.28, 0.28, 0.08), new THREE.MeshBasicMaterial(), Math.max(1, heads.length * 3));
     this.lamps.frustumCulled = false;
     const col = new THREE.Color();
     heads.forEach((h, i) => {
@@ -250,13 +253,14 @@ export class TrafficLights {
     scene.add(this.lamps);
     this.t = 0;
   }
-  state(it, axis) { return lightState(it, axis, this.t); }
+  state(node, phase) { return lightState(node, phase, this.t); }
   update(dt) {
     this.t += dt;
+    if (!this.heads.length) return;
     const col = new THREE.Color();
     const on = [0xff2a1a, 0xffc21a, 0x2aff5a], off = [0x3a0d0b, 0x3a300b, 0x0b3a14];
     this.heads.forEach((h, i) => {
-      const st = this.state(h.it, h.axis);
+      const st = this.state(h.node, h.phase);
       const idx = st === 'r' ? 0 : st === 'y' ? 1 : 2;
       for (let k = 0; k < 3; k++) this.lamps.setColorAt(i * 3 + k, col.setHex(k === idx ? on[k] : off[k]));
     });
@@ -290,44 +294,45 @@ export class Pedestrians {
     }
     this.placed = false;
   }
+  // Gehweg entlang einer Straßenkante nahe dem Spieler wählen
   place(p, px, pz) {
-    const bl = this.world.blocks;
-    const near = bl.filter((b) => Math.hypot((b.x0 + b.x1) / 2 - px, (b.z0 + b.z1) / 2 - pz) < 85);
-    if (!near.length) { p.g.visible = false; p.block = null; return; }
-    const b = near[Math.floor(Math.random() * near.length)];
-    p.block = b; p.u = Math.random(); p.dir = Math.random() < 0.5 ? 1 : -1;
-    p.g.visible = true;
+    const near = this.world.graph.edges.filter((e) => { if (e.cls === 'country' || e.len < 16) return false; const m = pathAt(e.path, e.len / 2); return Math.hypot(m.x - px, m.z - pz) < 90; });
+    p.g.visible = false; p.e = null;
+    for (let tries = 0; tries < 6 && near.length; tries++) {
+      const e = near[Math.floor(Math.random() * near.length)];
+      const side = Math.random() < 0.5 ? 1 : -1, s = e.a.clear + 2 + Math.random() * Math.max(1, e.len - e.a.clear - e.b.clear - 4);
+      if (!this.walk(e, side, s)) continue;
+      p.e = e; p.side = side; p.s = s; p.dir = Math.random() < 0.5 ? 1 : -1; p.g.visible = true;
+      return;
+    }
   }
-  // Position entlang des Gehweg-Rings eines Blocks (u in 0..1)
-  ring(b, u) {
-    const x0 = b.x0 + 1, z0 = b.z0 + 1, x1 = b.x1 - 1, z1 = b.z1 - 1;
-    const w = x1 - x0, d = z1 - z0, L = 2 * (w + d);
-    let s = ((u % 1) + 1) % 1 * L;
-    if (s < w) return { x: x0 + s, z: z0, h: Math.PI / 2 };
-    s -= w; if (s < d) return { x: x1, z: z0 + s, h: 0 };
-    s -= d; if (s < w) return { x: x1 - s, z: z1, h: -Math.PI / 2 };
-    s -= w; return { x: x0, z: z1 - s, h: Math.PI };
+  walk(e, side, s) {
+    const q = pathAt(e.path, s), lat = (e.half + 1.25) * side;
+    const x = q.x + q.nx * lat, z = q.z + q.nz * lat;
+    if (this.world.isRoad(x, z, GROUND) || this.world.isWater(x, z)) return null;
+    const y = this.world.topAt(x, z, -100);
+    if (y > GROUND + 1.2 || y < GROUND - 0.5) return null;
+    return { x, z, y, h: Math.atan2(q.tx, q.tz) };
   }
   update(dt, player, inCity) {
     for (const p of this.peds) {
       if (!inCity) { p.g.visible = false; continue; }
-      if (!p.block || Math.hypot(p.g.position.x - player.x, p.g.position.z - player.z) > 100) { this.place(p, player.x, player.z); if (!p.block) continue; }
-      const b = p.block;
-      const L = 2 * ((b.x1 - b.x0 - 2) + (b.z1 - b.z0 - 2));
-      p.u += p.dir * p.speed * dt / L;
+      if (!p.e || Math.hypot(p.g.position.x - player.x, p.g.position.z - player.z) > 100) { this.place(p, player.x, player.z); if (!p.e) continue; }
+      const e = p.e;
+      p.s += p.dir * p.speed * dt;
       p.t += dt;
-      const r = this.ring(b, p.u);
+      let r = this.walk(e, p.side, p.s);
+      if (!r || p.s < e.a.clear + 1 || p.s > e.len - e.b.clear - 1) { p.dir *= -1; p.s += p.dir * p.speed * dt * 2; r = this.walk(e, p.side, p.s); if (!r) { p.e = null; p.g.visible = false; continue; } }
       // Ausweichen, wenn ein Auto auf den Gehweg kommt
       const dx = r.x + p.dvx - player.x, dz = r.z + p.dvz - player.z;
       const dist = Math.hypot(dx, dz);
-      if (dist < 4.5 && player.speed > 2) { const k = (4.5 - dist) * 6 * dt; p.dvx += dx / (dist || 1) * k; p.dvz += dz / (dist || 1) * k; p.dodge = 1.2; }
+      if (dist < 4.5 && player.speed > 2 && Math.abs(player.y - r.y) < 2.5) { const k = (4.5 - dist) * 6 * dt; p.dvx += dx / (dist || 1) * k; p.dvz += dz / (dist || 1) * k; p.dodge = 1.2; }
       p.dodge -= dt;
       if (p.dodge <= 0) { p.dvx *= 1 - Math.min(1, dt * 1.5); p.dvz *= 1 - Math.min(1, dt * 1.5); }
       const x = r.x + p.dvx, z = r.z + p.dvz;
-      p.g.position.set(x, this.world.topAt(x, z) === GROUND ? GROUND : Math.min(this.world.topAt(x, z), GROUND + 1), z);
+      p.g.position.set(x, r.y, z);
       p.g.rotation.y = p.dodge > 0 ? Math.atan2(dx, dz) : r.h + (p.dir < 0 ? Math.PI : 0);
       animatePerson(p.g, p.t * (p.dodge > 0 ? 1.8 : 1), true);
     }
   }
 }
-export { ROADW };
