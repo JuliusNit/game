@@ -53,6 +53,8 @@ Doku: [Kernidee](docs/kernidee.md) · [Sessions](docs/sessions/)
 
 ## Änderungen
 
+- 2026-12-08 – Supra runder nach Fenrate-Vorbild: Kotflügel-Buckel, runde Schultern, rundere Nase, eine Seitenlinie statt schwarzer Radläufe, flacherer Heckflügel, helle Felgen.
+
 Neueste oben. Jede Session trägt hier ein, was sich geändert hat (Details in [docs/sessions/](docs/sessions/)).
 
 ### 2026-12-08 – Supra nach Fenrate-Vorbild

@@ -31,7 +31,7 @@ export const BODY = {
   p964: { name: 'Porsche 964', L: 4.25, W: 1.652, rOH: 1.0, belt: 0.68, deck: 0.7, deckR: 0.5, hoodF: 0.5, cab: [0.72, 1.18, 2.2, 2.88], roof: 1.19, rc: 0.3, head: 'frog', tail: 'bar', grille: 'none', rim: 'five', tips: 'dual1', bay: 'rear' },
   nsx: { name: 'Honda NSX', L: 4.43, W: 1.81, rOH: 1.12, belt: 0.6, deck: 0.72, hoodF: 0.42, cab: [1.0, 1.6, 2.3, 2.92], roof: 1.05, rc: 0.3, head: 'popup', tail: 'bar', grille: 'none', intakes: 'side', rim: 'mesh', tips: 'dual1', bay: 'mid' },
   r34: { name: 'Nissan Skyline R34', L: 4.6, W: 1.785, rOH: 1.05, belt: 0.72, deck: 0.76, hoodF: 0.62, cab: [0.95, 1.4, 2.5, 3.15], roof: 1.22, rc: 0.14, head: 'r34', tail: 'round', grille: 'mesh', rim: 'five', tips: 'single', spoiler: 'pedestal', bay: 'front' },
-  supra: { name: 'Toyota Supra', L: 4.52, W: 1.81, rOH: 1.07, belt: 0.66, deck: 0.74, hoodF: 0.48, cab: [0.6, 1.2, 2.15, 2.8], roof: 1.12, rc: 0.42, head: 'tri', tail: 'supra', grille: 'mouth', rim: 'five', tips: 'single', spoiler: 'hoop', bay: 'front', darkLens: true, glass: 0x4f5961, rimColor: 0xb9b4aa, tumble: 0.5, sill: 0.11 },
+  supra: { name: 'Toyota Supra', L: 4.52, W: 1.81, rOH: 1.07, belt: 0.66, deck: 0.74, hoodF: 0.48, cab: [0.6, 1.2, 2.15, 2.8], roof: 1.12, rc: 0.42, head: 'tri', tail: 'supra', grille: 'mouth', rim: 'five', tips: 'single', spoiler: 'hoop', bay: 'front', darkLens: true, glass: 0x5d676f, rimColor: 0xcfc3ad, archTrim: 0, tumble: 0.5, sill: 0.11, fenders: 0.07, round: 0.22, rcF: 0.7, sideLine: true },
 };
 
 const C = { PAINT: 1, TRIM: 2, GLASS: 3, HEAD: 4, TAIL: 5, GRILLE: 6, CHROME: 7, WHITE: 8, BLUE: 9, RED: 10,
@@ -63,7 +63,7 @@ function roofAt(b, z) {
 }
 function planHW(b, z) {
   let hw = b.W / 2;
-  const de = Math.min(z, b.L - z), rc = b.rc;
+  const de = Math.min(z, b.L - z), rc = z > b.L / 2 && b.rcF ? b.rcF : b.rc;
   if (de < rc) hw -= rc - Math.sqrt(Math.max(0, rc * rc - (rc - de) ** 2));
   return hw;
 }
@@ -137,7 +137,7 @@ export function buildCarModel(st, { police = false, traffic = false, res, hoodOp
   for (let iz = 0; iz < GZ; iz++) {
     const z = Zp(iz);
     if (z < 0 || z > b.L) continue;
-    const top = topAt(b, z), roof = roofAt(b, z), hw0 = planHW(b, z);
+    const top = topAt(b, z), roof = roofAt(b, z), hw0 = planHW(b, z), W2b = b.W / 2;
     for (let iy = 0; iy < GY; iy++) {
       const y = Y(iy);
       const bottom = (z < 0.1 || z > b.L - 0.1) ? 0.06 : 0;
@@ -146,17 +146,30 @@ export function buildCarModel(st, { police = false, traffic = false, res, hoodOp
         let v = 0;
         const ad = archD(z, y);
         let hw = hw0;
+        // Kotflügel-Buckel (vorne/hinten außen höher als die Haubenmitte)
+        let topX = top;
+        if (b.fenders) {
+          const side = clamp((ax - (W2b - 0.62)) / 0.28, 0, 1);
+          if (z > z3 + 0.05) topX += b.fenders * side - 0.02 * (1 - side);
+          else if (z < z0 + 0.1) topX += b.fenders * 0.7 * side;
+        }
         if (wide && ad < WR + 0.28 && y > yc - 0.12) hw += flare * clamp((WR + 0.28 - ad) / 0.08, 0, 1);
-        if (y > top - 0.1) hw -= (y - (top - 0.1)) * 0.9;
-        if (y < 0.12) hw -= (0.12 - y) * 0.7;
-        if (y >= bottom && y <= top && ax <= hw) v = 1;
-        else if (roof > 0 && y > top && y <= roof) {
+        if (b.round) { // runde Schultern und Unterkante
+          const rr = b.round;
+          if (y > topX - rr) hw -= rr - Math.sqrt(Math.max(0, rr * rr - (y - (topX - rr)) ** 2));
+          if (y < 0.18) hw -= (0.18 - y) * 0.9;
+        } else {
+          if (y > top - 0.1) hw -= (y - (top - 0.1)) * 0.9;
+          if (y < 0.12) hw -= (0.12 - y) * 0.7;
+        }
+        if (y >= bottom && y <= topX && ax <= hw) v = 1;
+        else if (roof > 0 && y > topX && y <= roof) {
           const hwc = hw0 - 0.1 - (y - top) * (b.tumble ?? 0.3) - (z > z2 ? (z - z2) * 0.05 : 0);
           if (ax <= hwc) v = 2;
         }
         if (v && ad < WR + 0.07 && ax > 0.5) v = 0;  // Radhäuser
         if (v === 1 && b.bed && z > b.bed[0] && z < b.bed[1] && y > 0.5 && ax < hw0 - 0.07) v = 0; // Ladefläche
-        if (v === 1 && bay && z > bay[0] && z < bay[1] && y > 0.06 && ax < hw0 - 0.09) v = y > top - r * 1.01 ? 3 : 0; // Haube / Motorraum
+        if (v === 1 && bay && z > bay[0] && z < bay[1] && y > 0.06 && ax < hw0 - 0.09) v = y > topX - r * 1.01 ? 3 : 0; // Haube / Motorraum
         if (v) reg[I(ix, iy, iz)] = v;
       }
     }
@@ -183,9 +196,9 @@ export function buildCarModel(st, { police = false, traffic = false, res, hoodOp
     boxM(0, b.W / 2 - 0.14, deckTop, deckTop + 0.06, 0.02, 0.12, upper);
   } else if (b.spoiler === 'hoop') {
     // Supra: Bogen-Heckflügel, Enden laufen seitlich auf den Kofferraumdeckel
-    boxM(0, b.W / 2 + 0.06, deckTop + 0.34, deckTop + 0.4, 0.0, 0.3, upper);
-    boxM(b.W / 2 - 0.16, b.W / 2 - 0.08, deckTop, deckTop + 0.34, 0.12, 0.3, upper);
-    boxM(b.W / 2 + 0.0, b.W / 2 + 0.06, deckTop + 0.26, deckTop + 0.4, 0.0, 0.3, upper);
+    boxM(0, b.W / 2 + 0.02, deckTop + 0.22, deckTop + 0.28, 0.0, 0.3, upper);
+    boxM(b.W / 2 - 0.18, b.W / 2 - 0.1, deckTop, deckTop + 0.22, 0.1, 0.3, upper);
+    boxM(b.W / 2 - 0.04, b.W / 2 + 0.02, deckTop + 0.14, deckTop + 0.28, 0.0, 0.3, upper);
   } else if (b.spoiler === 'pedestal') {
     boxM(0.42, 0.42 + r, deckTop, deckTop + 0.14, 0.08, 0.2, upper);
     boxM(0, b.W / 2 - 0.1, deckTop + 0.14, deckTop + 0.18, 0.02, 0.26, upper);
@@ -298,8 +311,8 @@ export function buildCarModel(st, { police = false, traffic = false, res, hoodOp
       id = y > 0.42 || !police ? upper : C.PAINT;
       if (police && eS && y < top - 0.05 && z > doorR - 0.05 && z < doorF + 0.02) id = C.WHITE;
       const ad = archD(z, y);
-      if (ad < WR + 0.07 + r * 1.6 && ax > 0.5 && !eT) id = C.TRIM;
-      if (y < 0.1 && eS) id = C.TRIM;
+      if (ad < WR + 0.07 + r * (b.archTrim ?? 1.6) && ax > 0.5 && !eT) id = C.TRIM;
+      if (y < (b.archTrim === 0 ? 0.04 : 0.1) && eS) id = C.TRIM;
       // Front
       if (z > b.L - 0.24 && (eF || eT)) {
         const h = headAt(ax, y); const gr = grilleAt(ax, y, ix, iy);
@@ -325,6 +338,7 @@ export function buildCarModel(st, { police = false, traffic = false, res, hoodOp
         if (Math.abs(y - (top - 0.24)) < r * 0.5 && z > 0.2 && z < b.L - 0.2 && id === upper) id = C.PAINT2;
         if (z > b.L - 0.42 && z < b.L - 0.34 && Math.abs(y - (hl - 0.12)) < r) id = C.BLINK;
         if (x > 0 && z > zR + 0.48 && z < zR + 0.62 && y > top - 0.22 && y < top - 0.08 && (Math.abs(z - zR - 0.48) < r || Math.abs(z - zR - 0.62) < r || Math.abs(y - top + 0.22) < r || Math.abs(y - top + 0.08) < r)) id = C.GAP;
+        if (b.sideLine && (Math.abs(y - 0.36) < r * 0.6 && z > zR + WR + 0.1 && z < zR + WR + 1.45 || Math.abs(y - 0.42) < r * 0.6 && z > zR + WR + 0.1 && z < zR + WR + 0.2)) id = C.TRIM;
         if (b.intakes && z > zR + 0.32 && z < zR + 0.85 && y > 0.25 && y < top - 0.12 && ((iy + iz) % 2 || z < zR + 0.38)) id = C.GRILLE;
       }
       if (st.underglow && !police && !traffic && y < r * 1.5 && eS) id = C.NEON;
