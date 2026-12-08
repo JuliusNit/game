@@ -18,4 +18,5 @@ Julius: Man kann nicht über die Brücke fahren und auch nicht laufen (Screensho
 - Bilder aus mehreren Winkeln (Seite links/rechts, von unten, oben) vorher/nachher für jede Rampe.
 
 ## Offen
-- Die Testskripte liegen nicht im Repo (nur in der Session); bei Bedarf als `scripts/` übernehmen.
+- Testskript liegt jetzt in `scripts/fahrtest/` (bruecken.json, rampen.json) – nach Änderungen an Straßen/Brücken/Rampen laufen lassen.
+- Auffällig, nicht angefasst: Zebrastreifen auf der Hängebrücke unter dem Westpylon (Kreuzungsmarkierung?) – bei Gelegenheit prüfen.

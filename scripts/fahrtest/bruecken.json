@@ -1,0 +1,14 @@
+[
+ {"name":"Bruecke1 z150 fahren O","pts":[[285,150],[340,150]]},
+ {"name":"Bruecke1 z150 fahren W","pts":[[340,152],[285,152]]},
+ {"name":"Brueckenallee z230 O","pts":[[270,228],[330,228]]},
+ {"name":"Brueckenallee z230 W","pts":[[330,233],[270,233]]},
+ {"name":"Haengebruecke z395 O","pts":[[230,391],[365,391]]},
+ {"name":"Haengebruecke z395 W","pts":[[365,399],[230,399]]},
+ {"name":"Bruecke5 z490 O","pts":[[265,489],[325,489]]},
+ {"name":"Bruecke5 z490 W","pts":[[325,492],[265,492]]},
+ {"kind":"walk","name":"Bruecke1 laufen","pts":[[290,147],[335,147]]},
+ {"kind":"walk","name":"Brueckenallee laufen","pts":[[275,226],[325,226]]},
+ {"kind":"walk","name":"Haengebruecke laufen","pts":[[240,388],[355,388]]},
+ {"kind":"walk","name":"Bruecke5 laufen","pts":[[270,486],[320,486]]}
+]
