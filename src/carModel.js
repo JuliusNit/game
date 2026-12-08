@@ -31,7 +31,7 @@ export const BODY = {
   p964: { name: 'Porsche 964', L: 4.25, W: 1.652, rOH: 1.0, belt: 0.68, deck: 0.7, deckR: 0.5, hoodF: 0.5, cab: [0.72, 1.18, 2.2, 2.88], roof: 1.19, rc: 0.3, head: 'frog', tail: 'bar', grille: 'none', rim: 'five', tips: 'dual1', bay: 'rear' },
   nsx: { name: 'Honda NSX', L: 4.43, W: 1.81, rOH: 1.12, belt: 0.6, deck: 0.72, hoodF: 0.42, cab: [1.0, 1.6, 2.3, 2.92], roof: 1.05, rc: 0.3, head: 'popup', tail: 'bar', grille: 'none', intakes: 'side', rim: 'mesh', tips: 'dual1', bay: 'mid' },
   r34: { name: 'Nissan Skyline R34', L: 4.6, W: 1.785, rOH: 1.05, belt: 0.72, deck: 0.76, hoodF: 0.62, cab: [0.95, 1.4, 2.5, 3.15], roof: 1.22, rc: 0.14, head: 'r34', tail: 'round', grille: 'mesh', rim: 'five', tips: 'single', spoiler: 'pedestal', bay: 'front' },
-  supra: { name: 'Toyota Supra', L: 4.52, W: 1.81, rOH: 1.07, belt: 0.64, deck: 0.72, hoodF: 0.48, cab: [0.75, 1.35, 2.3, 3.0], roof: 1.14, rc: 0.3, head: 'tri', tail: 'round1', grille: 'mouth', rim: 'five', tips: 'single', spoiler: 'hoop', bay: 'front' },
+  supra: { name: 'Toyota Supra', L: 4.52, W: 1.81, rOH: 1.07, belt: 0.66, deck: 0.74, hoodF: 0.48, cab: [0.6, 1.2, 2.15, 2.8], roof: 1.12, rc: 0.42, head: 'tri', tail: 'supra', grille: 'mouth', rim: 'five', tips: 'single', spoiler: 'hoop', bay: 'front', darkLens: true, glass: 0x4f5961, rimColor: 0xb9b4aa, tumble: 0.5, sill: 0.11 },
 };
 
 const C = { PAINT: 1, TRIM: 2, GLASS: 3, HEAD: 4, TAIL: 5, GRILLE: 6, CHROME: 7, WHITE: 8, BLUE: 9, RED: 10,
@@ -80,11 +80,11 @@ export function buildCarModel(st, { police = false, traffic = false, res, hoodOp
   pal[C.GAP] = { color: shade(paint, 0.42), jitter: 0.02 };
   pal[C.TRIM] = { color: 0x1b1d20, jitter: 0.05 };
   pal[C.CARBON] = { color: 0x26282c, jitter: 0.16 };
-  pal[C.GLASS] = { color: 0x1d3349, jitter: 0.06 };
+  pal[C.GLASS] = { color: b.glass ?? 0x1d3349, jitter: 0.06 };
   pal[C.INTERIOR] = { color: 0x2a2420, jitter: 0.1 };
   pal[C.HEAD] = { color: police || traffic ? 0xfff3d6 : st.light.color, group: 'glow', jitter: 0 };
   pal[C.LED] = { color: 0xf4f8ff, group: 'glow', jitter: 0 };
-  pal[C.LENS] = { color: 0xb9c2cc, jitter: 0.03 };
+  pal[C.LENS] = { color: b.darkLens ? 0x3a3f46 : 0xb9c2cc, jitter: 0.03 };
   pal[C.TAIL] = { color: 0xd8141a, group: 'glow', jitter: 0 };
   pal[C.TAIL2] = { color: 0x7a0f12, jitter: 0.05 };
   pal[C.REVERSE] = { color: 0xe8e8e8, jitter: 0.02 };
@@ -98,7 +98,7 @@ export function buildCarModel(st, { police = false, traffic = false, res, hoodOp
   pal[C.RED] = { color: 0xff2020, group: 'glow', jitter: 0 };
   pal[C.TIRE] = { color: 0x151515, jitter: 0.05 };
   pal[C.TIRE2] = { color: 0x2a2a2a, jitter: 0.05 };
-  pal[C.RIM] = { color: st.wide ? 0xd4af37 : st.rimColor ?? (st.lip ? 0x34373c : 0xc2c7cf), jitter: 0.04 };
+  pal[C.RIM] = { color: st.wide ? 0xd4af37 : st.rimColor ?? b.rimColor ?? (st.lip ? 0x34373c : 0xc2c7cf), jitter: 0.04 };
   pal[C.HUB] = { color: 0x55595f, jitter: 0.05 };
   pal[C.DISC] = { color: 0x7d8084, jitter: 0.08 };
   pal[C.CALIPER] = { color: st.caliper ?? 0xd32f2f, jitter: 0.04 };
@@ -151,7 +151,7 @@ export function buildCarModel(st, { police = false, traffic = false, res, hoodOp
         if (y < 0.12) hw -= (0.12 - y) * 0.7;
         if (y >= bottom && y <= top && ax <= hw) v = 1;
         else if (roof > 0 && y > top && y <= roof) {
-          const hwc = hw0 - 0.1 - (y - top) * 0.3 - (z > z2 ? (z - z2) * 0.05 : 0);
+          const hwc = hw0 - 0.1 - (y - top) * (b.tumble ?? 0.3) - (z > z2 ? (z - z2) * 0.05 : 0);
           if (ax <= hwc) v = 2;
         }
         if (v && ad < WR + 0.07 && ax > 0.5) v = 0;  // Radhäuser
@@ -183,8 +183,9 @@ export function buildCarModel(st, { police = false, traffic = false, res, hoodOp
     boxM(0, b.W / 2 - 0.14, deckTop, deckTop + 0.06, 0.02, 0.12, upper);
   } else if (b.spoiler === 'hoop') {
     // Supra: Bogen-Heckflügel, Enden laufen seitlich auf den Kofferraumdeckel
-    boxM(0, b.W / 2 - 0.1, deckTop + 0.22, deckTop + 0.26, 0.04, 0.3, upper);
-    boxM(b.W / 2 - 0.14, b.W / 2 - 0.08, deckTop, deckTop + 0.26, 0.1, 0.3, upper);
+    boxM(0, b.W / 2 + 0.06, deckTop + 0.34, deckTop + 0.4, 0.0, 0.3, upper);
+    boxM(b.W / 2 - 0.16, b.W / 2 - 0.08, deckTop, deckTop + 0.34, 0.12, 0.3, upper);
+    boxM(b.W / 2 + 0.0, b.W / 2 + 0.06, deckTop + 0.26, deckTop + 0.4, 0.0, 0.3, upper);
   } else if (b.spoiler === 'pedestal') {
     boxM(0.42, 0.42 + r, deckTop, deckTop + 0.14, 0.08, 0.2, upper);
     boxM(0, b.W / 2 - 0.1, deckTop + 0.14, deckTop + 0.18, 0.02, 0.26, upper);
@@ -256,6 +257,9 @@ export function buildCarModel(st, { police = false, traffic = false, res, hoodOp
         if (!(ax > W2 - 0.5 && ax < W2 - 0.1 && y > tl - 0.17 && y < tl - 0.02)) return 0;
         const u = (ax - (W2 - 0.5)) / 0.4 * 3; return u % 1 < 0.22 || y < tl - 0.15 || y > tl - 0.04 ? C.CHROME : C.TAIL;
       }
+      case 'supra': // rote Leuchten außen, schwarze Blende dazwischen
+        if (y > tl - 0.13 && y < tl - 0.02 && ax < W2 - 0.08) return ax > W2 - 0.52 ? (ax > W2 - 0.2 && y < tl - 0.08 ? C.BLINK : C.TAIL) : C.TRIM;
+        return 0;
       case 'round1': { const d = Math.hypot(ax - (W2 - 0.32), y - (tl - 0.1)); return d < 0.05 ? C.REVERSE : d < 0.11 ? C.TAIL : d < 0.13 ? C.TRIM : 0; }
       case 'oval': { const e = ((ax - (W2 - 0.3)) / 0.2) ** 2 + ((y - (tl - 0.1)) / 0.075) ** 2; return e < 1 ? (ax > W2 - 0.2 ? C.BLINK : ax < W2 - 0.4 ? C.REVERSE : C.TAIL) : 0; }
       case 'vert': if (ax > W2 - 0.16 && ax < W2 - 0.02 && y > 0.32 && y < tl - 0.02) return y < 0.45 ? C.REVERSE : C.TAIL; return 0;
@@ -324,15 +328,16 @@ export function buildCarModel(st, { police = false, traffic = false, res, hoodOp
         if (b.intakes && z > zR + 0.32 && z < zR + 0.85 && y > 0.25 && y < top - 0.12 && ((iy + iz) % 2 || z < zR + 0.38)) id = C.GRILLE;
       }
       if (st.underglow && !police && !traffic && y < r * 1.5 && eS) id = C.NEON;
+      if (eT && b.darkLens && z > b.L - 0.42 && ax > W2 - 0.5 && ax < W2 - 0.1 && (b.L - z) > (ax - (W2 - 0.5)) * 0.35 + 0.08) id = C.LENS; // Supra: Scheinwerfer ziehen sich auf die Haube
       if (eT && fine && b.head === 'popup' && z > b.L - 0.62 && z < b.L - 0.16 && ax > W2 - 0.48 && ax < W2 - 0.1 && (z < b.L - 0.58 || z > b.L - 0.2 || ax < W2 - 0.44 || ax > W2 - 0.14)) id = C.GAP;
       if (eT && fine) {
         if (Math.abs(z - (z3 + 0.07)) < r * 0.6) id = C.GAP;
-        if (z > z3 && z < z3 + 0.05) id = C.TRIM;
+        if (z > z3 && z < z3 + 0.05 && !b.darkLens) id = C.TRIM;
         if (Math.abs(z - (z0 - 0.06)) < r * 0.6 && !b.bed && z0 > 0.3) id = C.GAP;
         if (b.bed && z < b.bed[1] + 0.02 && z > b.bed[0] - 0.02 && y < 0.55) id = C.TRIM;
       }
     } else {
-      const roof = roofAt(b, z), hwc = planHW(b, z) - 0.1 - (y - top) * 0.3;
+      const roof = roofAt(b, z), hwc = planHW(b, z) - 0.1 - (y - top) * (b.tumble ?? 0.3);
       const onRoof = y > roof - r * 1.2 && z > z1 - 0.02 && z < z2 + 0.02;
       id = C.GLASS;
       if (onRoof && eT) id = st.blackRoof ? C.TRIM : upper;
@@ -340,7 +345,7 @@ export function buildCarModel(st, { police = false, traffic = false, res, hoodOp
       else if (z < z1 && !eS) id = ax > hwc - 0.12 ? upper : C.GLASS;
       else if (eS) {
         if (y > roof - 0.07) id = upper;
-        else if (y < top + 0.05) id = b.head === 'round2' ? C.CHROME : C.TRIM;
+        else if (y < top + (b.sill ?? 0.05)) id = b.sill ? upper : b.head === 'round2' ? C.CHROME : C.TRIM;
         else if (Math.abs(z - bPillar) < 0.05) id = C.TRIM;
         else if (z < z1 + 0.12 || z > z3 - 0.06) id = upper;
         else id = C.GLASS;

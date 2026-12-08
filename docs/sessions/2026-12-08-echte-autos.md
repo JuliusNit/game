@@ -22,3 +22,8 @@
 - Feinschliff der Karosserien (Details wie Türgriffe/Spiegel je Modell, Mustang-Chromstoßstangen, 964-Kotflügelform) nach Julius' Feedback.
 - Autos tauschen in der Stadt (Verkehr nutzt noch die alten Fantasie-Karosserien).
 - Echtes Allrad für den R34 (Spiel hat nur Hinterradantrieb).
+
+## Nachtrag: Vorlagen-Suche und Supra nach Fenrate
+- Julius wollte freie Voxel-Vorlagen je Auto. Ergebnis: freie, lizenzierte Voxel-Modelle gibt es kaum (RX-7 von meat_boze, CC BY). Kostenpflichtig: RX-7 FD und Silvia S15 (sk8troad3, itch.io). Teardown-Mods (10 Voxel/m, ohne Lizenz zum Weiterverwenden): Supra Mk4, Silvia S14, 964. Für NSX, E24, 190 E, F-150 nichts gefunden. Downloads von Sketchfab/itch/CGTrader sind aus der Cloud-Umgebung gesperrt; Dateien muss Julius hochladen.
+- Supra nach Julius' Screenshots der Fenrate-Supra umgebaut (Proportionen, Lichter, Flügel, Farben), Vergleichsbild unter /mnt/project-files/prototyp/screens/vergleich-supra.png. Fenrate-Auflösung geschätzt ≈ 15 Voxel/m.
+- Offen: Julius' Urteil zum Vergleich; ggf. weitere Autos nach Vorlagen.

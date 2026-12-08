@@ -65,7 +65,7 @@ export const CARS = [
   { id: 'r34', wb: 2.665, wr: 0.33, ride: 0.13, body: 'r34', name: 'Nissan Skyline GT-R (R34)', year: 1999, engine: 'rb26', gears: 6, paint: 11, grip: 1.2, bias: 0.55,
     real: { ps: 280, nm: 392, kg: 1560, t100: 4.9, top: 265 },
     desc: 'Godzilla. RB26 mit zwei Turbos, viel Grip, offiziell „nur“ 280 PS.' },
-  { id: 'supra', wb: 2.55, wr: 0.33, ride: 0.13, body: 'supra', name: 'Toyota Supra Turbo (A80)', year: 1997, engine: 'jz2', gears: 6, paint: 4, grip: 1.14, bias: 0.53,
+  { id: 'supra', wb: 2.55, wr: 0.33, ride: 0.13, body: 'supra', name: 'Toyota Supra Turbo (A80)', year: 1997, engine: 'jz2', gears: 6, paint: 12, grip: 1.14, bias: 0.53,
     real: { ps: 330, nm: 440, kg: 1570, t100: 4.7, top: 275 },
     desc: 'Die Legende mit dem 2JZ-GTE. Stärkster Serienmotor im Spiel und unendlich tuningfähig.' },
 ];
