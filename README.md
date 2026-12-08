@@ -60,6 +60,8 @@ Doku: [Kernidee](docs/kernidee.md) · [Sessions](docs/sessions/)
 
 ## Änderungen
 
+- 2026-12-08 – Brücken und Auffahrten: Über die große Hängebrücke kann man wieder fahren und laufen (die Querriegel der Pylone hoch über der Fahrbahn zählten fälschlich als Boden und wirkten wie eine unsichtbare Wand). Alle Highway-Rampen schließen jetzt ebenerdig an die Straße an: Die Steigung ist so verteilt, dass jede Rampe den Boden erreicht, bevor sie eine Straße berührt (vorher begannen 6 von 8 Rampen als bis zu 1,6 m hohe Platte über der Fahrbahn). Alle 5 Brücken und alle 8 Rampen per Fahr- und Lauftest geprüft.
+
 - 2026-12-08 – Tuning-Shop: Die Kamera steht jetzt fest, gedreht wird das Auto mit der Hebebühne (Finger waagrecht = drehen, senkrecht = kippen, um auch drunter zu schauen). Der Boden bleibt stehen.
 
 - 2026-12-08 – Kartensymbole schärfer und ehrlicher: alle Symbole neu als 16×16-Pixel-Art (vorher 12×12), Schraubenschlüssel mit Gabel und Ring. Die Minikarte zeichnet in echter Bildschirmauflösung (keine Unschärfe durch Herunterskalieren mehr) und zeigt nur noch Orte, die wirklich im Kartenausschnitt liegen; die am Rand festgeklebten Richtungs-Symbole sind weg. Spielerpfeil mit schwarzer Kontur.

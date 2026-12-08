@@ -191,6 +191,28 @@ export class World {
     const deckLat = new Float32Array(NN), deckPid = new Uint8Array(NN);
     const { hw, ramps } = highwayLayout();
     this.hwPath = hw; this.ramps = ramps;
+    // Rampenfuß ebenerdig an die Straße anbinden: Solange die Rampe noch über dem Boden schwebt,
+    // darf sie keine Straße überdecken (sonst beginnt sie als Kante über der Fahrbahn). Die Steigung
+    // wird so gestaucht, dass die Rampe dort den Boden erreicht, wo sie zum ersten Mal Straße berührt.
+    for (const r of ramps) {
+      const pts = r.pts, n = pts.length;
+      const fromGround = r.exit ? (i) => pts[n - 1 - i] : (i) => pts[i];
+      const sOf = (p) => (r.exit ? pts[n - 1].s - p.s : p.s); // Abstand vom Fußende entlang der Rampe
+      let sTop = 0, sG = 0, sB = 0;
+      for (let i = 0; i < n; i++) { const p = fromGround(i); if (p.y <= GROUND + 0.01) sG = sOf(p); if (p.y >= HWY - 0.01) { sTop = sOf(p); break; } }
+      for (let i = 0; i < n; i++) {
+        const p = fromGround(i), d = sOf(p);
+        if (d >= sTop || p.y > GROUND + 4.5) break;
+        for (let off = -(r.half + 1); off <= r.half + 1; off += 0.5) {
+          const c = Math.floor(p.x + p.nx * off) + N * Math.floor(p.z + p.nz * off);
+          if (kind[c] === 1) { sB = d; break; }
+        }
+      }
+      if (sB <= sG + 0.01) continue;
+      const k = (sTop - sG) / (sTop - sB), old = { pts: pts.map((p) => ({ ...p })) };
+      const yAt = (d) => pathAt(old, r.exit ? pts[n - 1].s - d : d).y; // alte Höhe am Abstand d vom Fuß
+      for (const p of pts) { const d = sOf(p); if (d < sTop) p.y = d <= sB ? GROUND : yAt(sG + (d - sB) * k); }
+    }
     this.deckPaths = [{ path: hw, half: 9, id: 1, hw: true }, ...ramps.map((r, i) => ({ path: r, half: r.half || 4, id: i + 2 }))];
     for (const D of this.deckPaths) {
       const { path, half, id } = D;
@@ -517,10 +539,14 @@ export class World {
       else if ((blk === B.REDROCK || blk === B.DARKROCK) && x > 540 && rng(i, 9, 9) < 0.05) this.tree(x, z, i, 'pine');
     }
 
-    // Oberkanten neu berechnen (Boden-Ebene; Deck ist kein Voxel)
+    // Oberkanten neu berechnen (Boden-Ebene; Deck ist kein Voxel).
+    // Auf Straßen zählt nur, was direkt auf der Fahrbahn steht: Bauteile mit mindestens 3 m
+    // Durchfahrtshöhe (Querriegel der Hängebrücke, Portale) sind Dach, kein Boden.
     for (let z = 0; z < N; z++) for (let x = 0; x < N; x++) {
-      if (this.water[x + N * z]) continue;
-      for (let y = H - 1; y >= 0; y--) {
+      const c = x + N * z;
+      if (this.water[c]) continue;
+      const yStart = this.road[c] ? Math.min(H - 1, this.top[c] + 2) : H - 1;
+      for (let y = yStart; y >= 0; y--) {
         const b = this.get(x, y, z);
         if (b && b !== B.WATER) { this.top[x + N * z] = y + 1; break; }
       }
