@@ -341,11 +341,13 @@ export function buildRoom(kind) {
     for (let k = 0; k < 4; k++) for (let j = 0; j < 3; j++) S(172 + k * 2, 22, 107 + j, white);
     B(180, 18, 104, 185, 19, 109, red); B(180, 20, 104, 185, 20, 109, white); // Katalog
     // Werkzeugwagen und Reifenstapel vorne links
-    B(20, 2, 120, 38, 20, 130, red); for (let y = 5; y <= 18; y += 4) { B(20, y, 131, 38, y, 131, D.ids.black); B(26, y + 2, 131, 32, y + 2, 132, steel); }
-    for (const [x, z] of [[20, 120], [38, 120], [20, 130], [38, 130]]) cylY(x + 0.5, z + 0.5, 1.2, 1, 1, D.ids.black);
-    B(19, 21, 119, 39, 21, 131, D.ids.black);
-    for (let i = 0; i < 5; i++) D.tireY(60, 128, 1 + i * 4);
-    for (let i = 0; i < 3; i++) D.tireY(72, 126, 1 + i * 4);
+    // (rechts vorn, damit nichts das Auto im Arbeitsbereich verdeckt)
+    const wx = 114, wz = 126;
+    B(wx, 2, wz, wx + 18, 20, wz + 10, red); for (let y = 5; y <= 18; y += 4) { B(wx, y, wz + 11, wx + 18, y, wz + 11, D.ids.black); B(wx + 6, y + 2, wz + 11, wx + 12, y + 2, wz + 12, steel); }
+    for (const [x, z] of [[wx, wz], [wx + 18, wz], [wx, wz + 10], [wx + 18, wz + 10]]) cylY(x + 0.5, z + 0.5, 1.2, 1, 1, D.ids.black);
+    B(wx - 1, 21, wz - 1, wx + 19, 21, wz + 11, D.ids.black);
+    for (let i = 0; i < 5; i++) D.tireY(12, 34, 1 + i * 4);   // Reifenstapel hinten links neben dem Regal
+    for (let i = 0; i < 3; i++) D.tireY(12, 46, 1 + i * 4);
     // Druckluft-Kompressor an der rechten Wand
     cylX(10, 60, 8, 168, 186, c('comp', 0xc0392b, { jitter: 0.03 }));
     B(170, 1, 54, 172, 3, 66, D.ids.black); B(182, 1, 54, 184, 3, 66, D.ids.black);
