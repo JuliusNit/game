@@ -45,3 +45,4 @@
 - carModel.js: C.GLASS in Gruppe `glass`. Innenraum wird ausgehöhlt (`cabinIn`), dazu `interiorAt`: Sitze (C.SEAT), Mittelkonsole/Armaturenbrett (C.DASH), Lenkrad links (+x). Boden C.INTERIOR.
 - A-Säulen für Kuppel-Autos (dome): Frontscheiben-Rand (ax > 0,74·hwc) und Seitenfenster vor wsZ(y)−0,11 in Lackfarbe.
 - Gewölbtes Dach: `roofCrown` (Querwölbung 0,08 m) und Längsbogen im `roofProf` (Scheitel 1,18 m).
+- Rundung in allen Achsen (alle Autos): `endR`/`endRr` (Bug/Heck je Höhe eingezogen), `cornerBoost` (Eckradius wächst nach oben/unten), runde Unterkante (r 0,17), `crown` Standard 0,035, `roofCrown` Standard 0,04. Glasfärbung nutzt `eSw` (echte Seitenflächen), sonst Lackpunkte auf gewölbtem Glas.

@@ -53,6 +53,8 @@ Doku: [Kernidee](docs/kernidee.md) · [Sessions](docs/sessions/)
 
 ## Änderungen
 
+- 2026-12-08 – Karosserien in allen Achsen rund (alle Autos): Bug und Heck oben/unten eingezogen, Ecken zu Dach und Boden hin runder, runde Unterkante, leicht gewölbte Hauben und Dächer. Supra besonders stark gerundet.
+
 - 2026-12-08 – Supra: gewölbtes Dach (längs und quer rund statt platt).
 
 - 2026-12-08 – Supra: A-Säulen zwischen Front- und Seitenscheiben (folgen der Frontscheibe).
