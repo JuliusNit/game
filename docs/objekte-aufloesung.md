@@ -22,8 +22,8 @@ Stand: 2026-12-08.
 | Geländer, Leitplanken, Kaigeländer | `src/barriers.js` | 0,125 m | 0,0625 m | Kaigeländer neu, aber noch 0,125 m |
 | Schilderbrücken Highway | `src/landmarks.js` | 0,125 m | 0,0625 m | |
 | Ampeln, Bahn, Zug, Kakteen, Fußgänger | `src/worldfx.js` | 0,125 m (Zug-Teile 0,25 m) | 0,0625 m | |
-| Läden, Bank, Autohaus, Waffenladen innen | `src/interior.js` | Raum 0,25 m, Figuren 0,125 m | 0,0625 m | wie die Garage umbauen; Waffen und Tresen-Ständer im Waffenladen sind schon 0,0625 m (`src/weapons.js`) |
-| Spielfigur zu Fuß | `src/interior.js` (`buildPerson`) | 0,125 m | 0,0625 m | Waffe in der Hand ist schon 0,0625 m |
+| ~~Läden, Bank, Autohaus, Waffenladen innen~~ | `src/interior.js` | ~~0,25 m~~ → **0,0625 m** | 0,0625 m | erledigt 2026-12-08: Voxel fein, Einrichtung in 0,25-m-Zellen angelegt, Fugen/Dielen/Lochwand/Schrift/Zielscheibe fein (wie die Garage) |
+| ~~Spielfigur (zu Fuß, Läden)~~ | `src/interior.js` (`buildPerson`) | ~~0,125 m~~ → **0,0625 m** | 0,0625 m | erledigt 2026-12-08; Fußgänger in `worldfx.js` noch 0,125 m |
 
 Die Tabellen weiter unten sind die ursprüngliche Bestandsaufnahme (was im echten Leben variiert).
 

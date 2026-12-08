@@ -1,7 +1,8 @@
-// Innenräume (Bank, Tuning-Shop, Möbelhaus) mit fester Kamera + Spielfigur.
-// Auflösung 0,25 m, Details (Figur, Auto) 0,125 m.
+// Innenräume (Bank, Tuning-Shop, Möbelhaus, Autohaus, Waffenladen) mit fester Kamera + Spielfigur.
+// Voxel in Auto-Auflösung 0,0625 m. Die Einrichtung ist in Grob-Zellen (0,25 m = 4 Voxel) angelegt,
+// Oberflächen (Fugen, Dielen, Lochwand) und Kleinteile sind fein.
 import * as THREE from 'three';
-import { VoxGrid, geometriesToGroup, hash3 } from './voxel.js';
+import { VoxGrid, geometriesToGroup, hash3, meshVoxels } from './voxel.js';
 import { WEAPONS, buildWeaponModel } from './weapons.js';
 
 // Waffenladen: wo welche Waffe hängt bzw. liegt (Ursprung = Griff hinten unten, Lauf nach +x)
@@ -13,25 +14,64 @@ const GUN_SPOTS = {
 
 const S = 0.25, GX = 48, GY = 24, GZ = 40;
 const OFF = [-GX / 2 * S, 0, -GZ / 2 * S];
+const F = 0.0625, K = 4; // feine Voxel je Grob-Zelle
 
-// Spielfigur (0,125 m), für Innenräume und das Aussteigen in der Stadt
-export function buildPerson({ shirt = 0x2e6fd8, pants = 0x2b2f36, hair = 0x3b2a1a, skin = 0xe0ac7e } = {}) {
+// Pixel-Schrift 5 × 7 für Leuchtschriften
+const FONT = {
+  W: ['#...#', '#...#', '#...#', '#.#.#', '#.#.#', '##.##', '#...#'], A: ['.###.', '#...#', '#...#', '#####', '#...#', '#...#', '#...#'],
+  F: ['#####', '#....', '#....', '####.', '#....', '#....', '#....'], E: ['#####', '#....', '#....', '####.', '#....', '#....', '#####'],
+  N: ['#...#', '##..#', '#.#.#', '#.#.#', '#..##', '#...#', '#...#'],
+};
+
+// Spielfigur in Auto-Auflösung (0,0625 m), für Innenräume und das Laufen in der Stadt.
+// Teile: Körper mit Kopf, zwei Beine (Drehpunkt Hüfte), zwei Arme (Drehpunkt Schulter).
+// Optionen: beard (Bartfarbe), cap (Mützenfarbe)
+export function buildPerson({ shirt = 0x2e6fd8, pants = 0x2b2f36, hair = 0x3b2a1a, skin = 0xe0ac7e, beard = null, cap = null, shoes = 0x1b1b1d } = {}) {
+  const F = 0.0625;
+  const dark = (c, k) => new THREE.Color(c).multiplyScalar(k).getHex();
   const pal = [];
-  pal[1] = { color: skin, jitter: 0.03 }; pal[2] = { color: shirt, jitter: 0.05 }; pal[3] = { color: pants, jitter: 0.05 };
-  pal[4] = { color: hair, jitter: 0.06 }; pal[5] = { color: 0x111111, jitter: 0 }; pal[6] = { color: 0xeeeeee, jitter: 0.02 };
-  const body = new VoxGrid(6, 15, 4);
-  body.box(1, 7, 0, 4, 11, 3, 2);     // Oberkörper
-  body.box(1, 12, 0, 4, 14, 3, 1);    // Kopf
-  body.box(1, 14, 0, 4, 14, 3, 4); body.box(1, 13, 0, 4, 13, 0, 4); // Haare
-  body.set(2, 13, 3, 5); body.set(3, 13, 3, 5); // Augen
-  const leg = new VoxGrid(2, 7, 2); leg.box(0, 1, 0, 1, 6, 1, 3); leg.box(0, 0, 0, 1, 0, 1, 6);
-  const arm = new VoxGrid(1, 6, 2); arm.box(0, 1, 0, 0, 5, 1, 2); arm.box(0, 0, 0, 0, 0, 1, 1);
+  pal[1] = { color: skin, jitter: 0.03 }; pal[2] = { color: shirt, jitter: 0.04 }; pal[3] = { color: pants, jitter: 0.05 };
+  pal[4] = { color: hair, jitter: 0.07 }; pal[5] = { color: 0x111111, jitter: 0 }; pal[6] = { color: 0xf2f2f2, jitter: 0.02 };
+  pal[7] = { color: dark(skin, 0.82), jitter: 0.03 };  // Nase, Ohren (Schatten)
+  pal[8] = { color: 0xa0524a, jitter: 0.03 };          // Mund
+  pal[9] = { color: dark(shirt, 0.72), jitter: 0.04 }; // Kragen, Säume
+  pal[10] = { color: 0x2a1d12, jitter: 0.04 };         // Gürtel
+  pal[11] = { color: 0xb8a060, jitter: 0.03 };         // Schnalle
+  pal[12] = { color: shoes, jitter: 0.04 }; pal[13] = { color: 0xd8d8d8, jitter: 0.03 }; // Schuhe, Sohle
+  pal[14] = { color: beard ?? hair, jitter: 0.07 }; pal[15] = { color: cap ?? hair, jitter: 0.04 }; pal[16] = { color: dark(cap ?? hair, 0.7), jitter: 0.04 };
+  pal[17] = { color: dark(pants, 0.75), jitter: 0.04 }; // Hosennaht
+  // Körper: x 0..11 (Mitte 6), y 0..29, z 0..7 (vorne = +z)
+  const B = new VoxGrid(12, 30, 8);
+  B.box(2, 14, 1, 9, 21, 6, 2);                 // Oberkörper 0,5 × 0,5 × 0,375 m
+  B.box(2, 14, 1, 9, 14, 6, 10); B.box(5, 14, 6, 6, 14, 6, 11); // Gürtel + Schnalle
+  B.box(4, 21, 6, 7, 21, 6, 9); B.set(5, 20, 6, 9); B.set(6, 20, 6, 9);   // Kragen
+  B.box(5, 15, 6, 6, 19, 6, 9);                 // Knopfleiste
+  B.box(5, 22, 3, 6, 22, 4, 1);                 // Hals
+  B.box(3, 23, 1, 8, 28, 6, 1);                 // Kopf 0,375 m
+  B.set(2, 25, 3, 7); B.set(9, 25, 3, 7);       // Ohren
+  B.set(4, 26, 6, 6); B.set(5, 26, 6, 5); B.set(7, 26, 6, 5); B.set(6, 26, 6, 6); // Augen (weiß + Pupille)
+  B.box(5, 25, 7, 6, 25, 7, 7);                 // Nase
+  B.box(5, 24, 6, 6, 24, 6, 8);                 // Mund
+  B.box(3, 29, 1, 8, 29, 6, 4); B.box(3, 23, 1, 8, 28, 1, 4); // Haare oben, hinten
+  B.box(3, 27, 1, 3, 28, 5, 4); B.box(8, 27, 1, 8, 28, 5, 4); // Koteletten
+  B.box(4, 27, 6, 5, 27, 6, 4); B.box(6, 27, 6, 7, 27, 6, 4); // Augenbrauen
+  if (beard !== null) { B.box(3, 23, 5, 8, 24, 6, 14); B.box(5, 24, 6, 6, 24, 6, 8); B.box(4, 25, 6, 4, 25, 6, 14); B.box(7, 25, 6, 7, 25, 6, 14); }
+  if (cap !== null) { B.box(3, 28, 1, 8, 29, 6, 15); B.box(3, 28, 7, 8, 28, 7, 16); }
+  // Bein: 4 × 14 × 5 (Schuh vorne 1 länger), Drehpunkt oben
+  const L = new VoxGrid(4, 14, 6);
+  L.box(0, 2, 0, 3, 13, 4, 3); L.box(0, 2, 2, 0, 13, 2, 17);
+  L.box(0, 0, 0, 3, 1, 5, 12); L.box(0, 0, 0, 3, 0, 5, 13);
+  // Arm: 2 × 12 × 3, Ärmel oben, Hand unten
+  const A = new VoxGrid(2, 12, 3);
+  A.box(0, 2, 0, 1, 7, 2, 1); A.box(0, 8, 0, 1, 11, 2, 2); A.box(0, 8, 0, 1, 8, 2, 9); A.box(0, 0, 0, 1, 1, 2, 1);
   const g = new THREE.Group();
-  g.add(geometriesToGroup(body.mesh(pal, 0.125, [-3 * 0.125, 0, -2 * 0.125])));
+  g.add(geometriesToGroup(B.mesh(pal, F, [-6 * F, 0, -4 * F])));
   const parts = {};
-  for (const [name, grid, x, y, piv] of [['legL', leg, -0.19, 0.875, [-1, -7, -1]], ['legR', leg, 0.06, 0.875, [-1, -7, -1]], ['armL', arm, -0.38, 1.4, [0, -6, -1]], ['armR', arm, 0.38 - 0.125, 1.4, [0, -6, -1]]]) {
-    const p = new THREE.Group(); p.position.set(x + 0.0625, y, 0);
-    p.add(geometriesToGroup(grid.mesh(pal, 0.125, [piv[0] * 0.125 + 0.0625 * (name.startsWith('leg') ? 1 : 0), piv[1] * 0.125, piv[2] * 0.125])));
+  for (const [name, grid, x, y, off] of [
+    ['legL', L, -0.125, 0.875, [-2 * F, -14 * F, -3 * F]], ['legR', L, 0.125, 0.875, [-2 * F, -14 * F, -3 * F]],
+    ['armL', A, -0.3125, 1.375, [-1 * F, -12 * F, -1.5 * F]], ['armR', A, 0.3125, 1.375, [-1 * F, -12 * F, -1.5 * F]]]) {
+    const p = new THREE.Group(); p.position.set(x, y, 0);
+    p.add(geometriesToGroup(grid.mesh(pal, F, off)));
     g.add(p); parts[name] = p;
   }
   g.userData.parts = parts;
@@ -69,7 +109,7 @@ export class Interior {
 
   // ---------- Waffenladen: Verkäufer, Waffen an der Wand und im Tresen ----------
   buildGunShop() {
-    this.seller = buildPerson({ shirt: 0x4a5530, pants: 0x2b2f36, hair: 0x1a1410, skin: 0xc68a5e });
+    this.seller = buildPerson({ shirt: 0x4a5530, pants: 0x2b2f36, hair: 0x1a1410, skin: 0xc68a5e, beard: 0x2a1d14, cap: 0x2b2f26 });
     this.seller.position.set(0.4, 0, -1.3);
     this.scene.add(this.seller);
     // Ständer für die Kurzwaffen im Tresen (1/16 m)
@@ -136,8 +176,15 @@ export class Interior {
     set(31, 0x4b4f45, { jitter: 0.04 }); set(32, 0x24261f, { jitter: 0.03 });   // Lochwand, Löcher
     set(33, 0x1f3a2a, { jitter: 0.05 }); set(34, 0x3c5a2a, { jitter: 0.06 });   // Filz, Munitionskisten
     set(35, 0xe8e2d0, { jitter: 0.03 }); set(36, 0x151515, { jitter: 0.02 });   // Zielscheibe hell/schwarz
+    set(40, 0x8a857a, { jitter: 0.03 }); set(41, 0x4a2e18, { jitter: 0.05 });   // Marmorfuge, Holzfuge
+    set(43, 0x0e0f11, { jitter: 0.02 }); set(44, 0x8a6440, { jitter: 0.06 });   // Fliesenfuge, Dielenfuge
 
-    const g = new VoxGrid(GX, GY, GZ);
+    // feines Gitter; g.set/g.box arbeiten in Grob-Zellen (4 × 4 × 4 feine Voxel)
+    const fine = new VoxGrid(GX * K, GY * K, GZ * K);
+    const g = {
+      set: (x, y, z, v) => fine.box(x * K, y * K, z * K, x * K + K - 1, y * K + K - 1, z * K + K - 1, v),
+      box: (a, b, c, d, e, f, v) => fine.box(a * K, b * K, c * K, d * K + K - 1, e * K + K - 1, f * K + K - 1, v),
+    };
     const floor = (fn) => { for (let x = 0; x < GX; x++) for (let z = 0; z < GZ; z++) g.set(x, 0, z, fn(x, z)); };
     const walls = (fn) => {
       for (let y = 1; y < GY; y++) {
@@ -205,21 +252,26 @@ export class Interior {
     } else if (k === 'waffen') {
       // dunkle Fliesen, Lochwand hinten, Betonwände mit rotem Streifen
       floor((x, z) => (((x >> 1) + (z >> 1)) % 2 ? 15 : 17));
-      walls((a, y, side) => (side === 'b' ? (y > 18 ? 17 : y === 18 ? 18 : (a % 2 === 0 && y % 2 === 0 ? 32 : 31)) : y === 4 ? 13 : y < 4 ? 8 : 7));
+      walls((a, y, side) => (side === 'b' ? (y > 18 ? 17 : y === 18 ? 18 : 31) : y === 4 ? 13 : y < 4 ? 8 : 7));
       ceilingLights(10);
       // Tresen quer durch den Raum: Holz, oben grüner Filz, Kurzwaffen-Vitrine mit Stahlrahmen
       g.box(8, 1, 19, 35, 3, 22, 4); g.box(8, 4, 19, 35, 4, 22, 5);
       g.box(11, 4, 19, 22, 4, 22, 33);
-      for (let x = 11; x <= 22; x++) { g.set(x, 4, 19, 8); g.set(x, 4, 22, 8); }
-      for (const x of [11, 22]) for (let z = 19; z <= 22; z++) g.set(x, 4, z, 8);
+      // Vitrinenrahmen, Stahlkante und Sockel fein
+      for (let x = 44; x <= 91; x++) for (let z = 76; z <= 91; z++) if (x === 44 || x === 91 || z === 76 || z === 91) fine.box(x, 16, z, x, 19, z, 8);
+      fine.box(32, 19, 91, 143, 19, 91, 7); fine.box(32, 4, 91, 143, 5, 91, 8);
+      for (let x = 32; x <= 143; x += 16) fine.box(x, 6, 91, x, 18, 91, 41); // Fugen der Holzfront
       g.box(29, 5, 20, 31, 7, 21, 15); g.set(30, 7, 20, 9); // Kasse mit grüner Anzeige
       // Schießscheibe rechts an der Lochwand
-      for (let x = 34; x < 44; x++) for (let y = 9; y < 19; y++) { const d = Math.hypot(x + 0.5 - 39, y + 0.5 - 14); g.set(x, y, 1, d < 1.2 ? 13 : d < 4.6 ? (Math.floor(d) % 2 ? 36 : 35) : 35); }
+      for (let x = 136; x < 176; x++) for (let y = 36; y < 76; y++) { const d = Math.hypot(x + 0.5 - 156, y + 0.5 - 56) / 4; fine.set(x, y, 4, d < 0.9 ? 13 : d < 4.6 ? (Math.floor(d * 1.3) % 2 ? 36 : 35) : x === 136 || x === 175 || y === 36 || y === 75 ? 36 : 35); }
       // Munitionsregal links an der Seitenwand
       for (const sy of [2, 6, 10, 14]) g.box(1, sy, 6, 3, sy, 16, 8);
       for (const sy of [2, 6, 10]) for (let z = 6; z < 16; z += 2) g.box(1, sy + 1, z, 2, sy + 2, z + 1, (z + sy) % 4 ? 34 : 16);
       // Neon-Schriftzug „WAFFEN“ angedeutet (rote Striche) über der Wand
-      for (let x = 12; x < 36; x++) if (x % 3) g.set(x, 20, 1, 18);
+      // Leuchtschrift WAFFEN (Pixel 2 × 2 fein) über der Lochwand
+      [...'WAFFEN'].forEach((ch, i) => FONT[ch].forEach((row, r) => [...row].forEach((c, k) => {
+        if (c === '#') fine.box(58 + i * 12 + k * 2, 90 - r * 2 - 1, 4, 59 + i * 12 + k * 2, 90 - r * 2, 4, 18);
+      })));
       // Fußmatte und Pflanze
       g.box(36, 1, 33, 44, 1, 38, 30);
       plant(44, 24);
@@ -245,7 +297,19 @@ export class Interior {
       g.box(36, 1, 26, 46, 4, 29, 5); g.box(36, 5, 26, 46, 5, 29, 24);
       plant(2, 34); plant(26, 2);
     }
-    const room = geometriesToGroup(g.mesh(pal, S, OFF), { castShadow: false });
+    // feine Oberflächen: Fugen in Marmor und Fliesen, Dielen im Parkett, Holzfugen, Löcher der Lochwand
+    const pat = (id, x, y, z) => {
+      if (y < 4) {
+        if ((id === 1 || id === 2) && (x % 8 === 0 || z % 8 === 0)) return 40;
+        if ((id === 15 || id === 17) && (x % 8 === 0 || z % 8 === 0)) return 43;
+        if (id === 23 && (z % 3 === 0 || (x + ((z / 3) | 0) * 11) % 20 === 0)) return 44;
+      }
+      if (id === 4 && y % 4 === 0) return 41;
+      if (id === 31 && x % 3 === 1 && y % 3 === 1) return 32;
+      return id;
+    };
+    const geos = meshVoxels({ x1: GX * K, y1: GY * K, z1: GZ * K, get: (x, y, z) => { const id = fine.get(x, y, z); return id ? pat(id, x, y, z) : 0; }, palette: pal, scale: F, offset: OFF });
+    const room = geometriesToGroup(geos, { castShadow: false });
     this.scene.add(room);
     const lightCol = k === 'tuning' ? 0xf2f7ff : 0xfff1dc;
     const p1 = new THREE.PointLight(lightCol, 30, 24, 1.2); p1.position.set(0, 5, 2); this.scene.add(p1);
