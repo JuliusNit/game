@@ -3,7 +3,7 @@
 // Ursprung = Mitte der Grundfläche, vorwärts = +z (wie bei den Autos).
 import * as THREE from 'three';
 import { VoxGrid, geometriesToGroup } from './voxel.js';
-import { beamTexture } from './effects.js';
+import { vehicleLightPlanes } from './effects.js';
 
 const R = 1 / 16;                 // 0,0625 m
 export const TRUCK = { L: 9.6, W: 2.5, H: 3.7 };
@@ -191,8 +191,7 @@ export function buildTruckModel(kind, { paint = 0xd8d8d0, accent = 0x2d5a8a, box
     group.add(pivot);
     wheels.push({ pivot, spin, front: az === AXLES[0] });
   }
-  const beam = new THREE.Mesh(new THREE.PlaneGeometry(6, 16), new THREE.MeshBasicMaterial({ map: beamTexture(), color: 0xfff3d6, transparent: true, opacity: 0.5, blending: THREE.AdditiveBlending, depthWrite: false }));
-  beam.rotation.set(-Math.PI / 2, 0, Math.PI); beam.position.set(0, 0.05, TRUCK.L / 2 + 8);
+  const beam = vehicleLightPlanes({ hx: TRUCK.W / 2 - 0.35, front: TRUCK.L / 2, rear: -TRUCK.L / 2, beamOpacity: 0.4, beamLen: 14 });
   beam.visible = false;
   group.add(beam);
   return { group, body, wheels, beam, headlight: null, dims: { L: TRUCK.L, W: TRUCK.W, H: TRUCK.H }, truck: kind };
@@ -205,7 +204,7 @@ const CHAR = {
 };
 export function setBurnt(model, burnt) {
   model.group.traverse((o) => {
-    if (!o.isMesh || o === model.beam) return;
+    if (!o.isMesh || o.parent === model.beam) return;
     if (burnt) { if (!o.userData.mat) o.userData.mat = o.material; o.material = o.userData.mat.emissive ? CHAR.lit : CHAR.solid; }
     else if (o.userData.mat) o.material = o.userData.mat;
   });

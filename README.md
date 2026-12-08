@@ -58,6 +58,8 @@ Doku: [Kernidee](docs/kernidee.md) · [Sessions](docs/sessions/)
 
 ## Änderungen
 
+- 2026-12-08 – Licht wie in echt: zwei Scheinwerfer (links und rechts an den Leuchten, leicht nach außen) statt einem in der Mitte, dazu ein schwacher Lichtkegel je Seite auf der Straße. Hinten rotes Licht: roter Schein am Boden hinter beiden Rückleuchten und beim eigenen Auto ein rotes Licht, das beim Bremsen heller wird. Verkehrsautos und LKW haben nachts ebenfalls zwei Lichtkegel vorn und Rotlicht hinten (Wracks ohne Licht).
+
 - 2026-12-08 – Lauf-Kreis (zu Fuß) als Pixel-Art wie das Lenkrad: schwarzer Rand, Metallring mit Licht von oben links, vier Pfeile, Knopf als Pixel-Kugel mit geriffelter Mitte; der Knopf bleibt auch ganz ausgelenkt im Ring.
 
 - 2026-12-08 – Himmel: Sonne ist jetzt eine flache 2D-Pixelscheibe (heller Kern, dunklerer Rand, Strahlenkranz in harten Pixel-Ringen) und wandert von Osten nach Westen; sie versinkt wirklich hinter dem Horizont. Mond als Pixelscheibe mit Kratern. Morgen-/Abendrot als gestuftes Glühen am Horizont auf der Sonnenseite, Nachglühen nach Sonnenuntergang. Tief stehende Sonne strahlt die Stadt rot an, lange Schatten nach Sonnenstand. 120 Voxel-Wolken ziehen je nach Bewölkung Voxel für Voxel auf und wieder ab und leuchten bei Auf-/Untergang rot.

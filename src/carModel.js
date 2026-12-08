@@ -3,7 +3,7 @@
 // Verkehr/Polizei 0,125 m. Mehrere Karosserien (Autohaus), Tuning ändert die Optik.
 import * as THREE from 'three';
 import { VoxGrid, geometriesToGroup } from './voxel.js';
-import { beamTexture } from './effects.js';
+import { vehicleLightPlanes } from './effects.js';
 import { buildEngineModel } from './partsModel.js';
 
 export const VS = 0.0625;
@@ -634,12 +634,24 @@ export function buildCarModel(st, { police = false, traffic = false, res, hoodOp
     wheels.push({ pivot, spin, front });
   }
 
+  // Licht: zwei Scheinwerfer an den Leuchten (leicht nach außen), hinten rotes Licht
+  const hx = b.W / 2 - 0.34, front = b.L - zc, rear = -zc;
   let headlight;
   if (!traffic) {
-    headlight = new THREE.SpotLight(police ? 0xfff3d6 : st.light.color, police ? 60 : st.light.intensity, police ? 60 : st.light.range, 0.55, 0.6, 1.2);
-    headlight.position.set(0, 0.6, b.L - zc - 0.1);
-    headlight.target.position.set(0, -0.6, b.L - zc + 12);
-    body.add(headlight, headlight.target);
+    headlight = new THREE.Group();
+    const col = police ? 0xfff3d6 : st.light.color, inten = (police ? 60 : st.light.intensity) * 1.3, range = police ? 60 : st.light.range;
+    for (const s of [-1, 1]) {
+      const sp = new THREE.SpotLight(col, inten, range, 0.3, 0.4, 1.2);
+      sp.position.set(s * hx, 0.6, front - 0.1);
+      sp.target.position.set(s * (hx + 1.1), -0.6, front + 10);
+      headlight.add(sp); body.add(sp.target);
+    }
+    if (!police) { // Spieler: rotes Rücklicht färbt Boden und Wand hinter dem Auto
+      const tl = new THREE.PointLight(0xff2a1a, 2.2, 6, 1.8);
+      tl.position.set(0, 0.55, rear - 0.35);
+      headlight.add(tl); headlight.userData.tail = tl;
+    }
+    body.add(headlight);
   } else headlight = new THREE.Object3D();
 
   // Unterbodenbeleuchtung: weicher Lichtschein auf dem Boden + LED-Leisten + echtes Licht
@@ -672,13 +684,12 @@ export function buildCarModel(st, { police = false, traffic = false, res, hoodOp
     lightbar = { blue, red };
   }
 
-  const beamMat = new THREE.MeshBasicMaterial({ map: beamTexture(), color: police || traffic ? 0xfff3d6 : st.light.color, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false });
-  const beam = new THREE.Mesh(new THREE.PlaneGeometry(5, 14), beamMat);
-  beam.rotation.set(-Math.PI / 2, 0, Math.PI); beam.position.set(0, 0.05, b.L - zc + 7);
+  // Lichtkegel am Boden nur beim Verkehr (Spieler und Polizei haben echte Scheinwerfer), Rücklicht-Schein bei allen
+  const beam = vehicleLightPlanes({ hx, front, rear, color: police || traffic ? 0xfff3d6 : st.light.color, beamOpacity: traffic ? 0.3 : 0.16 });
   beam.visible = false;
   group.add(beam);
 
-  return { group, body, wheels, headlight, underglow, lightbar, beam, dims: { L: b.L, W: b.W, rear: -zc, front: b.L - zc } };
+  return { group, body, wheels, headlight, underglow, lightbar, beam, tailMat: beam.userData.tailMat, tailLight: headlight.userData?.tail, dims: { L: b.L, W: b.W, rear: -zc, front: b.L - zc } };
 }
 
 let ugTex = null;

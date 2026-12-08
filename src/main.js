@@ -1600,6 +1600,10 @@ function updateCity(dt, t) {
   lampGlow.update(dt, focus.x, focus.z, night);
   props.update(dt, focus.x, focus.z);
   player.syncModel(playerModel);
+  // Bremslicht: Rücklicht-Schein hinten heller, solange man bremst
+  const braking = !game.foot && controls.brake > 0 && player.speed > 0.5;
+  if (playerModel.tailMat) playerModel.tailMat.opacity = braking ? 1 : 0.55;
+  if (playerModel.tailLight) playerModel.tailLight.intensity = braking ? 5 : 2.2;
   // Unterboden-Neon flackert leicht
   if (playerModel.underglow) { playerModel.underglow.light.intensity = night ? 10 : 3; playerModel.underglow.plane.material.opacity = (night ? 0.95 : 0.55) * (0.9 + Math.sin(t * 3) * 0.1); }
 
