@@ -925,16 +925,49 @@ function updateRoute(dt, force = false) {
   routeDots.count = n;
 }
 
+// ---------- Kartensymbole: weiße Pixel-Art auf farbigem Schild ----------
+const ICON_ART = {
+  garage: ['....####....', '..########..', '############', '#..........#', '#.########.#', '#..........#', '#.########.#', '#..........#', '#.########.#', '#..........#', '#.########.#', '############'],
+  autohaus: ['............', '............', '...######...', '..#..#...#..', '.#...#....#.', '############', '############', '############', '.##......##.', '#..#....#..#', '.##......##.', '............'],
+  bank: ['............', '############', '#..........#', '#.##....##.#', '#....##....#', '#...#..#...#', '#...#..#...#', '#....##....#', '#.##....##.#', '#..........#', '############', '............'],
+  tuning: ['.........##.', '........#..#', '.........#.#', '........##.#', '.......####.', '......###...', '.....###....', '....###.....', '...###......', '.####.......', '#..#........', '.##.........'],
+  moebel: ['............', '............', '..########..', '.#........#.', '.#........#.', '##........##', '#.########.#', '#..........#', '############', '.#........#.', '............', '............'],
+  legal: ['............', '.##########.', '.#...##...#.', '.#...##...#.', '.##########.', '.#...##...#.', '.#...##...#.', '.#...##...#.', '.#...##...#.', '.#...##...#.', '.##########.', '............'],
+  crime: ['............', '............', '............', '....####....', '...######...', '...######...', '...#....#...', '...######...', '############', '.##########.', '............', '............'],
+  target: ['.#..........', '.#######....', '.########...', '.#######....', '.######.....', '.#..........', '.#..........', '.#..........', '.#..........', '.#..........', '###.........', '............'],
+  waypoint: ['....####....', '...######...', '..###..###..', '..##....##..', '..###..###..', '...######...', '...######...', '....####....', '.....##.....', '.....##.....', '.....##.....', '............'],
+};
+const iconCache = {};
+function iconSprite(kind) {
+  if (iconCache[kind]) return iconCache[kind];
+  const art = ICON_ART[kind] || ICON_ART.waypoint;
+  const c = document.createElement('canvas'); c.width = 12; c.height = 12;
+  const g = c.getContext('2d'); g.fillStyle = '#fff';
+  art.forEach((row, y) => [...row].forEach((ch, x) => { if (ch === '#') g.fillRect(x, y, 1, 1); }));
+  return (iconCache[kind] = c);
+}
+// Schild mit Symbol, Mitte (x, y) in Canvas-Pixeln, Kantenlänge size
+function drawIcon(ctx, kind, color, x, y, size) {
+  const b = Math.round(size * 0.28), w = size + 2 * b;
+  x = Math.round(x - w / 2); y = Math.round(y - w / 2);
+  ctx.fillStyle = '#000'; ctx.fillRect(x - 2, y - 2, w + 4, w + 4);
+  ctx.fillStyle = '#' + color.toString(16).padStart(6, '0'); ctx.fillRect(x, y, w, w);
+  ctx.fillStyle = 'rgba(0,0,0,0.28)'; ctx.fillRect(x, y + w - Math.max(2, b / 2), w, Math.max(2, b / 2));
+  ctx.imageSmoothingEnabled = false;
+  ctx.drawImage(iconSprite(kind), x + b, y + b, size, size);
+}
+
 // ---------- Minikarte ----------
 const mm = $('minimap').getContext('2d');
 function drawMinimap() {
   const S = 220, R = 70; // zeigt 140 m
+  const k = S / (2 * R), rot = player.heading + Math.PI, cs = Math.cos(rot), sn = Math.sin(rot);
   mm.save();
   mm.clearRect(0, 0, S, S);
   mm.beginPath(); mm.rect(0, 0, S, S); mm.clip();
   mm.translate(S / 2, S / 2);
-  mm.rotate(player.heading + Math.PI);
-  mm.scale(S / (2 * R), S / (2 * R));
+  mm.rotate(rot);
+  mm.scale(k, k);
   mm.imageSmoothingEnabled = false;
   mm.drawImage(minimapBg, -player.x, -player.z);
   if (game.route) {
@@ -944,43 +977,118 @@ function drawMinimap() {
     mm.fillStyle = game.routeColor || '#b06bff';
     for (let i = game.routeI || 0; i < game.route.length; i++) { const p = game.route[i]; if (Math.abs(p.x - player.x) > R * 1.5 || Math.abs(p.z - player.z) > R * 1.5) continue; mm.fillRect(p.x - player.x - 1.8, p.z - player.z - 1.8, 3.6, 3.6); }
   }
-  for (const m of markers) {
-    mm.fillStyle = '#' + m.color.toString(16).padStart(6, '0');
-    let x = m.x - player.x, z = m.z - player.z;
-    const d = Math.hypot(x, z);
-    if (d > R * 0.92) { x *= R * 0.92 / d; z *= R * 0.92 / d; }
-    mm.beginPath(); mm.arc(x, z, m.kind === 'target' ? 6 : 4.5, 0, Math.PI * 2); mm.fill();
-  }
   mm.fillStyle = '#3b7bff';
   for (const p of police) { mm.beginPath(); mm.arc(p.car.x - player.x, p.car.z - player.z, 4, 0, Math.PI * 2); mm.fill(); }
   mm.restore();
+  // Symbole aufrecht (nicht mitgedreht); entfernte am Rand
+  for (const m of markers) {
+    let x = m.x - player.x, z = m.z - player.z;
+    const d = Math.hypot(x, z);
+    if (d > R * 0.88) { x *= R * 0.88 / d; z *= R * 0.88 / d; }
+    drawIcon(mm, m.kind, m.color, S / 2 + k * (cs * x - sn * z), S / 2 + k * (sn * x + cs * z), m.kind === 'target' || m.kind === 'waypoint' ? 14 : 12);
+  }
   // Spielerpfeil
   mm.fillStyle = '#fff';
   mm.beginPath(); mm.moveTo(S / 2, S / 2 - 10); mm.lineTo(S / 2 + 7, S / 2 + 8); mm.lineTo(S / 2, S / 2 + 4); mm.lineTo(S / 2 - 7, S / 2 + 8); mm.closePath(); mm.fill();
 }
 
+// ---------- Große Karte: zoomen (Mausrad, zwei Finger, +/−), verschieben (ziehen), Ziel antippen ----------
+const mapView = { cx: N / 2, cz: N / 2, zoom: 1 };
+const MAP_ZMIN = 1, MAP_ZMAX = 8;
+function mapScale() { return $('bigmap').width / N * mapView.zoom; }
+function clampView() {
+  mapView.zoom = Math.max(MAP_ZMIN, Math.min(MAP_ZMAX, mapView.zoom));
+  const half = N / 2 / mapView.zoom;
+  mapView.cx = Math.max(half, Math.min(N - half, mapView.cx));
+  mapView.cz = Math.max(half, Math.min(N - half, mapView.cz));
+}
+const toScreen = (x, z) => { const s = mapScale(), S = $('bigmap').width; return [(x - mapView.cx) * s + S / 2, (z - mapView.cz) * s + S / 2]; };
+const toWorld = (px, py) => { const s = mapScale(), S = $('bigmap').width; return [(px - S / 2) / s + mapView.cx, (py - S / 2) / s + mapView.cz]; };
+function zoomMapAt(f, px, py) {
+  const [wx, wz] = toWorld(px, py);
+  mapView.zoom *= f; clampView();
+  const [nx, nz] = toWorld(px, py);
+  mapView.cx += wx - nx; mapView.cz += wz - nz; clampView();
+  drawBigMap();
+}
 function drawBigMap() {
   const cv = $('bigmap'), ctx = cv.getContext('2d');
-  const S = cv.width, k = S / N;
+  const S = cv.width, s = mapScale(), half = N / 2 / mapView.zoom;
   ctx.imageSmoothingEnabled = false;
-  ctx.drawImage(minimapBg, 0, 0, S, S);
-  const dot = (x, z, r, col) => { ctx.fillStyle = '#000'; ctx.fillRect(x * k - r - 2, z * k - r - 2, 2 * r + 4, 2 * r + 4); ctx.fillStyle = col; ctx.fillRect(x * k - r, z * k - r, 2 * r, 2 * r); };
+  ctx.fillStyle = '#000'; ctx.fillRect(0, 0, S, S);
+  ctx.drawImage(minimapBg, mapView.cx - half, mapView.cz - half, 2 * half, 2 * half, 0, 0, S, S);
   if (game.route) {
-    const px = Math.max(3, Math.round(k * 2.4));
+    const px = Math.max(3, Math.round(s * 2.4));
     for (const col of ['#000', game.routeColor || '#b06bff']) {
       ctx.fillStyle = col; const e = col === '#000' ? px + 2 : px;
-      for (let i = game.routeI || 0; i < game.route.length; i++) { const p = game.route[i]; ctx.fillRect(Math.round(p.x * k / px) * px - e / 2, Math.round(p.z * k / px) * px - e / 2, e, e); }
+      for (let i = game.routeI || 0; i < game.route.length; i++) { const [x, y] = toScreen(game.route[i].x, game.route[i].z); ctx.fillRect(Math.round(x - e / 2), Math.round(y - e / 2), e, e); }
     }
   }
-  for (const m of markers) dot(m.x, m.z, m.kind === 'target' || m.kind === 'waypoint' ? 9 : 7, '#' + m.color.toString(16).padStart(6, '0'));
-  for (const p of police) dot(p.car.x, p.car.z, 6, '#3b7bff');
   ctx.fillStyle = '#e74c3c';
-  const tb = train.boxes || []; for (const b of tb) ctx.fillRect(b.x * k - 4, b.z * k - 4, 8, 8);
+  for (const b of train.boxes || []) { const [x, y] = toScreen(b.x, b.z); ctx.fillRect(x - 4, y - 4, 8, 8); }
+  for (const p of police) { const [x, y] = toScreen(p.car.x, p.car.z); ctx.fillStyle = '#000'; ctx.fillRect(x - 7, y - 7, 14, 14); ctx.fillStyle = '#3b7bff'; ctx.fillRect(x - 5, y - 5, 10, 10); }
+  const big = Math.round(26 + Math.min(12, mapView.zoom * 2));
+  for (const m of markers) { const [x, y] = toScreen(m.x, m.z); if (x < -30 || y < -30 || x > S + 30 || y > S + 30) continue; drawIcon(ctx, m.kind, m.color, x, y, m.kind === 'target' || m.kind === 'waypoint' ? big + 4 : big); }
   // Spieler-Pfeil
-  ctx.save(); ctx.translate(player.x * k, player.z * k); ctx.rotate(-player.heading + Math.PI);
+  const [ppx, ppy] = toScreen(player.x, player.z);
+  ctx.save(); ctx.translate(ppx, ppy); ctx.rotate(-player.heading + Math.PI);
   ctx.fillStyle = '#fff'; ctx.strokeStyle = '#000'; ctx.lineWidth = 3;
   ctx.beginPath(); ctx.moveTo(0, -14); ctx.lineTo(10, 12); ctx.lineTo(0, 6); ctx.lineTo(-10, 12); ctx.closePath(); ctx.stroke(); ctx.fill();
   ctx.restore();
+}
+function openBigMap() {
+  mapView.cx = player.x; mapView.cz = player.z; mapView.zoom = 2.5; clampView();
+  $('bigmap-wrap').classList.remove('hidden');
+  drawBigMap();
+}
+function closeBigMap() { $('bigmap-wrap').classList.add('hidden'); }
+// Ziel setzen oder entfernen (Weltkoordinaten)
+function mapTap(x, z) {
+  if (game.waypoint && Math.hypot(game.waypoint.x - x, game.waypoint.z - z) < 12 / Math.sqrt(mapView.zoom)) { removeMarker(game.waypoint); game.waypoint = null; game.route = null; toast('Wegpunkt gelöscht'); drawBigMap(); return; }
+  const t2 = nav.nearest(x, z);
+  if (t2 < 0) { toast('Da führt keine Straße hin'); return; }
+  const M = N / 2, c = t2 % (M * M), wx = (c % M) * 2 + 1, wz = Math.floor(c / M) * 2 + 1;
+  if (game.waypoint) removeMarker(game.waypoint);
+  game.waypoint = addMarker({ kind: 'waypoint', x: wx, z: wz, color: 0xb06bff });
+  game.routeT = 0;
+  toast('Route gesetzt', '#b06bff');
+  updateRoute(0, true);
+  drawBigMap();
+  setTimeout(closeBigMap, 450);
+}
+{
+  const cv = $('bigmap'), ptrs = new Map();
+  let moved = 0, pinch = 0;
+  const local = (e) => { const r = cv.getBoundingClientRect(); return [(e.clientX - r.left) * cv.width / r.width, (e.clientY - r.top) * cv.height / r.height]; };
+  cv.addEventListener('pointerdown', (e) => { e.stopPropagation(); try { cv.setPointerCapture(e.pointerId); } catch (_) {} ptrs.set(e.pointerId, local(e)); moved = 0; if (ptrs.size === 2) { const [a, b] = [...ptrs.values()]; pinch = Math.hypot(a[0] - b[0], a[1] - b[1]); } });
+  cv.addEventListener('pointermove', (e) => {
+    if (!ptrs.has(e.pointerId)) return;
+    const p = local(e), q = ptrs.get(e.pointerId);
+    if (ptrs.size === 1) {
+      const dx = p[0] - q[0], dy = p[1] - q[1];
+      moved += Math.abs(dx) + Math.abs(dy);
+      if (moved > 8) { const s = mapScale(); mapView.cx -= dx / s; mapView.cz -= dy / s; clampView(); drawBigMap(); }
+      ptrs.set(e.pointerId, p);
+    } else if (ptrs.size === 2) {
+      ptrs.set(e.pointerId, p); moved = 99;
+      const [a, b] = [...ptrs.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]);
+      if (pinch > 0) zoomMapAt(d / pinch, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2);
+      pinch = d;
+    }
+  });
+  const up = (e) => {
+    if (!ptrs.has(e.pointerId)) return;
+    const p = local(e);
+    ptrs.delete(e.pointerId);
+    if (ptrs.size === 0 && moved <= 8 && e.type === 'pointerup') { const [x, z] = toWorld(p[0], p[1]); mapTap(x, z); }
+    if (ptrs.size < 2) pinch = 0;
+  };
+  cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
+  cv.addEventListener('click', (e) => e.stopPropagation());
+  cv.addEventListener('wheel', (e) => { e.preventDefault(); const [x, y] = local(e); zoomMapAt(e.deltaY < 0 ? 1.25 : 0.8, x, y); }, { passive: false });
+  $('map-in').addEventListener('click', (e) => { e.stopPropagation(); zoomMapAt(1.5, cv.width / 2, cv.height / 2); });
+  $('map-out').addEventListener('click', (e) => { e.stopPropagation(); zoomMapAt(1 / 1.5, cv.width / 2, cv.height / 2); });
+  $('map-close').addEventListener('click', (e) => { e.stopPropagation(); closeBigMap(); });
 }
 
 // ---------- Stadt-Update ----------
@@ -1134,29 +1242,8 @@ $('b-night').addEventListener('click', skipDayNight);
 $('clock').addEventListener('click', skipSeason);
 $('b-cam').addEventListener('click', () => { state.cam = ((state.cam ?? 1) + 1) % CAM_LEVELS.length; saveState(state); toast('Kamera: ' + CAM_LEVELS[state.cam].n); });
 // Minikarte antippen = große Karte
-$('minimap').addEventListener('click', () => { $('bigmap-wrap').classList.remove('hidden'); drawBigMap(); });
-$('bigmap-wrap').addEventListener('click', (e) => {
-  // Karte antippen: Wegpunkt setzen (oder entfernen), daneben tippen: schließen
-  if (e.target.id === 'bigmap') {
-    const r = e.target.getBoundingClientRect();
-    const x = (e.clientX - r.left) / r.width * N, z = (e.clientY - r.top) / r.height * N;
-    if (game.waypoint && Math.hypot(game.waypoint.x - x, game.waypoint.z - z) < 12) { removeMarker(game.waypoint); game.waypoint = null; game.route = null; toast('Wegpunkt gelöscht'); }
-    else {
-      const t2 = nav.nearest(x, z);
-      if (t2 < 0) { toast('Da führt keine Straße hin'); return; }
-      const M = N / 2, wx = (t2 % M) * 2 + 1, wz = Math.floor(t2 / M) * 2 + 1;
-      if (game.waypoint) removeMarker(game.waypoint);
-      game.waypoint = addMarker({ kind: 'waypoint', x: wx, z: wz, color: 0xb06bff });
-      game.routeT = 0;
-      toast('Route gesetzt', '#b06bff');
-    }
-    updateRoute(0, true);
-    drawBigMap();
-    setTimeout(() => $('bigmap-wrap').classList.add('hidden'), 450);
-    return;
-  }
-  $('bigmap-wrap').classList.add('hidden');
-});
+$('minimap').addEventListener('click', openBigMap);
+$('bigmap-wrap').addEventListener('click', (e) => { if (e.target.id === 'bigmap-wrap') closeBigMap(); });
 if (!isTouch) $('b-touch').classList.remove('hidden');
 $('b-touch').addEventListener('click', () => {
   document.body.classList.toggle('desktop');

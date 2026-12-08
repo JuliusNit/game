@@ -2,7 +2,7 @@
 // Spurlinien, doppelte Mittellinie, Zebrastreifen, Haltelinien, Bordsteinkanten, Gullydeckel,
 // Asphaltflicken, Parkplatzlinien und die Driftkreise. Alles in einem Mesh, knapp über der Fahrbahn.
 import * as THREE from 'three';
-import { CLS, GROUND, pathAt } from './geo.js';
+import { N, CLS, GROUND, pathAt } from './geo.js';
 import { hash3 } from './voxel.js';
 
 const WHITE = 0xe9ebe6, YELLOW = 0xe8c64a, CURB = 0xc4c0b6, GUTTER = 0x2e3033, DARK = 0x26282b, PATCH = 0x37393d, RED = 0xc0392b;
@@ -12,7 +12,7 @@ export class RoadMarks {
     this.world = world;
     this.pos = []; this.col = []; this.idx = [];
     const G = world.graph;
-    for (const e of G.edges) this.edge(e);
+    for (const e of G.edges) { this.own = e.road.stamp ? e.road.stamp.id : 0; this.edge(e); this.own = 0; }
     for (const n of G.nodes) if (n.lights) this.crossings(n);
     for (const rb of world.rounds) this.roundabout(rb);
     this.highway();
@@ -45,15 +45,24 @@ export class RoadMarks {
       if (dash) {
         const k = (s - phase) % (dash + gap);
         const kk = k < 0 ? k + dash + gap : k;
-        if (kk >= dash) { s += dash + gap - kk; continue; }
+        // Mindestschritt 1 mm: sonst bleibt s bei Rundungsfehlern stehen (Endlosschleife)
+        if (kk >= dash - 1e-3) { s += Math.max(1e-3, dash + gap - kk); continue; }
         e = Math.min(s1, s + Math.min(step, dash - kk));
       } else e = Math.min(s1, s + step);
       const p = pathAt(path, s), q = pathAt(path, e);
       const l0 = lat - w / 2, l1 = lat + w / 2;
+      // nicht auf die Fahrbahn einer anderen Straße malen (spitze Einmündungen, Zubringer)
+      if (this.own && this.foreign((p.x + q.x) / 2 + p.nx * lat, (p.z + q.z) / 2 + p.nz * lat)) { s = e; continue; }
       const ry = ref === null ? p.y + 0.4 : ref;
       this.quad([p.x + p.nx * l0, p.z + p.nz * l0], [q.x + q.nx * l0, q.z + q.nz * l0], [q.x + q.nx * l1, q.z + q.nz * l1], [p.x + p.nx * l1, p.z + p.nz * l1], color, ry);
       s = e;
     }
+  }
+  foreign(x, z) {
+    const W = this.world, xi = Math.floor(x), zi = Math.floor(z);
+    if (xi < 0 || zi < 0 || xi >= N || zi >= N || !W.pid) return false;
+    const c = xi + N * zi, pd = W.pid[c];
+    return W.road[c] && pd !== 0 && pd !== this.own && !W.junction[c];
   }
   box(cx, cz, ux, uz, len, wid, color, ref = GROUND + 0.4) {
     const vx = -uz, vz = ux, a = len / 2, b = wid / 2;

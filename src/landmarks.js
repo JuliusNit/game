@@ -104,7 +104,7 @@ export class Landmarks {
     const steel = new THREE.MeshLambertMaterial({ color: 0x9aa3ab });
     const darkSteel = new THREE.MeshLambertMaterial({ color: 0x5d666e });
     const box = new THREE.BoxGeometry(1, 1, 1);
-    const bars = [], girders = [];
+    const bars = [], girders = [], anchors = [];
     const seg = (list, a, b, t) => {
       const dx = b[0] - a[0], dy = b[1] - a[1], dz = b[2] - a[2], L = Math.hypot(dx, dy, dz);
       const m = new THREE.Matrix4();
@@ -116,13 +116,13 @@ export class Landmarks {
     if (bb) {
       const [t0, t1] = bb.towers, top = bb.top - 0.5, low = GROUND + 2.6;
       const xm = (t0 + t1) / 2, hs = (t1 - t0) / 2;
-      const bank = riverHalf(bb.z) + 22;
+      const rh = riverHalf(bb.z), bank = rh + 1.5; // Seitenfelder enden an der Kaimauer
       const a0 = bb.rx - bank, a1 = bb.rx + bank;
       const cableY = (x) => {
         if (x >= t0 && x <= t1) return low + (top - low) * ((x - xm) / hs) ** 2;
         const [ta, aa] = x < t0 ? [t0, a0] : [t1, a1];
         const t = (x - ta) / (aa - ta);
-        return top + (GROUND + 0.8 - top) * t - 2.5 * Math.sin(Math.PI * t);
+        return top + (GROUND + 2.6 - top) * t - 1.2 * Math.sin(Math.PI * t);
       };
       for (const cz of [bb.z - 12, bb.z + 12]) {
         let prev = null;
@@ -131,12 +131,14 @@ export class Landmarks {
           if (prev) seg(bars, prev, p, 0.42);
           prev = p;
           const xi = Math.round(x);
-          if (xi % 3 === 0 && p[1] > GROUND + 1.2 && Math.abs(x - t0) > 1.2 && Math.abs(x - t1) > 1.2) seg(bars, [x, GROUND - 0.2, cz], [x, p[1], cz], 0.1);
+          if (xi % 3 === 0 && p[1] > GROUND + 1.2 && Math.abs(x - bb.rx) < rh - 1 && Math.abs(x - t0) > 1.2 && Math.abs(x - t1) > 1.2) seg(bars, [x, GROUND - 0.2, cz], [x, p[1], cz], 0.1);
         }
         // Versteifungsträger entlang der Fahrbahn
         const m = new THREE.Matrix4().compose(new THREE.Vector3((a0 + a1) / 2, GROUND - 1.2, cz + (cz < bb.z ? 0.6 : -0.6)), new THREE.Quaternion(), new THREE.Vector3(a1 - a0, 2, 1.2));
         girders.push(m);
       }
+      // Ankerblöcke der Tragseile auf der Kaimauer
+      for (const cz of [bb.z - 12, bb.z + 12]) for (const ax of [a0, a1]) anchors.push(new THREE.Matrix4().compose(new THREE.Vector3(ax + (ax < bb.rx ? -0.6 : 0.6), GROUND + 1.2, cz), new THREE.Quaternion(), new THREE.Vector3(2.2, 2.8, 1.6)));
     }
     // ---------- Pfeilerköpfe unter dem Highway ----------
     for (const p of world.piers || []) {
@@ -154,6 +156,7 @@ export class Landmarks {
     mkInst(bars, steel);
     mkInst(girders.slice(0, bb ? 2 : 0), darkSteel);
     mkInst(girders.slice(bb ? 2 : 0), concrete);
+    mkInst(anchors, concrete);
     // ---------- Schilderbrücken vor den Ausfahrten ----------
     const hw = world.hwPath, gm = [];
     for (const r of world.ramps) {

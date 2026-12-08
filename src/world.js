@@ -159,6 +159,12 @@ export class World {
         const P = x.e.path, p = x.end === 0 ? pathAt(P, Math.min(P.len, n.clear + 2)) : pathAt(P, Math.max(0, P.len - n.clear - 2));
         x.ang = Math.atan2(p.x - n.x, p.z - n.z);
       }
+      // Spitzwinklige Einmündungen: Knotenfläche so groß, dass sich die Fahrbahnen außerhalb nicht mehr überlappen
+      if (n.type !== 'round') for (let i = 0; i < n.edges.length; i++) for (let j = i + 1; j < n.edges.length; j++) {
+        let d = Math.abs(n.edges[i].ang - n.edges[j].ang) % (2 * Math.PI); if (d > Math.PI) d = 2 * Math.PI - d;
+        if (d < 0.15 || d >= Math.PI / 2) continue;
+        n.clear = Math.max(n.clear, Math.min(24, (n.edges[i].e.half + n.edges[j].e.half) / Math.sin(d) + 1));
+      }
       const a0 = n.edges.length ? n.edges[0].ang : 0;
       for (const x of n.edges) x.phase = Math.abs(Math.cos(x.ang - a0)) > 0.7 ? 0 : 1;
       n.off = hash3(Math.floor(n.x), 5, Math.floor(n.z)) * 18;
@@ -212,7 +218,9 @@ export class World {
       if (edgeDist(x, z) < 4) { deckF[c] = -1; continue; } // Tunnelende in der Felswand
       if (deckRailC[c] && !deckDrive[c]) deckRail[c] = 1;
       // Rampe ist unten angekommen: ab hier übernimmt die Straße am Boden
-      if (deckF[c] < GROUND + 0.12 && kind[c] === 1) deckF[c] = -1;
+      if (deckF[c] < GROUND + 0.35 && kind[c] === 1) deckF[c] = -1;
+      // am Rampenfuß keine Leitwand mehr (sonst stünde sie auf dem Zubringer)
+      else if (deckRail[c] && deckF[c] < GROUND + 0.9) { deckF[c] = -1; deckRail[c] = 0; }
     }
     this.deckF = deckF; this.deckRail = deckRail;
 
@@ -308,7 +316,7 @@ export class World {
         this.top[c] = h;
       }
     }
-    this.kind = kind; this.island = island; this.median = median; this.junction = junction;
+    this.kind = kind; this.island = island; this.median = median; this.junction = junction; this.pid = pid; this.paths = paths;
     // Rang der Straße je Zelle (für Läden an Hauptstraßen)
     const rank = new Uint8Array(NN);
     for (let c = 0; c < NN; c++) if (kind[c] === 1 && pid[c] && pid[c] !== 65535) { const Pp = paths[pid[c] - 1]; rank[c] = Pp && CLS[Pp.cls] ? CLS[Pp.cls].rank : 2; } else if (kind[c] === 1) rank[c] = 3;

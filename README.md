@@ -55,6 +55,14 @@ Doku: [Kernidee](docs/kernidee.md) · [Sessions](docs/sessions/)
 
 Neueste oben. Jede Session trägt hier ein, was sich geändert hat (Details in [docs/sessions/](docs/sessions/)).
 
+### 2026-12-08 – Saubere Kreuzungen, Rampen mit Zubringern, Zoom-Karte mit Symbolen
+- Straßen überschneiden sich nicht mehr: Diagonale und Nord-Süd-Straßen neu geführt, enden sauber an Uferstraße und Ring; spitzwinklige Kreuzungen bekommen eine größere Kreuzungsfläche; Fahrbahnmarkierungen werden auf fremder Fahrbahn nicht mehr gezeichnet.
+- Hängebrücke: Seitenfelder mit Hängern enden an der Kaimauer, die Tragseile laufen in Betonanker statt über Land und Straßen.
+- Highway-Rampen liegen nicht mehr auf der Straße, sondern kommen neben ihr herunter und gehen in eigene Zubringer über (Zubringer Ost, Süd, Südwest), die als T-Kreuzung auf das Stadtnetz treffen.
+- Große Karte: zoomen (Mausrad, zwei Finger, +/−), verschieben durch Ziehen, Antippen setzt bzw. löscht das Ziel.
+- Orte auf Karte und Minikarte als weiße Pixel-Symbole: Garagentor (Garage), Auto (Autohaus), Geldschein (Bank), Schraubenschlüssel (Tuning), Sofa (Möbel), Paket (Lieferung), Hut (Mafia), Flagge (Ziel), Pin (Wegpunkt).
+- Fix: Endlosschleife beim Zeichnen gestrichelter Linien (Rundungsfehler) behoben.
+
 ### 2026-12-08 – Neue Stadt: Gelände, Straßennetz, Häuser, Stelzen-Highway
 - Stadt ist ebenerdig, der Fluss läuft tief eingeschnitten hindurch (Wasser 6 m unter der Straße), im Hafenbecken bis 86 m breit, mit Kaimauern, Promenaden und Geländern.
 - Große Hängebrücke über das Hafenbecken (Pylone 40 m hoch, Tragseile, Hänger, Versteifungsträger), weitere Brücken mit Pfeilern.

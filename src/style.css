@@ -160,7 +160,10 @@ button.big:active { transform: translate(3px, 3px); box-shadow: inset 5px 5px 0 
 #b-enter:active { transform: translate(-50%, 3px); }
 #bigmap-wrap { position: absolute; inset: 0; background: rgba(5,6,8,0.82); display: flex; align-items: center; justify-content: center; gap: 16px; pointer-events: auto; z-index: 30; }
 #bigmap { height: min(86vh, 86vw); width: min(86vh, 86vw); image-rendering: pixelated; border: 6px solid #0b0c0e; box-shadow: 0 0 0 4px #3a3f47; }
-.maphint { font-size: 14px; line-height: 1.8; max-width: 180px; text-shadow: 2px 2px 0 #000; }
+.maphint { font-size: 14px; line-height: 1.8; max-width: 190px; text-shadow: 2px 2px 0 #000; }
+.mapbtns { display: flex; gap: 8px; margin-bottom: 10px; }
+.mapbtns button { width: 48px; height: 48px; font-size: 22px; padding: 0; background: #23272e; border: 3px solid #0b0c0e; box-shadow: 0 0 0 2px #3a3f47; color: #fff; }
+#bigmap { touch-action: none; cursor: grab; }
 @media (max-aspect-ratio: 1/1) { #bigmap-wrap { flex-direction: column; } }
 #drift { transition: transform 0.15s; transform-origin: center top; text-align: center; }
 .dmeter { display: flex; gap: 3px; justify-content: center; margin-top: 4px; }

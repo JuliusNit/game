@@ -23,18 +23,31 @@ function ringPath(x0, z0, x1, z1, r, startX) {
   return finishPath(pts, false);
 }
 
-// Nord-Süd-Straße, die am Fluss endet: Stücke, in denen x weit genug vom Ufer liegt
-function vertPieces(x, z0, z1, side) {
-  const ok = (z) => side < 0 ? x < quayX(z, -1) - 1 : x > quayX(z, 1) + 1;
-  const out = []; let a = null;
+// Nord-Süd-Straße, die vor dem Fluss endet: Stücke mit mind. 14 m Abstand zur Uferstraße.
+// Ein Stück endet immer an einer Querstraße (keine spitzen Einmündungen in die Uferstraße).
+function vertPieces(x, z0, z1, side, stops) {
+  const ok = (z) => side < 0 ? x < quayX(z, -1) - 14 : x > quayX(z, 1) + 14;
+  const raw = []; let a = null;
   for (let z = z0; z <= z1 + 0.01; z += 0.5) {
     if (ok(z)) { if (a === null) a = z; }
-    else if (a !== null) { out.push([a, z + 1.5]); a = null; }
+    else if (a !== null) { raw.push([a, z - 0.5]); a = null; }
   }
-  if (a !== null) out.push([a, z1]);
-  // Anfang, der am Ufer beginnt, etwas überlappen lassen
-  return out.map(([za, zb]) => [za > z0 + 0.1 ? za - 1.5 : za, zb]).filter(([za, zb]) => zb - za > 12);
+  if (a !== null) raw.push([a, z1]);
+  const out = [];
+  for (let [za, zb] of raw) {
+    if (za > z0 + 0.1) za = Math.min(...stops.filter((t) => t >= za - 0.01), 1e9);
+    if (zb < z1 - 0.1) zb = Math.max(...stops.filter((t) => t <= zb + 0.01), -1e9);
+    if (zb - za > 12) out.push([za, zb]);
+  }
+  return out;
 }
+
+// Highway-Zubringer: Rampenfuß → kurze Straße, die als normale Einmündung auf die Stadtstraße trifft
+export const FEEDERS = [
+  { name: 'Zubringer Ost', pts: [[514, 371], [514, 395]] },      // auf den Hafenboulevard
+  { name: 'Zubringer Süd', pts: [[372, 509], [372, CMAX]] },     // auf den Ring (gegenüber EV372)
+  { name: 'Zubringer Südwest', pts: [[248, 509], [248, CMAX]] }, // auf den Ring (gegenüber WV248)
+];
 
 export function cityLayout() {
   const roads = [];
@@ -48,7 +61,9 @@ export function cityLayout() {
   add('Hafenboulevard', 'boulevard', poly([[CMIN, 395], [556, 395]]), { bigBridge: true });
   add('Ostachse', 'avenue', poly([[420, CMIN], [420, CMAX]]));
   add('Brückenallee', 'avenue', poly([[CMIN, 230], [CMAX, 230]]));
-  add('Diagonale', 'avenue', poly([[CMIN, 355], [276, 229]]));
+  // Diagonale: rechtwinklig vom Ring, schräg durch den Sternplatz, biegt nach Norden und
+  // mündet rechtwinklig in die Brückenallee (keine spitzen Einmündungen)
+  add('Diagonale', 'avenue', curve([[CMIN, 345], [166, 343], [205, 300], [222, 283], [232, 262], [232, CMIN + 80]]));
   add('Wüstenallee', 'avenue', poly([[96, 300], [qW(300) + 1, 300]]));
   // Uferstraßen beidseits des Flusses (folgen dem Becken)
   for (const side of [-1, 1]) {
@@ -57,14 +72,14 @@ export function cityLayout() {
     add(side < 0 ? 'Westufer' : 'Ostufer', 'street', buildPath(pts, false, 0.5), { quay: side });
   }
   // Wohnstraßen West
-  for (const [z, cls] of [[190, 'street'], [265, 'lane'], [345, 'street'], [440, 'street']]) add('W' + z, cls, poly([[CMIN, z], [qW(z) + 1, z]]));
-  for (const [x, cls] of [[248, 'street'], [172, 'lane']]) for (const [za, zb] of vertPieces(x, CMIN, CMAX, -1)) {
-    if (x === 172 && (za > 250 || zb < 250)) continue; // Gasse nur im Nordwesten
-    add('WV' + x, cls, poly([[x, x === 172 ? 230 : za], [x, x === 172 ? 300 : zb]]));
-  }
+  // W345 beginnt erst an der Westachse (westlich davon läuft die Diagonale zum Ring)
+  for (const [z, cls, x0] of [[190, 'street', CMIN], [265, 'lane', CMIN], [345, 'street', 205], [440, 'street', CMIN]]) add('W' + z, cls, poly([[x0, z], [qW(z) + 1, z]]));
+  for (const [za, zb] of vertPieces(248, CMIN, CMAX, -1, [CMIN, 190, 230, 265, 345, 395, 440, CMAX])) add('WV248', 'street', poly([[248, za], [248, zb]]));
+  add('WV172', 'lane', poly([[172, 230], [172, 300]])); // Gasse im Nordwesten
   // Wohnstraßen Ost
   for (const [z, cls] of [[190, 'street'], [275, 'street'], [335, 'lane'], [440, 'street']]) add('E' + z, cls, poly([[qE(z) - 1, z], [CMAX, z]]));
-  for (const [x, cls] of [[372, 'street'], [460, 'street']]) for (const [za, zb] of vertPieces(x, CMIN, CMAX, 1)) add('EV' + x, cls, poly([[x, za], [x, zb]]));
+  for (const [x, cls] of [[372, 'street'], [460, 'street']]) for (const [za, zb] of vertPieces(x, CMIN, CMAX, 1, [CMIN, 190, 230, 275, 335, 395, 440, CMAX])) add('EV' + x, cls, poly([[x, za], [x, zb]]));
+  for (const f of FEEDERS) add(f.name, 'street', poly(f.pts));
   return roads;
 }
 
@@ -227,9 +242,10 @@ export function highwayLayout() {
     return buildPath(c, false, 0.5);
   };
   const ramps = [
-    ramp(523, 252, 1, [[499, 343], [491, 361], [490, 377]]),
-    ramp(452, 543, 1, [[384, 506], [367, 494], [352, 490]]),
-    ramp(150, 541, -1, [[230, 506], [246, 494], [262, 490]]),
+    // Rampen enden in der Achse ihres Zubringers (FEEDERS) und gehen dort auf den Boden über
+    ramp(523, 252, 1, [[515, 335], [514, 371], [514, 386]]),
+    ramp(452, 543, 1, [[385, 527], [374, 518], [372, 509], [372, 500]]),
+    ramp(150, 541, -1, [[235, 527], [246, 518], [248, 509], [248, 500]]),
     ramp(120, 540, 1, [[52, 520], [46, 496], [46, 470]]),
   ];
   return { hw, ramps };
