@@ -28,10 +28,10 @@ export const BODY = {
   mustang: { name: 'Ford Mustang', L: 4.67, W: 1.8, rOH: 1.1, belt: 0.72, deck: 0.74, hoodF: 0.7, cab: [0.42, 1.65, 2.42, 3.06], roof: 1.15, rc: 0.14, head: 'round', tail: 'tri3', grille: 'mustang', rim: 'steel', tips: 'dual', spoiler: 'duck', bay: 'front' },
   s14: { name: 'Nissan Silvia S14', L: 4.5, W: 1.73, rOH: 1.05, belt: 0.66, deck: 0.7, hoodF: 0.54, cab: [0.85, 1.35, 2.45, 3.1], roof: 1.16, rc: 0.24, lamp: { grid: ['BBGGGG..', '.LLLHRRG', '...HHRRR'], xo: 0.08, top: 0.445 }, head: 'slim', tail: 'rect', grille: 'slot', rim: 'five', tips: 'single', spoiler: 'duck', bay: 'front' },
   rx7: { name: 'Mazda RX-7', L: 4.28, W: 1.76, rOH: 0.95, belt: 0.6, deck: 0.66, hoodF: 0.44, cab: [0.75, 1.3, 2.22, 2.95], roof: 1.1, rc: 0.3, head: 'popup', tail: 'round', grille: 'mouth', rim: 'five', tips: 'dual1', spoiler: 'duck', bay: 'front' },
-  p964: { name: 'Porsche 964', L: 4.25, W: 1.652, rOH: 1.0, belt: 0.68, deck: 0.7, deckR: 0.5, hoodF: 0.5, cab: [0.72, 1.18, 2.2, 2.88], roof: 1.19, rc: 0.3, lamp: { grid: ['..GGG..', '.GRRRG.', 'GRRLRRG', 'GRLLLRG', 'GRRLRRG', '.GRRRG.', '..GGG..'], xo: 0.081, top: 0.649, perCell: true, dome: 2.2 }, head: 'frog', tail: 'bar', grille: 'none', rim: 'five', tips: 'dual1', bay: 'rear' },
+  p964: { name: 'Porsche 964', L: 4.25, W: 1.652, rOH: 1.0, belt: 0.68, deck: 0.7, deckR: 0.5, hoodF: 0.38, crown: -0.1, topProf: [[0, 0.44], [0.05, 0.55], [0.18, 0.6], [0.36, 0.65], [0.72, 0.7], [2.88, 0.68], [3.6, 0.6], [3.9, 0.55], [4.0, 0.48], [4.1, 0.38], [4.18, 0.31], [4.25, 0.26]], cab: [0.72, 1.18, 2.2, 2.88], roof: 1.19, rc: 0.3, lamp: { grid: ['.RR.', 'RLLR', 'RLLR', '.RR.'], xo: 0.115, top: 0.62, pod: 1, dome: 1.2 }, head: 'frog', tail: 'bar', grille: 'none', rim: 'five', tips: 'dual1', bay: 'rear' },
   nsx: { name: 'Honda NSX', L: 4.43, W: 1.81, rOH: 1.12, belt: 0.6, deck: 0.72, hoodF: 0.42, cab: [1.0, 1.6, 2.3, 2.92], roof: 1.05, rc: 0.3, head: 'popup', tail: 'bar', grille: 'none', intakes: 'side', rim: 'mesh', tips: 'dual1', bay: 'mid' },
   r34: { name: 'Nissan Skyline R34', L: 4.6, W: 1.785, rOH: 1.05, belt: 0.72, deck: 0.76, hoodF: 0.62, cab: [0.95, 1.4, 2.5, 3.15], roof: 1.22, rc: 0.14, lamp: { grid: ['GGGGGGGG', 'HLLHRRRH', 'HLLHRR..'], xo: 0.08, top: 0.51 }, head: 'r34', tail: 'round', grille: 'mesh', rim: 'five', tips: 'single', spoiler: 'pedestal', bay: 'front' },
-  supra: { name: 'Toyota Supra', L: 4.52, W: 1.81, rOH: 0.97, belt: 0.74, deck: 0.96, hoodF: 0.5, cab: [0.8, 1.42, 2.37, 3.1], roof: 1.18, rc: 0.42, head: 'supraF', frontRecess: true, lamp: { grid: ['..GGGGG.', '..LLHLL.', '.LLLHLL.'], xo: 0.13, top: 0.5975 }, tail: 'supra', grille: 'mouth', rim: 'five', tips: 'single', spoiler: 'hoop', bay: 'front', darkLens: true, glass: 0x4c555d, rimColor: 0xcfc3ad, archTrim: 0, tumble: 0.5, sill: 0.11, round: 0.2, crown: 0.07, endR: 0.13, endPow: 1.6, endRr: 0.14, headY: 0.41, cornerBoost: 0.26, dome: 0.28, rcF: 0.66, sideLine: true,
+  supra: { name: 'Toyota Supra', L: 4.52, W: 1.81, rOH: 0.97, belt: 0.74, deck: 0.96, hoodF: 0.5, cab: [0.8, 1.42, 2.37, 3.1], roof: 1.18, rc: 0.42, head: 'supraF', frontRecess: true, lamp: { grid: ['..GGGGG.', '..LLHLL.', '..LLHLL.'], xo: 0.13, top: 0.5975 }, tail: 'supra', grille: 'mouth', rim: 'five', tips: 'single', spoiler: 'hoop', bay: 'front', darkLens: true, glass: 0x4c555d, rimColor: 0xcfc3ad, archTrim: 0, tumble: 0.5, sill: 0.11, round: 0.2, crown: 0.07, endR: 0.13, endPow: 1.6, endRr: 0.14, headY: 0.41, cornerBoost: 0.26, dome: 0.28, rcF: 0.66, sideLine: true,
     topProf: [[0, 0.42], [0.05, 0.66], [0.2, 0.88], [0.5, 0.95], [0.8, 0.96], [1.05, 0.86], [1.35, 0.75], [3.1, 0.75], [3.6, 0.71], [4.05, 0.68], [4.35, 0.66], [4.47, 0.645], [4.52, 0.625]],
     roofProf: [[0.8, 0.96], [1.0, 1.05], [1.2, 1.11], [1.42, 1.15], [1.65, 1.17], [1.9, 1.18], [2.15, 1.17], [2.37, 1.145], [2.6, 1.1], [2.85, 0.98], [3.1, 0.76]], roofCrown: 0.08 },
 };
@@ -274,6 +274,22 @@ export function buildCarModel(st, { police = false, traffic = false, res, hoodOp
     // einzelne Karosserie-Voxel frei im Gehäuse (gekrümmte Front)
     const zMin = new Array(GX).fill(1e9);
     for (let iy = 0; iy < GY; iy++) for (let ix = 0; ix < GX; ix++) { const q = recess(Math.abs(X(ix)), Y(iy)); if (q && q.glass) { const f = frontOf(ix, iy); if (f >= 0) zMin[ix] = Math.min(zMin[ix], f); } }
+    if (lp.pod) {
+      // Vorstehender Rundscheinwerfer (964): Topf in Wagenfarbe ragt aus dem Kotflügel, vorne Reflektor/Linse
+      // hinter gewölbtem Glas, kein dunkler Rahmen
+      // Frontebene des Scheinwerfers = Karosserie auf Höhe der Lampenmitte (+ pod Voxel vorstehend)
+      let zP = 0;
+      for (let iy = 0; iy < GY; iy++) for (let ix = 0; ix < GX; ix++) if (recess(Math.abs(X(ix)), Y(iy)) && Math.abs(Y(iy) - (lp.top - GRID.length * V / 2)) < V) zP = Math.max(zP, frontOf(ix, iy));
+      zP += lp.pod;
+      for (let iy = 0; iy < GY; iy++) for (let ix = 0; ix < GX; ix++) {
+        const q = recess(Math.abs(X(ix)), Y(iy)); if (!q) continue;
+        const izF = frontOf(ix, iy); if (izF < 0 || izF > zP) continue;   // Kotflügel davor: bleibt Karosserie
+        for (let iz = izF; iz < zP - 1; iz++) reg[I(ix, iy, iz)] = reg[I(ix, iy, iz)] || 1;
+        reg[I(ix, iy, zP - 1)] = 100 + q.back;
+        reg[I(ix, iy, zP)] = 100 + C.LENS;
+        if (q.bulge) reg[I(ix, iy, zP + 1)] = 100 + C.LENS;
+      }
+    } else
     for (let iy = 0; iy < GY; iy++) for (let ix = 0; ix < GX; ix++) {
       const ax = Math.abs(X(ix)), y = Y(iy), q = recess(ax, y);
       if (!q) continue;
