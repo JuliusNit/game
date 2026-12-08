@@ -49,3 +49,4 @@
 - Kotflügel über den Rädern: Oberkante wird über den Rädern mindestens auf Radoberkante + 8 cm angehoben (passt sich der Fahrwerkshöhe an).
 - Motorhaube: neue Tuning-Kategorie `hood` (Serienhaube / Ohne Motorhaube). Keine aufgeklappte Haube mehr (Garage zeigt den echten Zustand). Shops zeigen das Auto weiterhin ohne Haube, damit der Motor sichtbar ist.
 - Motorraum folgt der Karosserie (Wand ~2 Voxel), Radhäuser bleiben geschlossen, Bug/Heck mit Rundung bleiben stehen.
+- Autohaus/Tuningshop: Haube drauf (Julius).
