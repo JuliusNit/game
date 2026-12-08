@@ -29,7 +29,7 @@ const AO_CURVE = [0.5, 0.68, 0.84, 1.0];
 export function meshVoxels({ x0 = 0, y0 = 0, z0 = 0, x1, y1, z1, get, palette, scale = 1, offset = [0, 0, 0], ao = true }) {
   const groups = {};
   const col = new THREE.Color();
-  const isOpaque = (id) => id !== 0 && !palette[id].hidden && (palette[id].group || 'solid') !== 'water';
+  const isOpaque = (id) => id !== 0 && !palette[id].hidden && (palette[id].group || 'solid') !== 'water' && palette[id].group !== 'glass';
 
   for (let x = x0; x < x1; x++) {
     for (let z = z0; z < z1; z++) {
@@ -44,6 +44,8 @@ export function meshVoxels({ x0 = 0, y0 = 0, z0 = 0, x1, y1, z1, get, palette, s
           const nid = get(x + F.n[0], y + F.n[1], z + F.n[2]);
           if (g === 'water') {
             if (nid && !palette[nid].hidden) continue; // Wasser nur zur Luft hin zeichnen
+          } else if (g === 'glass') {
+            if (nid && !palette[nid].hidden) continue; // Glas nur zur Luft hin (durchsichtig)
           } else if (isOpaque(nid)) continue;
 
           let G = groups[g];
@@ -59,7 +61,7 @@ export function meshVoxels({ x0 = 0, y0 = 0, z0 = 0, x1, y1, z1, get, palette, s
             G.nor.push(F.n[0], F.n[1], F.n[2]);
             G.tile.push(p.tile || 0);
             let a = 3;
-            if (ao && g !== 'water' && g !== 'glow') {
+            if (ao && g !== 'water' && g !== 'glow' && g !== 'glass') {
               // Nachbarn in der Ebene der Fläche prüfen
               const d = [0, 0, 0];
               const axes = [];
@@ -180,13 +182,15 @@ export const MATERIALS = {
   glow: new THREE.MeshBasicMaterial({ vertexColors: true }),
   // "lit" = Fenster/Laternen: tagsüber normal, nachts leuchtend (emissive wird umgeschaltet)
   lit: new THREE.MeshLambertMaterial({ vertexColors: true, emissive: 0x000000 }),
+  // Autoscheiben: durchsichtig, Innenraum sichtbar
+  glass: new THREE.MeshLambertMaterial({ vertexColors: true, transparent: true, opacity: 0.24, depthWrite: false }),
 };
 
 export function geometriesToGroup(geos, { castShadow = true, receiveShadow = true } = {}) {
   const g = new THREE.Group();
   for (const k of Object.keys(geos)) {
     const mesh = new THREE.Mesh(geos[k], MATERIALS[k]);
-    mesh.castShadow = castShadow && k !== 'water' && k !== 'glow';
+    mesh.castShadow = castShadow && k !== 'water' && k !== 'glow' && k !== 'glass';
     mesh.receiveShadow = receiveShadow && k !== 'glow';
     g.add(mesh);
   }

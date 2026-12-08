@@ -37,7 +37,7 @@ export const BODY = {
 };
 
 const C = { PAINT: 1, TRIM: 2, GLASS: 3, HEAD: 4, TAIL: 5, GRILLE: 6, CHROME: 7, WHITE: 8, BLUE: 9, RED: 10,
-  TIRE: 11, RIM: 12, HUB: 13, PAINT2: 14, BLINK: 15, PLATE: 16, INTERIOR: 17, TAIL2: 18, CARBON: 19,
+  TIRE: 11, RIM: 12, HUB: 13, PAINT2: 14, BLINK: 15, PLATE: 16, INTERIOR: 17, TAIL2: 18, CARBON: 19, SEAT: 40, DASH: 41,
   GAP: 20, DISC: 21, CALIPER: 22, LED: 23, NEON: 24, TIRE2: 25, LENS: 26, PLATETXT: 27, REVERSE: 28, TITAN: 29, TITAN2: 30, CANVAS: 31 };
 
 function shade(hex, f) { const c = new THREE.Color(hex); c.multiplyScalar(f); return c.getHex(); }
@@ -90,8 +90,10 @@ export function buildCarModel(st, { police = false, traffic = false, res, hoodOp
   pal[C.GAP] = { color: shade(paint, 0.42), jitter: 0.02 };
   pal[C.TRIM] = { color: 0x1b1d20, jitter: 0.05 };
   pal[C.CARBON] = { color: 0x26282c, jitter: 0.16 };
-  pal[C.GLASS] = { color: b.glass ?? 0x1d3349, jitter: 0.06 };
-  pal[C.INTERIOR] = { color: 0x2a2420, jitter: 0.1 };
+  pal[C.GLASS] = { color: b.glass ?? 0x1d3349, jitter: 0.06, group: 'glass' };
+  pal[C.SEAT] = { color: 0x4a3f38, jitter: 0.08 };
+  pal[C.DASH] = { color: 0x2e3034, jitter: 0.05 };
+  pal[C.INTERIOR] = { color: 0x3b332d, jitter: 0.1 };
   pal[C.HEAD] = { color: police || traffic ? 0xfff3d6 : st.light.color, group: 'glow', jitter: 0 };
   pal[C.LED] = { color: 0xf4f8ff, group: 'glow', jitter: 0 };
   pal[C.LENS] = { color: b.darkLens ? 0x3a3f46 : 0xb9c2cc, jitter: 0.03 };
@@ -313,6 +315,27 @@ export function buildCarModel(st, { police = false, traffic = false, res, hoodOp
     }
   };
 
+  // Innenraum: Bereich unter Dach/Scheiben, der ausgehöhlt wird
+  const floorY = Math.max(0.24, yc - 0.02), mid = (z1 + z2) / 2;
+  const cabinIn = (ax, y, z, v) => !b.bed && z > z0 + 0.05 && z < z3 && y > floorY && (v === 2 || (y > floorY && ax < planHW(b, z) - 0.12 && z > z0 + 0.1 && z < z3 - 0.06));
+  const seatZ = z1 - 0.05 + Math.min(0.35, (z2 - z1) * 0.25); // Vorderkante der Rückenlehne
+  const interiorAt = (x, y, z) => {
+    const ax = Math.abs(x);
+    // Vordersitze
+    if (ax > 0.16 && ax < 0.6) {
+      if (z > seatZ && z < seatZ + 0.5 && y < floorY + 0.16) return C.SEAT;               // Sitzfläche
+      if (z > seatZ - 0.12 && z < seatZ && y < floorY + 0.62 + (z - seatZ) * 0.5) return C.SEAT; // Lehne
+      if (z > seatZ - 0.12 && z < seatZ - 0.02 && y > floorY + 0.62 && y < floorY + 0.74 && ax > 0.26 && ax < 0.5) return C.SEAT; // Kopfstütze
+    }
+    if (ax < 0.1 && z > seatZ && z < z3 - 0.2 && y < floorY + 0.2) return C.DASH; // Mittelkonsole
+    // Armaturenbrett unter der Windschutzscheibe
+    const dz = Math.max(z2, z3 - 0.38);
+    if (z > dz && y < topAt(b, z) + 0.08 && y > topAt(b, z) - 0.22) return C.DASH;
+    // Lenkrad (Fahrer links = +x)
+    const sz = dz - 0.06;
+    if (Math.abs(z - sz) < r * 0.6) { const d = Math.hypot(x - 0.38, y - (topAt(b, z) + 0.02)); if (d < 0.17 && d > 0.17 - r * 1.2 || d < 0.04) return C.TRIM; }
+    return 0;
+  };
   for (let iz = 0; iz < GZ; iz++) for (let iy = 0; iy < GY; iy++) for (let ix = 0; ix < GX; ix++) {
     const v = reg[I(ix, iy, iz)];
     if (!v) continue;
@@ -322,7 +345,11 @@ export function buildCarModel(st, { police = false, traffic = false, res, hoodOp
     const eF = !R(ix, iy, iz + 1), eB = !R(ix, iy, iz - 1), eT = !R(ix, iy + 1, iz);
     const eS = !R(ix + 1, iy, iz) || !R(ix - 1, iy, iz);
     const exposed = eF || eB || eT || eS || !R(ix, iy - 1, iz);
-    if (!exposed) { g.set(ix, iy, iz, v === 2 ? C.INTERIOR : C.TRIM); continue; }
+    if (!exposed) {
+      // Innenraum hohl (Scheiben sind durchsichtig): Sitze, Armaturenbrett, Lenkrad
+      if (cabinIn(ax, y, z, v)) { const id = interiorAt(x, y, z); if (id) g.set(ix, iy, iz, id); continue; }
+      g.set(ix, iy, iz, v === 2 || (z > z0 && z < z3 && y < floorY + r && ax < planHW(b, z) - 0.12) ? C.INTERIOR : C.TRIM); continue;
+    }
     const top = topAt(b, z);
     let id = upper;
     if (v === 1) {

@@ -39,3 +39,7 @@
 - `crown` (gewölbte Haube/Heckdeckel, keine Delle mehr), `dome` (runde Glaskuppel, gebogene Windschutz- und Heckscheibe in der Draufsicht). `fenders` entfernt.
 - Julius will eine 1:1-Kopie als Basis und sagt dann, was geändert wird. Eine Datei gibt es nicht (Fenrate-Patreon, keine Lizenz), daher Nachbau aus den 4 Screenshots.
 - Vergleichsbild: /mnt/project-files/prototyp/screens/vergleich-supra-3.png
+
+## Nachtrag: Durchsichtige Scheiben
+- voxel.js: neue Materialgruppe `glass` (transparent, Deckkraft 0,24). Glas zeichnet nur Flächen zur Luft, feste Voxel hinter Glas werden gezeichnet.
+- carModel.js: C.GLASS in Gruppe `glass`. Innenraum wird ausgehöhlt (`cabinIn`), dazu `interiorAt`: Sitze (C.SEAT), Mittelkonsole/Armaturenbrett (C.DASH), Lenkrad links (+x). Boden C.INTERIOR.
