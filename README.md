@@ -55,6 +55,8 @@ Doku: [Kernidee](docs/kernidee.md) · [Sessions](docs/sessions/)
 
 ## Änderungen
 
+- 2026-12-08 – Supra-Scheinwerfer: dunkle Lücke am äußeren Ende mit Karosserie gefüllt, Gehäuse schließt außen direkt an der Linse ab.
+
 - 2026-12-08 – Supra-Scheinwerfer: Karosseriekante über dem Glas entfernt (Glas reicht bis an die Haube), innen das dunkle Ende mit Karosserie gefüllt.
 
 - 2026-12-08 – LKW und Tanklaster: Koffer-LKW und Tanklaster (16 Voxel/m) vor allem auf dem Highway (rechte Spur, 80 km/h), ein paar in der Stadt. Tanklaster explodieren beim Rammen ab 50 km/h oder nach 3 Treffern: Feuerball, Rauch, Trümmer, Druckwelle (schleudert Autos weg, zündet Tanklaster in der Nähe mit), brennendes Wrack. Neu: Schießen aus dem Auto (Taste F / Button SCHUSS). Fix: Aufprall aufs Heck langer LKW wurde übersehen.

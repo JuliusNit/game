@@ -59,3 +59,4 @@
 - Julius: „zu breit und eckig, aber sonst richtig“ → GRID ['.HLLHLLH','HLLLHLLH','.......H'] (8 breit, Außenecke oben weg). Einlass/Öffnung unverändert.
 - Julius: „oben Karosserie zurück, Front minimal runder“ → supra endR 0,1 mit endPow 1,6 (Einzug ∝ sy^1,6 statt Kreisbogen, sonst Wulst in der Mitte), cornerBoost 0,2, rcF 0,56.
 - Julius-Markierung (rot = Karosserie füllen, gelb = Karosserie weg bis Glas): GRID ['.GGGGGG.','.HLLHLL.','HLLLHLL.'], obere Reihe G = Glas vor dunklem Gehäuse, inneres Ende/Auslauf entfernt.
+- Julius-Markierung außen links → GRID ['..GGGGG.','..LLHLL.','.LLLHLL.'] (äußere H-Zellen weg).
