@@ -30,7 +30,7 @@ export class Garage {
     this.time = 0;
     this.model = null; this.lift = null; this.anim = null;
     this.carZ = CAR_Z; this.liftE = 0; this.liftT = 0; this.swingE = 1; this.hoodE = 0; this.hoodT = 0; this.gateE = 0; this.shiftE = 0; this.shiftT = 0;
-    this.view = 'home';
+    this.view = 'home'; this.uYaw = this.uYawT = 0; this.uPitch = this.uPitchT = 0; this.uZoom = this.uZoomT = 1;
     const p0 = this.viewPose('home'); this.camPos = p0.pos.clone(); this.camLook = p0.look.clone();
     this.buildGate();
   }
@@ -334,7 +334,10 @@ export class Garage {
   }
 
   // Kamera-Ansichten relativ zum Auto
-  setView(name) { this.view = name; }
+  setView(name) { if (name !== this.view) { this.uYawT = 0; this.uPitchT = 0; this.uZoomT = 1; } this.view = name; }
+  // Finger/Maus: Kamera um den Blickpunkt drehen, zwei Finger/Mausrad = Zoom (weich, bleibt bis zur nächsten Ansicht)
+  orbitBy(dx, dy) { this.uYawT -= dx * 0.008; this.uPitchT = Math.max(-0.5, Math.min(0.9, this.uPitchT + dy * 0.005)); }
+  zoomBy(f) { this.uZoomT = Math.max(0.45, Math.min(1.8, this.uZoomT * f)); }
   viewPose(name) {
     const m = this.model, H = Math.max(0, (LIFT_H - (m ? m.body.position.y : 0.2)) * this.liftE);
     const d = m ? m.dims : { L: 4.4, W: 1.8, front: 2.2, rear: -2.2 }, fz = CAR_Z + (d.front - d.rear) / 2, rz = CAR_Z - (d.front - d.rear) / 2;
@@ -397,6 +400,13 @@ export class Garage {
     this.place();
     // Kamera gleitet weich zur gewünschten Ansicht, nie Sprünge
     const p = this.viewPose(this.view);
+    this.uYaw += (this.uYawT - this.uYaw) * k * 2; this.uPitch += (this.uPitchT - this.uPitch) * k * 2; this.uZoom += (this.uZoomT - this.uZoom) * k * 2;
+    if (Math.abs(this.uYaw) > 1e-4 || Math.abs(this.uPitch) > 1e-4 || Math.abs(this.uZoom - 1) > 1e-4) {
+      const v = p.pos.clone().sub(p.look), d = v.length() * this.uZoom;
+      const yaw = Math.atan2(v.x, v.z) + this.uYaw, pit = Math.max(-0.35, Math.min(1.35, Math.asin(Math.max(-1, Math.min(1, v.y / v.length()))) + this.uPitch));
+      p.pos.set(p.look.x + Math.sin(yaw) * Math.cos(pit) * d, Math.max(0.25, p.look.y + Math.sin(pit) * d), p.look.z + Math.cos(yaw) * Math.cos(pit) * d);
+      p.pos.set(Math.max(-5.7, Math.min(5.7, p.pos.x)), Math.min(4.6, p.pos.y), Math.max(-3.7, Math.min(11, p.pos.z))); // in der Garage bleiben
+    }
     this.camPos.lerp(p.pos, k); this.camLook.lerp(p.look, k);
     this.camera.position.copy(this.camPos); this.camera.lookAt(this.camLook);
     // Bild nach rechts versetzen, damit das Auto links steht und rechts Platz fürs Hologramm ist
