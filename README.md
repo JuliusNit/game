@@ -55,6 +55,8 @@ Doku: [Kernidee](docs/kernidee.md) · [Sessions](docs/sessions/)
 
 ## Änderungen
 
+- 2026-12-08 – Supra-Schnauze runder (Bug stärker eingezogen, Ecken runder).
+
 - 2026-12-08 – Supra-Scheinwerfer: dunkle Lücke am äußeren Ende mit Karosserie gefüllt, Gehäuse schließt außen direkt an der Linse ab.
 
 - 2026-12-08 – Supra-Scheinwerfer: Karosseriekante über dem Glas entfernt (Glas reicht bis an die Haube), innen das dunkle Ende mit Karosserie gefüllt.
