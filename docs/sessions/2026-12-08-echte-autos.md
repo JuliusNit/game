@@ -50,3 +50,4 @@
 - Motorhaube: neue Tuning-Kategorie `hood` (Serienhaube / Ohne Motorhaube). Keine aufgeklappte Haube mehr (Garage zeigt den echten Zustand). Shops zeigen das Auto weiterhin ohne Haube, damit der Motor sichtbar ist.
 - Motorraum folgt der Karosserie (Wand ~2 Voxel), Radhäuser bleiben geschlossen, Bug/Heck mit Rundung bleiben stehen.
 - Autohaus/Tuningshop: Haube drauf (Julius).
+- Motorraum-Details (Julius: „nicht so eckig, wie in echt“): Radhausschale, Dom, Apron, Boden im Fill-Loop; Kühler/Spritzwand/Bremskraftverstärker/Batterie/Behälter per boxM. Keine Fotos verfügbar (Bildseiten gesperrt), nach typischem Aufbau gebaut.

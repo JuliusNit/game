@@ -199,8 +199,17 @@ export function buildCarModel(st, { police = false, traffic = false, res, hoodOp
         if (v && ad < WR + 0.07 && ax > 0.5) v = 0;  // Radhäuser
         if (v === 1 && b.bed && z > b.bed[0] && z < b.bed[1] && y > 0.5 && ax < hw0 - 0.07) v = 0; // Ladefläche
         // Haube ab: Motorraum folgt der Karosserieform (Wand 1-2 Voxel), Radhäuser bleiben geschlossen, Bug/Heck bleiben ganz
-        if (v === 1 && bay && z > bay[0] && z < bay[1] && y > 0.14 && ax < hw - 0.09 && !(ad < WR + 0.16 && ax > hw - 0.5)
-          && (bayKind !== 'front' || z < b.L - inset - 0.17) && (bayKind !== 'rear' || z > inset + 0.17)) v = 0;
+        if (v === 1 && bay && z > bay[0] && z < bay[1] && ax < hw - 0.09
+          && (bayKind !== 'front' || z < b.L - inset - 0.17) && (bayKind !== 'rear' || z > inset + 0.17)) {
+          const zA = bayKind === 'front' ? zF : zR;                          // Achse im Motorraum
+          const wellX = hw - 0.4;                                              // Innenkante Radhaus
+          const tower = Math.hypot(ax - (hw - 0.34), (z - zA) * 1.1) < 0.12 && y < topX - 0.05 - Math.max(0, Math.hypot(ax - (hw - 0.34), z - zA) - 0.06) * 0.8;
+          const tub = ad < WR + 0.13 && ax > wellX - Math.max(0, ad - WR) * 0.6; // runde Radhausschale
+          const apron = ax > wellX - 0.06 && y < topX - 0.1 && y > yc + WR - 0.05 && Math.abs(z - zA) < WR + 0.35; // Federbein-Blech
+          const floor = y <= 0.12 + Math.max(0, ax - (hw - 0.5)) * 0.4;        // Boden mit runder Kante
+          if (floor) v = 100 + C.TRIM;
+          else if (!(tower || tub || apron)) v = 0;
+        }
         if (v) reg[I(ix, iy, iz)] = v;
       }
     }
@@ -236,6 +245,32 @@ export function buildCarModel(st, { police = false, traffic = false, res, hoodOp
     boxM(b.W / 2 - 0.12, b.W / 2 - 0.08, deckTop + 0.08, deckTop + 0.24, 0.0, 0.26, upper);
   } else if (!police && !traffic && !b.bed && !b.rim) {
     boxM(0, b.W / 2 - 0.16, deckTop, deckTop + 0.05, 0.03, 0.12, C.PAINT2);
+  }
+  // Motorraum-Details (nur ohne Haube sichtbar): Kühler, Spritzwand, Bremskraftverstärker, Batterie, Behälter
+  if (bay) {
+    const sideZ = (zz) => topAt(b, zz);
+    if (bayKind === 'front') {
+      const zr = b.L - 0.3, tr = sideZ(zr) - 0.06, hwr = planHW(b, zr) - 0.24;
+      boxM(0, hwr, 0.16, tr - 0.06, zr - 0.06, zr, C.GRILLE);          // Kühlernetz
+      boxM(0, hwr, tr - 0.06, tr, zr - 0.08, zr + 0.02, upper);          // Schlossträger in Wagenfarbe
+      boxM(0, 0.24, 0.2, tr - 0.1, zr - 0.12, zr - 0.07, C.TRIM);         // Lüfterzarge
+      const zb = bay[0] + 0.02, tw = sideZ(zb + 0.1);
+      boxM(0, planHW(b, zb) - 0.12, tw - 0.22, tw - 0.02, zb, zb + 0.06, C.TRIM, true); // Spritzwand-Dämmung
+      for (let a = 0; a < Math.PI * 2; a += 0.2) for (let rr = 0; rr <= 0.1; rr += r * 0.8) // Bremskraftverstärker (Fahrerseite)
+        boxM(0.42 + Math.cos(a) * rr, 0.42 + Math.cos(a) * rr, tw - 0.2 + Math.sin(a) * rr, tw - 0.2 + Math.sin(a) * rr, zb + 0.06, zb + 0.16, C.TRIM, false);
+      boxM(0.38, 0.46, tw - 0.24, tw - 0.16, zb + 0.16, zb + 0.3, C.CHROME, false); // Hauptbremszylinder
+      const zt = b.L - 0.72, tt = sideZ(zt);
+      boxM(-0.62, -0.4, tt - 0.32, tt - 0.12, zt, zt + 0.2, C.TRIM, false);       // Batterie
+      boxM(-0.6, -0.56, tt - 0.12, tt - 0.09, zt + 0.02, zt + 0.06, C.CALIPER, false);
+      boxM(-0.46, -0.42, tt - 0.12, tt - 0.09, zt + 0.02, zt + 0.06, C.TRIM, false);
+      boxM(0.42, 0.56, tt - 0.3, tt - 0.12, zt, zt + 0.14, C.PLATE, false);       // Kühlwasser-Ausgleichsbehälter
+      boxM(0.47, 0.51, tt - 0.12, tt - 0.09, zt + 0.05, zt + 0.09, C.TRIM, false);
+      boxM(0.4, 0.5, tt - 0.32, tt - 0.16, zt + 0.22, zt + 0.32, C.WHITE, false);  // Scheibenwasser
+      boxM(0.43, 0.47, tt - 0.16, tt - 0.13, zt + 0.25, zt + 0.29, C.TITAN, false);
+    } else {
+      const zw = bayKind === 'mid' ? bay[1] - 0.04 : bay[1] - 0.02, tw = sideZ(zw);
+      boxM(0, planHW(b, zw) - 0.12, 0.14, tw - 0.03, zw - 0.05, zw, C.TRIM, true); // Trennwand zum Innenraum
+    }
   }
   if (st.scoop && !bay) {
     // Kompressor schaut aus der Haube: Chrom-Lader mit schwarzer Ansaughutze
@@ -451,7 +486,7 @@ export function buildCarModel(st, { police = false, traffic = false, res, hoodOp
     const eg = em.group;
     if (bayKind === 'mid') eg.rotation.y = Math.PI / 2;
     if (bayKind === 'rear') eg.rotation.y = Math.PI;
-    const ey = Math.max(-0.2, minTop - em.size.y + 0.02);
+    const ey = Math.max(-0.2, minTop - em.size.y + (bayKind === 'rear' ? 0.1 : 0.02));
     eg.position.set(0, ey, (eb[0] + eb[1]) / 2 - zc - (front ? 0.05 : 0));
     body.add(eg);
   }
