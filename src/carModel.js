@@ -131,6 +131,7 @@ export function buildCarModel(st, opts = {}) {
   const [z0, z1, z2, z3] = b.cab;
   const WB = st.wb || WHEELBASE, zR = b.rOH, zF = b.rOH + WB;
   const rideH = st.rideHeight ?? 0.22;
+  const MIN_CLEAR = 0.03;                     // kleinster Abstand Karosserie/Unterboden zum Boden (Räder sind das Niedrigste)
   // Karosserie wird immer gleich gebaut (Radhäuser für das tiefste Fahrwerk, rideBase); das Fahrwerk
   // verschiebt nur die Räder. Ohne rideBase (Verkehr, Polizei) wie bisher: Radhaus um die echte Radlage.
   const rideRef = st.rideBase ?? rideH;
@@ -670,7 +671,10 @@ export function buildCarModel(st, opts = {}) {
       ub(0.1, 0.6, zEnd, zEnd + 0.3, 0, 1, pipe === 'titan' ? C.TITAN : pipe === 'serie' ? C.HOUSING : C.CHROME);
       run(xp, zEnd + 0.3, zA);
     }
-    body.add(geometriesToGroup(ug.mesh(pal, r, [offset[0], -2 * r, offset[2]]), { receiveShadow: false }));
+    // Regel (Julius): nichts am Auto darf an den Boden, die Räder sind immer das Niedrigste.
+    // Unterboden-Teile hängen höchstens bis 3 cm über dem Boden, bei tiefem Fahrwerk rücken sie in den Wagenboden hoch.
+    const ugY = Math.max(-2 * r, MIN_CLEAR - rideH);
+    body.add(geometriesToGroup(ug.mesh(pal, r, [offset[0], ugY, offset[2]]), { receiveShadow: false }));
   }
 
   // --- Räder: Reifen mit Profil, Felge je Tuning, Bremsscheibe + Sattel dahinter ---

@@ -11,6 +11,8 @@ Diese Regeln gelten für jede Claude-Session auf diesem Repo. Antworte Julius au
 
 6. **Erst prüfen, dann melden (Julius hat keine Energie, ständig zu korrigieren):** Alles, was im Vorbild 3D ist, echt 3D bauen, nichts schwarz aufmalen, nicht raten. Vor jeder Meldung selbst aus mehreren Winkeln (vorne, schräg vorne links/rechts, Seite, oben) rendern und mit der Vorlage abgleichen, bis Position, Größe und Form aus jedem Winkel übereinstimmen. Lücken, Stufen und schwebende Voxel selbst suchen und beheben. Erst melden, wenn es stimmt, und die Vergleichsbilder mitschicken.
 
+7. **Räder sind das Niedrigste (feste Regel):** Nichts am Auto (Unterboden, Ölwanne, Getriebe, Auspuff, Tank, Bodykit, Schweller usw.) darf an den Boden kommen. Bei jedem Auto, jeder Tuningstufe und dem tiefsten Fahrwerk bleiben mindestens 3 cm Luft (`MIN_CLEAR` in `src/carModel.js`). Nach Änderungen an Autos/Teilen nachmessen (tiefster Karosserie-Punkt gegen tiefsten Radpunkt).
+
 ## Technik in Kürze
 - Vite + Three.js, alles prozedural (Voxel), Sounds per WebAudio, Spielstand in localStorage.
 - `npm run dev` zum Testen, `npm run build:single` erzeugt eine einzelne HTML-Datei in `dist-single/`.
