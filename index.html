@@ -22,12 +22,11 @@
   <!-- HUD Stadt -->
   <div id="hud" class="hidden">
     <div id="hud-left">
-      <div class="pill" id="money">0 €</div>
-      <div class="pill small" id="rep"><span id="rep-title">Niemand</span><div class="repbar"><div id="rep-fill"></div></div></div>
-      <div class="pill small" id="clock" title="Uhrzeit und Jahreszeit"></div>
-      <div class="pill small hidden" id="health"><span id="hp-txt">❤ 100</span><div class="hpbar"><div id="hp-fill"></div></div></div>
+      <div class="pill flash" id="money">0 €</div>
+      <div class="pill small flash" id="rep"><span id="rep-title">Niemand</span><div class="repbar"><div id="rep-fill"></div></div></div>
       <div id="wanted"></div>
     </div>
+    <button id="b-pause" title="Pause (Esc)"><canvas id="pause-px" width="12" height="12"></canvas></button>
     <div id="hud-center">
       <div id="job" class="hidden"></div>
       <div id="drift" class="hidden"></div>
@@ -35,21 +34,11 @@
     </div>
     <div id="hud-right">
       <canvas id="minimap" width="220" height="220"></canvas>
-      <div class="btnrow">
-        <button class="icon" id="b-garage" title="Zur Garage">🏠</button>
-        <button class="icon" id="b-cam" title="Kamera-Höhe">🎥</button>
-        <button class="icon" id="b-night" title="Zum Abend / Morgen vorspulen">🌙</button>
-        <button class="icon" id="b-sound" title="Ton">🔊</button>
-        <button class="icon" id="b-music" title="Musik an/aus (M = nächstes Stück)">🎵</button>
-        <button class="icon" id="b-quality" title="Grafik">⚙️</button>
-        <button class="icon" id="b-reset" title="Auto zurücksetzen">↺</button>
-        <button class="icon" id="b-foot" title="Aussteigen / Einsteigen (E)">🚶</button>
-        <button class="icon hidden" id="b-touch" title="Handy-Steuerung ein/aus">📱</button>
-      </div>
     </div>
     <button id="b-enter" class="big hidden">🚶 Aussteigen</button>
-    <div id="weapon-hud" class="pill small hidden"></div>
-    <div id="bigmap-wrap" class="hidden"><canvas id="bigmap" width="768" height="768"></canvas><div class="maphint"><div class="mapbtns"><button id="map-in" class="btn">+</button><button id="map-out" class="btn">−</button><button id="map-close" class="btn">✕</button></div>Ziehen = verschieben<br>Mausrad / zwei Finger = zoomen<br>Antippen = Ziel setzen</div></div>
+    <div id="hpbar"><div id="hp-fill"></div></div>
+    <div id="bigmap-wrap" class="hidden"><canvas id="bigmap" width="768" height="768"></canvas></div>
+    <div id="scope" class="hidden"><canvas id="scope-px" width="96" height="96"></canvas></div>
     <div id="speedo">
       <div id="spd">0</div><div class="unit">km/h</div>
       <div id="gear">1</div>
@@ -63,16 +52,32 @@
         <div id="btn-hb" class="tbtn hb pedal"><canvas id="hb-px" width="24" height="32"></canvas><span>HAND-<br>BREMSE</span></div>
         <div id="btn-gas" class="tbtn gas pedal"><canvas id="gas-px" width="24" height="40"></canvas><span>GAS</span></div>
       </div>
-      <div id="btn-reload" class="tbtn">NACH-<br>LADEN<br><small>(R)</small></div>
-      <div id="btn-fire" class="tbtn fire"><canvas id="fire-px" width="32" height="32"></canvas><span>SCHUSS<br><small>(F)</small></span></div>
+      <div id="btn-scope" class="tbtn round hidden" title="Zielfernrohr (Q)"><canvas id="scopebtn-px" width="18" height="18"></canvas></div>
+      <div id="btn-fire" class="tbtn round"><canvas id="fire-px" width="34" height="34"></canvas></div>
+      <div id="btn-reload" class="tbtn round" title="Nachladen (R)"><canvas id="reload-px" width="16" height="16"></canvas></div>
+      <div id="ammo"><div id="ammo-fill"></div><div id="ammo-seg"></div></div>
       <div id="stick-zone">
         <div id="stick"><canvas id="stick-px" width="64" height="64"></canvas><div id="stick-knob"><canvas id="knob-px" width="22" height="22"></canvas></div></div>
-        <div id="stick-hint">Knopf im Kreis ziehen = laufen · WASD</div>
       </div>
       <div id="wheel-zone">
         <canvas id="wheel" width="48" height="48"></canvas>
-        <div id="wheel-hint">Daumen (oder Maus) im Kreis bewegen · A/D · Mitte = Hupe (H)</div>
       </div>
+    </div>
+  </div>
+
+  <!-- Pause-Menü -->
+  <div id="pause" class="hidden">
+    <div class="pbox">
+      <div class="ptitle">PAUSE</div>
+      <div class="prow"><span>Gesamt</span><div class="vol" data-k="all"></div></div>
+      <div class="prow"><span>Musik</span><div class="vol" data-k="music"></div></div>
+      <div class="prow"><span>Motor</span><div class="vol" data-k="motor"></div></div>
+      <div class="prow"><span>Effekte</span><div class="vol" data-k="fx"></div></div>
+      <div class="prow"><span>Grafik</span><button class="pbtn" id="p-quality"></button></div>
+      <div class="prow"><span>Kamera</span><button class="pbtn" id="p-cam"></button></div>
+      <div class="prow" id="p-touch-row"><span>Steuerung</span><button class="pbtn" id="p-touch"></button></div>
+      <div class="prow"><button class="pbtn" id="p-next">Nächstes Lied</button><button class="pbtn" id="p-reset">Auto zurücksetzen</button></div>
+      <button class="big" id="p-resume">Weiter</button>
     </div>
   </div>
 

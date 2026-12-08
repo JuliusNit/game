@@ -280,3 +280,68 @@ button.big:active { transform: translate(3px, 3px); box-shadow: inset 5px 5px 0 
 }
 #gv.panel > *:not(#gv-back) { display: none; }
 #gv.panel #gv-back { z-index: 30; }
+/* ---------- 2026-12-08: schlankes HUD, Pause-Menü, runder Schussknopf, Zielfernrohr ---------- */
+/* Geld und Ruf nur kurz einblenden, wenn sie sich ändern */
+.pill.flash { transition: opacity 0.4s; opacity: 0; pointer-events: none; }
+.pill.flash.show { opacity: 1; }
+#money small { color: #7dff9a; font-size: 11px; margin-left: 6px; }
+#money small.neg { color: #ff6b5a; }
+/* Pause-Knopf oben mittig, so groß wie ein alter Symbol-Knopf */
+#b-pause { position: absolute; left: 50%; top: 8px; transform: translateX(-50%); width: 36px; height: 36px; padding: 0; pointer-events: auto;
+  border: 3px solid #0b0c0e; background: #2c3038; box-shadow: inset -3px -3px 0 #1a1c20, inset 3px 3px 0 #4a505a; z-index: 6; }
+#b-pause:active { box-shadow: inset 3px 3px 0 #1a1c20; }
+#b-pause canvas { width: 24px; height: 24px; image-rendering: pixelated; display: block; margin: auto; }
+#hud-center { top: 52px; }
+#pause { position: fixed; inset: 0; z-index: 40; background: rgba(5,6,8,0.78); display: flex; align-items: center; justify-content: center; }
+#pause .pbox { background: #17191d; border: 4px solid #0b0c0e; box-shadow: 0 0 0 4px #3a3f47, inset 4px 4px 0 #2c3038; padding: 14px 18px 16px; min-width: min(420px, 92vw); max-height: 94vh; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; }
+#pause .ptitle { font-family: 'Press Start 2P', monospace; font-size: 18px; text-align: center; color: #ffd34d; text-shadow: 3px 3px 0 #000; margin-bottom: 6px; }
+#pause .prow { display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: 16px; }
+#pause .pbtn { border: 3px solid #0b0c0e; background: #2c3038; box-shadow: inset -3px -3px 0 #1a1c20, inset 3px 3px 0 #4a505a; padding: 6px 10px; font-size: 14px; min-width: 120px; }
+#pause .pbtn:active { box-shadow: inset 3px 3px 0 #1a1c20; }
+#pause .prow .pbtn + .pbtn { margin-left: 0; }
+#pause .big { margin-top: 8px; }
+.vol { display: flex; align-items: center; gap: 3px; }
+.vol button { width: 26px; height: 26px; padding: 0; border: 3px solid #0b0c0e; background: #2c3038; font-size: 14px; line-height: 1; }
+.vol i { display: block; width: 12px; height: 20px; background: #2a2e35; border: 2px solid #0b0c0e; cursor: pointer; }
+.vol i.on { background: #ffb627; }
+.vol i.on:nth-of-type(n+8) { background: #ff6a2b; }
+/* Lebensbalken unten mittig (zu Fuß) */
+#hpbar { position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); width: min(34vw, 300px); height: 16px; background: #2a0f0f; border: 3px solid #0b0c0e; box-shadow: 0 0 0 2px #3a3f47; display: none; }
+#hp-fill { height: 100%; width: 100%; background: repeating-linear-gradient(90deg, #e74c3c 0 10px, #c0392b 10px 12px); }
+body.onfoot #hpbar { display: block; }
+body:not(.onfoot) #hpbar.hurt { display: block; bottom: calc(14px + 118px); }
+/* Runde Knöpfe zu Fuß: nur Pixel-Art, kein Kasten */
+.tbtn.round, .tbtn.round.down { border: none; background: none; box-shadow: none; border-radius: 50% !important; padding: 0; }
+.tbtn.round canvas { position: absolute; inset: 0; width: 100%; height: 100%; image-rendering: pixelated; pointer-events: none; opacity: 1; }
+.tbtn.round.down { transform: translateY(3px); filter: brightness(1.35); }
+#btn-fire { left: calc(24px + env(safe-area-inset-left)); bottom: calc(6vh + 24px); width: 30vh; height: 30vh; min-width: 110px; min-height: 110px; background: none; }
+#btn-fire.down { background: none; }
+#ammo { display: none; position: absolute; left: calc(24px + env(safe-area-inset-left)); bottom: 6vh; width: max(30vh, 110px); height: 14px; background: #1c1f24; border: 3px solid #0b0c0e; box-shadow: 0 0 0 2px #3a3f47; pointer-events: none; }
+#ammo-fill { height: 100%; width: 100%; background: #ffd34d; }
+#ammo-fill.reload { background: #7fd3ff; }
+#ammo-fill.empty { background: #ff6b5a; }
+#ammo-seg { position: absolute; inset: 0; }
+body.onfoot #ammo { display: block; }
+#btn-reload { left: calc(24px + env(safe-area-inset-left) + max(30vh, 110px) + 8px); bottom: calc(6vh + 24px); width: 9vh; height: 9vh; min-width: 40px; min-height: 40px; font-size: 0; }
+#btn-scope { left: calc(24px + env(safe-area-inset-left) + max(30vh, 110px) / 2 - max(11vh, 48px) / 2); bottom: calc(6vh + 24px + max(30vh, 110px) + 10px); width: 11vh; height: 11vh; min-width: 48px; min-height: 48px; }
+body.onfoot #btn-scope:not(.hidden) { display: flex; }
+#btn-scope { display: none; }
+#btn-scope.on { filter: brightness(1.5) drop-shadow(0 0 4px #ffd34d); }
+body.desktop #ammo { bottom: 20px; left: calc(50% - max(15vh, 55px)); }
+/* Zielfernrohr: großes Fadenkreuz, außen schwarz; außerhalb antippen = schließen */
+#scope { position: absolute; inset: 0; pointer-events: auto; touch-action: none; overflow: hidden; z-index: 1; }
+#scope canvas { position: absolute; left: 50%; top: 50%; width: 84vmin; height: 84vmin; transform: translate(-50%, -50%); image-rendering: pixelated; box-shadow: 0 0 0 100vmax #000; pointer-events: none; }
+body.scoped #stick-zone, body.scoped #hud-right, body.scoped #hud-left, body.scoped #hpbar, body.scoped #b-enter { display: none !important; }
+body.desktop.onfoot #touch { display: block; }
+body.desktop.onfoot #touch > *:not(#ammo) { display: none !important; }
+/* Karte: größer und mittig, ohne Knöpfe und Hinweise */
+#bigmap { height: min(94vh, 94vw); width: min(94vh, 94vw); }
+body.scoped #touch { z-index: 2; }
+/* Seiten getauscht: Laufen links, Schießen rechts */
+#stick-zone { left: 0; right: auto; }
+#stick { left: calc(5vw + env(safe-area-inset-left)); right: auto; }
+#btn-fire { left: auto; right: calc(24px + env(safe-area-inset-right)); }
+#ammo { left: auto; right: calc(24px + env(safe-area-inset-right)); }
+#btn-reload { left: auto; right: calc(24px + env(safe-area-inset-right) + max(30vh, 110px) + 8px); }
+#btn-scope { left: auto; right: calc(24px + env(safe-area-inset-right) + max(30vh, 110px) / 2 - max(11vh, 48px) / 2); }
+body.desktop #ammo { right: auto; left: calc(50% - max(15vh, 55px)); }

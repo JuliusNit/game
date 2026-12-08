@@ -1,7 +1,6 @@
 // Innenräume (Bank, Tuning-Shop, Autohaus, Waffenladen, Möbelhaus) mit fester Kamera + Spielfigur.
 // Raum, Einrichtung und Figuren in 16 Voxel/m (Bau in src/interiorRoom.js).
 import * as THREE from 'three';
-import { buildLift } from './lift.js';
 import { VoxGrid, geometriesToGroup, hash3 } from './voxel.js';
 import { WEAPONS, buildWeaponModel } from './weapons.js';
 import { buildRoom, buildPerson } from './interiorRoom.js';
@@ -82,11 +81,63 @@ export class Interior {
     this.idleT = 0;
   }
 
-  // Zwei-Säulen-Hebebühne passend zur Wagenbreite (lift.js), hochgefahren
-  buildLift(W) {
+  // Zwei-Säulen-Hebebühne passend zur Wagenbreite, 16 Voxel/m
+  buildLift(W, L) {
     this.lift.clear();
-    const l = buildLift(W); l.setHeight(this.LIFT_H); l.setSwing(1);
-    this.lift.add(l.group);
+    const V = 0.0625, H = this.LIFT_H;
+    const half = Math.ceil((W / 2 + 0.42) / V), nx = half * 2 + 6, ny = Math.ceil(3.3 / V), nz = 40;
+    const g = new VoxGrid(nx, ny, nz), gm = new VoxGrid(nx, ny, nz); // g = fest (Säulen), gm = fährt hoch (Schlitten, Arme)
+    const pal = [, { color: 0x2f5d9e, jitter: 0.03 }, { color: 0x8d949b, jitter: 0.04 }, { color: 0x2b2e33, jitter: 0.04 }, { color: 0xd9b22b, jitter: 0.03 }, { color: 0x1c1d20, jitter: 0.02 }];
+    const cz = nz / 2, yA = Math.round(H / V);
+    for (const sx of [-1, 1]) {
+      const px0 = sx < 0 ? 0 : nx - 6;
+      g.box(px0, 0, cz - 5, px0 + 5, 0, cz + 4, 3);                  // Fußplatte
+      g.box(px0 + 1, 1, cz - 2, px0 + 4, ny - 2, cz + 1, 1);          // Säule
+      g.box(px0, ny - 1, cz - 3, px0 + 5, ny - 1, cz + 2, 1);          // Kopf
+      g.box(px0 + 2, 1, cz + 2, px0 + 3, ny - 2, cz + 2, 2);          // Führung (Stahl)
+      gm.box(px0, yA - 4, cz - 3, px0 + 5, yA - 1, cz + 2, 2);         // Schlitten (gebaut in Endhöhe)
+      // zwei Tragarme je Seite vom Schlitten schräg nach vorn/hinten unter die Aufnahmepunkte am Schweller, Gummiteller oben
+      const xs = sx < 0 ? px0 + 5 : px0, xp = Math.round(nx / 2 + sx * ((W / 2 - 0.22) / V));
+      for (const dz of [-1, 1]) {
+        const zp = cz + dz * 16, n = Math.max(Math.abs(xp - xs), Math.abs(zp - cz));
+        for (let i = 0; i <= n; i++) { const x = Math.round(xs + (xp - xs) * i / n), z = Math.round(cz + (zp - cz) * i / n); gm.box(x - 1, yA - 2, z - 1, x + 1, yA - 1, z + 1, 2); }
+        gm.box(xp - 1, yA, zp - 1, xp + 1, yA, zp + 1, 5);
+      }
+      g.box(sx < 0 ? px0 + 5 : px0 - 1, 1, cz - 1, sx < 0 ? px0 + 6 : px0, 2, cz, 4);  // gelbe Warnkante unten
+    }
+    const m = geometriesToGroup(g.mesh(pal, V, [-nx / 2 * V, 0, -cz * V]), { castShadow: true });
+    this.lift.add(m);
+    this.liftArms = geometriesToGroup(gm.mesh(pal, V, [-nx / 2 * V, 0, -cz * V]), { castShadow: true });
+    this.lift.add(this.liftArms);
+    this.placeLift();
+  }
+
+  // Hebebühne hochfahren (beim Betreten): Auto steht erst auf den Rädern, Arme fahren an den Schweller, dann hoch.
+  // Geräusche kommen über onLift(ereignis, wert): start (Fahrdauer), latch (Raste), top (eingerastet).
+  startLift() {
+    if (!this.lift) return;
+    // Start: Arme genau an der Schwellerhöhe, Auto steht noch auf den Rädern. Fahrt nach echter Zeit (nicht dt),
+    // damit Bild und Pumpengeräusch auch bei ruckelnder Bildrate zusammen oben ankommen.
+    const y0 = this.rideH ?? 0.15;
+    this.liftRun = { y: y0, y0, v: 0.36, t0: performance.now(), notch: 0 };
+    this.liftY = this.liftRun.y;
+    this.liftRun.notch = Math.floor(this.liftY / 0.1);
+    this.placeLift();
+    this.onLift?.("start", (this.LIFT_H - this.liftY) / this.liftRun.v);
+  }
+  placeLift() {
+    const y = this.liftY ?? this.LIFT_H;
+    if (this.liftArms) this.liftArms.position.y = y - this.LIFT_H;
+    if (this.showCar && this.rideH != null) this.showCar.position.y = Math.max(0, y - this.rideH);
+  }
+  updateLift(dt) {
+    const r = this.liftRun; if (!r) return;
+    r.y = Math.min(this.LIFT_H, r.y0 + r.v * (performance.now() - r.t0) / 1000);
+    this.liftY = r.y;
+    const n = Math.floor(r.y / 0.1);                                    // Sicherungsraste alle 10 cm
+    if (n !== r.notch) { r.notch = n; this.onLift?.("latch"); }
+    if (r.y >= this.LIFT_H) { this.liftRun = null; this.onLift?.("top"); }
+    this.placeLift();
   }
 
   // Finger/Maus: Auto drehen (dx, dy in Pixeln), Zoom (Faktor). Die Kamera bleibt stehen.
@@ -179,9 +230,11 @@ export class Interior {
     else if (this.lift) {
       // auf der Hebebühne: Unterkante der Karosserie liegt auf den Tragarmen, Räder hängen frei
       const d = model.dims, rideH = model.body.position.y;
+      this.rideH = rideH;
       model.group.position.set(0, this.LIFT_H - rideH, -(d.front + d.rear) / 2);
       if (this.liftW !== d.W) { this.liftW = d.W; this.buildLift(d.W, d.L); }
       this.spin.add(model.group);
+      this.placeLift();
       return;
     } else model.group.position.set(-2.0, 0, 1.0);
     this.scene.add(model.group);
@@ -209,6 +262,7 @@ export class Interior {
     this.time += dt;
     if (this.part) this.part.rotation.y = this.time * 0.6;
     if (this.showCar && this.kind === 'autohaus') this.showCar.rotation.y = this.time * 0.45;
+    if (this.liftRun) this.updateLift(dt);
     if (this.orbit) this.updateOrbit(dt);
     animatePerson(this.person, this.time, false);
     this.person.rotation.y = Math.PI + Math.sin(this.time * 0.5) * 0.15;
