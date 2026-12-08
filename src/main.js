@@ -786,13 +786,14 @@ function setGv(st) {
   const el = $('gv');
   el.classList.toggle('hidden', st === 'off');
   el.classList.toggle('panel', st === 'panel');
-  el.classList.toggle('tune', st === 'tune');
+  el.classList.toggle('tune', st === 'tune' || st === 'shop');
+  el.classList.toggle('shop', st === 'shop');
   el.classList.toggle('anim', st === 'anim');
   $('gv-load').classList.toggle('hidden', st !== 'anim');
   if (st === 'idle') { gv.cat = gv.sub = gv.sel = null; garage.liftT = 0; garage.hoodT = 0; garage.shiftT = 0; garage.setView('home'); }
   if (st === 'tune') garage.liftT = 1;
   if (st === 'panel') { garage.shiftT = 1; $('garage-ui').classList.remove('hidden'); $('g-bottom').classList.add('hidden'); renderUI(); }
-  else if (mode === 'garage' && !state.starterPending) $('garage-ui').classList.add('hidden');
+  else if ((mode === 'garage' && !state.starterPending) || st === 'shop') $('garage-ui').classList.add('hidden');
   renderGv();
 }
 
@@ -844,13 +845,14 @@ function segBars(cur, nxt, gripC, gripN) {
 
 function renderGv() {
   $('gv-money').textContent = moneyText();
-  const inTune = gv.state === 'tune';
+  const inShop = gv.state === 'shop', inTune = gv.state === 'tune' || inShop;
   const cat = TUNE.find((c) => c.id === gv.cat);
-  const sub = cat && cat.subs.find((s) => s[0] === gv.sub);
-  $('gv-title').textContent = !inTune ? 'Deine Garage' : sub ? sub[1] : cat ? cat.name : 'Tuning';
+  const sub = inShop ? (gv.sub && TUNE.flatMap((c) => c.subs).find((s) => s[0] === gv.sub)) : cat && cat.subs.find((s) => s[0] === gv.sub);
+  $('gv-title').textContent = inShop ? (sub ? sub[1] : 'Tuning-Shop') : !inTune ? 'Deine Garage' : sub ? sub[1] : cat ? cat.name : 'Tuning';
   let h = '';
-  if (inTune && !cat) h = TUNE.map((c) => `<button class="pxbtn tile" data-cat="${c.id}">${icon(c.icon)}${c.name}</button>`).join('');
-  else if (inTune && !sub) h = cat.subs.map(([k, n, ic]) => `<button class="pxbtn tile" data-sub="${k}">${icon(ic)}${n}</button>`).join('');
+  if (inShop && !sub) h = '';
+  else if (inTune && !cat && !inShop) h = TUNE.map((c) => `<button class="pxbtn tile" data-cat="${c.id}">${icon(c.icon)}${c.name}</button>`).join('');
+  else if (inTune && !sub && !inShop) h = cat.subs.map(([k, n, ic]) => `<button class="pxbtn tile" data-sub="${k}">${icon(ic)}${n}</button>`).join('');
   else if (inTune) {
     for (const x of gvItems(gv.sub)) {
       const badge = x.inst ? '' : (!x.owned || x.tool) ? `<img class="badge" src="${iconURL('lock')}">` : '';
@@ -859,6 +861,7 @@ function renderGv() {
     }
   }
   $('gv-bar').innerHTML = h;
+  $('gv-bar').classList.toggle('hidden', !h);
   // Info + Hologramm rechts
   const showInfo = inTune && sub && gv.sel != null;
   $('gv-info').classList.toggle('hidden', !showInfo);
@@ -871,6 +874,8 @@ function renderGv() {
   let btn;
   if (x.inst) btn = '<button class="act" disabled>EINGEBAUT</button>';
   else if (x.tool) btn = `<button class="act" disabled>WERKZEUG STUFE ${x.tool} NÖTIG</button>`;
+  else if (inShop && x.owned) btn = '<button class="act" disabled>GEKAUFT · EINBAU IN DER GARAGE</button>';
+  else if (inShop) btn = `<button class="act" data-buy="1" ${canAfford(x.price) ? '' : 'disabled'}>KAUFEN · ${fmt(x.price)}</button>`;
   else if (!x.owned) btn = `<button class="act" disabled>IM TUNING-SHOP KAUFEN · ${fmt(x.price)}</button>`;
   else btn = '<button class="act" data-install="1">EINBAUEN</button>';
   const note = gv.sub === 'neon' && !PARTS.lights.items[state.installed.lights].underglow ? 'Leuchtet nur mit „LED + Unterboden-Neon“ (Licht).' : (x.desc || '');
@@ -880,6 +885,14 @@ function renderGv() {
 }
 function gvSelect(i) {
   gv.sel = i;
+  if (gv.state === 'shop') {
+    const st2 = computeStats(gvPreviewState());
+    const m = ['rims', 'tires', 'hood'].includes(gv.sub) ? buildCarModel(st2, { hinge: true }) : null;
+    const item = gv.sub === 'paint' || gv.sub === 'neon' ? i : PARTS[gv.sub].items[i];
+    try { holo.set(buildHoloPart(gv.sub, item, { ...st2, neonIdx: state.neon }, m)); } catch (e) { console.error(e); holo.set(null); }
+    preview = gv.sub === 'neon' ? null : { k: gv.sub, i }; showPreview();
+    renderGv(); return;
+  }
   const { st2, m } = gvShowCar();
   const item = gv.sub === 'paint' || gv.sub === 'neon' ? i : PARTS[gv.sub].items[i];
   try { holo.set(buildHoloPart(gv.sub, item, { ...st2, neonIdx: state.neon }, m)); } catch (e) { console.error(e); holo.set(null); }
@@ -894,7 +907,16 @@ function gvOpenSub(k) {
   const cur = gvItems(k).find((x) => x.inst);
   gvSelect(cur ? cur.i : gvItems(k)[0].i);
 }
+// Tuning-Shop: Teil im Raum angetippt → Leiste mit allen Teilen dieser Art, Hologramm, Kaufen
+function gvShopOpen(k) {
+  if (!k) { gv.sub = null; gv.sel = null; holo.set(null); preview = null; if (interior) { showPreview(); interior.setPartFocus(null); } renderGv(); return; }
+  gv.sub = k;
+  interior.setPartFocus(k);
+  const items = gvItems(k), cur = items.find((x) => x.inst);
+  gvSelect(cur ? cur.i : items[0].i);
+}
 function gvBack() {
+  if (gv.state === 'shop') { if (gv.sub) gvShopOpen(null); else closeShop(); return; }
   if (gv.state === 'anim') { garage.skipAnim(); return; }
   if (gv.state === 'panel') { setGv('idle'); return; }
   if (gv.state === 'idle') { audio.start(); setGv('anim'); $('gv-load').classList.add('hidden'); garage.playLeave(() => leaveGarage()); return; }
@@ -925,6 +947,13 @@ $('gv-bar').addEventListener('pointerdown', (e) => { if (e.pointerType !== 'mous
 window.addEventListener('pointermove', (e) => { if (!gvDrag.down) return; const dx = e.clientX - gvDrag.x; if (Math.abs(dx) > 6) gvDrag.moved = true; $('gv-bar').scrollLeft = gvDrag.s - dx; });
 window.addEventListener('pointerup', () => { gvDrag.down = false; setTimeout(() => (gvDrag.moved = false), 0); });
 $('gv-info').addEventListener('click', (e) => {
+  if (e.target.closest('[data-buy]')) {
+    const k = gv.sub, i = gv.sel;
+    if (k === 'paint') { if (!spend(PAINTS[i].price)) return; state.paintsOwned.push(i); }
+    else { if (!spend(partPrice(state, k, i))) return; state.owned[k].push(i); }
+    saveState(state); audio.cash(); toast('Gekauft! Einbauen in der Garage → Tuning', '#39d353');
+    renderGv(); return;
+  }
   if (!e.target.closest('[data-install]')) return;
   const k = gv.sub, i = gv.sel;
   if (k === 'paint') state.paint = i; else if (k === 'neon') state.neon = i; else state.installed[k] = i;
@@ -958,12 +987,15 @@ function openShop(kind) {
     };
     shopCat = null; shopShown = null;
     interior.buildPartShop((k) => shopMake(k));
+    gv.sub = null; gv.sel = null; holo.set(null);
+    setGv('shop');
   }
   $('b-drive').textContent = game.foot ? '⬅ Raus auf die Straße' : '⬅ Zurück zum Auto';
   renderUI();
   resize();
 }
 function closeShop() {
+  if (gv.state === 'shop') { gv.sub = null; holo.set(null); setGv('off'); }
   game.overlay = null;
   audio.workshopAmbience(0);
   mode = 'city';
@@ -2061,7 +2093,7 @@ window.addEventListener('keydown', (e) => {
   if (e.code === 'KeyR' && mode === 'city') { if (game.foot) startReload(); else resetCar(); }
   if (e.code === 'KeyE' && mode === 'city' && !e.repeat) { if (game.enterAction && game.enterAction.type !== 'marker') $('b-enter').click(); else if (game.foot) enterCar(); else exitCar(); }
   if (e.code === 'Enter' && mode === 'garage' && gv.state === 'idle') gvBack();
-  if (e.code === 'Escape' && mode === 'garage') gvBack();
+  if (e.code === 'Escape' && (mode === 'garage' || gv.state === 'shop')) gvBack();
 });
 
 // ---------- Größe ----------
@@ -2073,9 +2105,10 @@ function resize() {
   garage.camera.aspect = w / h; garage.camera.updateProjectionMatrix(); garage.vw = w; garage.vh = h;
   // Läden: Raum nach links schieben, damit das Panel rechts Platz hat (Garage verschiebt selbst weich)
   const panelW = Math.min(w * 0.46, 460);
-  for (const c of [...Object.values(interiors).map((i) => i.camera)]) {
+  for (const it of Object.values(interiors)) {
+    const c = it.camera;
     c.aspect = w / h;
-    c.setViewOffset(w, h, panelW / 2, 0, w, h);
+    c.setViewOffset(w, h, it.kind === 'tuning' ? 0 : panelW / 2, 0, w, h);
     c.updateProjectionMatrix();
   }
 }
@@ -2085,9 +2118,8 @@ $('game').addEventListener('click', (e) => {
   if (mode === 'interior' && interior && interior.kind === 'tuning' && interior.parts) {
     const r = $('game').getBoundingClientRect();
     const k = interior.pickPart((e.clientX - r.left) / r.width * 2 - 1, -((e.clientY - r.top) / r.height * 2 - 1));
-    if (preview && preview.k !== k) { preview = null; showPreview(); }
-    shopCat = k; uiTab = k === 'paint' || k === 'neon' ? 'paint' : 'tuning';
-    interior.setPartFocus(k); renderUI();
+    if (k === gv.sub) return;
+    gvShopOpen(k);
     if (k) audio.beep(990, 0.04, 0.06, 'triangle');
     return;
   }
@@ -2154,6 +2186,12 @@ function frame(now) {
   } else if (mode === 'interior') {
     interior.update(dt);
     renderer.render(interior.scene, interior.camera);
+    if (gv.state === 'shop' && holo.obj && !$('gv-holo').classList.contains('hidden')) {
+      holo.update(dt);
+      const r = $('gv-holo').getBoundingClientRect();
+      holo.render(renderer, r.left, window.innerHeight - r.bottom, r.width, r.height);
+      renderer.setViewport(0, 0, window.innerWidth, window.innerHeight);
+    }
   } else {
     updateCity(dt, t);
     renderer.render(city, camera);

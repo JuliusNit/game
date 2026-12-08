@@ -41,7 +41,7 @@ export class Interior {
       this.camera.position.copy(this.camHome.pos); this.camLook.copy(this.camHome.look); this.camera.lookAt(this.camLook);
       this.buildGunShop();
     }
-    if (kind === 'tuning') { this.camHome = { pos: new THREE.Vector3(-1.45, 2.8, 4.9), look: new THREE.Vector3(-1.45, 1.35, -1.6) }; this.camera.position.copy(this.camHome.pos); this.camLook.copy(this.camHome.look); this.camera.lookAt(this.camLook); }
+    if (kind === 'tuning') { this.camHome = { pos: new THREE.Vector3(-1.9, 3.1, 3.9), look: new THREE.Vector3(-1.9, 0.95, -2.1) }; this.person.visible = false; this.camera.position.copy(this.camHome.pos); this.camLook.copy(this.camHome.look); this.camera.lookAt(this.camLook); }
   }
 
   // ---------- Tuning-Shop: Auto steht frei auf einer hochgefahrenen Hebebühne, mit dem Finger drehbar ----------
@@ -165,35 +165,49 @@ export class Interior {
     if (this.shopGroup) { this.scene.remove(this.shopGroup); this.shopGroup.traverse((o) => o.geometry?.dispose()); }
     const grp = this.shopGroup = new THREE.Group(); this.scene.add(grp);
     const V = 1 / 16;
-    // Lochwand (freistehend vor dem Regal) und Ausstellungstisch, beides 16 Voxel/m
-    const pg = new VoxGrid(90, 46, 3), pal = [, { color: 0x4b4f45, jitter: 0.04 }, { color: 0x24261f, jitter: 0.02 }, { color: 0x2b2e33, jitter: 0.04 }, { color: 0x8a5a34, jitter: 0.06 }, { color: 0x9da3a8, jitter: 0.04 }];
-    for (let x = 0; x < 90; x++) for (let y = 14; y < 46; y++) pg.set(x, y, 1, (x % 3 === 1 && y % 3 === 1) ? 2 : 1);
-    for (const x of [0, 89]) pg.box(x, 0, 0, x, 45, 2, 3);
-    pg.box(0, 45, 0, 89, 45, 2, 3); pg.box(0, 14, 0, 89, 14, 2, 3);
-    const pgm = geometriesToGroup(pg.mesh(pal, V, [-4.7, 0, -2.45])); grp.add(pgm);
-    const tb = new VoxGrid(84, 14, 14);
-    tb.box(0, 12, 0, 83, 13, 13, 4);                                    // Holzplatte
-    for (const x of [1, 82]) for (const z of [1, 12]) tb.box(x, 0, z, x, 11, z, 5);
-    tb.box(1, 3, 1, 82, 3, 12, 3);                                      // Ablage unten
-    const tbm = geometriesToGroup(tb.mesh(pal, V, [-4.6, 0, -1.25])); grp.add(tbm);
-    const TOP = 14 * V;
-    // [Kategorie, Position, Drehung y, Größe (max. Kante in m)]
+    // Möbel in 16 Voxel/m: Lochwand vor dem Regal, zwei Werkbänke, Felgen-/Reifenregal, Podest
+    const pal = [, { color: 0x4b4f45, jitter: 0.04 }, { color: 0x24261f, jitter: 0.02 }, { color: 0x2b2e33, jitter: 0.04 }, { color: 0x8a5a34, jitter: 0.06 }, { color: 0x9da3a8, jitter: 0.04 }, { color: 0x2e6fd8, jitter: 0.04 }, { color: 0xe67e22, jitter: 0.04 }];
+    const add = (g, at) => grp.add(geometriesToGroup(g.mesh(pal, V, at)));
+    { // Lochwand 2,8 m breit
+      const pg = new VoxGrid(45, 46, 3);
+      for (let x = 0; x < 45; x++) for (let y = 14; y < 46; y++) pg.set(x, y, 1, (x % 3 === 1 && y % 3 === 1) ? 2 : 1);
+      for (const x of [0, 44]) pg.box(x, 0, 0, x, 45, 2, 3);
+      pg.box(0, 45, 0, 44, 45, 2, 3); pg.box(0, 14, 0, 44, 14, 2, 3);
+      add(pg, [-5.2, 0, -3.75]);
+    }
+    const bench = (x0, z0) => { // Werkbank 2 m × 0,8 m, Platte 0,875 m hoch
+      const tb = new VoxGrid(32, 14, 13);
+      tb.box(0, 12, 0, 31, 13, 12, 4);
+      for (const x of [1, 30]) for (const z of [1, 11]) tb.box(x, 0, z, x, 11, z, 5);
+      tb.box(1, 3, 1, 30, 3, 11, 3);
+      add(tb, [x0, 0, z0]);
+    };
+    bench(-5.1, -1.7); bench(-2.5, -1.7);
+    { // Schwerlastregal für Räder: 1,8 m breit, drei Böden
+      const rk = new VoxGrid(29, 36, 10);
+      for (const x of [0, 28]) for (const z of [0, 9]) rk.box(x, 0, z, x, 35, z, 6);
+      for (const y of [1, 12, 23, 35]) { rk.box(0, y, 0, 28, y, 0, 7); rk.box(0, y, 9, 28, y, 9, 7); for (let x = 1; x < 28; x++) for (let z = 1; z < 9; z++) if (x % 3 === 0 || z % 3 === 0) rk.set(x, y, z, 5); }
+      add(rk, [0.2, 0, -3.35]);
+    }
+    { // Podest für die Motorhaube
+      const pd = new VoxGrid(22, 4, 16); pd.box(0, 0, 0, 21, 3, 15, 3); pd.box(1, 3, 1, 20, 3, 14, 5);
+      add(pd, [0.3, 0, -1.4]);
+    }
+    const TOP = 14 * V, R = (y) => (y + 1) * V;
     // [Kategorie, Platz, Drehung y, Größe (längste Kante in m), Optionen: wall = hängt an der Lochwand, rx/ry = Teil selbst drehen]
     const SPOTS = [
-      // Tisch
-      ['engine', [-3.6, TOP, -0.85], 0.45, 1.0], ['gearbox', [-2.45, TOP, -0.85], 0.35, 0.62], ['turbo', [-1.6, TOP, -0.8], -0.3, 0.5],
-      ['paint', [-0.85, TOP, -0.75], 0.3, 0.42],
-      // Lochwand oben
-      ['exhaust', [-3.55, 2.2, -2.26], 0, 1.5, { wall: 1, ry: Math.PI / 2 }], ['bodykit', [-1.55, 2.2, -2.26], 0, 1.25, { wall: 1 }],
-      ['neon', [0.15, 2.45, -2.26], 0, 1.0, { wall: 1, rx: 0.9 }],
-      // Lochwand unten (über der Tischplatte)
-      ['suspension', [-4.25, 1.0, -2.26], 0, 0.8, { wall: 1 }], ['rims', [-2.75, 1.05, -2.26], 0, 0.78, { wall: 1, ry: Math.PI }],
-      ['lights', [-1.35, 1.15, -2.26], 0, 0.45, { wall: 1 }], ['hood', [0.25, 0.92, -2.26], 0, 0.95, { wall: 1, rx: -1.45 }],
-      // Boden rechts neben dem Tisch
-      ['tires', [0.15, TOP, -0.8], 0, 0.62, { rx: -1.2, ry: Math.PI }],
+      // Werkbank links: Motor, Getriebe
+      ['engine', [-4.55, TOP, -1.3], 0.45, 0.95], ['gearbox', [-3.55, TOP, -1.3], 0.35, 0.6],
+      // Werkbank Mitte: Lader, Lack, Neon-Leiste
+      ['turbo', [-2.05, TOP, -1.3], -0.3, 0.5], ['paint', [-1.4, TOP, -1.25], 0.3, 0.42], ['neon', [-0.85, TOP, -1.3], -0.5, 0.6],
+      // Lochwand: Auspuff und Flügel oben, Fahrwerk und Licht unten
+      ['exhaust', [-4.45, 2.2, -3.56], 0, 1.3, { wall: 1, ry: Math.PI / 2 }], ['bodykit', [-3.0, 2.25, -3.56], 0, 1.1, { wall: 1 }],
+      ['suspension', [-4.5, 1.05, -3.56], 0, 0.8, { wall: 1 }], ['lights', [-3.1, 1.2, -3.56], 0, 0.45, { wall: 1 }],
+      // Räderregal: Reifen unten, Felge Mitte
+      ['tires', [1.1, R(1), -2.95], 0, 0.62, { ry: Math.PI }], ['rims', [1.1, R(12), -2.95], 0, 0.62, { ry: Math.PI }],
+      // Podest: Motorhaube schräg ausgestellt
+      ['hood', [1.0, 4 * V, -0.9], -0.3, 1.1, { rx: -0.35 }],
     ];
-
-
     this.parts = [];
     for (const [k, p, ry, size, o = {}] of SPOTS) {
       const holder = new THREE.Group(); holder.position.set(...p); holder.rotation.y = ry; grp.add(holder);
@@ -234,7 +248,7 @@ export class Interior {
   updatePartShop(dt) {
     const f = this.partFocus, k = Math.min(1, dt * 3.5);
     let pos = this.camHome.pos, look = this.camHome.look;
-    if (f) { look = f.home.clone().add(new THREE.Vector3(0, f.H / 2, 0)); pos = look.clone().add(new THREE.Vector3(0.15, 0.3 + f.H * 0.3, 1.1 + Math.max(f.W, f.H) * 1.6)); }
+    if (f) { const d = 1.1 + Math.max(f.W, f.H) * 1.6; look = f.home.clone().add(new THREE.Vector3(d * 0.32, f.H / 2, 0)); pos = look.clone().add(new THREE.Vector3(0.15, 0.3 + f.H * 0.3, d)); }
     this.camera.position.lerp(pos, k); this.camLook.lerp(look, k); this.camera.lookAt(this.camLook);
     for (const p of this.parts) if (p.model) p.model.rotation.y += ((p === f ? Math.sin(this.time * 1.1) * 0.6 : 0) - p.model.rotation.y) * k;
     this.partSpot.intensity += ((f ? 6 : 0) - this.partSpot.intensity) * k;
