@@ -60,6 +60,8 @@ Doku: [Kernidee](docs/kernidee.md) · [Sessions](docs/sessions/)
 
 ## Änderungen
 
+- 2026-12-08 – **Garage und Tuning neu.** Garage: links unten kleiner Zurück-Pfeil (Tor geht auf, Auto fährt rückwärts raus), rechts unten drei Knöpfe Tuning / Garage / Werte. Beim Reinfahren fährt das Auto durchs Rolltor auf die Hebebühne (Antippen überspringt). Tuning: Bühne fährt hoch (Arme schwenken unters Auto), Auto steht links, unten eine wischbare Icon-Leiste (Leistung / Fahrwerk / Optik → Motor, Lader, Auspuff, Getriebe, Federung, Reifen, Felgen, Lack, Bodykit, Motorhaube, Licht, Neon → Teile), Zurück oben links geht immer einen Schritt zurück. Die Kamera gleitet je Teil weich hin (Motor: Haube klappt echt auf, Blick von vorn in den Motorraum; Räder; Unterboden; Auspuff). Rechts dreht sich das Teil als Hologramm, darüber Segment-Balken (blau = besser, rot = schlechter) und Einbauen-Knopf, nicht gekaufte Teile mit Schloss. Einbauen nur noch in der Garage, mit Schlagschrauber-Sound; im Tuning-Shop wird nur gekauft. Unterboden mit Ölwanne, Getriebe, Kardanwelle, Differenzial, Tank und Auspuff je Anlage. Neue Dateien: src/lift.js, src/holo.js, src/icons.js.
+
 - 2026-12-08 – Tuning-Shop: Die Kamera steht jetzt fest, gedreht wird das Auto mit der Hebebühne (Finger waagrecht = drehen, senkrecht = kippen, um auch drunter zu schauen). Der Boden bleibt stehen.
 
 - 2026-12-08 – Kartensymbole schärfer und ehrlicher: alle Symbole neu als 16×16-Pixel-Art (vorher 12×12), Schraubenschlüssel mit Gabel und Ring. Die Minikarte zeichnet in echter Bildschirmauflösung (keine Unschärfe durch Herunterskalieren mehr) und zeigt nur noch Orte, die wirklich im Kartenausschnitt liegen; die am Rand festgeklebten Richtungs-Symbole sind weg. Spielerpfeil mit schwarzer Kontur.

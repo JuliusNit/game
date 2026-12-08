@@ -25,6 +25,8 @@ import { Music } from './music.js';
 import { PARTS, PAINTS, NEONS, DECOR, CARS, ENGINES, carById, switchCar, loadState, saveState, computeStats, toolLevel, repTitle, defaultState, partPrice, carPrice, carRating, engineOf } from './tuning.js';
 import { measure, BAR_SCALE } from './perf.js';
 import { buildPartModel } from './partsModel.js';
+import { Holo, buildHoloPart } from './holo.js';
+import { icon, iconURL } from './icons.js';
 import { WEAPONS, weaponById, buildWeaponModel } from './weapons.js';
 
 const $ = (id) => document.getElementById(id);
@@ -661,7 +663,7 @@ function rebuildPlayerModel() {
   stats = computeStats(state);
   player.setStats(stats);
   if (playerModel) playerModel.group.parent?.remove(playerModel.group);
-  playerModel = buildCarModel(stats);
+  playerModel = buildCarModel(stats, { hinge: mode === 'garage' });
   if (mode === 'garage') for (const w of playerModel.wheels) if (w.front) w.pivot.rotation.y = 0.35;
   playerModel.headlight.visible = night;
   playerModel.beam.visible = night && mode === 'city';
@@ -691,20 +693,23 @@ function enterGarage(first = false) {
   endFoot();
   clearPolice();
   if (game.job) { failJob('Auftrag abgebrochen'); }
-  rebuildPlayerModel(); // Haube auf: in der Garage sieht man den Motor
+  rebuildPlayerModel(); // Klapphaube: zu, öffnet sich beim Motor-Tuning
   playerModel.headlight.visible = true;
   playerModel.beam.visible = false;
   $('hud').classList.add('hidden');
-  $('garage-ui').classList.remove('hidden');
   $('g-title').textContent = 'Deine Garage';
   $('b-drive').textContent = '🚗 Losfahren';
   if (!first) uiTab = 'car';
-  renderUI();
+  garage.liftT = 0; garage.hoodT = 0; garage.shiftT = 0; garage.setView('home');
+  if (state.starterPending) { $('garage-ui').classList.remove('hidden'); setGv('off'); renderUI(); }
+  else if (first) { $('garage-ui').classList.add('hidden'); setGv('idle'); }
+  else { $('garage-ui').classList.add('hidden'); setGv('anim'); garage.playEnter(() => setGv('idle')); }
   resize();
 }
 
 function leaveGarage(first = false) {
   mode = 'city';
+  setGv('off');
   garage.setCar(null);
   rebuildPlayerModel();
   playerModel.headlight.visible = night;
@@ -720,6 +725,173 @@ function leaveGarage(first = false) {
   resize();
   if (!first) startWalk('in', gp);
 }
+
+// ---------- Garage-Ansicht: Zurück-Knopf, drei Knöpfe, Tuning mit wischbarer Icon-Leiste ----------
+// Unterkategorie: [Teil-Schlüssel, Name, Icon, Kamera-Ansicht]
+const TUNE = [
+  { id: 'perf', name: 'Leistung', icon: 'perf', subs: [['engine', 'Motor', 'engine', 'engine'], ['turbo', 'Lader', 'turbo', 'engine'], ['exhaust', 'Auspuff', 'exhaust', 'rear'], ['gearbox', 'Getriebe', 'gearbox', 'under']] },
+  { id: 'chassis', name: 'Fahrwerk', icon: 'chassis', subs: [['suspension', 'Federung', 'suspension', 'side'], ['tires', 'Reifen', 'tires', 'wheel'], ['rims', 'Felgen', 'rims', 'wheel']] },
+  { id: 'look', name: 'Optik', icon: 'look', subs: [['paint', 'Lack', 'paint', 'over'], ['bodykit', 'Bodykit', 'bodykit', 'over'], ['hood', 'Motorhaube', 'hood', 'front'], ['lights', 'Licht', 'lights', 'front'], ['neon', 'Neon-Farbe', 'neon', 'under']] },
+];
+const gv = { state: 'off', cat: null, sub: null, sel: null };
+const holo = new Holo();
+$('gv-back').innerHTML = icon('back');
+$('gv-lock').style.background = `url(${iconURL('lock')}) center / contain no-repeat`;
+$('gv-btns').innerHTML = [['tune', 'tune', 'Tuning'], ['deco', 'garage', 'Garage'], ['stats', 'stats', 'Werte']].map(([a, ic, n]) => `<button class="pxbtn" data-gv="${a}">${icon(ic)}${n}</button>`).join('');
+
+function setGv(st) {
+  gv.state = st;
+  const el = $('gv');
+  el.classList.toggle('hidden', st === 'off');
+  el.classList.toggle('panel', st === 'panel');
+  el.classList.toggle('tune', st === 'tune');
+  el.classList.toggle('anim', st === 'anim');
+  $('gv-load').classList.toggle('hidden', st !== 'anim');
+  if (st === 'idle') { gv.cat = gv.sub = gv.sel = null; garage.liftT = 0; garage.hoodT = 0; garage.shiftT = 0; garage.setView('home'); }
+  if (st === 'tune') garage.liftT = 1;
+  if (st === 'panel') { garage.shiftT = 1; $('garage-ui').classList.remove('hidden'); $('g-bottom').classList.add('hidden'); renderUI(); }
+  else if (mode === 'garage' && !state.starterPending) $('garage-ui').classList.add('hidden');
+  renderGv();
+}
+
+// Einträge einer Unterkategorie
+function gvItems(k) {
+  const tl = toolLevel(state), car = carById(state.car);
+  if (k === 'paint') return PAINTS.map((p, i) => ({ i, name: p.name, owned: state.paintsOwned.includes(i), inst: state.paint === i, price: p.price, swatch: p.color }));
+  if (k === 'neon') return NEONS.map((c, i) => ({ i, name: 'Neon ' + (i + 1), owned: true, inst: state.neon === i, price: 0, swatch: c }));
+  return PARTS[k].items.map((it, i) => ({ i, it, name: i === 0 && k === 'engine' ? `Serie (${ENGINES[car.engine].name})` : it.name, desc: it.desc, owned: state.owned[k].includes(i), inst: state.installed[k] === i, price: partPrice(state, k, i), tool: it.tool > tl ? it.tool : 0 }))
+    .filter((x) => !(x.it.swap && x.it.swap === car.engine));
+}
+function gvPreviewState() {
+  const s2 = JSON.parse(JSON.stringify(state));
+  if (gv.sub && gv.sel != null) {
+    if (gv.sub === 'paint') s2.paint = gv.sel;
+    else if (gv.sub === 'neon') { s2.neon = gv.sel; if (!PARTS.lights.items[s2.installed.lights].underglow) s2.installed.lights = 2; }
+    else s2.installed[gv.sub] = gv.sel;
+  }
+  return s2;
+}
+function gvShowCar() {
+  const st2 = computeStats(gvPreviewState());
+  const m = buildCarModel(st2, { hinge: true });
+  for (const w of m.wheels) if (w.front) w.pivot.rotation.y = 0.35;
+  m.headlight.visible = true; m.beam.visible = false;
+  garage.setCar(m);
+  return { st2, m };
+}
+// Segment-Balken: grün = jetzt, blau = besser, rot = schlechter
+const SEG_ROWS = [['ps', 'LEISTUNG', (v) => v + ' PS', 1], ['nm', 'DREHMOMENT', (v) => v + ' Nm', 1], ['top', 'SPITZE', (v) => v + ' km/h', 1], ['t100', '0-100', (v) => v.toFixed(1).replace('.', ',') + ' s', -1], ['kg', 'GEWICHT', (v) => v.toLocaleString('de-DE') + ' kg', -1]];
+function segBars(cur, nxt, gripC, gripN) {
+  const N = 10;
+  const row = (label, fa, fb, txt, d, up) => {
+    const a = Math.round(clamp(fa, 0.05, 1) * N), b = Math.round(clamp(fb, 0.05, 1) * N);
+    let seg = ''; for (let i = 0; i < N; i++) seg += `<span class="${i < Math.min(a, b) ? 'on' : i < b ? 'up' : i < a ? 'dn' : ''}"></span>`;
+    return `<div class="sg"><div class="hd"><span>${label}</span><b>${txt}${d ? `<i class="${up ? '' : 'dn'}">${d}</i>` : ''}</b></div><div class="row">${seg}</div></div>`;
+  };
+  let h = '';
+  for (const [k, label, f, dir] of SEG_ROWS) {
+    const fa = dir > 0 ? barFrac(k, cur[k]) : 1 - barFrac(k, cur[k]), fb = dir > 0 ? barFrac(k, nxt[k]) : 1 - barFrac(k, nxt[k]);
+    const dv = nxt[k] - cur[k], show = Math.abs(dv) > (k === 't100' ? 0.05 : 0.5);
+    const dTxt = show ? (dv > 0 ? '+' : '−') + (k === 't100' ? Math.abs(dv).toFixed(1).replace('.', ',') : Math.round(Math.abs(dv)).toLocaleString('de-DE')) : '';
+    h += row(label, fa, fb, f(nxt[k]), dTxt, dir > 0 ? dv > 0 : dv < 0);
+  }
+  const gd = gripN - gripC;
+  h += row('GRIP', (gripC - 0.7) / 0.8, (gripN - 0.7) / 0.8, gripN.toFixed(2).replace('.', ','), Math.abs(gd) > 0.005 ? (gd > 0 ? '+' : '−') + Math.abs(gd).toFixed(2).replace('.', ',') : '', gd > 0);
+  return h;
+}
+
+function renderGv() {
+  $('gv-money').textContent = moneyText();
+  const inTune = gv.state === 'tune';
+  const cat = TUNE.find((c) => c.id === gv.cat);
+  const sub = cat && cat.subs.find((s) => s[0] === gv.sub);
+  $('gv-title').textContent = !inTune ? 'Deine Garage' : sub ? sub[1] : cat ? cat.name : 'Tuning';
+  let h = '';
+  if (inTune && !cat) h = TUNE.map((c) => `<button class="pxbtn tile" data-cat="${c.id}">${icon(c.icon)}${c.name}</button>`).join('');
+  else if (inTune && !sub) h = cat.subs.map(([k, n, ic]) => `<button class="pxbtn tile" data-sub="${k}">${icon(ic)}${n}</button>`).join('');
+  else if (inTune) {
+    for (const x of gvItems(gv.sub)) {
+      const badge = x.inst ? '' : (!x.owned || x.tool) ? `<img class="badge" src="${iconURL('lock')}">` : '';
+      const sw = x.swatch != null ? `<div style="width:28px;height:14px;margin:0 auto;border:2px solid #000;background:#${x.swatch.toString(16).padStart(6, '0')}"></div>` : '';
+      h += `<button class="pxbtn tile txt ${x.inst ? 'inst' : ''} ${gv.sel === x.i ? 'sel' : ''}" data-item="${x.i}">${badge}${sw}<span>${x.name}</span><span class="pr">${x.inst ? 'DRIN' : x.owned ? 'GEKAUFT' : x.price ? fmt(x.price) : 'GRATIS'}</span></button>`;
+    }
+  }
+  $('gv-bar').innerHTML = h;
+  // Info + Hologramm rechts
+  const showInfo = inTune && sub && gv.sel != null;
+  $('gv-info').classList.toggle('hidden', !showInfo);
+  $('gv-holo').classList.toggle('hidden', !showInfo);
+  if (!showInfo) { holo.set(null); return; }
+  const x = gvItems(gv.sub).find((y) => y.i === gv.sel);
+  if (!x) return;
+  const curM = measure(stats), s2 = gvPreviewState(), st2 = computeStats(s2), nxtM = measure(st2);
+  const grip = (st) => (st.muF + st.muR) / 2;
+  let btn;
+  if (x.inst) btn = '<button class="act" disabled>EINGEBAUT</button>';
+  else if (x.tool) btn = `<button class="act" disabled>WERKZEUG STUFE ${x.tool} NÖTIG</button>`;
+  else if (!x.owned) btn = `<button class="act" disabled>IM TUNING-SHOP KAUFEN · ${fmt(x.price)}</button>`;
+  else btn = '<button class="act" data-install="1">EINBAUEN</button>';
+  const note = gv.sub === 'neon' && !PARTS.lights.items[state.installed.lights].underglow ? 'Leuchtet nur mit „LED + Unterboden-Neon“ (Licht).' : (x.desc || '');
+  $('gv-info').innerHTML = `<div class="nm">${x.name}</div><div class="ds">${note}</div>${segBars(curM, nxtM, grip(stats), grip(st2))}${btn}`;
+  $('gv-holo').classList.toggle('locked', !x.owned || !!x.tool);
+  const ib = $('gv-info').getBoundingClientRect(); $('gv-holo').style.top = Math.round(ib.bottom + 6) + 'px';
+}
+function gvSelect(i) {
+  gv.sel = i;
+  const { st2, m } = gvShowCar();
+  const item = gv.sub === 'paint' || gv.sub === 'neon' ? i : PARTS[gv.sub].items[i];
+  try { holo.set(buildHoloPart(gv.sub, item, { ...st2, neonIdx: state.neon }, m)); } catch (e) { console.error(e); holo.set(null); }
+  renderGv();
+}
+function gvOpenSub(k) {
+  gv.sub = k;
+  const sub = TUNE.find((c) => c.id === gv.cat).subs.find((s) => s[0] === k);
+  garage.setView(sub[3]);
+  garage.hoodT = sub[3] === 'engine' ? 1 : 0;
+  garage.shiftT = 1;
+  const cur = gvItems(k).find((x) => x.inst);
+  gvSelect(cur ? cur.i : gvItems(k)[0].i);
+}
+function gvBack() {
+  if (gv.state === 'anim') { garage.skipAnim(); return; }
+  if (gv.state === 'panel') { setGv('idle'); return; }
+  if (gv.state === 'idle') { audio.start(); setGv('anim'); $('gv-load').classList.add('hidden'); garage.playLeave(() => leaveGarage()); return; }
+  if (gv.state !== 'tune') return;
+  if (gv.sub) { gv.sub = null; gv.sel = null; garage.hoodT = 0; garage.setView('over'); garage.shiftT = 0; gvShowCar(); holo.set(null); renderGv(); return; }
+  if (gv.cat) { gv.cat = null; renderGv(); return; }
+  setGv('idle');
+}
+$('gv-back').addEventListener('click', () => { audio.start(); gvBack(); });
+$('gv-load').addEventListener('click', () => garage.skipAnim());
+$('gv-btns').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-gv]'); if (!b) return;
+  audio.start();
+  if (b.dataset.gv === 'tune') { setGv('tune'); garage.setView('over'); return; }
+  uiTab = b.dataset.gv === 'deco' ? 'decor' : 'stats';
+  setGv('panel');
+});
+$('gv-bar').addEventListener('click', (e) => {
+  if (gvDrag.moved) return;
+  const t = e.target.closest('button'); if (!t) return;
+  if (t.dataset.cat) { gv.cat = t.dataset.cat; renderGv(); }
+  else if (t.dataset.sub) gvOpenSub(t.dataset.sub);
+  else if (t.dataset.item != null) gvSelect(+t.dataset.item);
+});
+// Leiste mit der Maus ziehen (am Handy wischt man sie nativ)
+const gvDrag = { down: false, x: 0, s: 0, moved: false };
+$('gv-bar').addEventListener('pointerdown', (e) => { if (e.pointerType !== 'mouse') return; Object.assign(gvDrag, { down: true, x: e.clientX, s: $('gv-bar').scrollLeft, moved: false }); });
+window.addEventListener('pointermove', (e) => { if (!gvDrag.down) return; const dx = e.clientX - gvDrag.x; if (Math.abs(dx) > 6) gvDrag.moved = true; $('gv-bar').scrollLeft = gvDrag.s - dx; });
+window.addEventListener('pointerup', () => { gvDrag.down = false; setTimeout(() => (gvDrag.moved = false), 0); });
+$('gv-info').addEventListener('click', (e) => {
+  if (!e.target.closest('[data-install]')) return;
+  const k = gv.sub, i = gv.sel;
+  if (k === 'paint') state.paint = i; else if (k === 'neon') state.neon = i; else state.installed[k] = i;
+  saveState(state); audio.wrench();
+  stats = computeStats(state); player.setStats(stats);
+  if (k === 'neon') garage.build(state);
+  toast('Eingebaut!', '#39d353');
+  gvSelect(i);
+});
 
 const interiors = {};
 let interior = null;
@@ -801,7 +973,7 @@ $('b-drive').addEventListener('click', () => {
 });
 
 function tabsFor(ctx) {
-  if (ctx === 'garage') return state.starterPending ? [['starter', 'Startauto']] : [['car', 'Auto'], ['decor', 'Garage'], ['stats', 'Werte']];
+  if (ctx === 'garage') return state.starterPending ? [['starter', 'Startauto']] : [['decor', 'Garage'], ['car', 'Autos'], ['stats', 'Werte']];
   if (ctx === 'tuning') return [['tuning', 'Teile'], ['paint', 'Lack & Neon'], ['stats', 'Werte']];
   if (ctx === 'autohaus') return [['cars', 'Modelle'], ['stats', 'Dein Auto']];
   if (ctx === 'moebel') return [['decor', 'Einrichtung']];
@@ -810,7 +982,8 @@ function tabsFor(ctx) {
 }
 
 function itemButton(owned, installed, price, locked, lockText) {
-  if (installed) return `<button class="cur" disabled>Aktiv</button>`;
+  if (installed) return `<button class="cur" disabled>${uiContext === 'tuning' ? 'Drin' : 'Aktiv'}</button>`;
+  if (owned && uiContext === 'tuning') return `<button class="cur" disabled>Gekauft</button>`;
   if (owned) return `<button class="own" data-act="install">Einbauen</button>`;
   if (locked) return `<button class="lock" disabled>🔒 ${lockText}</button>`;
   return `<button data-act="buy" ${!canAfford(price) ? 'disabled' : ''}>${fmt(price)}</button>`;
@@ -849,17 +1022,7 @@ function renderUI() {
       const cur = state.car === c.id;
       h += `<div class="item ${cur ? 'inst' : ''}" data-kind="car" data-id="${c.id}"><div class="nm">${c.name}<div class="ds">${c.desc}</div></div>${cur ? '<button class="cur" disabled>Fährt</button>' : '<button class="own" data-act="drive">Nehmen</button>'}</div>`;
     }
-    h += `<div class="note">Neue Teile, Lack und Felgen gibt es im <b style="color:#e74c3c">Tuning-Shop</b>, neue Autos im <b style="color:#b06bff">Autohaus</b>. Hier baust du nur ein, was du schon hast.</div>`;
-    for (const [k, cat] of Object.entries(PARTS)) {
-      const own = cat.items.map((it, i) => [it, i]).filter(([, i]) => state.owned[k].includes(i));
-      h += `<div class="cat">${cat.name}</div>`;
-      for (const [it, i] of own) {
-        const inst = state.installed[k] === i;
-        h += `<div class="item ${inst ? 'inst' : ''}" data-kind="part" data-k="${k}" data-i="${i}"><div class="nm">${it.name}<div class="ds">${it.desc || ''}</div></div>${inst ? '<button class="cur" disabled>Drin</button>' : '<button class="own" data-act="install">Einbauen</button>'}</div>`;
-      }
-    }
-    h += `<div class="cat">Lack</div>`;
-    PAINTS.forEach((p, i) => { if (!state.paintsOwned.includes(i)) return; const inst = state.paint === i; h += `<div class="item ${inst ? 'inst' : ''}" data-kind="paint" data-i="${i}"><div class="swatch" style="background:#${p.color.toString(16).padStart(6, '0')}"></div><div class="nm">${p.name}</div>${inst ? '<button class="cur" disabled>Drauf</button>' : '<button class="own" data-act="install">Lackieren</button>'}</div>`; });
+    h += `<div class="note">Tunen: unten rechts auf <b>Tuning</b>. Neue Teile kaufst du im <b style="color:#e74c3c">Tuning-Shop</b>, eingebaut wird hier in der Garage. Neue Autos gibt es im <b style="color:#b06bff">Autohaus</b>.</div>`;
   } else if (uiTab === 'starter') {
     h += `<div class="note"><b>Wähle dein Startauto.</b> Beide sind gleich gut, nur anders: Der Pickup ist stark, robust und verdient mehr bei Lieferungen, der Roadster ist leicht, schnell und driftet besser. Antippen = in der Garage ansehen.</div>`;
     for (const c of CARS.filter((c) => c.starter)) {
@@ -883,7 +1046,7 @@ function renderUI() {
       const s2 = JSON.parse(JSON.stringify(state)); s2.installed[preview.k] = preview.i;
       partSheet = `<div class="sheet">${bars(measure(computeStats(s2)), ownMeasure())}</div>`;
     }
-    h += `<div class="note">Teil antippen = Teil auf dem Ständer + Werte-Vergleich. Kaufen baut es direkt ein (alter Teil wird ausgetauscht). Preis richtet sich nach dem Leistungsgewinn an <b>deinem</b> Auto. Bessere Teile brauchen bessere Werkzeuge in deiner Garage.</div>`;
+    h += `<div class="note">Teil antippen = Teil auf dem Ständer + Werte-Vergleich. Gekauft wird hier, <b>eingebaut in deiner Garage</b> (Tuning-Knopf). Preis richtet sich nach dem Leistungsgewinn an <b>deinem</b> Auto. Bessere Teile brauchen bessere Werkzeuge in deiner Garage.</div>`;
     for (const [k, cat] of Object.entries(PARTS)) {
       h += `<div class="cat">${cat.name}${k === 'engine' ? ' – drin: ' + engineOf(state).name : ''}</div>`;
       cat.items.forEach((it, i) => {
@@ -984,7 +1147,7 @@ $('tab-body').addEventListener('click', (e) => {
     for (const k of Object.keys(state.installed)) state.installed[k] = 0;
     state.paint = carById(id).paint; if (!state.paintsOwned.includes(state.paint)) state.paintsOwned.push(state.paint);
     saveState(state); rebuildPlayerModel(); uiTab = 'car'; audio.cash();
-    toast(`${carById(id).name} ist jetzt dein Auto!`, '#f39c12'); renderUI(); return;
+    toast(`${carById(id).name} ist jetzt dein Auto!`, '#f39c12'); renderUI(); $('g-bottom').classList.remove('hidden'); setGv('idle'); return;
   }
   if (act === 'drive') { switchCar(state, row.dataset.id); saveState(state); rebuildPlayerModel(); renderUI(); return; }
   if (act === 'ammo') {
@@ -1006,14 +1169,13 @@ $('tab-body').addEventListener('click', (e) => {
     toast(`${c.name} gekauft! Steht in deiner Garage.`, '#b06bff'); renderUI(); return;
   }
   if (kind === 'part') {
-    const it = PARTS[k].items[i];
-    if (act === 'buy') { if (!spend(partPrice(state, k, i))) return; state.owned[k].push(i); audio.cash(); }
-    state.installed[k] = i;
-    rebuildPlayerModel();
+    // Im Laden nur kaufen, eingebaut wird in der Garage
+    if (act === 'buy') { if (!spend(partPrice(state, k, i))) return; state.owned[k].push(i); audio.cash(); toast('Gekauft! Einbauen in der Garage → Tuning', '#39d353'); }
+    else if (mode === 'garage') { state.installed[k] = i; rebuildPlayerModel(); }
   } else if (kind === 'paint') {
     const p = PAINTS[i];
-    if (act === 'buy') { if (!spend(p.price)) return; state.paintsOwned.push(i); audio.cash(); }
-    state.paint = i; rebuildPlayerModel();
+    if (act === 'buy') { if (!spend(p.price)) return; state.paintsOwned.push(i); audio.cash(); toast('Lack gekauft! Lackieren in der Garage → Tuning', '#39d353'); }
+    else if (mode === 'garage') { state.paint = i; rebuildPlayerModel(); }
   } else if (kind === 'neon') {
     state.neon = i; rebuildPlayerModel(); garage.build(state);
   } else if (kind === 'decor') {
@@ -1776,7 +1938,8 @@ window.addEventListener('keydown', (e) => {
   if (e.code === 'KeyJ') skipSeason();
   if (e.code === 'KeyR' && mode === 'city') { if (game.foot) startReload(); else $('b-reset').click(); }
   if (e.code === 'KeyE' && mode === 'city' && !e.repeat) { if (game.foot && game.enterAction) $('b-enter').click(); else $('b-foot').click(); }
-  if (e.code === 'Enter' && mode === 'garage') leaveGarage();
+  if (e.code === 'Enter' && mode === 'garage' && gv.state === 'idle') gvBack();
+  if (e.code === 'Escape' && mode === 'garage') gvBack();
 });
 
 // ---------- Größe ----------
@@ -1785,10 +1948,10 @@ function resize() {
   renderer.setPixelRatio(pixelRatio());
   renderer.setSize(w, h, false);
   camera.aspect = w / h; camera.updateProjectionMatrix();
-  garage.camera.aspect = w / h;
-  // Garage: Raum nach links schieben, damit das Panel rechts Platz hat
+  garage.camera.aspect = w / h; garage.camera.updateProjectionMatrix(); garage.vw = w; garage.vh = h;
+  // Läden: Raum nach links schieben, damit das Panel rechts Platz hat (Garage verschiebt selbst weich)
   const panelW = Math.min(w * 0.46, 460);
-  for (const c of [garage.camera, ...Object.values(interiors).map((i) => i.camera)]) {
+  for (const c of [...Object.values(interiors).map((i) => i.camera)]) {
     c.aspect = w / h;
     c.setViewOffset(w, h, panelW / 2, 0, w, h);
     c.updateProjectionMatrix();
@@ -1848,6 +2011,12 @@ function frame(now) {
     player.throttle = 0; player.boost = 0;
     audio.update(player, { garage: true, muted });
     renderer.render(garage.scene, garage.camera);
+    if (gv.state === 'tune' && holo.obj && !$('gv-holo').classList.contains('hidden')) {
+      holo.update(dt);
+      const r = $('gv-holo').getBoundingClientRect();
+      holo.render(renderer, r.left, window.innerHeight - r.bottom, r.width, r.height);
+      renderer.setViewport(0, 0, window.innerWidth, window.innerHeight);
+    }
   } else if (mode === 'interior') {
     interior.update(dt);
     renderer.render(interior.scene, interior.camera);
@@ -1864,4 +2033,4 @@ setTimeout(() => {
 }, 50);
 
 // Debug-Zugriff für Tests
-window.__game = { renderer, city, get clouds() { return clouds; }, get sky() { return sky; }, get player() { return player; }, get state() { return state; }, get mode() { return mode; }, leaveGarage, enterGarage, setNight, skipDayNight, skipSeason, clock, get tod() { return tod; }, get season() { return seasonSt; }, openShop, closeShop, rebuildPlayerModel, switchCar, get playerModel() { return playerModel; }, camera, world: () => world, game, police, get traffic() { return traffic; }, controls, fx, exitCar, enterCar, get interior() { return interior; }, step: (n = 1, dt = 1 / 60) => { for (let i = 0; i < n; i++) { t += dt; updateCity(dt, t); } } };
+window.__game = { renderer, city, garage, get clouds() { return clouds; }, get sky() { return sky; }, get player() { return player; }, get state() { return state; }, get mode() { return mode; }, leaveGarage, enterGarage, setNight, skipDayNight, skipSeason, clock, get tod() { return tod; }, get season() { return seasonSt; }, openShop, closeShop, rebuildPlayerModel, switchCar, get playerModel() { return playerModel; }, camera, world: () => world, game, police, get traffic() { return traffic; }, controls, fx, exitCar, enterCar, get interior() { return interior; }, step: (n = 1, dt = 1 / 60) => { for (let i = 0; i < n; i++) { t += dt; updateCity(dt, t); } } };
