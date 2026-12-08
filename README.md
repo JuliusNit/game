@@ -55,6 +55,14 @@ Neueste oben. Jede Session trägt hier ein, was sich geändert hat (Details in [
 - Zug reißt das Auto mit seiner echten Geschwindigkeit mit, statt es auf feste 9 m/s zu setzen.
 - Wände: Abprall am Kontaktpunkt, schräg treffen = an der Wand entlangrutschen, Ecke treffen = wegdrehen.
 
+### 2026-12-08 – Echte Autos, echte Motoren, Upgrades
+- 11 echte Autos: Ford F-150 und Mazda MX-5 (Startauto zur Wahl), Mercedes 190 E, Ford Mustang 1967, BMW 635 CSi, Nissan Silvia S14, Mazda RX-7, Porsche 964, Nissan Skyline R34, Honda NSX, Toyota Supra. Alle als eigene Voxel-Modelle (16 Voxel/m) nach echten Maßen.
+- Serienwerte recherchiert (PS, Nm, Gewicht, 0–100, Spitze), die Fahrphysik ist pro Auto so abgestimmt, dass die Werte im Spiel stimmen (`docs/autos-und-motoren.md`).
+- Autohaus sortiert von schwach nach stark, mit Balkendiagramm im Vergleich zum eigenen Auto. Preis nach Gesamtwertung.
+- Jeder Serienmotor als Voxel-Modell in echten Farben (2JZ, RB26, SR20, 13B, C30A, M64, M30, M102, 289, 300 Six, B6) plus LS3-Swap. In der Garage ist die Haube offen, im Tuning-Shop steht das Teil auf einem Ständer.
+- Neue/umgebaute Teile: Stage 1/2, Motor-Swaps, Turbos GT28/GT35, Roots-Kompressor (schaut aus der Haube), Auspuff (Sport, Titan, Straight Pipe). Teile tauschen sich optisch aus, Preise richten sich nach dem PS-Gewinn.
+- Alte Spielstände: alte Autos werden erstattet, danach Startauto wählen.
+
 ### 2026-12-07 – Garage in Auto-Auflösung + Feinheits-Regel
 - Garage-Raum und ganze Einrichtung jetzt in 0,0625 m (16 Voxel pro Meter), genau wie das Spielerauto. Ziegel, Fugen, Fliesen, Ölflecken, Poster (32 × 40 Pixel), Deckenträger als I-Profil, Rolltor-Lamellen, LED-Raster, Lochwand, runde Zylinder (Reifen, Fass, Kompressor, Boxsack) sind feiner.
 - Unsichtbare Außenflächen von Wänden, Decke und Boden werden nicht mehr erzeugt (rund 300 000 statt 555 000 Dreiecke).

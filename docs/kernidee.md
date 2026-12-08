@@ -1,12 +1,12 @@
 # Kernidee – Voxel Drift City (Arbeitstitel)
 
-_Stand: 2026-12-08 (echte Kollisionsphysik) · wird nach jeder Session aktualisiert_
+_Stand: 2026-12-08 (echte Autos und Motoren, echte Kollisionsphysik) · wird nach jeder Session aktualisiert_
 
 ## In einem Satz
 Ein Handyspiel in einer Welt aus Voxeln (3D-Pixeln), in dem man in einer Stadt lebt, Autos tunt und driftet, mit Jobs Geld verdient und damit Auto und Garage hochrüstet – legal oder kriminell.
 
 ## Säulen
-1. **Autos & Tuning:** Mehrere Automodelle (Autohaus), jedes mit eigenem Charakter. Motor, Getriebe, Turbo, Federung, Reifen, Felgen, Beleuchtung/Neon, Bodykits, Lack. Jedes Teil ändert Optik **und** Fahrverhalten. Teile kauft man im Tuning-Shop, eingebaut wird in der Garage.
+1. **Autos & Tuning:** Echte Autos der 60er bis 90er (Supra, Skyline R34, RX-7, NSX, Silvia S14, 964, E24, 190 E, Mustang) mit recherchierten Serienwerten, die im Spiel nachgemessen stimmen. Start: Wahl zwischen Ford F-150 (stark, robust, mehr Lieferlohn) und Mazda MX-5 (leicht, schnell, Drifter). Autohaus sortiert von schwach nach stark mit Balkendiagrammen. Jeder Serienmotor ist ein Voxel-Modell in echten Farben, sichtbar unter der offenen Haube; Upgrades (Stage 1/2, Motor-Swaps, Turbos, Kompressor, Auspuff) tauschen das Teil sichtbar aus, Preis nach Leistungsgewinn. Motor, Getriebe, Turbo, Federung, Reifen, Felgen, Beleuchtung/Neon, Bodykits, Lack. Jedes Teil ändert Optik **und** Fahrverhalten. Teile kauft man im Tuning-Shop, eingebaut wird in der Garage.
 2. **Fahren & Driften:** Third-Person-Kamera. Driften startet nur per Handbremse (einmal antippen + lenken), sonst fährt das Auto normal mit Grip. Im Drift halten Gas und Lenkung den Winkel, die Vorderräder lenken selbst gegen; Gas weg = Auto fängt sich. Driften bringt Punkte und etwas Geld. Zusammenstöße sind echte Physik (Masse, Drehimpuls, Reibung): Heck-Treffer drehen Autos, Verkehr wird weggeschoben, der Zug reißt alles mit.
 3. **Garage als Zuhause:** feste Kameraansicht. Startet billig (Backstein, eine Glühbirne). Kosmetische Upgrades (Poster, Licht, Boden, Wände, Sofa, Gym-Ecke) und Werkstatt-Werkzeug. Werkzeug-Stufe schaltet bessere Tuningteile frei.
 4. **Läden sind echte Orte:** vor dem Laden in den Kreis fahren, aussteigen, hineingehen. Innen (feste Kamera) einkaufen bzw. Bankgeschäfte.
@@ -14,7 +14,7 @@ Ein Handyspiel in einer Welt aus Voxeln (3D-Pixeln), in dem man in einer Stadt l
 6. **Polizei:** verfolgt einen nach Straftaten. Abhängen oder festgenommen werden (Bargeld weg, Bankgeld sicher).
 
 ## Look
-- **Alles ist Pixel/Voxel:** Feste Regel: Alles hat die Auflösung des Spielerautos, 16 Voxel pro Meter (0,0625 m); große Flächen bekommen Pixel-Texturen in derselben Auflösung, gröber nur als Detailstufe in der Ferne. Umgesetzt: Spielerautos und die ganze Garage. Noch offen (Liste in docs/objekte-aufloesung.md): Verkehr, Laternen, Pflanzen, Geländer, Läden innen (0,125–0,25 m) und die Welt-Texturen (noch 8 Pixel pro Meter). Auch die Bedienoberfläche ist Pixel-Stil.
+- **Alles ist Pixel/Voxel:** Feste Regel: Alles hat die Auflösung des Spielerautos, 16 Voxel pro Meter (0,0625 m); große Flächen bekommen Pixel-Texturen in derselben Auflösung, gröber nur als Detailstufe in der Ferne. Umgesetzt: Spielerautos, Motoren und Tuningteile und die ganze Garage. Noch offen (Liste in docs/objekte-aufloesung.md): Verkehr, Laternen, Pflanzen, Geländer, Läden innen (0,125–0,25 m) und die Welt-Texturen (noch 8 Pixel pro Meter). Auch die Bedienoberfläche ist Pixel-Stil.
 - Kamera schräg von oben hinter dem Auto, nicht flach von hinten.
 - Stimmung: Himmel mit Wolken, Schatten, fließender Tag-Nacht-Zyklus (Morgen- und Abendrot, Laternen, Scheinwerfer, Neon).
 - Jahreszeiten (je 3 Spieltage, 1 Tag = 20 Minuten): Baumblüte, Sommergrün, Herbstlaub, Schnee und kahle Bäume. Wetter je Tag (klar, bewölkt, Regen, Schneefall).

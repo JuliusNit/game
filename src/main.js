@@ -18,7 +18,9 @@ import { boxContact, resolve, carBody, writeCar, knock } from './physics.js';
 import { Controls } from './controls.js';
 import { Garage } from './garage.js';
 import { Audio } from './audio.js';
-import { PARTS, PAINTS, NEONS, DECOR, CARS, carById, switchCar, loadState, saveState, computeStats, displayStats, toolLevel, repTitle, defaultState } from './tuning.js';
+import { PARTS, PAINTS, NEONS, DECOR, CARS, ENGINES, carById, switchCar, loadState, saveState, computeStats, toolLevel, repTitle, defaultState, partPrice, carPrice, carRating, engineOf } from './tuning.js';
+import { measure, BAR_SCALE } from './perf.js';
+import { buildPartModel } from './partsModel.js';
 
 const $ = (id) => document.getElementById(id);
 const isTouch = matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window;
@@ -299,7 +301,8 @@ function rebuildPlayerModel() {
   stats = computeStats(state);
   player.setStats(stats);
   if (playerModel) playerModel.group.parent?.remove(playerModel.group);
-  playerModel = buildCarModel(stats);
+  playerModel = buildCarModel(stats, { hoodOpen: mode === 'garage' });
+  if (mode === 'garage') for (const w of playerModel.wheels) if (w.front) w.pivot.rotation.y = 0.35;
   playerModel.headlight.visible = night;
   playerModel.beam.visible = night && mode === 'city';
   if (mode === 'garage') garage.setCar(playerModel);
@@ -327,11 +330,7 @@ function enterGarage(first = false) {
   uiContext = 'garage';
   clearPolice();
   if (game.job) { failJob('Auftrag abgebrochen'); }
-  city.remove(playerModel.group);
-  playerModel.group.rotation.set(0, 0, 0);
-  playerModel.body.rotation.set(0, 0, 0);
-  for (const w of playerModel.wheels) { w.spin.rotation.x = 0; if (w.front) w.pivot.rotation.y = 0.35; }
-  garage.setCar(playerModel);
+  rebuildPlayerModel(); // Haube auf: in der Garage sieht man den Motor
   playerModel.headlight.visible = true;
   playerModel.beam.visible = false;
   $('hud').classList.add('hidden');
@@ -346,7 +345,7 @@ function enterGarage(first = false) {
 function leaveGarage(first = false) {
   mode = 'city';
   garage.setCar(null);
-  city.add(playerModel.group);
+  rebuildPlayerModel();
   playerModel.headlight.visible = night;
   playerModel.beam.visible = night;
   const gp = world.places.find((p) => p.type === 'garage');
@@ -426,13 +425,13 @@ $('b-enter').addEventListener('click', () => {
 
 $('b-drive').addEventListener('click', () => {
   audio.start();
-  if (mode === 'garage') leaveGarage(); else if (mode === 'interior') closeShop();
+  if (mode === 'garage') { if (state.starterPending) { toast('Wähle zuerst dein Startauto!', '#f39c12'); return; } leaveGarage(); } else if (mode === 'interior') closeShop();
 });
 
 function tabsFor(ctx) {
-  if (ctx === 'garage') return [['car', 'Auto'], ['decor', 'Garage'], ['stats', 'Werte']];
+  if (ctx === 'garage') return state.starterPending ? [['starter', 'Startauto']] : [['car', 'Auto'], ['decor', 'Garage'], ['stats', 'Werte']];
   if (ctx === 'tuning') return [['tuning', 'Teile'], ['paint', 'Lack & Neon'], ['stats', 'Werte']];
-  if (ctx === 'autohaus') return [['cars', 'Modelle']];
+  if (ctx === 'autohaus') return [['cars', 'Modelle'], ['stats', 'Dein Auto']];
   if (ctx === 'moebel') return [['decor', 'Einrichtung']];
   return [['bank', 'Konto']];
 }
@@ -443,6 +442,24 @@ function itemButton(owned, installed, price, locked, lockText) {
   if (locked) return `<button class="lock" disabled>🔒 ${lockText}</button>`;
   return `<button data-act="buy" ${!canAfford(price) ? 'disabled' : ''}>${fmt(price)}</button>`;
 }
+
+// ---------- Balkendiagramme ----------
+// Werte kommen aus der echten Fahrphysik (perf.js). b = Vergleich (grau, z. B. dein jetziges Auto)
+const BAR_ROWS = [['ps', 'Leistung', (v) => v + ' PS'], ['nm', 'Drehmoment', (v) => v + ' Nm'], ['top', 'Spitze', (v) => v + ' km/h'], ['t100', '0–100', (v) => v.toFixed(1).replace('.', ',') + ' s'], ['kg', 'Gewicht', (v) => v.toLocaleString('de-DE') + ' kg']];
+function barFrac(k, v) { const [a, b] = BAR_SCALE[k]; return clamp((v - a) / (b - a), 0.02, 1); }
+function bars(m, cmp, extra = []) {
+  let h = '<div class="bars">';
+  for (const [k, label, f] of BAR_ROWS) {
+    const v = m[k], better = cmp ? (k === 't100' || k === 'kg' ? v < cmp[k] - 0.05 : v > cmp[k] + 0.5) : false, worse = cmp ? (k === 't100' || k === 'kg' ? v > cmp[k] + 0.05 : v < cmp[k] - 0.5) : false;
+    h += `<div class="bar"><span class="bl">${label}</span><span class="bt">${cmp ? `<i style="width:${(barFrac(k, cmp[k]) * 100).toFixed(1)}%"></i>` : ''}<b class="${better ? 'up' : worse ? 'down' : ''}" style="width:${(barFrac(k, v) * 100).toFixed(1)}%"></b></span><span class="bv">${f(v)}</span></div>`;
+  }
+  for (const [label, frac, txt] of extra) h += `<div class="bar"><span class="bl">${label}</span><span class="bt"><b class="xtra" style="width:${(frac * 100).toFixed(1)}%"></b></span><span class="bv">${txt}</span></div>`;
+  return h + (cmp ? '<div class="legend"><i></i> dein Auto jetzt <b class="up"></b> besser <b class="down"></b> schlechter</div>' : '') + '</div>';
+}
+const stockMeasure = (id) => measure(computeStats({ ...defaultState(), car: id, cars: [id] }));
+const ownMeasure = () => measure(stats);
+// Zusatzbalken für die Startautos: Ladefläche (Lieferlohn) und Robustheit (Polizei, Rammen)
+const starterExtra = (c) => [['Lieferlohn', c.cargo ? 1 : 0.67, c.cargo ? '+50 %' : 'normal'], ['Robustheit', c.tough ? 1 : 0.55, c.tough ? 'sehr robust' : 'normal']];
 
 function renderUI() {
   $('g-money').textContent = moneyText() + (state.bank ? `  ·  Bank ${fmt(state.bank)}` : '');
@@ -470,22 +487,38 @@ function renderUI() {
     }
     h += `<div class="cat">Lack</div>`;
     PAINTS.forEach((p, i) => { if (!state.paintsOwned.includes(i)) return; const inst = state.paint === i; h += `<div class="item ${inst ? 'inst' : ''}" data-kind="paint" data-i="${i}"><div class="swatch" style="background:#${p.color.toString(16).padStart(6, '0')}"></div><div class="nm">${p.name}</div>${inst ? '<button class="cur" disabled>Drauf</button>' : '<button class="own" data-act="install">Lackieren</button>'}</div>`; });
+  } else if (uiTab === 'starter') {
+    h += `<div class="note"><b>Wähle dein Startauto.</b> Beide sind gleich gut, nur anders: Der Pickup ist stark, robust und verdient mehr bei Lieferungen, der Roadster ist leicht, schnell und driftet besser. Antippen = in der Garage ansehen.</div>`;
+    for (const c of CARS.filter((c) => c.starter)) {
+      const m = stockMeasure(c.id);
+      h += `<div class="item ${state.car === c.id ? 'inst' : ''}" data-kind="starter" data-id="${c.id}"><div class="nm">${c.name} <span class="yr">${c.year}</span><div class="ds">${c.desc}<br>Motor: ${ENGINES[c.engine].name} ${ENGINES[c.engine].full}</div>${bars(m, null, starterExtra(c))}</div><button data-act="starter">Nehmen</button></div>`;
+    }
   } else if (uiTab === 'cars') {
-    h += `<div class="note">Tippe ein Modell an, um es auf dem Drehteller anzusehen.</div>`;
-    for (const c of CARS) {
-      const own = state.cars.includes(c.id);
-      const st2 = computeStats({ ...defaultState(), car: c.id });
-      const d = displayStats(st2);
-      h += `<div class="item${sel('car', c.id)}" data-kind="carshop" data-id="${c.id}"><div class="nm">${c.name}<div class="ds">${c.desc}<br>${d.PS} PS · ${d['Gewicht']} · Spitze ${d['Spitze ca.']}</div></div>${own ? '<button class="cur" disabled>In Garage</button>' : `<button data-act="buycar" ${!canAfford(c.price) ? 'disabled' : ''}>${fmt(c.price)}</button>`}</div>`;
+    // Autohaus: sortiert von insgesamt schwächstem bis stärkstem Auto, Datenblatt mit Balken
+    const list = [...CARS].sort((a, b) => carRating(a.id) - carRating(b.id));
+    const selId = preview && preview.k === 'car' ? preview.i : list.find((c) => !state.cars.includes(c.id))?.id || list[0].id;
+    const sc = carById(selId), sm = stockMeasure(selId), eng = ENGINES[sc.engine];
+    const sheet = `<div class="sheet"><div class="ds">${sc.desc}<br>Serienmotor: <b>${eng.name}</b> ${eng.full} · Gesamtwertung <b>${carRating(selId)}</b>/100</div>${bars(sm, state.cars.length ? ownMeasure() : null, sc.starter ? starterExtra(sc) : [])}</div>`;
+    h += `<div class="note">Sortiert von schwach nach stark. Antippen = Datenblatt + Drehteller. Werte = Serienwerte, im Spiel nachgemessen.</div>`;
+    for (const c of list) {
+      const own = state.cars.includes(c.id), r = carRating(c.id);
+      h += `<div class="item${sel('car', c.id)}${c.id === selId ? ' sel' : ''}" data-kind="carshop" data-id="${c.id}"><div class="nm">${c.name} <span class="yr">${c.year}</span><div class="ds">${ENGINES[c.engine].name} · ${c.real.ps} PS · ${c.real.t100.toFixed(1).replace('.', ',')} s</div><div class="mini"><b style="width:${r}%"></b></div>${c.id === selId ? sheet : ''}</div>${own ? '<button class="cur" disabled>In Garage</button>' : `<button data-act="buycar" ${!canAfford(carPrice(c.id)) ? 'disabled' : ''}>${fmt(carPrice(c.id))}</button>`}</div>`;
     }
   } else if (uiTab === 'tuning') {
-    h += `<div class="note">Teil antippen = auf der Bühne ansehen. Kaufen baut es direkt ein. Bessere Teile brauchen bessere Werkzeuge in deiner Garage.</div>`;
+    let partSheet = '';
+    if (preview && PARTS[preview.k]) {
+      const s2 = JSON.parse(JSON.stringify(state)); s2.installed[preview.k] = preview.i;
+      partSheet = `<div class="sheet">${bars(measure(computeStats(s2)), ownMeasure())}</div>`;
+    }
+    h += `<div class="note">Teil antippen = Teil auf dem Ständer + Werte-Vergleich. Kaufen baut es direkt ein (alter Teil wird ausgetauscht). Preis richtet sich nach dem Leistungsgewinn an <b>deinem</b> Auto. Bessere Teile brauchen bessere Werkzeuge in deiner Garage.</div>`;
     for (const [k, cat] of Object.entries(PARTS)) {
-      h += `<div class="cat">${cat.name}</div>`;
+      h += `<div class="cat">${cat.name}${k === 'engine' ? ' – drin: ' + engineOf(state).name : ''}</div>`;
       cat.items.forEach((it, i) => {
         const owned = state.owned[k].includes(i), inst = state.installed[k] === i;
-        const locked = it.tool > toolLevel(state);
-        h += `<div class="item ${inst ? 'inst' : ''}${sel(k, i)}" data-kind="part" data-k="${k}" data-i="${i}"><div class="nm">${it.name}<div class="ds">${it.desc || ''}</div></div>${itemButton(owned, inst, it.price, locked, 'Werkzeug ' + it.tool)}</div>`;
+        const same = it.swap && it.swap === carById(state.car).engine;
+        const locked = same || it.tool > toolLevel(state);
+        const nm = i === 0 && k === 'engine' ? `Serienmotor (${ENGINES[carById(state.car).engine].name})` : it.name;
+        h += `<div class="item ${inst ? 'inst' : ''}${sel(k, i)}" data-kind="part" data-k="${k}" data-i="${i}"><div class="nm">${nm}<div class="ds">${it.desc || ''}</div>${preview && preview.k === k && preview.i === i ? partSheet : ''}</div>${itemButton(owned, inst, partPrice(state, k, i), locked, same ? 'Serie' : 'Werkzeug ' + it.tool)}</div>`;
       });
     }
   } else if (uiTab === 'paint') {
@@ -510,9 +543,9 @@ function renderUI() {
       });
     }
   } else if (uiTab === 'stats') {
-    const d = displayStats(stats);
-    h += `<div class="cat">Dein Auto</div>`;
-    for (const [k, v] of Object.entries(d)) h += `<div class="stat"><span>${k}</span><b>${v}</b></div>`;
+    const c = carById(state.car), base = stockMeasure(state.car), eng = engineOf(state);
+    h += `<div class="cat">Dein Auto: ${c.name} (${c.year})</div><div class="ds">Motor: <b>${eng.name}</b> ${eng.full} · grau = Serie</div>${bars(ownMeasure(), base)}`;
+    h += `<div class="stat"><span>Grip vorne / hinten</span><b>${stats.muF.toFixed(2)} / ${stats.muR.toFixed(2)}</b></div><div class="stat"><span>Schaltzeit</span><b>${Math.round(stats.shiftTime * 1000)} ms</b></div><div class="stat"><span>Höchstdrehzahl</span><b>${stats.maxRpm} U/min</b></div>`;
     h += `<div class="cat">Eingebaut</div>`;
     for (const [k, cat] of Object.entries(PARTS)) h += `<div class="stat"><span>${cat.name}</span><span>${cat.items[state.installed[k]].name}</span></div>`;
     h += `<div class="cat">Testmodus</div><div class="item ${state.infinite ? 'inst' : ''}"><div class="nm">Unendlich Geld<div class="ds">Alles kaufen ohne zu bezahlen. Zum Testen.</div></div><button class="own" data-act="inf">${state.infinite ? 'An' : 'Aus'}</button></div>`;
@@ -532,6 +565,7 @@ $('tab-body').addEventListener('click', (e) => {
   if (!btn) {
     // Zeile antippen = Vorschau im Laden
     const row = e.target.closest('.item');
+    if (row && row.dataset.kind === 'starter' && state.starterPending) { state.car = row.dataset.id; state.paint = carById(state.car).paint; rebuildPlayerModel(); renderUI(); return; }
     if (!row || mode !== 'interior') return;
     if (row.dataset.kind === 'part') { preview = { k: row.dataset.k, i: +row.dataset.i }; showPreview(); }
     else if (row.dataset.kind === 'paint') { preview = { k: 'paint', i: +row.dataset.i }; showPreview(); }
@@ -554,16 +588,24 @@ $('tab-body').addEventListener('click', (e) => {
     saveState(state); audio.cash(); renderUI(); return;
   }
   const kind = row.dataset.kind, k = row.dataset.k, i = +row.dataset.i;
+  if (act === 'starter') {
+    const id = row.dataset.id;
+    state.cars = [id]; state.starterPending = false; state.car = id; state.setups = {};
+    for (const k of Object.keys(state.installed)) state.installed[k] = 0;
+    state.paint = carById(id).paint; if (!state.paintsOwned.includes(state.paint)) state.paintsOwned.push(state.paint);
+    saveState(state); rebuildPlayerModel(); uiTab = 'car'; audio.cash();
+    toast(`${carById(id).name} ist jetzt dein Auto!`, '#f39c12'); renderUI(); return;
+  }
   if (act === 'drive') { switchCar(state, row.dataset.id); saveState(state); rebuildPlayerModel(); renderUI(); return; }
   if (act === 'buycar') {
     const c = carById(row.dataset.id);
-    if (!spend(c.price)) return;
+    if (!spend(carPrice(c.id))) return;
     state.cars.push(c.id); switchCar(state, c.id); saveState(state); rebuildPlayerModel(); audio.cash();
     toast(`${c.name} gekauft! Steht in deiner Garage.`, '#b06bff'); renderUI(); return;
   }
   if (kind === 'part') {
     const it = PARTS[k].items[i];
-    if (act === 'buy') { if (!spend(it.price)) return; state.owned[k].push(i); audio.cash(); }
+    if (act === 'buy') { if (!spend(partPrice(state, k, i))) return; state.owned[k].push(i); audio.cash(); }
     state.installed[k] = i;
     rebuildPlayerModel();
   } else if (kind === 'paint') {
@@ -592,11 +634,15 @@ function showPreview() {
     const s2 = JSON.parse(JSON.stringify(state));
     if (preview && preview.k === 'paint') s2.paint = preview.i;
     else if (preview) s2.installed[preview.k] = preview.i;
-    interior.setCar(buildCarModel(computeStats(s2)));
+    const st2 = computeStats(s2);
+    interior.setCar(buildCarModel(st2, { hoodOpen: true }));
+    // Teil selbst als Voxel-Modell auf dem Ausstellungsständer
+    const pk = preview && PARTS[preview.k] ? preview.k : null;
+    interior.setPart(pk ? buildPartModel(pk, PARTS[pk].items[preview.i], st2) : null);
   } else if (interior.kind === 'autohaus') {
     const id = preview ? preview.i : (CARS.find((c) => !state.cars.includes(c.id)) || CARS[0]).id;
-    const s2 = { ...defaultState(), car: id, paint: [0, 2, 4, 6, 3][CARS.findIndex((c) => c.id === id)] ?? 0 };
-    interior.setCar(buildCarModel(computeStats(s2)));
+    const s2 = { ...defaultState(), car: id, cars: [id], paint: carById(id).paint };
+    interior.setCar(buildCarModel(computeStats(s2), { hoodOpen: true }));
     if (!preview) preview = { k: 'car', i: id };
   }
 }
@@ -623,6 +669,7 @@ function completeJob() {
   removeMarker(j.marker);
   let pay = j.reward;
   if (!j.crime && j.time > 0) pay += Math.round(j.time * 3);
+  if (!j.crime) pay = Math.round(pay * stats.cargo); // Pickup: Ladefläche bringt mehr Lohn
   state.money += pay;
   state.rep = clamp(state.rep + (j.crime ? -6 : 3), -100, 100);
   saveState(state);
@@ -642,7 +689,7 @@ function failJob(text) {
 // ---------- Polizei ----------
 const policeStats = (() => {
   const s = computeStats({ ...defaultState() });
-  return { ...s, torque: 270, maxRpm: 7000, muF: 1.12, muR: 1.1, ratios: [3.1, 2.1, 1.5, 1.15, 0.95], shiftTime: 0.15, rideHeight: 0.2, roll: 0.7 };
+  return { ...s, body: 'limo', wheelR: undefined, wb: undefined, eff: 0.9, drag: 0.42, final: 3.9 * 1.17, mass: 1150, frontBias: 0.53, exhaust: null, scoop: false, torque: 270, maxRpm: 7000, muF: 1.12, muR: 1.1, ratios: [3.1, 2.1, 1.5, 1.15, 0.95], shiftTime: 0.15, rideHeight: 0.2, roll: 0.7 };
 })();
 function setWanted(n) {
   game.wanted = clamp(n, 0, 3);
@@ -705,7 +752,7 @@ function updatePolice(dt, t) {
     if (game.escapeT > 9) { clearPolice(); toast('Entkommen!', '#2ecc71'); state.rep = clamp(state.rep - 2, -100, 100); saveState(state); }
     const close = police.some((p) => Math.hypot(p.car.x - player.x, p.car.z - player.z) < 7);
     if (close && player.speed < 2.5) game.bustT += dt; else game.bustT = Math.max(0, game.bustT - dt);
-    if (game.bustT > 2) busted();
+    if (game.bustT > 2 * stats.tough) busted();
   }
 }
 function busted() {
@@ -730,6 +777,8 @@ function carCollisions() {
     if (Math.abs(b.x - a.x) > 6 || Math.abs(b.z - a.z) > 6 || Math.abs(b.y - a.y) > 2) continue;
     // Kästen statt Kreise, Stoß mit Massen + Drehimpuls (src/physics.js)
     const A = carBody(a), B = carBody(b);
+    // robuste Autos (Pickup) zählen schwerer: schieben andere weg, werden selbst weniger versetzt
+    for (const [c, Bd] of [[a, A], [b, B]]) if (c === player) { Bd.m *= stats.tough; Bd.I *= stats.tough; }
     const ct = boxContact(A, B);
     if (!ct) continue;
     const vax = A.vx, vaz = A.vz, vbx = B.vx, vbz = B.vz;
@@ -957,7 +1006,7 @@ function updateCity(dt, t) {
     endDrift(true);
     if (imp > 3) { audio.burst(0.3, 160, Math.min(0.5, imp * 0.04)); camState.shake = Math.min(1, imp * 0.07); }
     if (imp > 7 && game.wanted > 0 && game.wanted < 3) { setWanted(game.wanted + 1); toast('Unfall mit Polizei im Nacken: mehr Fahndung!', '#e74c3c'); }
-  });
+  }, stats.tough);
   for (const p of police) traffic.collide(p.car);
   clouds.update(dt);
   weather.update(dt, player.x, player.y, player.z, seasonSt, tod.light);

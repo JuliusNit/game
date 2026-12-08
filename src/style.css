@@ -170,3 +170,21 @@ button.big:active { transform: translate(3px, 3px); box-shadow: inset 5px 5px 0 
 .dmeter i.on:nth-child(n+9) { background: #ff2b4a; }
 .item.sel { border-color: #b06bff; box-shadow: inset 0 0 0 2px #b06bff; }
 .item[data-kind="part"], .item[data-kind="carshop"], .item[data-kind="paint"] { cursor: pointer; }
+/* Balkendiagramme (Autohaus, Tuning, Werte) */
+.bars { margin: 6px 0 2px; font-weight: 400; }
+.bar { display: flex; align-items: center; gap: 6px; font-size: 11px; margin: 3px 0; }
+.bar .bl { width: 68px; opacity: 0.75; }
+.bar .bt { flex: 1; height: 10px; background: #2a2e35; position: relative; image-rendering: pixelated; }
+.bar .bt b, .bar .bt i { position: absolute; left: 0; top: 0; bottom: 0; display: block; }
+.bar .bt b { background: #f39c12; }
+.bar .bt b.up { background: #2ecc71; } .bar .bt b.down { background: #e74c3c; } .bar .bt b.xtra { background: #3498db; }
+.bar .bt i { background: transparent; border-right: 3px solid #e8e8e8; top: -2px; bottom: -2px; z-index: 1; }
+.bar .bv { width: 72px; text-align: right; font-weight: 700; }
+.bars .legend { font-size: 10px; opacity: 0.6; margin-top: 2px; display: flex; gap: 6px; align-items: center; }
+.bars .legend i { display: inline-block; width: 3px; height: 10px; background: #e8e8e8; }
+.bars .legend b { display: inline-block; width: 10px; height: 8px; } .bars .legend b.up { background: #2ecc71; } .bars .legend b.down { background: #e74c3c; }
+.sheet { background: #14171c; border: 2px solid #f39c12; border-radius: 8px; padding: 6px 8px; margin-bottom: 6px; }
+.sheet .ds { font-size: 11px; opacity: 0.8; }
+.item.sel { border-color: #b06bff; }
+.yr { font-size: 11px; opacity: 0.6; font-weight: 400; }
+.mini { height: 5px; background: #2a2e35; margin-top: 4px; } .mini b { display: block; height: 5px; background: #b06bff; }

@@ -28,7 +28,8 @@ export class Car {
   setStats(st) {
     this.st = st;
     this.m = st.mass;
-    this.L = WHEELBASE;
+    this.L = st.wb || WHEELBASE;
+    this.wr = st.wheelR || WHEEL_R;
     this.b = st.frontBias * this.L;   // Schwerpunkt -> Hinterachse
     this.a = this.L - this.b;         // Schwerpunkt -> Vorderachse
     this.Iz = this.m * 1.7;
@@ -83,7 +84,7 @@ export class Car {
 
     // --- Motor / Getriebe ---
     const ratios = st.ratios;
-    const wheelRpm = Math.abs(this.vx) / WHEEL_R * 60 / (2 * Math.PI);
+    const wheelRpm = Math.abs(this.vx) / this.wr * 60 / (2 * Math.PI);
     let rpmWheel = wheelRpm * (this.reverse ? 3.2 : ratios[this.gear]) * st.final;
     if (!this.reverse && this.shiftT <= 0) {
       if (rpmWheel > st.maxRpm * 0.95 && this.gear < ratios.length - 1) { this.gear++; this.shiftT = st.shiftTime; this.shifted = 'up'; }
@@ -92,7 +93,7 @@ export class Car {
     if (this.shiftT > 0) this.shiftT -= dt;
     rpmWheel = wheelRpm * (this.reverse ? 3.2 : ratios[this.gear]) * st.final;
     // Kupplung schleift im 1. Gang
-    let rpmTarget = Math.max(rpmWheel, 900 + ((this.gear === 0 || this.reverse) ? (throttle + (this.reverse ? brake : 0)) * 3200 : 0));
+    let rpmTarget = Math.max(rpmWheel, 900 + ((this.gear === 0 || this.reverse) ? (throttle + (this.reverse ? brake : 0)) * Math.min(3200, st.maxRpm * 0.6) : 0));
     if (this.wheelspin || (inp.handbrake && throttle > 0.2)) rpmTarget = Math.max(rpmTarget, st.maxRpm * (0.7 + 0.28 * throttle));
     this.rpm += (rpmTarget - this.rpm) * Math.min(1, dt * 12);
     this.rpm = clamp(this.rpm, 850, st.maxRpm);
@@ -107,8 +108,8 @@ export class Car {
     let T = this.torqueAt(this.rpm) * (1 + this.boost);
     let Fd = 0;
     if (this.shiftT <= 0 && !limiter) {
-      if (this.reverse) Fd = -T * 3.2 * st.final * 0.9 / WHEEL_R * brake * 0.6;
-      else Fd = T * ratios[this.gear] * st.final * 0.9 / WHEEL_R * throttle;
+      if (this.reverse) Fd = -T * 3.2 * st.final * (st.eff || 0.9) / this.wr * brake * 0.6;
+      else Fd = T * ratios[this.gear] * st.final * (st.eff || 0.9) / this.wr * throttle;
     }
 
     // --- Lenkung ---
@@ -312,7 +313,7 @@ export class Car {
       this.vy = wx * cs2 - wz * sn2;
     }
     this.ax = axAcc / N; this.ay = ayAcc / N;
-    this.wheelRot += this.vx * dt / WHEEL_R;
+    this.wheelRot += this.vx * dt / this.wr;
     // Optik: Wanken/Nicken je nach Fahrwerk
     const rollT = clamp(this.ay * 0.012 * st.roll + (this.driftMode ? -Math.sign(this.beta) * 0.035 : 0), -0.14, 0.14);
     const pitchT = clamp(-this.ax * 0.008 * st.roll, -0.08, 0.08);

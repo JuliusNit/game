@@ -189,10 +189,11 @@ export class Traffic {
 
   // Zusammenstoß eines Fahrzeugs (Spieler/Polizei) mit dem Verkehr: echter Stoß mit Massen,
   // Kontaktpunkt und Drehimpuls (Physik in src/physics.js)
-  collide(car, onHit) {
+  collide(car, onHit, massScale = 1) {
     for (const c of this.cars) {
       if (Math.abs(car.x - c.x) > 6 || Math.abs(car.z - c.z) > 6 || Math.abs(car.y - c.y) > 2) continue;
       const A = carBody(car);
+      A.m *= massScale; A.I *= massScale; // robuste Autos (Pickup) zählen schwerer
       const d = c.model.dims || { W: 1.9, L: 4.5 };
       const k = c.knock;
       const B = { x: c.x, z: c.z, h: c.heading, hw: d.W / 2, hl: d.L / 2, m: TMASS, I: TMASS * 1.7,

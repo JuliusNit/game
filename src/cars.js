@@ -1,0 +1,94 @@
+// Echte Autos und Motoren (Serienwerte recherchiert, siehe docs/autos-und-motoren.md).
+// real = Serienwerte (PS, Nm, kg, 0–100 in s, Spitze km/h). Das Spiel rechnet die
+// Fahrwerte aus der Fahrphysik nach; cal (Antriebs-Wirkungsgrad, Luftwiderstand)
+// ist so abgestimmt, dass das Serienauto im Spiel die echten Werte trifft.
+
+// Motoren: Layout bestimmt das Voxel-Modell, Farben = echte Serienfarben.
+// mass = Motorgewicht (kg, grob) für Motortausch.
+export const ENGINES = {
+  b6: { name: 'Mazda B6-ZE', full: '1.6 R4 DOHC 16V', layout: 'I4', cyl: 4, ps: 115, nm: 135, mass: 120, turbos: 0,
+    col: { block: 0x8d9196, cover: 0xb9bdc2, cover2: 0x1c1d20, text: 0xc8102e, intake: 0x2a2c30, box: 0x1d1e21 } },
+  ford300: { name: 'Ford 300 Six', full: '4.9 R6 OHV', layout: 'I6', cyl: 6, ps: 147, nm: 360, mass: 230, turbos: 0, tall: true,
+    col: { block: 0x1f4e9c, cover: 0x1f4e9c, cover2: 0x16171a, text: 0xe8e8e8, intake: 0x55595e, box: 0x16171a } },
+  m102: { name: 'Mercedes M102', full: '2.3 R4 SOHC', layout: 'I4', cyl: 4, ps: 136, nm: 205, mass: 140, turbos: 0, tilt: 0.25,
+    col: { block: 0x6f7378, cover: 0xc4c7cb, cover2: 0x9a9ea3, text: 0x22252a, intake: 0x9a9ea3, box: 0x1d1e21, pancake: true } },
+  m30: { name: 'BMW M30B34', full: '3.4 R6 SOHC', layout: 'I6', cyl: 6, ps: 218, nm: 310, mass: 200, turbos: 0, tilt: 0.45,
+    col: { block: 0x6f7378, cover: 0xb7bbc0, cover2: 0x8d9196, text: 0x1c69d4, intake: 0x2a2c30, box: 0x1d1e21 } },
+  ford289: { name: 'Ford 289 V8', full: '4.7 V8 OHV 4V', layout: 'V8', cyl: 8, ps: 228, nm: 414, mass: 210, turbos: 0,
+    col: { block: 0x1f4e9c, cover: 0xd9dde2, cover2: 0xd9dde2, text: 0x1f4e9c, intake: 0x1f4e9c, box: 0xd9dde2, aircleaner: true } },
+  sr20: { name: 'Nissan SR20DET', full: '2.0 R4 Turbo', layout: 'I4', cyl: 4, ps: 220, nm: 275, mass: 140, turbos: 1,
+    col: { block: 0x8d9196, cover: 0x1c1d20, cover2: 0x1c1d20, text: 0xc8102e, intake: 0xa9adb2, box: 0x1d1e21 } },
+  r13b: { name: 'Mazda 13B-REW', full: '1.3 Wankel Biturbo', layout: 'ROT', cyl: 6, ps: 255, nm: 294, mass: 120, turbos: 2,
+    col: { block: 0xa9adb2, cover: 0x2a2c30, cover2: 0xa9adb2, text: 0xc8102e, intake: 0x2a2c30, box: 0x1d1e21 } },
+  m64: { name: 'Porsche M64/01', full: '3.6 Boxer-6', layout: 'B6', cyl: 6, ps: 250, nm: 310, mass: 210, turbos: 0,
+    col: { block: 0xa9adb2, cover: 0x1c1d20, cover2: 0x1c1d20, text: 0xd4af37, intake: 0x1c1d20, box: 0x1d1e21, fan: 0xe0a31a } },
+  c30a: { name: 'Honda C30A', full: '3.0 V6 VTEC', layout: 'V6', cyl: 6, ps: 280, nm: 284, mass: 170, turbos: 0,
+    col: { block: 0x8d9196, cover: 0x1c1d20, cover2: 0x1c1d20, text: 0xc8102e, intake: 0xb9bdc2, box: 0x1d1e21 } },
+  rb26: { name: 'Nissan RB26DETT', full: '2.6 R6 Biturbo', layout: 'I6', cyl: 6, ps: 280, nm: 392, mass: 240, turbos: 2, itb: true,
+    col: { block: 0x8d9196, cover: 0xa8191f, cover2: 0xa8191f, text: 0xe8e8e8, intake: 0xb9bdc2, box: 0x1d1e21 } },
+  jz2: { name: 'Toyota 2JZ-GTE', full: '3.0 R6 Biturbo', layout: 'I6', cyl: 6, ps: 330, nm: 440, mass: 230, turbos: 2,
+    col: { block: 0x8d9196, cover: 0x1c1d20, cover2: 0xb9bdc2, text: 0xc8102e, intake: 0xb9bdc2, box: 0x1d1e21 } },
+  ls3: { name: 'GM LS3', full: '6.2 V8 (Swap)', layout: 'V8', cyl: 8, ps: 436, nm: 575, mass: 190, turbos: 0,
+    col: { block: 0xd2691e, cover: 0x1c1d20, cover2: 0x1c1d20, text: 0xe8e8e8, intake: 0x1c1d20, box: 0x1d1e21 } },
+};
+
+// Autos. body = Form in carModel.js. paint = Werkslack (Index in PAINTS).
+// cargo = Lohnbonus bei Lieferungen (Pickup). starter = wählbar als Startauto.
+export const CARS = [
+  { id: 'f150', wb: 2.97, wr: 0.375, ride: 0.24, body: 'f150', name: 'Ford F-150', year: 1992, engine: 'ford300', gears: 4, paint: 6, starter: true, cargo: 1.5, grip: 0.92, bias: 0.56, tough: 1.4,
+    real: { ps: 147, nm: 360, kg: 1850, t100: 12.5, top: 160 },
+    desc: 'Pickup mit 4,9-Liter-Reihensechser. Schwer, aber Drehmoment ohne Ende, robust, und die Ladefläche bringt +50 % Lohn bei Lieferungen.' },
+  { id: 'mx5', wb: 2.265, wr: 0.29, ride: 0.12, body: 'mx5', name: 'Mazda MX-5 (NA)', year: 1995, engine: 'b6', gears: 5, paint: 0, starter: true, grip: 1.08, bias: 0.51,
+    real: { ps: 115, nm: 135, kg: 990, t100: 8.8, top: 197 },
+    desc: 'Kleiner Roadster mit Klappscheinwerfern. Wenig Leistung, aber leicht, wendig und ein geborener Drifter.' },
+  { id: 'w201', wb: 2.665, wr: 0.31, ride: 0.14, body: 'w201', name: 'Mercedes 190 E 2.3', year: 1987, engine: 'm102', gears: 5, paint: 9, grip: 1.0, bias: 0.54,
+    real: { ps: 136, nm: 205, kg: 1180, t100: 8.9, top: 212 },
+    desc: 'Der „Baby-Benz“. Solide, komfortabel, Hinterradantrieb – unterschätzter Drift-Klassiker.' },
+  { id: 'e24', wb: 2.625, wr: 0.32, ride: 0.14, body: 'e24', name: 'BMW 635 CSi (E24)', year: 1985, engine: 'm30', gears: 5, paint: 2, grip: 1.0, bias: 0.53,
+    real: { ps: 218, nm: 310, kg: 1470, t100: 8.0, top: 225 },
+    desc: 'Haifischnase und Reihensechser. Elegantes Gran-Turismo-Coupé der 80er.' },
+  { id: 'mustang', wb: 2.74, wr: 0.33, ride: 0.15, body: 'mustang', name: 'Ford Mustang Fastback', year: 1967, engine: 'ford289', gears: 4, paint: 10, grip: 0.95, bias: 0.56,
+    real: { ps: 228, nm: 414, kg: 1350, t100: 7.9, top: 190 },
+    desc: 'Original Pony Car mit 289er V8. Blubbert, schiebt, tanzt mit dem Heck.' },
+  { id: 's14', wb: 2.525, wr: 0.31, ride: 0.13, body: 's14', name: 'Nissan Silvia S14', year: 1997, engine: 'sr20', gears: 5, paint: 1, grip: 1.04, bias: 0.53,
+    real: { ps: 220, nm: 275, kg: 1240, t100: 6.6, top: 235 },
+    desc: 'Leicht, Turbo, Hinterradantrieb: das Drift-Auto schlechthin.' },
+  { id: 'rx7', wb: 2.425, wr: 0.31, ride: 0.12, body: 'rx7', name: 'Mazda RX-7 (FD)', year: 1993, engine: 'r13b', gears: 5, paint: 3, grip: 1.1, bias: 0.5,
+    real: { ps: 255, nm: 294, kg: 1280, t100: 5.5, top: 250 },
+    desc: 'Wankelmotor mit zwei Turbos, perfekte 50:50-Balance. Dreht bis in den Himmel.' },
+  { id: 'p964', wb: 2.272, wr: 0.31, ride: 0.12, engineAt: 'rear', body: 'p964', name: 'Porsche 911 Carrera 2 (964)', year: 1990, engine: 'm64', gears: 5, paint: 0, grip: 1.12, bias: 0.4,
+    real: { ps: 250, nm: 310, kg: 1350, t100: 5.7, top: 260 },
+    desc: 'Heckmotor-Boxer. Traktion satt, aber das Heck will mitreden.' },
+  { id: 'nsx', wb: 2.53, wr: 0.31, ride: 0.12, engineAt: 'mid', body: 'nsx', name: 'Honda NSX (NA1)', year: 1991, engine: 'c30a', gears: 5, paint: 1, grip: 1.16, bias: 0.42,
+    real: { ps: 280, nm: 284, kg: 1370, t100: 5.6, top: 270 },
+    desc: 'Mittelmotor-Sportwagen aus Aluminium mit VTEC. Präzise wie ein Skalpell.' },
+  { id: 'r34', wb: 2.665, wr: 0.33, ride: 0.13, body: 'r34', name: 'Nissan Skyline GT-R (R34)', year: 1999, engine: 'rb26', gears: 6, paint: 11, grip: 1.2, bias: 0.55,
+    real: { ps: 280, nm: 392, kg: 1560, t100: 4.9, top: 265 },
+    desc: 'Godzilla. RB26 mit zwei Turbos, viel Grip, offiziell „nur“ 280 PS.' },
+  { id: 'supra', wb: 2.55, wr: 0.33, ride: 0.13, body: 'supra', name: 'Toyota Supra Turbo (A80)', year: 1997, engine: 'jz2', gears: 6, paint: 4, grip: 1.14, bias: 0.53,
+    real: { ps: 330, nm: 440, kg: 1570, t100: 4.7, top: 275 },
+    desc: 'Die Legende mit dem 2JZ-GTE. Stärkster Serienmotor im Spiel und unendlich tuningfähig.' },
+];
+// Abstimmung (aus scripts/calibrate.mjs): eff = Antriebs-Wirkungsgrad, cd = Luftwiderstand
+export const CAL = {
+  f150: { eff: 0.886, cd: 0.952 },
+  mx5: { eff: 0.836, cd: 0.388 },
+  w201: { eff: 0.804, cd: 0.344 },
+  e24: { eff: 0.714, cd: 0.415 },
+  mustang: { eff: 0.68, cd: 0.712 },
+  s14: { eff: 0.742, cd: 0.392 },
+  rx7: { eff: 0.822, cd: 0.424 },
+  p964: { eff: 0.858, cd: 0.384 },
+  nsx: { eff: 0.805, cd: 0.359 },
+  r34: { eff: 1.019, cd: 0.486 },
+  supra: { eff: 0.965, cd: 0.488 },
+};
+export const carById = (id) => CARS.find((c) => c.id === id) || CARS[1];
+
+// Form der Drehmomentkurve (gleich wie in car.js): Leistungsmaximum relativ zum Drehmoment
+const shape = (x) => { const k = (x - 0.65) / 0.65; return 0.62 + 0.38 * Math.max(0, 1 - k * k); };
+let G_PEAK = 0;
+for (let x = 0.3; x <= 1.0001; x += 0.001) G_PEAK = Math.max(G_PEAK, shape(x) * x);
+// Höchstdrehzahl so, dass Spitzen-Nm UND Spitzen-PS stimmen
+export function redline(ps, nm) { return Math.round(ps * 735.5 / (nm * G_PEAK * 2 * Math.PI / 60) ); }
+export function peakPS(nm, maxRpm, boost = 0) { return nm * (1 + boost) * G_PEAK * maxRpm * 2 * Math.PI / 60 / 735.5; }
