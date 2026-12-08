@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { VoxGrid, MATERIALS, hash3, geometriesToGroup } from './voxel.js';
 import { GROUND, ROADW } from './world.js';
 import { buildPerson, animatePerson } from './interior.js';
+import { boxContact, resolve, carBody, writeCar, knock } from './physics.js';
 
 const FINE = 0.125;
 const PAL = [];
@@ -184,23 +185,27 @@ export class Train {
     }
   }
   // Kollision mit Auto (Spieler/Polizei)
+  // Der Zug hat praktisch unendliche Masse: er wird nicht gebremst, das Auto bekommt
+  // den vollen Stoß am Kontaktpunkt (wird mitgerissen und dreht sich).
   collide(car, onHit) {
+    let hit = false;
     for (const b of this.boxes || []) {
-      const dx = car.x - b.x, dz = car.z - b.z;
-      const s = Math.sin(b.h), c = Math.cos(b.h);
-      const along = dx * s + dz * c, side = dx * c - dz * s;
-      if (Math.abs(along) < b.len / 2 + 1.6 && Math.abs(side) < 1.5 + 1.1 && car.y < b.y + 4) {
-        const push = (1.5 + 1.1 - Math.abs(side)) * Math.sign(side || 1);
-        car.x += c * push; car.z -= s * push;
-        // seitlich wegstoßen
-        const hs = Math.sin(car.heading), hc = Math.cos(car.heading);
-        const ix = c * Math.sign(side || 1) * 9 + s * this.speed * this.dir, iz = -s * Math.sign(side || 1) * 9 + c * this.speed * this.dir;
-        car.vx = ix * hs + iz * hc; car.vy = ix * hc - iz * hs;
-        onHit && onHit(14);
-        return true;
+      if (car.y > b.y + 4 || Math.abs(car.x - b.x) > b.len / 2 + 5 || Math.abs(car.z - b.z) > b.len / 2 + 5) continue;
+      const T = { x: b.x, z: b.z, h: b.h, hw: 1.5, hl: b.len / 2, m: Infinity, I: Infinity,
+        vx: Math.sin(b.h) * this.speed, vz: Math.cos(b.h) * this.speed, w: 0 };
+      const A = carBody(car);
+      const ct = boxContact(T, A);
+      if (!ct) continue;
+      const v0x = A.vx, v0z = A.vz;
+      const j = resolve(T, A, ct, 0.2, 0.6);
+      writeCar(car, A);
+      if (j > 0) {
+        const dv = Math.hypot(A.vx - v0x, A.vz - v0z);
+        knock(car, dv);
+        if (dv > 2) { hit = true; onHit && onHit(dv); }
       }
     }
-    return false;
+    return hit;
   }
 }
 

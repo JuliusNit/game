@@ -4,6 +4,9 @@ import { ROADS, ROADW } from './world.js';
 import { buildCarModel } from './carModel.js';
 import { computeStats, defaultState } from './tuning.js';
 import { pathAt } from './worldfx.js';
+import { boxContact, resolve, carBody, writeCar, knock } from './physics.js';
+
+const TMASS = 1300; // kg, typisches Stadtauto
 
 const COLORS = [0xd8d8d0, 0x2b2f36, 0x6b7c8f, 0x8a2b2b, 0x2d5a8a, 0xc9a24a, 0x3d6b46, 0xe0e0e0, 0x704a8a, 0xb0b4b8, 0x1e1e1e, 0xb8c4cc];
 const BODIES = ['kompakt', 'limo', 'kompakt', 'van', 'kombi', 'limo'];
@@ -108,6 +111,7 @@ export class Traffic {
   update(dt, player, night) {
     this.dt = dt;
     for (const c of this.cars) {
+      if (this.knocked(c, dt)) { this.place(c, dt, night); continue; }
       if (c.mode === 'hw') { this.updateHw(c, dt, player, night); continue; }
       if (!c.path.length) c.after();
       const tgt = c.path[0];
@@ -158,22 +162,52 @@ export class Traffic {
     if (m.headlight) m.headlight.visible = false;
   }
 
-  // Kollision mit dem Spieler: Spieler wird abgestoßen, Verkehr hält kurz an
-  collide(player, onHit) {
+  // Nach einem Stoß rutscht das Verkehrsauto frei weiter (Reifen bremsen mit ≈ μ·g),
+  // dreht sich aus und fährt erst danach zurück auf seine Spur.
+  knocked(c, dt) {
+    const k = c.knock;
+    if (!k) return false;
+    const v = Math.hypot(k.vx, k.vz);
+    const dec = 7.5 * dt;
+    if (v > dec) { k.vx -= k.vx / v * dec; k.vz -= k.vz / v * dec; } else { k.vx = 0; k.vz = 0; }
+    k.w -= Math.sign(k.w) * Math.min(Math.abs(k.w), 4 * dt);
+    const nx = c.x + k.vx * dt, nz = c.z + k.vz * dt;
+    if (this.world.topAt(nx, nz) > c.y + 1.1) { k.vx *= -0.2; k.vz *= -0.2; k.w *= 0.5; } // gegen eine Wand gerutscht
+    else { c.x = nx; c.z = nz; }
+    c.heading += k.w * dt;
+    c.speed = Math.max(0, k.vx * Math.sin(c.heading) + k.vz * Math.cos(c.heading));
+    if (!k.vx && !k.vz && !k.w) {
+      c.knock = null; c.speed = 0; c.wait = Math.max(c.wait, 2.5);
+      if (c.mode === 'hw') {
+        // Position auf dem Ring dort wieder aufnehmen, wo das Auto jetzt steht
+        const hw = this.world.hwPath; let best = Infinity;
+        for (let s = 0; s < hw.len; s += 2) { const p = pathAt(hw, s); const d = (p.x - c.x) ** 2 + (p.z - c.z) ** 2; if (d < best) { best = d; c.s = s; } }
+      }
+    }
+    return true;
+  }
+
+  // Zusammenstoß eines Fahrzeugs (Spieler/Polizei) mit dem Verkehr: echter Stoß mit Massen,
+  // Kontaktpunkt und Drehimpuls (Physik in src/physics.js)
+  collide(car, onHit) {
     for (const c of this.cars) {
-      const dx = player.x - c.x, dz = player.z - c.z, d = Math.hypot(dx, dz);
-      if (d < 2.7 && d > 0.01 && Math.abs(player.y - c.y) < 2) {
-        const nx = dx / d, nz = dz / d;
-        player.x += nx * (2.7 - d); player.z += nz * (2.7 - d);
-        const s = Math.sin(player.heading), co = Math.cos(player.heading);
-        let wx = player.vx * s + player.vy * co, wz = player.vx * co - player.vy * s;
-        const rel = wx * nx + wz * nz;
-        if (rel < 0) {
-          wx -= nx * rel * 1.5; wz -= nz * rel * 1.5;
-          player.vx = wx * s + wz * co; player.vy = wx * co - wz * s;
-          c.wait = 2.5; c.speed = 0;
-          onHit(-rel);
-        }
+      if (Math.abs(car.x - c.x) > 6 || Math.abs(car.z - c.z) > 6 || Math.abs(car.y - c.y) > 2) continue;
+      const A = carBody(car);
+      const d = c.model.dims || { W: 1.9, L: 4.5 };
+      const k = c.knock;
+      const B = { x: c.x, z: c.z, h: c.heading, hw: d.W / 2, hl: d.L / 2, m: TMASS, I: TMASS * 1.7,
+        vx: k ? k.vx : Math.sin(c.heading) * c.speed, vz: k ? k.vz : Math.cos(c.heading) * c.speed, w: k ? k.w : 0 };
+      const ct = boxContact(A, B);
+      if (!ct) continue;
+      const v0x = A.vx, v0z = A.vz;
+      const j = resolve(A, B, ct, 0.3, 0.5);
+      writeCar(car, A);
+      c.x = B.x; c.z = B.z;
+      if (j > 0) {
+        const dv = Math.hypot(A.vx - v0x, A.vz - v0z);
+        knock(car, dv);
+        c.knock = { vx: B.vx, vz: B.vz, w: B.w };
+        onHit && onHit(dv);
       }
     }
   }

@@ -14,6 +14,7 @@ import { Barriers } from './barriers.js';
 import { Interior, buildPerson, animatePerson } from './interior.js';
 import { buildCarModel } from './carModel.js';
 import { Car } from './car.js';
+import { boxContact, resolve, carBody, writeCar, knock } from './physics.js';
 import { Controls } from './controls.js';
 import { Garage } from './garage.js';
 import { Audio } from './audio.js';
@@ -722,31 +723,27 @@ function worldVel(c) {
   const s = Math.sin(c.heading), co = Math.cos(c.heading);
   return { x: c.vx * s + c.vy * co, z: c.vx * co - c.vy * s };
 }
-function setWorldVel(c, wx, wz) {
-  const s = Math.sin(c.heading), co = Math.cos(c.heading);
-  c.vx = wx * s + wz * co; c.vy = wx * co - wz * s;
-}
 function carCollisions() {
   const cars = [player, ...police.map((p) => p.car)];
   for (let i = 0; i < cars.length; i++) for (let j = i + 1; j < cars.length; j++) {
     const a = cars[i], b = cars[j];
-    const dx = b.x - a.x, dz = b.z - a.z;
-    const d = Math.hypot(dx, dz);
-    if (d > 0.01 && d < 2.8) {
-      const nx = dx / d, nz = dz / d, push = (2.8 - d) / 2;
-      a.x -= nx * push; a.z -= nz * push; b.x += nx * push; b.z += nz * push;
-      const va = worldVel(a), vb = worldVel(b);
-      const rel = (vb.x - va.x) * nx + (vb.z - va.z) * nz;
-      if (rel < 0) {
-        const imp = rel * 0.8;
-        setWorldVel(a, va.x + nx * imp, va.z + nz * imp);
-        setWorldVel(b, vb.x - nx * imp, vb.z - nz * imp);
-        if (Math.abs(rel) > 4) { audio.burst(0.25, 180, Math.min(0.5, Math.abs(rel) * 0.04)); camState.shake = Math.min(1, Math.abs(rel) * 0.06); }
-        if (a === player || b === player) {
-          endDrift(true);
-          if (Math.abs(rel) > 8 && police.length && game.wanted < 3 && (police.some((p) => p.car === a || p.car === b))) { setWanted(game.wanted + 1); toast('Polizei gerammt! Fahndungsstufe erhöht', '#e74c3c'); }
-        }
-      }
+    if (Math.abs(b.x - a.x) > 6 || Math.abs(b.z - a.z) > 6 || Math.abs(b.y - a.y) > 2) continue;
+    // Kästen statt Kreise, Stoß mit Massen + Drehimpuls (src/physics.js)
+    const A = carBody(a), B = carBody(b);
+    const ct = boxContact(A, B);
+    if (!ct) continue;
+    const vax = A.vx, vaz = A.vz, vbx = B.vx, vbz = B.vz;
+    const imp = resolve(A, B, ct, 0.3, 0.5);
+    writeCar(a, A); writeCar(b, B);
+    if (imp <= 0) continue;
+    const dva = Math.hypot(A.vx - vax, A.vz - vaz), dvb = Math.hypot(B.vx - vbx, B.vz - vbz);
+    knock(a, dva); knock(b, dvb);
+    // Geschwindigkeitsänderung beider Autos = Heftigkeit des Aufpralls (Ton/Fahndung)
+    const rel = dva + dvb;
+    if (rel > 4) { audio.burst(0.25, 180, Math.min(0.5, rel * 0.04)); camState.shake = Math.min(1, rel * 0.06); }
+    if (a === player || b === player) {
+      endDrift(true);
+      if (rel > 8 && police.length && game.wanted < 3 && (police.some((p) => p.car === a || p.car === b))) { setWanted(game.wanted + 1); toast('Polizei gerammt! Fahndungsstufe erhöht', '#e74c3c'); }
     }
   }
 }
@@ -961,6 +958,7 @@ function updateCity(dt, t) {
     if (imp > 3) { audio.burst(0.3, 160, Math.min(0.5, imp * 0.04)); camState.shake = Math.min(1, imp * 0.07); }
     if (imp > 7 && game.wanted > 0 && game.wanted < 3) { setWanted(game.wanted + 1); toast('Unfall mit Polizei im Nacken: mehr Fahndung!', '#e74c3c'); }
   });
+  for (const p of police) traffic.collide(p.car);
   clouds.update(dt);
   weather.update(dt, player.x, player.y, player.z, seasonSt, tod.light);
   waterTime.value = t;
@@ -1189,4 +1187,4 @@ setTimeout(() => {
 }, 50);
 
 // Debug-Zugriff für Tests
-window.__game = { renderer, city, get player() { return player; }, get state() { return state; }, get mode() { return mode; }, leaveGarage, enterGarage, setNight, skipDayNight, skipSeason, clock, get tod() { return tod; }, get season() { return seasonSt; }, openShop, closeShop, rebuildPlayerModel, switchCar, get playerModel() { return playerModel; }, camera, world: () => world, game, police };
+window.__game = { renderer, city, get player() { return player; }, get state() { return state; }, get mode() { return mode; }, leaveGarage, enterGarage, setNight, skipDayNight, skipSeason, clock, get tod() { return tod; }, get season() { return seasonSt; }, openShop, closeShop, rebuildPlayerModel, switchCar, get playerModel() { return playerModel; }, camera, world: () => world, game, police, get traffic() { return traffic; } };

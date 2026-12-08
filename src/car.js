@@ -3,7 +3,12 @@
 import { WHEEL_R, WHEELBASE } from './carModel.js';
 import { GROUND } from './world.js';
 
+import { resolve, CAR_HW, CAR_HL } from './physics.js';
+
 const G = 9.81;
+// Umriss für die Wandkollision: Ecken, Bug/Heck-Mitte, Seiten (vorn/Mitte/hinten)
+const HULL = [[CAR_HW, CAR_HL], [-CAR_HW, CAR_HL], [CAR_HW, -CAR_HL], [-CAR_HW, -CAR_HL], [0, CAR_HL + 0.1], [0, -CAR_HL - 0.1],
+  [CAR_HW + 0.05, 0], [-CAR_HW - 0.05, 0], [CAR_HW, 1.15], [-CAR_HW, 1.15], [CAR_HW, -1.15], [-CAR_HW, -1.15]];
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 // Reifenkurve: linear bis zum Haftmaximum, danach Abfall auf Gleitreibung
 function tire(alpha, C, cap, slide) {
@@ -43,18 +48,21 @@ export class Car {
   get kmh() { return Math.abs(this.vx) * 3.6; }
   get gearLabel() { return this.reverse ? 'R' : this.shiftT > 0 ? '-' : String(this.gear + 1); }
 
-  hits(x, z, th) {
+  // Prüfpunkte am Fahrzeugumriss [quer, längs], die in einem Block stecken
+  hitPoints(x, z, th) {
     const w = this.world;
     const s = Math.sin(th), c = Math.cos(th);
     const lim = this.y + 1.1;
-    const pts = [[0.95, 2.25], [-0.95, 2.25], [0.95, -2.25], [-0.95, -2.25], [0, 2.4], [0, -2.4], [1.0, 0], [-1.0, 0]];
-    for (const [l, f] of pts) {
+    const out = [];
+    for (const p of HULL) {
+      const [l, f] = p;
       // Welt: vorwärts=(s,c), links=(c,-s)
       const px = x + f * s + l * c, pz = z + f * c - l * s;
-      if (w.topAt(px, pz) > lim) return true;
+      if (w.topAt(px, pz) > lim) out.push(p);
     }
-    return false;
+    return out;
   }
+  hits(x, z, th) { return this.hitPoints(x, z, th).length > 0; }
 
   torqueAt(rpm) {
     const x = rpm / this.st.maxRpm;
@@ -263,20 +271,42 @@ export class Car {
       const sn = Math.sin(th), cs = Math.cos(th);
       let wx = this.vx * sn + this.vy * cs;
       let wz = this.vx * cs - this.vy * sn;
-      const newTh = th + this.w * h;
-      if (!this.hits(this.x, this.z, th) && this.hits(this.x, this.z, newTh)) {
-        this.w *= -0.3;
-      } else this.heading = newTh;
-      let nx = this.x + wx * h, nz = this.z + wz * h;
-      const before = Math.hypot(wx, wz);
-      if (!this.hits(this.x, this.z, this.heading) && this.hits(nx, nz, this.heading)) {
-        if (!this.hits(nx, this.z, this.heading)) { nz = this.z; wz *= -0.25; wx *= 0.85; }
-        else if (!this.hits(this.x, nz, this.heading)) { nx = this.x; wx *= -0.25; wz *= 0.85; }
-        else { nx = this.x; nz = this.z; wx *= -0.3; wz *= -0.3; }
-        this.impact = Math.max(this.impact, before - Math.hypot(wx, wz) * 0.5);
-        this.w *= 0.6;
+      // Wand/Gebäude: Stoß am echten Kontaktpunkt (Ecke/Seite), Wand hat Masse ∞.
+      // Trifft nur eine Ecke, entsteht ein Drehmoment → das Auto dreht sich weg.
+      if (!this.hits(this.x, this.z, th)) {
+        for (let it = 0; it < 3; it++) {
+          const nTh = th + this.w * h, nx = this.x + wx * h, nz = this.z + wz * h;
+          const pen = this.hitPoints(nx, nz, nTh);
+          if (!pen.length) break;
+          const body = { x: this.x, z: this.z, m: this.m, I: this.Iz, vx: wx, vz: wz, w: this.w };
+          const wall = { x: 0, z: 0, m: Infinity, I: Infinity, vx: 0, vz: 0, w: 0 };
+          const v0x = wx, v0z = wz;
+          for (const [l, f] of pen) {
+            // Kontaktpunkt in der aktuellen Lage, Normale aus dem Blockraster (Wände sind achsparallel)
+            const px = this.x + f * sn + l * cs, pz = this.z + f * cs - l * sn;
+            const qx = nx + f * Math.sin(nTh) + l * Math.cos(nTh), qz = nz + f * Math.cos(nTh) - l * Math.sin(nTh);
+            const ddx = qx - px, ddz = qz - pz;
+            const bx = this.world.topAt(px + ddx, pz) > lim, bz = this.world.topAt(px, pz + ddz) > lim;
+            let n0x = 0, n0z = 0;
+            if (bx && !bz) n0x = -Math.sign(ddx);
+            else if (bz && !bx) n0z = -Math.sign(ddz);
+            else if (Math.abs(ddx) > Math.abs(ddz)) n0x = -Math.sign(ddx); else n0z = -Math.sign(ddz);
+            if (!n0x && !n0z) continue;
+            // Normale zeigt von der Wand (A) zum Auto (B)
+            resolve(wall, body, { nx: n0x, nz: n0z, px, pz, depth: 0 }, 0.25, 0.45, false);
+          }
+          wx = body.vx; wz = body.vz; this.w = body.w;
+          this.impact = Math.max(this.impact, Math.hypot(wx - v0x, wz - v0z));
+        }
+        const nTh = th + this.w * h, nx = this.x + wx * h, nz = this.z + wz * h;
+        if (!this.hits(nx, nz, nTh)) { this.x = nx; this.z = nz; this.heading = nTh; }
+        else if (!this.hits(nx, nz, th)) { this.x = nx; this.z = nz; this.w = 0; }
+        // sonst: an Ort und Stelle bleiben, die neue Geschwindigkeit zeigt schon von der Wand weg
+      } else {
+        // steckt schon fest (z. B. nach Teleport): frei bewegen lassen
+        this.heading = th + this.w * h; this.x += wx * h; this.z += wz * h;
       }
-      this.x = nx; this.z = nz;
+      if (this.impact > 3) { this.driftMode = false; this.driftT = 0; }
       const sn2 = Math.sin(this.heading), cs2 = Math.cos(this.heading);
       this.vx = wx * sn2 + wz * cs2;
       this.vy = wx * cs2 - wz * sn2;

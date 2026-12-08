@@ -35,6 +35,7 @@ npm run build:single # eine einzige HTML-Datei nach dist-single/
 | `src/props.js` | Feine Deko: Laternen, Bäume, Büsche, Bänke |
 | `src/carModel.js` | Autos aus Form-Profilen, 0,0625-m-Voxel (Spieler) bzw. 0,125 m (Verkehr), 5 Modelle + Verkehrsmodelle |
 | `src/car.js` | Fahrphysik (Einspurmodell, Schräglauf, Traktionskreis, Getriebe, Turbo) |
+| `src/physics.js` | Stoßphysik: Autos als Kästen, Impuls mit Masse/Drehimpuls/Reibung (Auto, Verkehr, Zug, Wände) |
 | `src/tuning.js` | Autos (Autohaus), Teile, Felgen, Lacke, Garagen-Einrichtung, Spielstand (localStorage) |
 | `src/garage.js` | Garage mit fester Kamera |
 | `src/controls.js` | Touch-Lenkrad und Tasten |
@@ -46,6 +47,13 @@ Doku: [Kernidee](docs/kernidee.md) · [Sessions](docs/sessions/)
 ## Änderungen
 
 Neueste oben. Jede Session trägt hier ein, was sich geändert hat (Details in [docs/sessions/](docs/sessions/)).
+
+### 2026-12-08 – Echte Kollisionsphysik
+- Neues Modul `src/physics.js`: Zusammenstöße als Starrkörper-Stoß mit Masse, Drehimpuls, Stoßzahl und Reibung am echten Kontaktpunkt. Autos sind Kästen statt Kreise.
+- Treffer ins Heck oder an die Ecke drehen das Auto, schwere Autos schieben leichte weg, Impuls bleibt erhalten.
+- Verkehrsautos (1300 kg) werden weggestoßen, drehen sich aus und fahren danach zurück auf ihre Spur; auch die Polizei stößt jetzt mit dem Verkehr zusammen.
+- Zug reißt das Auto mit seiner echten Geschwindigkeit mit, statt es auf feste 9 m/s zu setzen.
+- Wände: Abprall am Kontaktpunkt, schräg treffen = an der Wand entlangrutschen, Ecke treffen = wegdrehen.
 
 ### 2026-12-07 – Garage in Auto-Auflösung + Feinheits-Regel
 - Garage-Raum und ganze Einrichtung jetzt in 0,0625 m (16 Voxel pro Meter), genau wie das Spielerauto. Ziegel, Fugen, Fliesen, Ölflecken, Poster (32 × 40 Pixel), Deckenträger als I-Profil, Rolltor-Lamellen, LED-Raster, Lochwand, runde Zylinder (Reifen, Fass, Kompressor, Boxsack) sind feiner.
