@@ -31,13 +31,13 @@ export const BODY = {
   p964: { name: 'Porsche 964', L: 4.25, W: 1.652, rOH: 1.0, belt: 0.68, deck: 0.7, deckR: 0.5, hoodF: 0.5, cab: [0.72, 1.18, 2.2, 2.88], roof: 1.19, rc: 0.3, head: 'frog', tail: 'bar', grille: 'none', rim: 'five', tips: 'dual1', bay: 'rear' },
   nsx: { name: 'Honda NSX', L: 4.43, W: 1.81, rOH: 1.12, belt: 0.6, deck: 0.72, hoodF: 0.42, cab: [1.0, 1.6, 2.3, 2.92], roof: 1.05, rc: 0.3, head: 'popup', tail: 'bar', grille: 'none', intakes: 'side', rim: 'mesh', tips: 'dual1', bay: 'mid' },
   r34: { name: 'Nissan Skyline R34', L: 4.6, W: 1.785, rOH: 1.05, belt: 0.72, deck: 0.76, hoodF: 0.62, cab: [0.95, 1.4, 2.5, 3.15], roof: 1.22, rc: 0.14, head: 'r34', tail: 'round', grille: 'mesh', rim: 'five', tips: 'single', spoiler: 'pedestal', bay: 'front' },
-  supra: { name: 'Toyota Supra', L: 4.52, W: 1.81, rOH: 0.97, belt: 0.74, deck: 0.96, hoodF: 0.5, cab: [0.8, 1.42, 2.37, 3.1], roof: 1.18, rc: 0.42, head: 'none', frontRecess: true, tail: 'supra', grille: 'mouth', rim: 'five', tips: 'single', spoiler: 'hoop', bay: 'front', darkLens: true, glass: 0x4c555d, rimColor: 0xcfc3ad, archTrim: 0, tumble: 0.5, sill: 0.11, round: 0.2, crown: 0.07, endR: 0.07, endRr: 0.14, headY: 0.3, cornerBoost: 0.15, dome: 0.28, rcF: 0.5, sideLine: true,
-    topProf: [[0, 0.42], [0.05, 0.66], [0.2, 0.88], [0.5, 0.95], [0.8, 0.96], [1.05, 0.86], [1.35, 0.75], [3.1, 0.75], [3.6, 0.71], [4.05, 0.65], [4.35, 0.61], [4.47, 0.59], [4.52, 0.55]],
+  supra: { name: 'Toyota Supra', L: 4.52, W: 1.81, rOH: 0.97, belt: 0.74, deck: 0.96, hoodF: 0.5, cab: [0.8, 1.42, 2.37, 3.1], roof: 1.18, rc: 0.42, head: 'none', frontRecess: true, tail: 'supra', grille: 'mouth', rim: 'five', tips: 'single', spoiler: 'hoop', bay: 'front', darkLens: true, glass: 0x4c555d, rimColor: 0xcfc3ad, archTrim: 0, tumble: 0.5, sill: 0.11, round: 0.2, crown: 0.07, endR: 0.05, endRr: 0.14, headY: 0.41, cornerBoost: 0.15, dome: 0.28, rcF: 0.5, sideLine: true,
+    topProf: [[0, 0.42], [0.05, 0.66], [0.2, 0.88], [0.5, 0.95], [0.8, 0.96], [1.05, 0.86], [1.35, 0.75], [3.1, 0.75], [3.6, 0.71], [4.05, 0.68], [4.35, 0.66], [4.47, 0.645], [4.52, 0.625]],
     roofProf: [[0.8, 0.96], [1.0, 1.05], [1.2, 1.11], [1.42, 1.15], [1.65, 1.17], [1.9, 1.18], [2.15, 1.17], [2.37, 1.145], [2.6, 1.1], [2.85, 0.98], [3.1, 0.76]], roofCrown: 0.08 },
 };
 
 const C = { PAINT: 1, TRIM: 2, GLASS: 3, HEAD: 4, TAIL: 5, GRILLE: 6, CHROME: 7, WHITE: 8, BLUE: 9, RED: 10,
-  TIRE: 11, RIM: 12, HUB: 13, PAINT2: 14, BLINK: 15, PLATE: 16, INTERIOR: 17, TAIL2: 18, CARBON: 19, SEAT: 40, DASH: 41, HOUSING: 42, INTAKE: 43,
+  TIRE: 11, RIM: 12, HUB: 13, PAINT2: 14, BLINK: 15, PLATE: 16, INTERIOR: 17, TAIL2: 18, CARBON: 19, SEAT: 40, DASH: 41, HOUSING: 42, INTAKE: 43, LENSG: 44,
   GAP: 20, DISC: 21, CALIPER: 22, LED: 23, NEON: 24, TIRE2: 25, LENS: 26, PLATETXT: 27, REVERSE: 28, TITAN: 29, TITAN2: 30, CANVAS: 31 };
 
 function shade(hex, f) { const c = new THREE.Color(hex); c.multiplyScalar(f); return c.getHex(); }
@@ -91,14 +91,15 @@ export function buildCarModel(st, { police = false, traffic = false, res, hoodOp
   pal[C.TRIM] = { color: 0x1b1d20, jitter: 0.05 };
   pal[C.CARBON] = { color: 0x26282c, jitter: 0.16 };
   pal[C.GLASS] = { color: b.glass ?? 0x1d3349, jitter: 0.06, group: 'glass' };
-  pal[C.HOUSING] = { color: 0x45474b, jitter: 0.04 };
+  pal[C.HOUSING] = { color: 0x333438, jitter: 0.04 };
+  pal[C.LENSG] = { color: 0xa2a3a5, jitter: 0.03 }; // Scheinwerferlinse hellgrau wie Vorlage
   pal[C.INTAKE] = { color: 0x1d1e20, jitter: 0.05 };
   pal[C.SEAT] = { color: 0x4a3f38, jitter: 0.08 };
   pal[C.DASH] = { color: 0x2e3034, jitter: 0.05 };
   pal[C.INTERIOR] = { color: 0x3b332d, jitter: 0.1 };
   pal[C.HEAD] = { color: police || traffic ? 0xfff3d6 : st.light.color, group: 'glow', jitter: 0 };
   pal[C.LED] = { color: 0xf4f8ff, group: 'glow', jitter: 0 };
-  pal[C.LENS] = { color: b.darkLens ? 0xb4bec8 : 0xd6dee6, jitter: 0.02, group: 'glass' }; // Scheinwerferglas, durchsichtig
+  pal[C.LENS] = { color: b.frontRecess ? 0x4a5058 : b.darkLens ? 0xb4bec8 : 0xd6dee6, jitter: 0.02, group: 'glass' }; // Scheinwerferglas, durchsichtig
   pal[C.TAIL] = { color: 0xd8141a, group: 'glow', jitter: 0 };
   pal[C.TAIL2] = { color: 0x7a0f12, jitter: 0.05 };
   pal[C.REVERSE] = { color: 0xe8e8e8, jitter: 0.02 };
@@ -251,38 +252,41 @@ export function buildCarModel(st, { police = false, traffic = false, res, hoodOp
   // Echte Vertiefungen in der Front (Scheinwerfergehäuse, Lufteinlässe): ausgehöhlt statt aufgemalt
   if (b.frontRecess && !police && !traffic) {
     const W2r = b.W / 2, hlr = b.hoodF - 0.09;
-    // Maße in Voxeln nach Julius' Vorlage: Gehäuse 9 breit x 3 hoch, zwei Linsen je 3x2, innen 1 Voxel tiefer
-    const V = 0.0625, xo = W2r - 0.21, yb = b.headY ?? hlr - 0.09;          // Außenkante, Unterkante
-    const lensC = [xo - V - 1.5 * V, xo - V - 3 * V - V - 1.5 * V];  // Linsenmitten (außen, innen)
+    // Voxel für Voxel nach Julius' Vorlage (Spalte 0 = außen, Zeile 0 = oben):
+    //   Zeile 0:  H H L L H L L H H
+    //   Zeile 1:  H L L L H L L L H
+    //   Zeile 2:  . . . . . . . . H   (innen eine Reihe tiefer)
+    const V = 0.0625, xo = W2r - 0.13, yb = b.headY ?? hlr - 0.09;   // Außenkante, Unterkante Zeile 1
+    const GRID = ['HHLLHLLHH', 'HLLLHLLLH', '........H'];
     const recess = (ax, y) => {
-      const inX = ax < xo && ax > xo - 9 * V, low = ax < xo - 5 * V ? yb - V : yb;
-      if (inX && y > low && y < yb + 3 * V) {
-        const ly = yb + 2 * V;                                        // Linsenmitte vertikal (obere 2 Reihen)
-        const lens = lensC.some((cx) => Math.abs(ax - cx) < 1.5 * V && Math.abs(y - ly) < V && !(Math.abs(ax - cx) > V && Math.abs(y - ly) > V * 0.5 && y < ly));
-        const core = lensC.some((cx) => Math.abs(ax - cx) < V * 0.5 && Math.abs(y - ly) < V * 0.5);
-        return { d: 0.25, glass: true, back: C.HOUSING, lens, core };
-      }
-      if (ax < W2r - 0.44 && y > 0.08 && y < 0.2) return { d: 0.32, back: C.INTAKE };          // breiter Einlass
-      if (ax > W2r - 0.38 && ax < W2r - 0.31 && y > 0.08 && y < 0.22) return { d: 0.25, back: C.INTAKE }; // kleine Öffnung außen
+      const col = Math.floor((xo - ax) / V), row = Math.floor((yb + 2 * V - y) / V);
+      if (col >= 0 && col < 9 && row >= 0 && row < 3 && GRID[row][col] !== '.') return GRID[row][col] === 'L' ? { d: 0.0625, glass: true, back: C.LENSG, lens: false } : { d: 0.125, glass: true, back: C.HOUSING, lens: false };
+      if (ax < xo - 6 * V && y > 0.125 && y < 0.25) return { d: 0.19, back: C.INTAKE };          // breiter Einlass
+      if (ax < xo - 3 * V && ax > xo - 4 * V && y > 0.125 && y < 0.25) return { d: 0.19, back: C.INTAKE }; // kleine Öffnung außen
       return null;
     };
     const frontOf = (ix, iy) => { for (let iz = GZ - 1; iz > GZ / 2; iz--) { const v = reg[I(ix, iy, iz)]; if (v === 1 || v >= 100) return iz; } return -1; };
     const walls = [];
+    // Gemeinsame Rückwand je Spalte: alle Zeilen enden auf derselben Ebene, sonst stehen
+    // einzelne Karosserie-Voxel frei im Gehäuse (gekrümmte Front)
+    const zMin = new Array(GX).fill(1e9);
+    for (let iy = 0; iy < GY; iy++) for (let ix = 0; ix < GX; ix++) { const q = recess(Math.abs(X(ix)), Y(iy)); if (q && q.glass) { const f = frontOf(ix, iy); if (f >= 0) zMin[ix] = Math.min(zMin[ix], f); } }
     for (let iy = 0; iy < GY; iy++) for (let ix = 0; ix < GX; ix++) {
       const ax = Math.abs(X(ix)), y = Y(iy), q = recess(ax, y);
       if (!q) continue;
       const izF = frontOf(ix, iy); if (izF < 0) continue;
-      const nd = Math.round(q.d / r);
+      const zB = q.glass ? zMin[ix] - Math.round(q.d / r) : izF - Math.round(q.d / r);
+      const nd = izF - zB;
       for (let k = 0; k < nd; k++) reg[I(ix, iy, izF - k)] = 0;
-      reg[I(ix, iy, izF - nd)] = 100 + (q.core ? C.HEAD : q.lens ? C.CHROME : q.back);
-      if (q.lens) reg[I(ix, iy, izF - nd + 1)] = 100 + (q.core ? C.HEAD : C.CHROME); // Linse steht aus dem Gehäuseboden
+      reg[I(ix, iy, izF - nd)] = 100 + (q.lens ? C.LENSG : q.back);
+      if (q.lens) reg[I(ix, iy, izF - nd + 1)] = 100 + C.LENSG;               // Linse steht 1 Voxel aus dem Gehäuseboden
       if (q.glass) reg[I(ix, iy, izF)] = 100 + C.LENS;                        // durchgehende Glasscheibe bündig vorne
       for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (!recess(Math.abs(X(ix + dx)), Y(iy + dy))) walls.push([ix + dx, iy + dy, izF - nd + 1, izF - 1, ix, iy, izF, q.back]);
     }
     // Innenwände der Vertiefungen: je tiefer, desto dunkler (Schatten)
-    for (const [wx, wy, z0w, z1w, cx, cy, izF, back] of walls) for (let iz = z0w; iz <= z1w; iz++) if (inG(wx, wy, iz) && reg[I(wx, wy, iz)] && !reg[I(cx, cy, iz)]) {
+    for (const [wx, wy, z0w, z1w, cx, cy, izF, back] of walls) for (let iz = z0w; iz <= z1w; iz++) if (inG(wx, wy, iz) && reg[I(wx, wy, iz)] && !reg[I(cx, cy, iz)] && reg[I(wx, wy, iz + 1)] && (wy < cy || (inG(wx, wy + 1, iz) && reg[I(wx, wy + 1, iz)]))) {
       const v = reg[I(wx, wy, iz)], deep = izF - iz;
-      if (v === 1 || v === 100 + C.TRIM || v === 100 + C.HOUSING) reg[I(wx, wy, iz)] = 100 + (back === C.HOUSING ? (deep >= 2 ? C.INTAKE : C.HOUSING) : deep >= 2 ? C.INTAKE : C.GAP);
+      if (v === 1 || v === 100 + C.TRIM || v === 100 + C.HOUSING) reg[I(wx, wy, iz)] = 100 + (back === C.HOUSING ? (deep >= 2 ? C.INTAKE : C.HOUSING) : deep >= 1 ? C.INTAKE : C.GAP);
     }
   }
   // Motorraum-Details (nur ohne Haube sichtbar): Kühler, Spritzwand, Bremskraftverstärker, Batterie, Behälter
@@ -476,7 +480,7 @@ export function buildCarModel(st, { police = false, traffic = false, res, hoodOp
         if (Math.abs(y - (top - 0.13)) < r * 0.6 && z > doorR + 0.05 && z < doorR + 0.2) id = C.CHROME;
         if (b.doors === 4 && Math.abs(y - (top - 0.13)) < r * 0.6 && z > door2 + 0.05 && z < door2 + 0.2) id = C.CHROME;
         if (Math.abs(y - (top - 0.24)) < r * 0.5 && z > 0.2 && z < b.L - 0.2 && id === upper) id = C.PAINT2;
-        if (z > b.L - 0.42 && z < b.L - 0.34 && Math.abs(y - (hl - 0.12)) < r) id = C.BLINK;
+        if (z > b.L - 0.42 && z < b.L - 0.34 && Math.abs(y - (hl - 0.12)) < r && !b.frontRecess) id = C.BLINK;
         if (x > 0 && z > zR + 0.48 && z < zR + 0.62 && y > top - 0.22 && y < top - 0.08 && (Math.abs(z - zR - 0.48) < r || Math.abs(z - zR - 0.62) < r || Math.abs(y - top + 0.22) < r || Math.abs(y - top + 0.08) < r)) id = C.GAP;
         if (b.sideLine && (Math.abs(y - 0.36) < r * 0.6 && z > zR + WR + 0.1 && z < zR + WR + 1.45 || Math.abs(y - 0.42) < r * 0.6 && z > zR + WR + 0.1 && z < zR + WR + 0.2)) id = C.TRIM;
         if (b.intakes && z > zR + 0.32 && z < zR + 0.85 && y > 0.25 && y < top - 0.12 && ((iy + iz) % 2 || z < zR + 0.38)) id = C.GRILLE;
