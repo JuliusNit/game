@@ -274,3 +274,11 @@ body.desktop.onfoot #touch > *:not(#ammo) { display: none !important; }
 /* Karte: größer und mittig, ohne Knöpfe und Hinweise */
 #bigmap { height: min(94vh, 94vw); width: min(94vh, 94vw); }
 body.scoped #touch { z-index: 2; }
+/* Seiten getauscht: Laufen links, Schießen rechts */
+#stick-zone { left: 0; right: auto; }
+#stick { left: calc(5vw + env(safe-area-inset-left)); right: auto; }
+#btn-fire { left: auto; right: calc(24px + env(safe-area-inset-right)); }
+#ammo { left: auto; right: calc(24px + env(safe-area-inset-right)); }
+#btn-reload { left: auto; right: calc(24px + env(safe-area-inset-right) + max(30vh, 110px) + 8px); }
+#btn-scope { left: auto; right: calc(24px + env(safe-area-inset-right) + max(30vh, 110px) / 2 - max(11vh, 48px) / 2); }
+body.desktop #ammo { right: auto; left: calc(50% - max(15vh, 55px)); }

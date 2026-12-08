@@ -10,6 +10,9 @@
 - Kein Tag/Nacht-Umschalten, kein Garagen-Knopf (man muss hinfahren).
 - Leben zu Fuß als Balken unten mittig.
 
+## Nachtrag
+- „Tausche Schießen und Laufen von den Seiten her“: Lauf-Kreis jetzt links, Schussknopf mit Zielfernrohr, Nachladen und Munitionsbalken rechts (nur CSS). Im Browser geprüft.
+
 ## Umgesetzt
 - `index.html` / `src/style.css`: Knopfleiste, Uhr, Waffentext, Hinweise und Kartenknöpfe entfernt; neu: `#b-pause`, `#pause` (Menü), `#btn-scope`, runder `#btn-fire`, kleiner `#btn-reload`, `#ammo` (Balken mit Strichen je Schuss), `#hpbar`, `#scope` (Overlay).
 - `src/controls.js`: Pixel-Grafiken `drawFireButton` (34×34: Fadenkreuz-Ring, darum genau 1 Pixel schwarzer Rand), `drawReloadIcon`, `drawScopeButton`, `drawScopeView` (96×96 Fadenkreuz mit Strichen, rotem Punkt), `drawPauseIcon`.
