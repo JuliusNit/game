@@ -61,9 +61,9 @@ export function cityLayout() {
   add('Hafenboulevard', 'boulevard', poly([[CMIN, 395], [556, 395]]), { bigBridge: true });
   add('Ostachse', 'avenue', poly([[420, CMIN], [420, CMAX]]));
   add('Brückenallee', 'avenue', poly([[CMIN, 230], [CMAX, 230]]));
-  // Diagonale: rechtwinklig vom Ring, schräg durch den Sternplatz, biegt nach Norden und
-  // mündet rechtwinklig in die Brückenallee (keine spitzen Einmündungen)
-  add('Diagonale', 'avenue', curve([[CMIN, 345], [166, 343], [205, 300], [222, 283], [232, 262], [232, CMIN + 80]]));
+  // Diagonale: rechtwinklig vom Ring schräg bis zum Sternplatz (endet dort, damit nördlich
+  // davon ganze Blöcke statt Splitter entstehen)
+  add('Diagonale', 'avenue', curve([[CMIN, 345], [166, 343], [205, 300]]));
   add('Wüstenallee', 'avenue', poly([[96, 300], [qW(300) + 1, 300]]));
   // Uferstraßen beidseits des Flusses (folgen dem Becken)
   for (const side of [-1, 1]) {

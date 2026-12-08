@@ -60,6 +60,7 @@ Doku: [Kernidee](docs/kernidee.md) · [Sessions](docs/sessions/)
 Neueste oben. Jede Session trägt hier ein, was sich geändert hat (Details in [docs/sessions/](docs/sessions/)).
 
 ### 2026-12-08 – Saubere Kreuzungen, Rampen mit Zubringern, Zoom-Karte mit Symbolen
+- Diagonale endet jetzt am Sternplatz: nördlich davon zwei ganze Blöcke statt schmaler Splitter.
 - Straßen überschneiden sich nicht mehr: Diagonale und Nord-Süd-Straßen neu geführt, enden sauber an Uferstraße und Ring; spitzwinklige Kreuzungen bekommen eine größere Kreuzungsfläche; Fahrbahnmarkierungen werden auf fremder Fahrbahn nicht mehr gezeichnet.
 - Hängebrücke: Seitenfelder mit Hängern enden an der Kaimauer, die Tragseile laufen in Betonanker statt über Land und Straßen.
 - Highway-Rampen liegen nicht mehr auf der Straße, sondern kommen neben ihr herunter und gehen in eigene Zubringer über (Zubringer Ost, Süd, Südwest), die als T-Kreuzung auf das Stadtnetz treffen.
