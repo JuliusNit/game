@@ -53,6 +53,8 @@ Doku: [Kernidee](docs/kernidee.md) · [Sessions](docs/sessions/)
 
 ## Änderungen
 
+- 2026-12-08 – Supra-Scheinwerfer tiefer (5 Voxel) mit durchgehender getönter Glasscheibe bündig vorne; Linsen stehen aus dem Gehäuseboden.
+
 - 2026-12-08 – Supra-Front echt 3D: Scheinwerfergehäuse 3 Voxel tief eingelassen mit getöntem Glas, Reflektor und Leuchtmittel; breiter Lufteinlass und Seitenöffnung als echte Vertiefungen (Schatten vom Renderer statt schwarz aufgemalt). Kein Kennzeichen mehr vorne bei der Supra.
 
 - 2026-12-08 – Supra-Front nach Fenrate: eingelassenes dunkles Scheinwerfergehäuse mit zwei runden Linsen nebeneinander, darunter breiter Lufteinlass und kleine Öffnung außen; Nase höher, keine Scheinwerfer mehr auf der Haube.

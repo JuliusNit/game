@@ -254,7 +254,7 @@ export function buildCarModel(st, { police = false, traffic = false, res, hoodOp
     const lenses = [[W2r - 0.52, hlr - 0.01], [W2r - 0.33, hlr - 0.01]];
     const recess = (ax, y) => {
       if (ax > W2r - 0.66 && ax < W2r - 0.2 && y > hlr - 0.09 && y < hlr + 0.06 && !(ax > W2r - 0.27 && y < hlr - 0.05 + (ax - (W2r - 0.27)) * 0.8))
-        return { d: 0.19, back: C.HOUSING, lens: lenses.some(([cx, cy]) => Math.hypot(ax - cx, y - cy) < 0.072), core: lenses.some(([cx, cy]) => Math.hypot(ax - cx, y - cy) < 0.03) };
+        return { d: 0.32, glass: true, back: C.HOUSING, lens: lenses.some(([cx, cy]) => Math.hypot(ax - cx, y - cy) < 0.072), core: lenses.some(([cx, cy]) => Math.hypot(ax - cx, y - cy) < 0.03) };
       if (ax < W2r - 0.44 && y > 0.09 && y < 0.25) return { d: 0.32, back: C.INTAKE };          // breiter Einlass
       if (ax > W2r - 0.38 && ax < W2r - 0.3 && y > 0.09 && y < 0.28) return { d: 0.25, back: C.INTAKE }; // kleine Öffnung außen
       return null;
@@ -268,7 +268,8 @@ export function buildCarModel(st, { police = false, traffic = false, res, hoodOp
       const nd = Math.round(q.d / r);
       for (let k = 0; k < nd; k++) reg[I(ix, iy, izF - k)] = 0;
       reg[I(ix, iy, izF - nd)] = 100 + (q.core ? C.HEAD : q.lens ? C.CHROME : q.back);
-      if (q.lens) reg[I(ix, iy, izF - nd + 1)] = 100 + C.LENS;               // getöntes Glas vor dem Reflektor
+      if (q.lens) reg[I(ix, iy, izF - nd + 1)] = 100 + (q.core ? C.HEAD : C.CHROME); // Linse steht aus dem Gehäuseboden
+      if (q.glass) reg[I(ix, iy, izF)] = 100 + C.LENS;                        // durchgehende Glasscheibe bündig vorne
       if (q.back === C.HOUSING) for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (!recess(Math.abs(X(ix + dx)), Y(iy + dy))) walls.push([ix + dx, iy + dy, izF - nd + 1, izF - 1, ix, iy]);
     }
     for (const [wx, wy, z0w, z1w, cx, cy] of walls) for (let iz = z0w; iz <= z1w; iz++) if (inG(wx, wy, iz) && reg[I(wx, wy, iz)] && !reg[I(cx, cy, iz)]) {
@@ -515,7 +516,7 @@ export function buildCarModel(st, { police = false, traffic = false, res, hoodOp
   const zc = zR + WB / 2;
   const offset = [-GX / 2 * r, 0, -PAD - zc];
   // Hinter Scheinwerferglas: Hohlraum, dahinter Chrom-Reflektor mit runden Leuchtmitteln
-  {
+  if (!b.frontRecess) {
     const lensList = [];
     for (let iz = 0; iz < GZ; iz++) for (let iy = 0; iy < GY; iy++) for (let ix = 0; ix < GX; ix++) if (g.get(ix, iy, iz) === C.LENS) lensList.push([ix, iy, iz]);
     const isLens = (x, y, z) => inG(x, y, z) && g.get(x, y, z) === C.LENS;
