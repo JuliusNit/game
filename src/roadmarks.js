@@ -174,7 +174,7 @@ export class RoadMarks {
         if (dashed && i % 2) color = color === RED ? WHITE : RED;
         const a0 = i / n * Math.PI * 2, a1 = (i + 1) / n * Math.PI * 2;
         const p = (a, rr) => [cx + Math.cos(a) * rr, cz + Math.sin(a) * rr];
-        this.quad(p(a0, r - w / 2), p(a1, r - w / 2), p(a1, r + w / 2), p(a0, r + w / 2), color, y);
+        this.quad(p(a0, r - w / 2), p(a0, r + w / 2), p(a1, r + w / 2), p(a1, r - w / 2), color, y); // Umlaufsinn nach oben (sonst Rückseite = dunkel)
       }
     };
     const dp = this.world.driftPad;

@@ -20,3 +20,6 @@ Julius: Man kann nicht über die Brücke fahren und auch nicht laufen (Screensho
 ## Offen
 - Testskript liegt jetzt in `scripts/fahrtest/` (bruecken.json, rampen.json) – nach Änderungen an Straßen/Brücken/Rampen laufen lassen.
 - Auffällig, nicht angefasst: Zebrastreifen auf der Hängebrücke unter dem Westpylon (Kreuzungsmarkierung?) – bei Gelegenheit prüfen.
+
+## Nachtrag: Driftplatz-Linien
+Julius fragte „was ist das?“ zum Driftplatz: Die Markierungskreise waren dunkelbraun. Ursache: Die Kreis-Vierecke in `src/roadmarks.js` (pads) hatten den falschen Umlaufsinn, mit DoubleSide-Material wird die Rückseite mit umgedrehter Normale beleuchtet → fast schwarz. Umlaufsinn gedreht, jetzt weiß bzw. rot-weiß (auch Gipfelkreis).
