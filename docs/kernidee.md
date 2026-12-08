@@ -1,6 +1,6 @@
 # Kernidee – Voxel Drift City (Arbeitstitel)
 
-_Stand: 2026-12-08 (Pixel-Sonne, Abendrot, aufziehende Wolken) · wird nach jeder Session aktualisiert_
+_Stand: 2026-12-08 (Musik im 2000er-Rennspiel-Stil, Hupen nur bei Provokation) · wird nach jeder Session aktualisiert_
 
 ## In einem Satz
 Ein Handyspiel in einer Welt aus Voxeln (3D-Pixeln), in dem man in einer Stadt lebt, Autos tunt und driftet, mit Jobs Geld verdient und damit Auto und Garage hochrüstet – legal oder kriminell.
@@ -28,11 +28,14 @@ Ein Handyspiel in einer Welt aus Voxeln (3D-Pixeln), in dem man in einer Stadt l
 
 ## Technik (aktuell)
 - Web-Prototyp mit Three.js + Vite, läuft im Handy-Browser. Alles prozedural per Code (keine externen Modelle), Sounds per WebAudio synthetisch.
+- Musik: eigene Stücke im Stil der 2000er-Rennspiele, ohne Gesang, live synthetisiert (src/music.js). Schwerpunkt Liquid Drum'n'Bass (Garage ruhig, beim Fahren energischer, wird mit dem Tempo intensiver), dazu instrumentaler Nu-Metal; harter DnB/Nu-Metal bei Polizeijagden; Big Beat selten; Hip-Hop und Electro-House bewusst nicht. Punk-Rock ist für spätere Rennen vorgesehen.
+- Verkehr verhält sich wie echte Fahrer: gehupt wird nur, wenn der Spieler provoziert (im Weg stehen, schneiden, rammen).
 - Spielstand im Browser (localStorage), noch keine Datenbank.
 - Doku-Regeln: Session-Zusammenfassung in docs/sessions/, Kernidee hier, alle Änderungen in README.md („Änderungen“). Steht auch in CLAUDE.md.
 - Später möglich: als App verpacken (z. B. Capacitor) oder auf eine Engine (Godot/Unity) umsteigen, wenn das Konzept steht.
 
 ## Offene Fragen / Ideen
+- Musik: Punk-Rock-Stücke für Rennen; Lautstärke-Regler; Musik am echten Handy abhören (Bass auf Handylautsprechern, Rechenlast).
 - Testmodus „unendlich Geld“ ist aktuell an (zum Ausprobieren).
 - Verkehrsregeln für den Spieler (Blitzer, rote Ampel = Polizei?), Fußgänger über die Straße (Zebrastreifen sind schon da).
 - Verkehr auch über die Highway-Rampen fahren lassen; mehr Gebäudedichte in der Innenstadt; Schilder mit echtem Text.
