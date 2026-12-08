@@ -26,6 +26,7 @@ export class Car {
     this.reset(0, 0, 0);
   }
   setStats(st) {
+    if (!this.st || this.st.nitroCap !== st.nitroCap) this.nitroLeft = st.nitroCap || 0; // neue Flasche = voll
     this.st = st;
     this.m = st.mass;
     this.L = st.wb || WHEELBASE;
@@ -43,6 +44,7 @@ export class Car {
     this.wheelspin = false; this.slipR = 0; this.slipF = 0; this.beta = 0;
     this.roll = 0; this.pitch = 0; this.slope = 0; this.wheelRot = 0;
     this.impact = 0; this.reverse = false; this.airborne = false; this.inWater = false;
+    this.nitroLeft = this.st.nitroCap || 0; this.nitroOn = false; this.purge = 0;
     this.throttle = 0; this.driftMode = false; this.driftT = 0; this.offT = 0; this.backfire = 0; this.lastThrottle = 0;
   }
   get speed() { return Math.hypot(this.vx, this.vy); }
@@ -104,8 +106,17 @@ export class Car {
       this.prevBoost = this.boost;
       this.boost += (target - this.boost) * Math.min(1, rate);
     }
+    // Kompressor: Verdränger (Roots/Schraube) = Druck ab Standgas, Zentrifugal = steigt mit der Drehzahl
+    const cb = st.cBoost ? st.cBoost * (st.cKind === 'centri' ? Math.min(1, (this.rpm / st.maxRpm) ** 2 * 1.15) : Math.min(1, 0.55 + this.rpm / st.maxRpm)) : 0;
+    this.cboostNow = cb;
+    // Nitro: nur mit Gas und ab 2500 U/min, leert die Flasche; füllt sich langsam wieder auf (Arcade)
+    this.nitroOn = !!(inp.nitro && st.nitroShot > 0 && this.nitroLeft > 0 && throttle > 0.3 && this.rpm > 2500 && !this.reverse);
+    if (this.nitroOn) this.nitroLeft = Math.max(0, this.nitroLeft - dt);
+    else if (st.nitroCap) this.nitroLeft = Math.min(st.nitroCap, this.nitroLeft + dt * st.nitroCap / 45);
+    if (inp.nitro && !this.nitroPrev && st.nitroPurge) this.purge = 0.6; // Spülventil: weiße Wolke vorn
+    this.nitroPrev = !!inp.nitro; this.purge = Math.max(0, this.purge - dt);
     const limiter = this.rpm >= st.maxRpm - 20;
-    let T = this.torqueAt(this.rpm) * (1 + this.boost);
+    let T = this.torqueAt(this.rpm) * (1 + this.boost + cb + (this.nitroOn ? st.nitroShot : 0));
     let Fd = 0;
     if (this.shiftT <= 0 && !limiter) {
       if (this.reverse) Fd = -T * 3.2 * st.final * (st.eff || 0.9) / this.wr * brake * 0.6;
@@ -115,14 +126,15 @@ export class Car {
     // --- Lenkung ---
     const spd = this.speed;
     this.beta = spd > 2 ? Math.atan2(this.vy, Math.abs(this.vx)) : 0;
-    const maxSteer = clamp(0.6 - clamp(spd / 40, 0, 1) * 0.36 + Math.abs(this.beta) * 1.0, 0.22, 0.7);
+    const lock = st.steerLock || 1; // Lenkwinkel-Kit: mehr Einschlag
+    const maxSteer = clamp((0.6 - clamp(spd / 40, 0, 1) * 0.36) * Math.sqrt(lock) + Math.abs(this.beta) * 1.0, 0.22, 0.7 * lock);
     const steerIn = clamp(inp.steer || 0, -1, 1);
     let steerTarget = -steerIn * maxSteer;
     if (this.driftMode && this.vx > 3) {
       // Im Drift lenkt man gegen: Vorderräder zeigen in Fahrtrichtung, die Eingabe
       // lenkt von dort aus etwas ein (enger) oder weiter gegen (Drift öffnen)
       const vAlign = Math.atan2(this.vy + this.a * this.w, this.vx);
-      steerTarget = clamp(vAlign * 0.92 - steerIn * 0.2, -0.75, 0.75);
+      steerTarget = clamp(vAlign * 0.92 - steerIn * 0.2 * lock, -0.75 * lock, 0.75 * lock);
     }
     this.steerAngle += (steerTarget - this.steerAngle) * Math.min(1, dt * 22);
 
@@ -244,7 +256,9 @@ export class Car {
         // Driftwinkel folgt Gas + Lenkung: reinlenken = mehr Winkel, gegenlenken = weniger
         const dir = this.driftDir || 1;
         const rel = steerIn * dir;
-        const target = dir * clamp(0.32 + throttle * 0.2 + rel * 0.22, 0.1, 0.75);
+        // Mehr Lenkeinschlag erlaubt größere Driftwinkel; die Sperre hält beide Hinterräder gleichmäßig am Durchdrehen
+        const lk = st.steerLock || 1;
+        const target = dir * clamp(0.32 + throttle * (0.2 + 0.04 * (st.lsd || 0)) + rel * 0.22 * lk, 0.1, 0.75 + (lk - 1) * 0.45);
         // dβ/dt = ωv − ω  →  ω so wählen, dass β zum Zielwinkel läuft
         const vAng = this.heading + be;
         let wv = this.prevVAng === undefined ? this.w : (vAng - this.prevVAng) / h;

@@ -184,6 +184,11 @@ export const MATERIALS = {
   lit: new THREE.MeshLambertMaterial({ vertexColors: true, emissive: 0x000000 }),
   // Autoscheiben: durchsichtig, Innenraum sichtbar
   glass: new THREE.MeshLambertMaterial({ vertexColors: true, transparent: true, opacity: 0.24, depthWrite: false }),
+  // Autolacke und Chromteile mit Glanzlicht (Tuning: Metallic, Perleffekt, Candy, Chrom-Folie)
+  shiny: new THREE.MeshPhongMaterial({ vertexColors: true, shininess: 60, specular: 0x5a5a5a }),
+  pearl: new THREE.MeshPhongMaterial({ vertexColors: true, shininess: 45, specular: 0x6f7fb8 }),
+  candy: new THREE.MeshPhongMaterial({ vertexColors: true, shininess: 110, specular: 0x8a8a8a }),
+  chrome: new THREE.MeshPhongMaterial({ vertexColors: true, shininess: 140, specular: 0xd8d8d8 }),
 };
 
 export function geometriesToGroup(geos, { castShadow = true, receiveShadow = true } = {}) {

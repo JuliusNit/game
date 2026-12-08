@@ -7,7 +7,7 @@ const FLAT = { topAt: () => 0, isWater: () => false };
 const cache = new Map();
 
 export function measure(st) {
-  const key = JSON.stringify([st.mass, st.torque, st.maxRpm, st.ratios, st.final, st.shiftTime, st.eff, st.boost, st.lag, st.muR, st.muF, st.drag, st.wheelR, st.wb, st.frontBias]);
+  const key = JSON.stringify([st.mass, st.torque, st.maxRpm, st.ratios, st.final, st.shiftTime, st.eff, st.boost, st.lag, st.cBoost, st.cKind, st.muR, st.muF, st.drag, st.wheelR, st.wb, st.frontBias]);
   if (cache.has(key)) return cache.get(key);
   const car = new Car(st, FLAT);
   car.reset(0, 0, 0, 0);
