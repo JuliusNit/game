@@ -21,6 +21,7 @@ import { Explosions } from './explosion.js';
 import { Controls } from './controls.js';
 import { Garage } from './garage.js';
 import { Audio } from './audio.js';
+import { Music } from './music.js';
 import { PARTS, PAINTS, NEONS, DECOR, CARS, ENGINES, carById, switchCar, loadState, saveState, computeStats, toolLevel, repTitle, defaultState, partPrice, carPrice, carRating, engineOf } from './tuning.js';
 import { measure, BAR_SCALE } from './perf.js';
 import { buildPartModel } from './partsModel.js';
@@ -47,6 +48,7 @@ renderer.shadowMap.type = THREE.PCFShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.15;
 const audio = new Audio();
+const music = new Music(audio); // 2000er-Rennspiel-Musik (src/music.js)
 const controls = new Controls();
 let muted = false;
 
@@ -1733,6 +1735,14 @@ $('b-touch').addEventListener('click', () => {
   $('b-touch').classList.toggle('off', document.body.classList.contains('desktop'));
 });
 $('b-sound').addEventListener('click', () => { muted = !muted; $('b-sound').textContent = muted ? '🔇' : '🔊'; audio.start(); });
+music.onSong = (name, style) => { if (music.on) toast('♪ ' + name + ' – ' + style, '#7fd3ff'); };
+music.setOn(state.music !== false);
+$('b-music').classList.toggle('off', !music.on);
+$('b-music').addEventListener('click', () => {
+  audio.start(); music.setOn(!music.on); state.music = music.on; saveState(state);
+  $('b-music').classList.toggle('off', !music.on);
+  if (!music.on) toast('Musik aus');
+});
 $('b-quality').addEventListener('click', () => {
   const order = ['pixel', 'sharp', 'fast'];
   state.quality = order[(order.indexOf(state.quality) + 1) % 3]; saveState(state); applyQuality();
@@ -1749,6 +1759,7 @@ $('b-garage').addEventListener('click', () => { if (game.wanted > 0) { toast('Er
 window.addEventListener('pointerdown', () => audio.start(), { once: false, passive: true });
 window.addEventListener('keydown', (e) => {
   audio.start();
+  if (e.code === 'KeyM' && music.on) music.next();
   if (e.code === 'KeyN') skipDayNight();
   if (e.code === 'KeyJ') skipSeason();
   if (e.code === 'KeyR' && mode === 'city') { if (game.foot) startReload(); else $('b-reset').click(); }
@@ -1799,6 +1810,9 @@ function frame(now) {
   // Jahreszeiten-Effekte nur draußen (Garage und Läden teilen sich die Materialien)
   SEASON.uSeasonOn.value = mode === 'city' ? 1 : 0;
   if (mode === 'city') { applySeasonUniforms(seasonSt); applyDaylight(tod, seasonSt); updateClockHud(); }
+  // Musik: Garage/Läden ruhig, Fahren je nach Tempo, Polizeijagd hart
+  music.update(mode !== 'city' ? 'garage' : game.wanted > 0 ? 'chase' : 'drive',
+    mode !== 'city' ? 0.1 : game.wanted > 0 ? 1 : game.foot ? 0.2 : clamp(player.speed / 30, 0, 1) * 0.85 + (player.driftMode ? 0.15 : 0));
   if (mode === 'garage') {
     garage.update(dt);
     player.rpm += ((900 + Math.max(0, Math.sin(t * 0.7)) * 0) - player.rpm) * dt * 3;

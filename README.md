@@ -17,7 +17,8 @@ npm run build:single # eine einzige HTML-Datei nach dist-single/
 - **Handy:** links GAS, HANDBREMSE (zum Driften) und BREMSE/R (bremsen, im Stand rückwärts). Rechts das Lenkrad: Daumen im Kreis bewegen, um es zu drehen. Loslassen = Lenkrad dreht von selbst zurück (im Drift Richtung Gegenlenken).
 - **Hupe:** Mitte des Lenkrads antippen (PC: H).
 - **Navi:** Minikarte antippen, dann auf der großen Karte ein Ziel antippen. Eine Pixel-Linie zeigt die kürzeste Route. Durch den Kreis fahren = angekommen bzw. Auftrag erledigt.
-- **PC:** W/S Gas/Bremse, A/D lenken, Leertaste Handbremse, H Hupe, R zurücksetzen, N zum Abend/Morgen vorspulen, J nächste Jahreszeit, Enter losfahren.
+- **PC:** W/S Gas/Bremse, A/D lenken, Leertaste Handbremse, H Hupe, R zurücksetzen, N zum Abend/Morgen vorspulen, J nächste Jahreszeit, M nächstes Musikstück, Enter losfahren.
+- **Musik:** 🎵-Knopf schaltet die Musik an/aus (wird gespeichert).
 - **Uhr:** oben links (Uhrzeit, Jahreszeit, Wetter). Antippen = nächste Jahreszeit (zum Testen).
 
 ## Aufbau
@@ -52,11 +53,15 @@ npm run build:single # eine einzige HTML-Datei nach dist-single/
 | `src/garage.js` | Garage mit fester Kamera |
 | `src/controls.js` | Touch-Lenkrad und Tasten |
 | `src/audio.js` | Synthetische Sounds (Motor, Schalten, Hupe, Zug, Reifen, Turbo, Sirene) |
+| `src/music.js` | Prozedurale Musik im Stil der 2000er-Rennspiele ohne Gesang (Liquid DnB, Rollers, DnB, Nu-Metal, Big Beat), Szene und Tempo steuern Stück und Intensität |
 | `src/main.js` | Spielablauf, HUD, Jobs, Polizei, Minikarte |
 
 Doku: [Kernidee](docs/kernidee.md) · [Sessions](docs/sessions/)
 
 ## Änderungen
+
+- 2026-12-08 – Musik: 12 eigene Stücke im Stil der 2000er-Rennspiele, alles ohne Gesang und live per WebAudio erzeugt. Garage/Läden: ruhiger Liquid DnB. Fahren: Liquid DnB und Liquid Rollers, ab und zu instrumentaler Nu-Metal und Big Beat; je schneller man fährt, desto mehr Schlagzeug, Reese-Bass und Melodie. Polizeijagd: sofort harter DnB oder Nu-Metal, danach ein neues ruhigeres Stück. Songname wird eingeblendet, 🎵-Knopf an/aus, Taste M nächstes Stück.
+- 2026-12-08 – Hupen wie im echten Leben: Verkehr hupt nur noch, wenn man ihn provoziert (vor ihm im Weg stehen, obwohl er fahren könnte; ihn schneiden, sodass er scharf bremsen muss; ihn rammen). Rote Ampel, Stau oder normales Hinterherfahren lösen kein Hupen mehr aus.
 
 - 2026-12-08 – Himmel: Sonne ist jetzt eine flache 2D-Pixelscheibe (heller Kern, dunklerer Rand, Strahlenkranz in harten Pixel-Ringen) und wandert von Osten nach Westen; sie versinkt wirklich hinter dem Horizont. Mond als Pixelscheibe mit Kratern. Morgen-/Abendrot als gestuftes Glühen am Horizont auf der Sonnenseite, Nachglühen nach Sonnenuntergang. Tief stehende Sonne strahlt die Stadt rot an, lange Schatten nach Sonnenstand. 120 Voxel-Wolken ziehen je nach Bewölkung Voxel für Voxel auf und wieder ab und leuchten bei Auf-/Untergang rot.
 
