@@ -142,11 +142,29 @@ export class RoadMarks {
     let b = hw.len; while (b > 0 && !sOk(b)) b -= 1;
     this.strip(hw, 0.14, 0.13, a, b, YELLOW, 0, 0, ref);
     this.strip(hw, -0.14, 0.13, a, b, YELLOW, 0, 0, ref);
-    for (const sd of [1, -1]) { this.strip(hw, sd * 3.65, 0.15, a, b, WHITE, 6, 12, ref); this.strip(hw, sd * 7.3, 0.15, a, b, WHITE, 0, 0, ref); }
+    for (const sd of [1, -1]) {
+      this.strip(hw, sd * 3.65, 0.15, a, b, WHITE, 6, 12, ref);
+      // Randlinie; entlang Verzögerungs-/Beschleunigungsstreifen als unterbrochener Breitstrich
+      const iv = this.world.ramps.filter((r) => r.dir === sd).map((r) => [Math.min(r.hwA, r.hwG), Math.max(r.hwA, r.hwG)]).sort((p, q) => p[0] - q[0]);
+      let cur = a;
+      for (const [u, v] of iv) {
+        const u2 = Math.max(cur, u), v2 = Math.min(b, v);
+        if (v2 <= u2) continue;
+        this.strip(hw, sd * 7.3, 0.15, cur, u2, WHITE, 0, 0, ref);
+        this.strip(hw, sd * 7.45, 0.3, u2, v2, WHITE, 3, 3, ref);
+        cur = v2;
+      }
+      this.strip(hw, sd * 7.3, 0.15, cur, b, WHITE, 0, 0, ref);
+    }
+    // Rampen (einspurig): Rand außen durchgehend, innen erst ab der Trenninsel
     for (const r of this.world.ramps) {
-      let e = r.len; while (e > 0 && !this.world.deckAt(pathAt(r, e).x, pathAt(r, e).z)) e -= 1;
-      this.strip(r, 0, 0.13, 30, e, WHITE, 3, 6, ref);
-      for (const sd of [1, -1]) this.strip(r, sd * 3.4, 0.14, 34, e, WHITE, 0, 0, ref);
+      const on = (t) => { const p = pathAt(r, t); return this.world.deckAt(p.x, p.z); };
+      let e0 = 0; while (e0 < r.len && !on(e0)) e0 += 1;
+      let e1 = r.len; while (e1 > 0 && !on(e1)) e1 -= 1;
+      const g = r.sGoreArc;
+      this.strip(r, 2.7, 0.15, e0, e1, WHITE, 0, 0, ref);
+      if (r.exit) this.strip(r, -2.7, 0.15, Math.max(e0, g + 2), e1, WHITE, 0, 0, ref);
+      else this.strip(r, -2.7, 0.15, e0, Math.min(e1, g - 2), WHITE, 0, 0, ref);
     }
   }
   pads() {

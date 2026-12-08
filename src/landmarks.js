@@ -160,14 +160,9 @@ export class Landmarks {
     // ---------- Schilderbrücken vor den Ausfahrten ----------
     const hw = world.hwPath, gm = [];
     for (const r of world.ramps) {
-      const p0 = r.pts[0];
-      let s0 = 0, bd = 1e9;
-      for (const p of hw.pts) { const d = (p.x - p0.x) ** 2 + (p.z - p0.z) ** 2; if (d < bd) { bd = d; s0 = p.s; } }
-      const p1 = pathAt(r, 30);
-      let s1 = 0; bd = 1e9;
-      for (const p of hw.pts) { const d = (p.x - p1.x) ** 2 + (p.z - p1.z) ** 2; if (d < bd) { bd = d; s1 = p.s; } }
-      const along = s1 > s0 ? 1 : -1;
-      const g = pathAt(hw, s0 - along * 70);
+      if (!r.exit) continue;
+      const along = r.dir;
+      const g = pathAt(hw, r.hwA - along * 40); // vor dem Verzögerungsstreifen
       if (!world.deckAt(g.x, g.z)) continue;
       // Fahrtrichtung along: rechte Seite ist +n bei along=+1
       const fx = g.tx * along, fz = g.tz * along;

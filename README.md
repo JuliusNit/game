@@ -93,6 +93,15 @@ Doku: [Kernidee](docs/kernidee.md) · [Sessions](docs/sessions/)
 
 Neueste oben. Jede Session trägt hier ein, was sich geändert hat (Details in [docs/sessions/](docs/sessions/)).
 
+### 2026-12-08 – Echte Autobahn-Anschlüsse: Trompete, Raute, Verzögerungsstreifen
+- Alle Rampen sind jetzt einspurig und je Fahrtrichtung getrennt, liegen rechts der Fahrtrichtung und haben Verzögerungs- bzw. Beschleunigungsstreifen (Keil, Parallelstreifen, Trenninsel, Breitstrich auf dem Highway).
+- **Trompete Südwest:** Der Zubringer unterquert den Highway; auf der Wüstenseite eine Schleife (270°) zur Auffahrt Richtung Osten und eine Bogenrampe außen herum für die Ausfahrt; auf der Stadtseite eine Auffahrt Richtung Westen.
+- **Süd:** Ausfahrt auf der Stadtseite, Auffahrt auf der Außenseite (Zubringer unterquert den Highway).
+- **Ost (Hafenboulevard):** Halbanschluss mit Aus- und Auffahrt auf der Stadtseite; zwischen Auffahrt Ost und Ausfahrt Süd läuft ein Verflechtungsstreifen um die Ecke.
+- **West:** Ausfahrt zur Wüstenpiste mit Verzögerungsstreifen (der Streifen der Auffahrt Südwest läuft bis dorthin durch).
+- Schilderbrücken nur noch vor Ausfahrten; Dünen werden unter und neben Rampen abgesenkt (ragten vorher durch die Fahrbahn).
+- Alle 8 Rampen per Simulation durchfahren (Steigung höchstens etwa 12 %).
+
 ### 2026-12-08 – Saubere Kreuzungen, Rampen mit Zubringern, Zoom-Karte mit Symbolen
 - Diagonale endet jetzt am Sternplatz: nördlich davon zwei ganze Blöcke statt schmaler Splitter.
 - Straßen überschneiden sich nicht mehr: Diagonale und Nord-Süd-Straßen neu geführt, enden sauber an Uferstraße und Ring; spitzwinklige Kreuzungen bekommen eine größere Kreuzungsfläche; Fahrbahnmarkierungen werden auf fremder Fahrbahn nicht mehr gezeichnet.

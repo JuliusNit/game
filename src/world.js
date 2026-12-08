@@ -191,7 +191,7 @@ export class World {
     const deckLat = new Float32Array(NN), deckPid = new Uint8Array(NN);
     const { hw, ramps } = highwayLayout();
     this.hwPath = hw; this.ramps = ramps;
-    this.deckPaths = [{ path: hw, half: 9, id: 1, hw: true }, ...ramps.map((r, i) => ({ path: r, half: 4, id: i + 2 }))];
+    this.deckPaths = [{ path: hw, half: 9, id: 1, hw: true }, ...ramps.map((r, i) => ({ path: r, half: r.half || 4, id: i + 2 }))];
     for (const D of this.deckPaths) {
       const { path, half, id } = D;
       for (const p of path.pts) {
@@ -223,6 +223,10 @@ export class World {
       else if (deckRail[c] && deckF[c] < GROUND + 0.9) { deckF[c] = -1; deckRail[c] = 0; }
     }
     this.deckF = deckF; this.deckRail = deckRail;
+    // Gelände unter und neben Highway/Rampen absenken (Dünen dürfen nicht durch die Fahrbahn ragen)
+    const deckLim = new Float32Array(NN).fill(999);
+    for (let c = 0; c < NN; c++) if (deckF[c] >= 0) deckLim[c] = deckF[c] - 1.5;
+    relaxMin(deckLim, 0.6);
 
     // Abstand zu Straßen/Highway (keine Tafelberge auf der Fahrbahn)
     const keep = new Float32Array(NN).fill(60);
@@ -247,6 +251,7 @@ export class World {
         if (flat) h = GROUND;
         else h = lerp(WATER_Y - 1, h, smooth(rh, rh + 18, rdx)); // Canyon in der Wüste
         if (blendT[c] < 1) h = lerp(blendY[c], h, smooth(0, 1, blendT[c]));
+        h = Math.min(h, Math.max(GROUND, deckLim[c]));
         const e = edgeDist(x, z);
         const cliffTop = GROUND + 30 + Math.floor(vnoise(x / 9, z / 9, 15) * 5);
         if (e < EDGE) h = Math.max(h, cliffTop);
@@ -758,6 +763,23 @@ function chamfer(d, max) {
     if (x < N - 1) v = Math.min(v, d[c + 1] + a);
     if (z < N - 1) { v = Math.min(v, d[c + N] + a); if (x < N - 1) v = Math.min(v, d[c + N + 1] + b); if (x > 0) v = Math.min(v, d[c + N - 1] + b); }
     d[c] = v;
+  }
+}
+
+// Obergrenzen-Feld: f[c] = min(f[c], f[Nachbar] + k·Abstand) (weicher Übergang um Quellen)
+function relaxMin(f, k) {
+  const a = k, b = k * Math.SQRT2;
+  for (let z = 0; z < N; z++) for (let x = 0; x < N; x++) {
+    const c = x + N * z; let v = f[c];
+    if (x > 0) v = Math.min(v, f[c - 1] + a);
+    if (z > 0) { v = Math.min(v, f[c - N] + a); if (x > 0) v = Math.min(v, f[c - N - 1] + b); if (x < N - 1) v = Math.min(v, f[c - N + 1] + b); }
+    f[c] = v;
+  }
+  for (let z = N - 1; z >= 0; z--) for (let x = N - 1; x >= 0; x--) {
+    const c = x + N * z; let v = f[c];
+    if (x < N - 1) v = Math.min(v, f[c + 1] + a);
+    if (z < N - 1) { v = Math.min(v, f[c + N] + a); if (x < N - 1) v = Math.min(v, f[c + N + 1] + b); if (x > 0) v = Math.min(v, f[c + N - 1] + b); }
+    f[c] = v;
   }
 }
 

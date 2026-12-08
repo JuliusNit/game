@@ -44,9 +44,11 @@ function vertPieces(x, z0, z1, side, stops) {
 
 // Highway-Zubringer: Rampenfuß → kurze Straße, die als normale Einmündung auf die Stadtstraße trifft
 export const FEEDERS = [
-  { name: 'Zubringer Ost', pts: [[514, 371], [514, 395]] },      // auf den Hafenboulevard
-  { name: 'Zubringer Süd', pts: [[372, 509], [372, CMAX]] },     // auf den Ring (gegenüber EV372)
-  { name: 'Zubringer Südwest', pts: [[248, 509], [248, CMAX]] }, // auf den Ring (gegenüber WV248)
+  { name: 'Zubringer Ost', pts: [[514, 368], [514, 418]] },          // kreuzt den Hafenboulevard
+  { name: 'Zubringer Süd', pts: [[372, CMAX], [372, 548], [374, 562], [382, 569], [402, 569]], curve: true }, // unterquert den Highway
+  { name: 'Anschluss Süd', pts: [[398, 528], [372, 528]] },
+  { name: 'Zubringer Südwest', pts: [[248, CMAX], [248, 588]] },     // unterquert den Highway bis zur Trompete
+  { name: 'Anschluss Südwest', pts: [[248, 528], [232, 528]] },
 ];
 
 export function cityLayout() {
@@ -79,7 +81,7 @@ export function cityLayout() {
   // Wohnstraßen Ost
   for (const [z, cls] of [[190, 'street'], [275, 'street'], [335, 'lane'], [440, 'street']]) add('E' + z, cls, poly([[qE(z) - 1, z], [CMAX, z]]));
   for (const [x, cls] of [[372, 'street'], [460, 'street']]) for (const [za, zb] of vertPieces(x, CMIN, CMAX, 1, [CMIN, 190, 230, 275, 335, 395, 440, CMAX])) add('EV' + x, cls, poly([[x, za], [x, zb]]));
-  for (const f of FEEDERS) add(f.name, 'street', poly(f.pts));
+  for (const f of FEEDERS) add(f.name, 'street', f.curve ? curve(f.pts) : poly(f.pts));
   return roads;
 }
 
@@ -227,26 +229,66 @@ export function highwayLayout() {
   const hw = buildPath(ctrl.map(([x, z]) => P(x, z, HWY)), false, 0.5);
   const at = (s) => pathAt(hw, s);
   const sNear = (x, z) => { let b = 0, bd = 1e9; for (const p of hw.pts) { const d = (p.x - x) ** 2 + (p.z - z) ** 2; if (d < bd) { bd = d; b = p.s; } } return b; };
-  // Abfahrt: zweispurige Rampe, löst sich auf der Stadtseite (rechts) vom Highway,
-  // läuft ein Stück parallel und geht dann sanft auf die Straße am Boden über.
-  const ramp = (sx, sz, along, touch) => {
-    const s0 = sNear(sx, sz);
-    const c = [];
-    for (const [ds, off] of [[0, 5], [26, 11.5], [56, 15.5]]) { const p = at(s0 + along * ds); c.push(P(p.x + p.nx * off, p.z + p.nz * off, HWY)); }
-    for (const t of touch) c.push(P(t[0], t[1], GROUND));
-    // Höhen: erst auf Highway-Niveau, dann gleichmäßig bis auf den Boden
-    let tot = 0; const acc = [0];
-    for (let i = 1; i < c.length; i++) { tot += Math.hypot(c[i].x - c[i - 1].x, c[i].z - c[i - 1].z); acc.push(tot); }
-    const flatEnd = acc[1] * 0.6, groundAt = acc[c.length - 2];
-    c.forEach((p, i) => { const t = Math.min(1, Math.max(0, (acc[i] - flatEnd) / (groundAt - flatEnd))); p.y = HWY - (HWY - GROUND) * (t * t * (3 - 2 * t) * 0.5 + t * 0.5); });
-    return buildPath(c, false, 0.5);
+  const A = (s, off) => { const p = at(s); return { x: p.x + p.nx * off, z: p.z + p.nz * off }; };
+  const S = sNear;
+  // Einspurige Rampe aus Kontrollpunkten; Höhen über Schlüsselpunkte [Index, y] (weich interpoliert)
+  const mk = (ctrl, keys, meta) => {
+    const path = buildPath(ctrl.map((c) => P(c.x, c.z, HWY)), false, 0.5);
+    const sc = ctrl.map((c) => { let b = 0, bd = 1e9; for (const p of path.pts) { const d = (p.x - c.x) ** 2 + (p.z - c.z) ** 2; if (d < bd) { bd = d; b = p.s; } } return b; });
+    const ks = keys.map(([i, y]) => [sc[i], y]);
+    for (const p of path.pts) {
+      let y = ks[0][1];
+      for (let k = 0; k < ks.length - 1; k++) {
+        const [s0, y0] = ks[k], [s1, y1] = ks[k + 1];
+        if (p.s > s1) { y = y1; continue; }
+        if (p.s >= s0) { const t = (p.s - s0) / Math.max(1e-6, s1 - s0); y = y0 + (y1 - y0) * (t * t * (3 - 2 * t) * 0.3 + t * 0.7); }
+        break;
+      }
+      p.y = y;
+    }
+    return Object.assign(path, meta, { half: 3.5, sGoreArc: sc[meta.iG] });
   };
+  // Rampen liegen rechts der Fahrtrichtung: dir = +1 fährt in +s (rechts = +n), dir = -1 in -s (rechts = -n).
+  // Ausfahrt: Verzögerungsstreifen (Keil 7,3 → 11 m, dann parallel), Trenninsel bei 14,5 m, dann eigene Trasse.
+  const exitRamp = (sG, dir, rest, groundIdx, par = 40, taper = 22) => {
+    const ctrl = [];
+    if (taper > 0) ctrl.push(A(sG - dir * (par + taper), dir * 7.3));
+    ctrl.push(A(sG - dir * par, dir * 11), A(sG - dir * 12, dir * 11), A(sG, dir * 14.5), ...rest);
+    const iG = ctrl.length - rest.length - 1;
+    return mk(ctrl, [[0, HWY], [iG, HWY], [iG + 1 + groundIdx, GROUND], [ctrl.length - 1, GROUND]],
+      { exit: true, dir, iG, hwA: sG - dir * (par + taper), hwG: sG });
+  };
+  // Auffahrt: eigene Trasse, Trenninsel, Beschleunigungsstreifen, Keil zurück auf 7,3 m
+  const entryRamp = (sG, dir, rest, groundIdx, par = 40, taper = 22) => {
+    const ctrl = [...rest, A(sG, dir * 14.5), A(sG + dir * 12, dir * 11), A(sG + dir * par, dir * 11)];
+    if (taper > 0) ctrl.push(A(sG + dir * (par + taper), dir * 7.3));
+    const iG = rest.length;
+    return mk(ctrl, [[0, GROUND], [groundIdx, GROUND], [iG, HWY], [ctrl.length - 1, HWY]],
+      { exit: false, dir, iG, hwA: sG + dir * (par + taper), hwG: sG });
+  };
+  const pt = (x, z) => ({ x, z });
+  // Trompete Südwest: Schleife (Stamm → Ost) und Bogenrampe (Ost-Richtung → Stamm) südlich des Highways
+  const LC = { x: 230, z: 580.3, r: 16 };
+  const loopPts = [];
+  for (let a = 0; a <= 270; a += 45) loopPts.push(pt(LC.x + LC.r * Math.cos(a * Math.PI / 180), LC.z + LC.r * Math.sin(a * Math.PI / 180)));
+  const sOstE = S(511, 506), sSuedA = S(470, 538);
+  const sSwE = S(150, 541), sWestA = S(100, 541);
   const ramps = [
-    // Rampen enden in der Achse ihres Zubringers (FEEDERS) und gehen dort auf den Boden über
-    ramp(523, 252, 1, [[515, 335], [514, 371], [514, 386]]),
-    ramp(452, 543, 1, [[385, 527], [374, 518], [372, 509], [372, 500]]),
-    ramp(150, 541, -1, [[235, 527], [246, 518], [248, 509], [248, 500]]),
-    ramp(120, 540, 1, [[52, 520], [46, 496], [46, 470]]),
+    // Ost (Halbanschluss am Hafenboulevard): Ausfahrt Richtung Süden …
+    exitRamp(S(529, 266), 1, [A(S(529, 282), 17.5), pt(514, 330), pt(514, 372), pt(514, 384)], 2),
+    // … und Auffahrt Richtung Süden; ihr Beschleunigungsstreifen läuft als Verflechtungsstreifen bis zur Ausfahrt Süd
+    entryRamp(sOstE, 1, [pt(514, 403), pt(514, 410), pt(512, 440), A(S(522, 475), 17.5)], 1, sSuedA - sOstE - 14, 0),
+    // Süd: Ausfahrt (Stadtseite) und Auffahrt (Außenseite, Stamm unterquert den Highway)
+    exitRamp(sSuedA, 1, [A(sSuedA + 16, 18.5), A(S(420, 546), 20), pt(382, 528), pt(377, 528)], 2, 30, 0),
+    entryRamp(S(492, 524), -1, [pt(388, 569), pt(400, 569), A(S(430, 546), -19.5), A(S(465, 541), -18.5)], 1, 45, 20),
+    // Südwest: Auffahrt Richtung Westen, Streifen läuft weiter bis zur Ausfahrt West
+    entryRamp(sSwE, 1, [pt(244, 528), pt(236, 528), A(S(205, 546), 19)], 1, sWestA - sSwE - 14, 0),
+    // Südwest Trompete: Schleife (Stamm → Ostrichtung)
+    entryRamp(S(252, 548), -1, [pt(246, 570), ...loopPts], 1, 45, 20),
+    // Südwest Trompete: Bogenrampe (Ostrichtung → Stamm), läuft außen um die Schleife
+    exitRamp(S(180, 543), -1, [A(S(180, 543) - 14, -18.5), pt(203, 582), pt(212, 603), pt(232, 611), pt(249, 603), pt(251, 591), pt(250, 580)], 5),
+    // West: Ausfahrt zur Wüstenpiste
+    exitRamp(sWestA, 1, [A(sWestA + 14, 18.5), pt(56, 524), pt(47, 502), pt(46, 480), pt(46, 468)], 3, 40, 0),
   ];
   return { hw, ramps };
 }

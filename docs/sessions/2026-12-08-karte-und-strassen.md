@@ -19,7 +19,16 @@
 - **Bugfix**: Endlosschleife in `RoadMarks.strip` (Strich-Grenze, Schritt kleiner als Gleitkomma-Auflösung) – Mindestschritt 1 mm.
 - `setPointerCapture` in try/catch (wirft bei ungültiger Pointer-ID).
 
+- **Echte Anschlussstellen** (Wunsch nach Fotos realer Autobahnausfahrten, „Trompete“):
+  - `citygen.js` `highwayLayout`: `exitRamp`/`entryRamp` bauen einspurige Rampen (half 3,5) rechts der Fahrtrichtung (dir = +1 fährt in +s, rechts = +n = Stadtseite). Keil 7,3 → 11 m, Parallelstreifen bei 11 m, Trenninsel bei 14,5 m. Höhen über Schlüsselpunkte (`mk`), Profil 30 % Smoothstep + 70 % linear.
+  - 8 Rampen: Ost Aus/Auf (Halbanschluss), Süd Aus (Stadtseite) / Auf (Außenseite), Südwest Auf (Stadtseite) + Trompete (Schleife r = 16 m um (230, 580), Bogenrampe außen herum), West Aus zur Wüstenpiste. Aux-Streifen: Auffahrt Ost → Ausfahrt Süd, Auffahrt Südwest → Ausfahrt West.
+  - Zubringer (`FEEDERS`): Süd und Südwest unterqueren den Highway; Anschluss-Stücke bei z = 528.
+  - `world.js`: Deck-Breite je Rampe (`r.half`); `relaxMin`-Feld senkt Gelände unter/neben Decks (max. Deckhöhe − 1,5 m, Böschung 0,6).
+  - `roadmarks.js`: Highway-Randlinie wird an Rampen zum unterbrochenen Breitstrich; Rampen mit Randlinien statt Mittellinie. `landmarks.js`: Schilderbrücken nur vor Ausfahrten.
+  - Steigungen 9–12 % (mehr Platz gibt die Stadt nicht her; echte Rampen hätten ~6 %).
+
 ## Geprüft
+- Rampen-Simulation im Browser (Pure-Pursuit-Autopilot mit `player.update`): alle 8 Rampen ohne Aufprall durchfahren, Endhöhen stimmen.
 - Node-Renderer der Karte (PNG) und Überschneidungs-Skript; Init-Zeiten (RoadMarks 46 ms).
 - Browser: Karte öffnet, zoomt, verschiebt, Symbole sichtbar, Antippen setzt Wegpunkt + Route, keine Konsolenfehler.
 
