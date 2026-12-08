@@ -31,8 +31,8 @@ export const BODY = {
   p964: { name: 'Porsche 964', L: 4.25, W: 1.652, rOH: 1.0, belt: 0.68, deck: 0.7, deckR: 0.5, hoodF: 0.5, cab: [0.72, 1.18, 2.2, 2.88], roof: 1.19, rc: 0.3, head: 'frog', tail: 'bar', grille: 'none', rim: 'five', tips: 'dual1', bay: 'rear' },
   nsx: { name: 'Honda NSX', L: 4.43, W: 1.81, rOH: 1.12, belt: 0.6, deck: 0.72, hoodF: 0.42, cab: [1.0, 1.6, 2.3, 2.92], roof: 1.05, rc: 0.3, head: 'popup', tail: 'bar', grille: 'none', intakes: 'side', rim: 'mesh', tips: 'dual1', bay: 'mid' },
   r34: { name: 'Nissan Skyline R34', L: 4.6, W: 1.785, rOH: 1.05, belt: 0.72, deck: 0.76, hoodF: 0.62, cab: [0.95, 1.4, 2.5, 3.15], roof: 1.22, rc: 0.14, head: 'r34', tail: 'round', grille: 'mesh', rim: 'five', tips: 'single', spoiler: 'pedestal', bay: 'front' },
-  supra: { name: 'Toyota Supra', L: 4.52, W: 1.81, rOH: 0.97, belt: 0.74, deck: 0.96, hoodF: 0.45, cab: [0.8, 1.42, 2.37, 3.1], roof: 1.18, rc: 0.42, head: 'tri', tail: 'supra', grille: 'mouth', rim: 'five', tips: 'single', spoiler: 'hoop', bay: 'front', darkLens: true, glass: 0x4c555d, rimColor: 0xcfc3ad, archTrim: 0, tumble: 0.5, sill: 0.11, round: 0.2, crown: 0.07, endR: 0.16, endRr: 0.14, cornerBoost: 0.3, dome: 0.28, rcF: 0.7, sideLine: true,
-    topProf: [[0, 0.42], [0.05, 0.66], [0.2, 0.88], [0.5, 0.95], [0.8, 0.96], [1.05, 0.86], [1.35, 0.75], [3.1, 0.75], [3.6, 0.71], [4.05, 0.63], [4.35, 0.54], [4.47, 0.45], [4.52, 0.3]],
+  supra: { name: 'Toyota Supra', L: 4.52, W: 1.81, rOH: 0.97, belt: 0.74, deck: 0.96, hoodF: 0.5, cab: [0.8, 1.42, 2.37, 3.1], roof: 1.18, rc: 0.42, head: 'supraF', sideVent: true, tail: 'supra', grille: 'mouth', rim: 'five', tips: 'single', spoiler: 'hoop', bay: 'front', darkLens: true, glass: 0x4c555d, rimColor: 0xcfc3ad, archTrim: 0, tumble: 0.5, sill: 0.11, round: 0.2, crown: 0.07, endR: 0.16, endRr: 0.14, cornerBoost: 0.3, dome: 0.28, rcF: 0.7, sideLine: true,
+    topProf: [[0, 0.42], [0.05, 0.66], [0.2, 0.88], [0.5, 0.95], [0.8, 0.96], [1.05, 0.86], [1.35, 0.75], [3.1, 0.75], [3.6, 0.71], [4.05, 0.64], [4.35, 0.58], [4.47, 0.54], [4.52, 0.46]],
     roofProf: [[0.8, 0.96], [1.0, 1.05], [1.2, 1.11], [1.42, 1.15], [1.65, 1.17], [1.9, 1.18], [2.15, 1.17], [2.37, 1.145], [2.6, 1.1], [2.85, 0.98], [3.1, 0.76]], roofCrown: 0.08 },
 };
 
@@ -307,6 +307,13 @@ export function buildCarModel(st, { police = false, traffic = false, res, hoodOp
       case 'slim': return ax > W2 - 0.48 && ax < W2 - 0.1 && y > hl - 0.1 && y < hl - 0.02 ? (y < hl - 0.08 ? C.LED : inCircle(ax, y, W2 - 0.22, hl - 0.06, 0.035) ? C.LED : C.HEAD) : 0;
       case 'blade': return ax > W2 - 0.56 && ax < W2 - 0.08 && y > hl - 0.08 && y < hl - 0.01 ? (y < hl - 0.055 ? C.LED : C.HEAD) : 0;
       case 'popup': return ax > W2 - 0.42 && ax < W2 - 0.12 && y > hl - 0.2 && y < hl - 0.15 ? (ax > W2 - 0.2 ? C.BLINK : C.LENS) : 0;
+      case 'supraF': { // eingelassenes dunkles Gehäuse mit zwei runden Linsen nebeneinander (Fenrate-Vorbild)
+        const yc0 = hl - 0.01, x0 = W2 - 0.68, x1 = W2 - 0.14;
+        if (!(ax > x0 && ax < x1 && y > yc0 - 0.08 && y < yc0 + 0.07)) return 0;
+        if (ax > x1 - 0.08 && y < yc0 - 0.04 + (ax - (x1 - 0.08)) * 0.6) return 0; // äußere Ecke rund
+        for (const cx of [W2 - 0.52, W2 - 0.33]) { const d = Math.hypot(ax - cx, y - yc0); if (d < 0.028) return C.HEAD; if (d < 0.068) return C.CHROME; }
+        return C.TRIM;
+      }
       case 'tri': {
         if (!(ax > W2 - 0.5 && ax < W2 - 0.07 && y > hl - 0.12 && y < hl - 0.02)) return 0;
         for (const cx of [W2 - 0.15, W2 - 0.27, W2 - 0.39]) if (Math.hypot(ax - cx, y - (hl - 0.07)) < 0.04) return cx === W2 - 0.15 ? C.LED : C.HEAD;
@@ -408,6 +415,8 @@ export function buildCarModel(st, { police = false, traffic = false, res, hoodOp
       if (z > b.L - 0.24 && (eF || eT)) {
         const h = headAt(ax, y); const gr = grilleAt(ax, y, ix, iy);
         if (h) id = h; else if (gr) id = gr;
+        else if (b.sideVent && eF && ((y > 0.1 && y < 0.24 && ax < W2 - 0.44) || (y > 0.1 && y < 0.27 && ax > W2 - 0.38 && ax < W2 - 0.31))) id = C.GRILLE; // Supra: breiter Einlass + kleine Öffnung außen
+        else if (b.sideVent) { /* sonst Wagenfarbe */ }
         else if (y < (b.grille === 'mouth' ? 0.3 : 0.2) && y > 0.05 && ax < W2 - (b.grille === 'mouth' ? 0.32 : 0.2) && eF) id = st.turbo && fine && iy % 2 ? C.CHROME : C.GRILLE;
         else if (eF && ax < 0.26 && y > 0.21 && y < 0.33 && !b.intakes) id = fine && (ix * 7 + iy * 3) % 5 === 0 && ax < 0.22 && y > 0.23 && y < 0.31 ? C.PLATETXT : C.PLATE;
         if (b.intakes && eF && y < hl - 0.12 && y > 0.06 && ax > 0.25 && ax < W2 - 0.15) id = C.GRILLE;
@@ -433,7 +442,7 @@ export function buildCarModel(st, { police = false, traffic = false, res, hoodOp
         if (b.intakes && z > zR + 0.32 && z < zR + 0.85 && y > 0.25 && y < top - 0.12 && ((iy + iz) % 2 || z < zR + 0.38)) id = C.GRILLE;
       }
       if (st.underglow && !police && !traffic && y < r * 1.5 && eS) id = C.NEON;
-      if (eT && b.darkLens && z > b.L - 0.42 && ax > W2 - 0.5 && ax < W2 - 0.1 && (b.L - z) > (ax - (W2 - 0.5)) * 0.35 + 0.08) id = C.LENS; // Supra: Scheinwerfer ziehen sich auf die Haube
+      if (eT && b.hoodLens && z > b.L - 0.42 && ax > W2 - 0.5 && ax < W2 - 0.1 && (b.L - z) > (ax - (W2 - 0.5)) * 0.35 + 0.08) id = C.LENS; // Supra: Scheinwerfer ziehen sich auf die Haube
       if (eT && fine && b.head === 'popup' && z > b.L - 0.62 && z < b.L - 0.16 && ax > W2 - 0.48 && ax < W2 - 0.1 && (z < b.L - 0.58 || z > b.L - 0.2 || ax < W2 - 0.44 || ax > W2 - 0.14)) id = C.GAP;
       if (eT && fine) {
         if (Math.abs(z - (z3 + 0.07)) < r * 0.6) id = C.GAP;
@@ -489,7 +498,7 @@ export function buildCarModel(st, { police = false, traffic = false, res, hoodOp
         if (!inG(jx, jy, jz) || isLens(jx, jy, jz)) continue;
         const n = g.get(jx, jy, jz);
         if (n !== C.TRIM && n !== upper && n !== C.INTERIOR && n !== C.LENS) break;
-        const ax = Math.abs(X(jx)), on = d[1] ? lamp(ax, Zp(jz)) : d[2] ? lamp(ax, Y(jy)) : lamp(Zp(jz), Y(jy));
+        const ax = Math.abs(X(jx)), on = d[1] ? lamp(ax, Zp(jz)) : d[2] ? false : lamp(Zp(jz), Y(jy));
         g.set(jx, jy, jz, k === 1 ? (on ? C.HEAD : 0) : (on ? C.HEAD : C.CHROME));
       }
     }

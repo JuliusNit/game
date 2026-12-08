@@ -53,6 +53,8 @@ Doku: [Kernidee](docs/kernidee.md) · [Sessions](docs/sessions/)
 
 ## Änderungen
 
+- 2026-12-08 – Supra-Front nach Fenrate: eingelassenes dunkles Scheinwerfergehäuse mit zwei runden Linsen nebeneinander, darunter breiter Lufteinlass und kleine Öffnung außen; Nase höher, keine Scheinwerfer mehr auf der Haube.
+
 - 2026-12-08 – Scheinwerfer unter Glas (Supra, Klappscheinwerfer-Blinker u. a.): durchsichtiges Glas, dahinter Hohlraum, Chrom-Reflektor und runde Leuchtmittel. Offene Scheinwerfer bleiben Lichtquelle direkt vorne.
 
 - 2026-12-08 – Motorraum wie in echt (ohne Haube sichtbar): runde Radhausschalen, Federbeindome, Federbein-Bleche, Boden; vorne Kühler mit Lüfterzarge und Schlossträger, Spritzwand mit Dämmung, Bremskraftverstärker und Hauptbremszylinder, Batterie, Kühlwasser- und Scheibenwasserbehälter. Mittel-/Heckmotor: Trennwand zum Innenraum.
