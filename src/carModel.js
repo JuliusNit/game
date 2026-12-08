@@ -31,8 +31,8 @@ export const BODY = {
   p964: { name: 'Porsche 964', L: 4.25, W: 1.652, rOH: 1.0, belt: 0.68, deck: 0.7, deckR: 0.5, hoodF: 0.5, cab: [0.72, 1.18, 2.2, 2.88], roof: 1.19, rc: 0.3, head: 'frog', tail: 'bar', grille: 'none', rim: 'five', tips: 'dual1', bay: 'rear' },
   nsx: { name: 'Honda NSX', L: 4.43, W: 1.81, rOH: 1.12, belt: 0.6, deck: 0.72, hoodF: 0.42, cab: [1.0, 1.6, 2.3, 2.92], roof: 1.05, rc: 0.3, head: 'popup', tail: 'bar', grille: 'none', intakes: 'side', rim: 'mesh', tips: 'dual1', bay: 'mid' },
   r34: { name: 'Nissan Skyline R34', L: 4.6, W: 1.785, rOH: 1.05, belt: 0.72, deck: 0.76, hoodF: 0.62, cab: [0.95, 1.4, 2.5, 3.15], roof: 1.22, rc: 0.14, head: 'r34', tail: 'round', grille: 'mesh', rim: 'five', tips: 'single', spoiler: 'pedestal', bay: 'front' },
-  supra: { name: 'Toyota Supra', L: 4.52, W: 1.81, rOH: 0.97, belt: 0.74, deck: 0.96, hoodF: 0.5, cab: [0.8, 1.42, 2.37, 3.1], roof: 1.18, rc: 0.42, head: 'none', frontRecess: true, tail: 'supra', grille: 'mouth', rim: 'five', tips: 'single', spoiler: 'hoop', bay: 'front', darkLens: true, glass: 0x4c555d, rimColor: 0xcfc3ad, archTrim: 0, tumble: 0.5, sill: 0.11, round: 0.2, crown: 0.07, endR: 0.16, endRr: 0.14, cornerBoost: 0.3, dome: 0.28, rcF: 0.7, sideLine: true,
-    topProf: [[0, 0.42], [0.05, 0.66], [0.2, 0.88], [0.5, 0.95], [0.8, 0.96], [1.05, 0.86], [1.35, 0.75], [3.1, 0.75], [3.6, 0.71], [4.05, 0.64], [4.35, 0.58], [4.47, 0.54], [4.52, 0.46]],
+  supra: { name: 'Toyota Supra', L: 4.52, W: 1.81, rOH: 0.97, belt: 0.74, deck: 0.96, hoodF: 0.5, cab: [0.8, 1.42, 2.37, 3.1], roof: 1.18, rc: 0.42, head: 'none', frontRecess: true, tail: 'supra', grille: 'mouth', rim: 'five', tips: 'single', spoiler: 'hoop', bay: 'front', darkLens: true, glass: 0x4c555d, rimColor: 0xcfc3ad, archTrim: 0, tumble: 0.5, sill: 0.11, round: 0.2, crown: 0.07, endR: 0.07, endRr: 0.14, headY: 0.3, cornerBoost: 0.15, dome: 0.28, rcF: 0.5, sideLine: true,
+    topProf: [[0, 0.42], [0.05, 0.66], [0.2, 0.88], [0.5, 0.95], [0.8, 0.96], [1.05, 0.86], [1.35, 0.75], [3.1, 0.75], [3.6, 0.71], [4.05, 0.65], [4.35, 0.61], [4.47, 0.59], [4.52, 0.55]],
     roofProf: [[0.8, 0.96], [1.0, 1.05], [1.2, 1.11], [1.42, 1.15], [1.65, 1.17], [1.9, 1.18], [2.15, 1.17], [2.37, 1.145], [2.6, 1.1], [2.85, 0.98], [3.1, 0.76]], roofCrown: 0.08 },
 };
 
@@ -91,8 +91,8 @@ export function buildCarModel(st, { police = false, traffic = false, res, hoodOp
   pal[C.TRIM] = { color: 0x1b1d20, jitter: 0.05 };
   pal[C.CARBON] = { color: 0x26282c, jitter: 0.16 };
   pal[C.GLASS] = { color: b.glass ?? 0x1d3349, jitter: 0.06, group: 'glass' };
-  pal[C.HOUSING] = { color: 0x55575b, jitter: 0.04 };
-  pal[C.INTAKE] = { color: 0x303134, jitter: 0.05 };
+  pal[C.HOUSING] = { color: 0x45474b, jitter: 0.04 };
+  pal[C.INTAKE] = { color: 0x1d1e20, jitter: 0.05 };
   pal[C.SEAT] = { color: 0x4a3f38, jitter: 0.08 };
   pal[C.DASH] = { color: 0x2e3034, jitter: 0.05 };
   pal[C.INTERIOR] = { color: 0x3b332d, jitter: 0.1 };
@@ -251,12 +251,19 @@ export function buildCarModel(st, { police = false, traffic = false, res, hoodOp
   // Echte Vertiefungen in der Front (Scheinwerfergehäuse, Lufteinlässe): ausgehöhlt statt aufgemalt
   if (b.frontRecess && !police && !traffic) {
     const W2r = b.W / 2, hlr = b.hoodF - 0.09;
-    const lenses = [[W2r - 0.52, hlr - 0.01], [W2r - 0.33, hlr - 0.01]];
+    // Maße in Voxeln nach Julius' Vorlage: Gehäuse 9 breit x 3 hoch, zwei Linsen je 3x2, innen 1 Voxel tiefer
+    const V = 0.0625, xo = W2r - 0.21, yb = b.headY ?? hlr - 0.09;          // Außenkante, Unterkante
+    const lensC = [xo - V - 1.5 * V, xo - V - 3 * V - V - 1.5 * V];  // Linsenmitten (außen, innen)
     const recess = (ax, y) => {
-      if (ax > W2r - 0.66 && ax < W2r - 0.2 && y > hlr - 0.09 && y < hlr + 0.06 && !(ax > W2r - 0.27 && y < hlr - 0.05 + (ax - (W2r - 0.27)) * 0.8))
-        return { d: 0.32, glass: true, back: C.HOUSING, lens: lenses.some(([cx, cy]) => Math.hypot(ax - cx, y - cy) < 0.072), core: lenses.some(([cx, cy]) => Math.hypot(ax - cx, y - cy) < 0.03) };
-      if (ax < W2r - 0.44 && y > 0.09 && y < 0.25) return { d: 0.32, back: C.INTAKE };          // breiter Einlass
-      if (ax > W2r - 0.38 && ax < W2r - 0.3 && y > 0.09 && y < 0.28) return { d: 0.25, back: C.INTAKE }; // kleine Öffnung außen
+      const inX = ax < xo && ax > xo - 9 * V, low = ax < xo - 5 * V ? yb - V : yb;
+      if (inX && y > low && y < yb + 3 * V) {
+        const ly = yb + 2 * V;                                        // Linsenmitte vertikal (obere 2 Reihen)
+        const lens = lensC.some((cx) => Math.abs(ax - cx) < 1.5 * V && Math.abs(y - ly) < V && !(Math.abs(ax - cx) > V && Math.abs(y - ly) > V * 0.5 && y < ly));
+        const core = lensC.some((cx) => Math.abs(ax - cx) < V * 0.5 && Math.abs(y - ly) < V * 0.5);
+        return { d: 0.25, glass: true, back: C.HOUSING, lens, core };
+      }
+      if (ax < W2r - 0.44 && y > 0.08 && y < 0.2) return { d: 0.32, back: C.INTAKE };          // breiter Einlass
+      if (ax > W2r - 0.38 && ax < W2r - 0.31 && y > 0.08 && y < 0.22) return { d: 0.25, back: C.INTAKE }; // kleine Öffnung außen
       return null;
     };
     const frontOf = (ix, iy) => { for (let iz = GZ - 1; iz > GZ / 2; iz--) { const v = reg[I(ix, iy, iz)]; if (v === 1 || v >= 100) return iz; } return -1; };
@@ -270,10 +277,12 @@ export function buildCarModel(st, { police = false, traffic = false, res, hoodOp
       reg[I(ix, iy, izF - nd)] = 100 + (q.core ? C.HEAD : q.lens ? C.CHROME : q.back);
       if (q.lens) reg[I(ix, iy, izF - nd + 1)] = 100 + (q.core ? C.HEAD : C.CHROME); // Linse steht aus dem Gehäuseboden
       if (q.glass) reg[I(ix, iy, izF)] = 100 + C.LENS;                        // durchgehende Glasscheibe bündig vorne
-      if (q.back === C.HOUSING) for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (!recess(Math.abs(X(ix + dx)), Y(iy + dy))) walls.push([ix + dx, iy + dy, izF - nd + 1, izF - 1, ix, iy]);
+      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (!recess(Math.abs(X(ix + dx)), Y(iy + dy))) walls.push([ix + dx, iy + dy, izF - nd + 1, izF - 1, ix, iy, izF, q.back]);
     }
-    for (const [wx, wy, z0w, z1w, cx, cy] of walls) for (let iz = z0w; iz <= z1w; iz++) if (inG(wx, wy, iz) && reg[I(wx, wy, iz)] && !reg[I(cx, cy, iz)]) {
-      const v = reg[I(wx, wy, iz)]; if (v === 1 || v === 100 + C.TRIM) reg[I(wx, wy, iz)] = 100 + C.HOUSING;
+    // Innenwände der Vertiefungen: je tiefer, desto dunkler (Schatten)
+    for (const [wx, wy, z0w, z1w, cx, cy, izF, back] of walls) for (let iz = z0w; iz <= z1w; iz++) if (inG(wx, wy, iz) && reg[I(wx, wy, iz)] && !reg[I(cx, cy, iz)]) {
+      const v = reg[I(wx, wy, iz)], deep = izF - iz;
+      if (v === 1 || v === 100 + C.TRIM || v === 100 + C.HOUSING) reg[I(wx, wy, iz)] = 100 + (back === C.HOUSING ? (deep >= 2 ? C.INTAKE : C.HOUSING) : deep >= 2 ? C.INTAKE : C.GAP);
     }
   }
   // Motorraum-Details (nur ohne Haube sichtbar): Kühler, Spritzwand, Bremskraftverstärker, Batterie, Behälter
@@ -534,7 +543,7 @@ export function buildCarModel(st, { police = false, traffic = false, res, hoodOp
       }
     }
   }
-  body.add(geometriesToGroup(g.mesh(pal, r, offset), { receiveShadow: false }));
+  body.add(geometriesToGroup(g.mesh(pal, r, offset, true, [0.38, 0.6, 0.8, 1.0]), { receiveShadow: false })); // kräftigere Schatten in Ecken/Vertiefungen
   if (bay) {
     const front = bayKind === 'front';
     // Motor im Motorraum

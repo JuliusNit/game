@@ -54,3 +54,4 @@
 - Scheinwerferglas: C.LENS ist jetzt Gruppe `glass` (durchsichtig). Nachlauf vor dem Meshen: hinter jedem Glasvoxel 1 Voxel Hohlraum, dann Chrom-Reflektor, runde Leuchtmittel (C.HEAD) im 12-cm-Raster.
 - Supra-Front: head 'supraF' (Gehäuse + 2 Linsen), `sideVent` (Einlass + kleine Außenöffnung), `hoodLens` statt darkLens für Haubenlinsen (jetzt aus). Nase im topProf höher.
 - Regel von Julius: Was im Vorbild 3D aussieht, wird geometrisch 3D gebaut (Vertiefungen/Kanten), nicht als schwarze Voxel aufgemalt. Umsetzung: `frontRecess` (Höhlen in der Front je (x,y)-Säule ab Frontfläche ausgehöhlt). Andere Autos (Grills/Einlässe) noch aufgemalt, als Nächstes umstellen.
+- Scheinwerfer nach Vorlage gezählt (9×3, Linsen 3×2), headY 0,3, rcF 0,5, cornerBoost 0,15, endR 0,07. Vertiefungs-Innenwände je Tiefe dunkler (GAP/INTAKE), Auto-AO-Kurve [0,38 0,6 0,8 1].

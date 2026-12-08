@@ -26,7 +26,7 @@ const AO_CURVE = [0.5, 0.68, 0.84, 1.0];
  * get(x,y,z) liefert die Block-ID (0 = leer). Koordinaten außerhalb dürfen 0 liefern.
  * Gibt { solid, water, glow, lit } BufferGeometries zurück (fehlende = null).
  */
-export function meshVoxels({ x0 = 0, y0 = 0, z0 = 0, x1, y1, z1, get, palette, scale = 1, offset = [0, 0, 0], ao = true }) {
+export function meshVoxels({ x0 = 0, y0 = 0, z0 = 0, x1, y1, z1, get, palette, scale = 1, offset = [0, 0, 0], ao = true, aoCurve = AO_CURVE }) {
   const groups = {};
   const col = new THREE.Color();
   const isOpaque = (id) => id !== 0 && !palette[id].hidden && (palette[id].group || 'solid') !== 'water' && palette[id].group !== 'glass';
@@ -77,7 +77,7 @@ export function meshVoxels({ x0 = 0, y0 = 0, z0 = 0, x1, y1, z1, get, palette, s
               a = s1 && s2 ? 0 : 3 - (s1 + s2 + cc);
             }
             aos.push(a);
-            const m = shade * AO_CURVE[a];
+            const m = shade * aoCurve[a];
             G.colr.push(col.r * m, col.g * m, col.b * m);
           }
           if (aos[0] + aos[2] < aos[1] + aos[3]) {
@@ -218,7 +218,7 @@ export class VoxGrid {
   greedy(palette, scale, offset) {
     return meshGreedy({ sx: this.sx, sy: this.sy, sz: this.sz, get: (x, y, z) => this.get(x, y, z), palette, scale, offset });
   }
-  mesh(palette, scale, offset, ao = true) {
-    return meshVoxels({ x1: this.sx, y1: this.sy, z1: this.sz, get: (x, y, z) => this.get(x, y, z), palette, scale, offset, ao });
+  mesh(palette, scale, offset, ao = true, aoCurve) {
+    return meshVoxels({ x1: this.sx, y1: this.sy, z1: this.sz, get: (x, y, z) => this.get(x, y, z), palette, scale, offset, ao, aoCurve });
   }
 }
