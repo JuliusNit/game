@@ -324,18 +324,22 @@ export class Traffic {
     if (c.dead) return;
     c.dead = true; c.deadT = 25; c.fuse = 0; c.knock = null; c.speed = 0; c.hp = 0;
     setBurnt(c.model, true);
-    // Druckwelle schiebt den umliegenden Verkehr weg (Impuls ~ 1/Masse), andere Tanklaster zünden mit
+    this.shockwave(c.x, c.y, c.z, 22, 18000, 14, c, c.byPlayer);
+    this.onExplode && this.onExplode(c);
+  }
+  // Druckwelle schiebt den umliegenden Verkehr weg (Impuls ~ 1/Masse), Tanklaster im Umkreis
+  // igniteR zünden mit (auch für Raketen-Einschläge)
+  shockwave(x, y, z, R, power, igniteR, except = null, byPlayer = false) {
     for (const o of this.cars) {
-      if (o === c || o.dead || o.hidden || Math.abs(o.y - c.y) > 6) continue;
-      const dx = o.x - c.x, dz = o.z - c.z, d = Math.hypot(dx, dz);
-      if (d > 22 || d < 0.1) continue;
-      if (o.kind === 'tanker' && d < 14) { o.fuse = 0.25 + Math.random() * 0.3; continue; }
-      const k = 1 - d / 22, dv = 18000 * k / (o.mass ?? TMASS);
+      if (o === except || o.dead || o.hidden || Math.abs(o.y - y) > 6) continue;
+      const dx = o.x - x, dz = o.z - z, d = Math.hypot(dx, dz);
+      if (d > R || d < 0.1) continue;
+      if (o.kind === 'tanker' && d < igniteR) { if (!(o.fuse > 0)) o.fuse = 0.25 + Math.random() * 0.3; if (byPlayer) o.byPlayer = true; continue; }
+      const k = 1 - d / R, dv = power * k / (o.mass ?? TMASS);
       const kn = o.knock || { vx: Math.sin(o.heading) * o.speed, vz: Math.cos(o.heading) * o.speed, w: 0 };
       kn.vx += dx / d * dv; kn.vz += dz / d * dv; kn.w += (Math.random() - 0.5) * dv * 0.4;
       o.knock = kn;
     }
-    this.onExplode && this.onExplode(c);
   }
   respawn(c, player) {
     c.dead = false; c.hp = c.kind === 'tanker' ? TANKER_HP : Infinity; c.knock = null; c.wait = 0; c.byPlayer = false; c.hitBy = null;

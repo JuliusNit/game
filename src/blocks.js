@@ -8,7 +8,7 @@ export const B = {
   SIGN_GARAGE: 25, LAMP: 26, POLE: 27, LEAVES2: 28, SIGN_DECO: 29, ROCK: 30, WINDOW_DARK: 31,
   LINE_W: 32, GUARD: 33, GRAVEL: 34, REDROCK: 35, INVIS: 36, SIGN_CAR: 37, DRYGRASS: 38, CONCRETE: 39,
   QUAY: 40, COBBLE: 41, PLAZA: 42, STEEL: 43, MEDIAN: 44, CURB: 45, SANDSTONE: 46, PARKING: 47, DARKROCK: 48,
-  TOWER: 49, HEDGE: 50, GRAVELPATH: 51,
+  TOWER: 49, HEDGE: 50, GRAVELPATH: 51, SIGN_GUN: 52,
 };
 
 // Kacheln: < 64 = Grau-Muster (moduliert die Blockfarbe), Overlay o → tile + 64·o
@@ -54,6 +54,7 @@ P(B.SIGN_BANK, 0x27ae60, { group: 'glow', jitter: 0.05 });
 P(B.SIGN_SHOP, 0xe74c3c, { group: 'glow', jitter: 0.05 });
 P(B.SIGN_GARAGE, 0xf39c12, { group: 'glow', jitter: 0.05 });
 P(B.SIGN_CAR, 0x9b59b6, { group: 'glow', jitter: 0.05 });
+P(B.SIGN_GUN, 0x9acd32, { group: 'glow', jitter: 0.05 });
 P(B.LAMP, 0xfff1b8, { hidden: true });
 P(B.POLE, 0x4a4d52, { hidden: true });
 P(B.SIGN_DECO, 0x3498db, { group: 'glow', jitter: 0.05 });

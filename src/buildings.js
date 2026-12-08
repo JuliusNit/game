@@ -89,6 +89,7 @@ export function placeCity(W, ctx) {
   const specials = [
     { type: 'garage', at: [232, 210] }, { type: 'bank', at: [395, 250] }, { type: 'tuning', at: [455, 445] },
     { type: 'moebel', at: [440, 205] }, { type: 'autohaus', at: [468, 360] }, { type: 'bank', at: [180, 420] }, { type: 'tuning', at: [232, 330] },
+    { type: 'waffen', at: [300, 250] },
   ];
   const places = [];
   for (const sp of specials) {
@@ -427,6 +428,7 @@ function buildSpecial(W, type, L) {
     tuning: { wall: 7, sign: B.SIGN_SHOP, h: 7, w: 14, d: 12, name: 'Tuning-Shop' },
     moebel: { wall: 3, sign: B.SIGN_DECO, h: 8, w: 14, d: 12, name: 'Möbelhaus' },
     autohaus: { wall: 4, sign: B.SIGN_CAR, h: 7, w: 16, d: 12, name: 'Autohaus' },
+    waffen: { wall: 8, sign: B.SIGN_GUN, h: 6, w: 13, d: 11, name: 'Waffenladen' },
   }[type];
   const doorSouth = !!L.fronts.S && (!L.fronts.N || L.fronts.S >= L.fronts.N);
   const w = Math.min(cfg.w, L.x1 - L.x0), d = Math.min(cfg.d, L.z1 - L.z0);

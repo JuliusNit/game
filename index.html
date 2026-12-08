@@ -40,10 +40,12 @@
         <button class="icon" id="b-sound" title="Ton">🔊</button>
         <button class="icon" id="b-quality" title="Grafik">⚙️</button>
         <button class="icon" id="b-reset" title="Auto zurücksetzen">↺</button>
+        <button class="icon" id="b-foot" title="Aussteigen / Einsteigen (E)">🚶</button>
         <button class="icon hidden" id="b-touch" title="Handy-Steuerung ein/aus">📱</button>
       </div>
     </div>
     <button id="b-enter" class="big hidden">🚶 Aussteigen</button>
+    <div id="weapon-hud" class="pill small hidden"></div>
     <div id="bigmap-wrap" class="hidden"><canvas id="bigmap" width="768" height="768"></canvas><div class="maphint"><div class="mapbtns"><button id="map-in" class="btn">+</button><button id="map-out" class="btn">−</button><button id="map-close" class="btn">✕</button></div>Ziehen = verschieben<br>Mausrad / zwei Finger = zoomen<br>Antippen = Ziel setzen</div></div>
     <div id="speedo">
       <div id="spd">0</div><div class="unit">km/h</div>
@@ -55,9 +57,13 @@
     <div id="touch">
       <div id="left-pad">
         <div id="btn-brake" class="tbtn small pedal"><canvas id="brake-px" width="30" height="20"></canvas><span>BREMSE / R</span></div>
-        <div id="btn-fire" class="tbtn fire">SCHUSS<br><small>(F)</small></div>
         <div id="btn-hb" class="tbtn hb pedal"><canvas id="hb-px" width="24" height="32"></canvas><span>HAND-<br>BREMSE</span></div>
         <div id="btn-gas" class="tbtn gas pedal"><canvas id="gas-px" width="24" height="40"></canvas><span>GAS</span></div>
+      </div>
+      <div id="btn-fire" class="tbtn fire"><canvas id="fire-px" width="32" height="32"></canvas><span>SCHUSS<br><small>(F)</small></span></div>
+      <div id="stick-zone">
+        <div id="stick"><div id="stick-knob"></div></div>
+        <div id="stick-hint">Knopf im Kreis ziehen = laufen · WASD</div>
       </div>
       <div id="wheel-zone">
         <canvas id="wheel" width="48" height="48"></canvas>

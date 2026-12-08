@@ -2,6 +2,14 @@
 // Auflösung 0,25 m, Details (Figur, Auto) 0,125 m.
 import * as THREE from 'three';
 import { VoxGrid, geometriesToGroup, hash3 } from './voxel.js';
+import { WEAPONS, buildWeaponModel } from './weapons.js';
+
+// Waffenladen: wo welche Waffe hängt bzw. liegt (Ursprung = Griff hinten unten, Lauf nach +x)
+const GUN_SPOTS = {
+  sniper: { p: [-4.3, 3.5, -4.68] }, rpg: { p: [-1.7, 3.4, -4.66] },
+  sturm: { p: [-4.1, 2.55, -4.68] }, schrot: { p: [-2.6, 2.65, -4.68] }, mp: { p: [-0.9, 2.55, -4.68] },
+  pistole: { p: [-2.85, 1.3, 0.15], tilt: true }, revolver: { p: [-1.85, 1.3, 0.15], tilt: true },
+};
 
 const S = 0.25, GX = 48, GY = 24, GZ = 40;
 const OFF = [-GX / 2 * S, 0, -GZ / 2 * S];
@@ -46,9 +54,62 @@ export class Interior {
     this.time = 0;
     this.build();
     this.person = buildPerson();
-    this.person.position.set(...({ bank: [-1.2, 0, 1.6], tuning: [2.6, 0, 1.4], moebel: [2.4, 0, 1.8], autohaus: [3.2, 0, 1.8] }[kind]));
+    this.person.position.set(...({ bank: [-1.2, 0, 1.6], tuning: [2.6, 0, 1.4], moebel: [2.4, 0, 1.8], autohaus: [3.2, 0, 1.8], waffen: [2.6, 0, 2.2] }[kind]));
     this.person.rotation.y = Math.PI;
     this.scene.add(this.person);
+    this.camHome = { pos: this.camera.position.clone(), look: new THREE.Vector3(0, 1.3, -0.5) };
+    this.camLook = this.camHome.look.clone();
+    if (kind === 'waffen') {
+      // näher an Tresen und Waffenwand
+      this.camHome = { pos: new THREE.Vector3(-0.8, 3.5, 7.6), look: new THREE.Vector3(-0.8, 1.9, -1.5) };
+      this.camera.position.copy(this.camHome.pos); this.camLook.copy(this.camHome.look); this.camera.lookAt(this.camLook);
+      this.buildGunShop();
+    }
+  }
+
+  // ---------- Waffenladen: Verkäufer, Waffen an der Wand und im Tresen ----------
+  buildGunShop() {
+    this.seller = buildPerson({ shirt: 0x4a5530, pants: 0x2b2f36, hair: 0x1a1410, skin: 0xc68a5e });
+    this.seller.position.set(0.4, 0, -1.3);
+    this.scene.add(this.seller);
+    // Ständer für die Kurzwaffen im Tresen (1/16 m)
+    const st = new VoxGrid(6, 2, 3); st.box(0, 0, 0, 5, 0, 2, 1); st.box(1, 1, 1, 4, 1, 1, 1);
+    const stGeo = st.mesh([, { color: 0x141517, jitter: 0.03 }], 1 / 16, [-0.5 / 16, -2 / 16, -1.5 / 16]);
+    this.guns = [];
+    for (const w of WEAPONS) {
+      const sp = GUN_SPOTS[w.id];
+      const holder = new THREE.Group();
+      holder.position.set(...sp.p);
+      const m = buildWeaponModel(w.id);
+      holder.add(m);
+      if (sp.tilt) { holder.rotation.x = -0.9; const s2 = geometriesToGroup(stGeo); s2.rotation.x = 0.9; holder.add(s2); }
+      // unsichtbare, größere Klickfläche (kleine Waffen sind sonst schwer zu treffen)
+      const hit = new THREE.Mesh(new THREE.BoxGeometry(m.userData.L + 0.2, m.userData.H + 0.25, 0.3), new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false }));
+      hit.position.set(m.userData.L / 2, m.userData.H / 2, 0);
+      hit.userData.gunId = w.id;
+      holder.add(hit);
+      this.scene.add(holder);
+      this.guns.push({ id: w.id, holder, model: m, hit, home: holder.position.clone(), homeRot: holder.rotation.clone(), L: m.userData.L, H: m.userData.H });
+    }
+    // Spot für die ausgewählte Waffe
+    this.gunSpot = new THREE.SpotLight(0xfff4e0, 0, 6, 0.45, 0.5, 1);
+    this.scene.add(this.gunSpot, this.gunSpot.target);
+    this.focus = null;
+    this.ray = new THREE.Raycaster();
+  }
+
+  // Klick in den Raum: welche Waffe? (ndc = -1..1)
+  pick(nx, ny) {
+    if (!this.guns) return null;
+    this.ray.setFromCamera({ x: nx, y: ny }, this.camera);
+    const hits = this.ray.intersectObjects(this.guns.map((g) => g.hit), false);
+    return hits.length ? hits[0].object.userData.gunId : null;
+  }
+
+  // Waffe groß ansehen (Kamera fährt hin) oder null = zurück zur Totalen
+  setFocus(id) {
+    if (!this.guns) return;
+    this.focus = this.guns.find((g) => g.id === id) || null;
   }
 
   build() {
@@ -72,6 +133,9 @@ export class Interior {
     set(25, 0x7f8c8d, { jitter: 0.05 }); set(26, 0x8e44ad, { jitter: 0.04 });   // Sofa grau, lila
     set(27, 0x16a085, { jitter: 0.04 }); set(28, 0xfff1b8, { group: 'glow', jitter: 0 }); // petrol, Lampenschirm
     set(29, 0x6d4c8a, { jitter: 0.05 }); set(30, 0x2c3e50, { jitter: 0.05 });
+    set(31, 0x4b4f45, { jitter: 0.04 }); set(32, 0x24261f, { jitter: 0.03 });   // Lochwand, Löcher
+    set(33, 0x1f3a2a, { jitter: 0.05 }); set(34, 0x3c5a2a, { jitter: 0.06 });   // Filz, Munitionskisten
+    set(35, 0xe8e2d0, { jitter: 0.03 }); set(36, 0x151515, { jitter: 0.02 });   // Zielscheibe hell/schwarz
 
     const g = new VoxGrid(GX, GY, GZ);
     const floor = (fn) => { for (let x = 0; x < GX; x++) for (let z = 0; z < GZ; z++) g.set(x, 0, z, fn(x, z)); };
@@ -138,6 +202,27 @@ export class Interior {
       // Reifenstapel + Ölfässer als Deko
       for (const [x, z] of [[40, 4], [43, 4]]) for (let y = 1; y < 7; y++) for (let dx = 0; dx < 3; dx++) for (let dz = 0; dz < 3; dz++) g.set(x + dx, y, z + dz, y % 2 ? 19 : 20);
       plant(2, 34); plant(2, 4); plant(44, 34);
+    } else if (k === 'waffen') {
+      // dunkle Fliesen, Lochwand hinten, Betonwände mit rotem Streifen
+      floor((x, z) => (((x >> 1) + (z >> 1)) % 2 ? 15 : 17));
+      walls((a, y, side) => (side === 'b' ? (y > 18 ? 17 : y === 18 ? 18 : (a % 2 === 0 && y % 2 === 0 ? 32 : 31)) : y === 4 ? 13 : y < 4 ? 8 : 7));
+      ceilingLights(10);
+      // Tresen quer durch den Raum: Holz, oben grüner Filz, Kurzwaffen-Vitrine mit Stahlrahmen
+      g.box(8, 1, 19, 35, 3, 22, 4); g.box(8, 4, 19, 35, 4, 22, 5);
+      g.box(11, 4, 19, 22, 4, 22, 33);
+      for (let x = 11; x <= 22; x++) { g.set(x, 4, 19, 8); g.set(x, 4, 22, 8); }
+      for (const x of [11, 22]) for (let z = 19; z <= 22; z++) g.set(x, 4, z, 8);
+      g.box(29, 5, 20, 31, 7, 21, 15); g.set(30, 7, 20, 9); // Kasse mit grüner Anzeige
+      // Schießscheibe rechts an der Lochwand
+      for (let x = 34; x < 44; x++) for (let y = 9; y < 19; y++) { const d = Math.hypot(x + 0.5 - 39, y + 0.5 - 14); g.set(x, y, 1, d < 1.2 ? 13 : d < 4.6 ? (Math.floor(d) % 2 ? 36 : 35) : 35); }
+      // Munitionsregal links an der Seitenwand
+      for (const sy of [2, 6, 10, 14]) g.box(1, sy, 6, 3, sy, 16, 8);
+      for (const sy of [2, 6, 10]) for (let z = 6; z < 16; z += 2) g.box(1, sy + 1, z, 2, sy + 2, z + 1, (z + sy) % 4 ? 34 : 16);
+      // Neon-Schriftzug „WAFFEN“ angedeutet (rote Striche) über der Wand
+      for (let x = 12; x < 36; x++) if (x % 3) g.set(x, 20, 1, 18);
+      // Fußmatte und Pflanze
+      g.box(36, 1, 33, 44, 1, 38, 30);
+      plant(44, 24);
     } else { // moebel
       floor((x, z) => ((x + (z >> 2) * 3) % 6 === 0 ? 4 : 23));
       walls((a, y) => (y === 1 ? 5 : 24));
@@ -165,7 +250,8 @@ export class Interior {
     const lightCol = k === 'tuning' ? 0xf2f7ff : 0xfff1dc;
     const p1 = new THREE.PointLight(lightCol, 30, 24, 1.2); p1.position.set(0, 5, 2); this.scene.add(p1);
     const p2 = new THREE.PointLight(lightCol, 14, 18, 1.2); p2.position.set(0, 5, -3); this.scene.add(p2);
-    if (k === 'tuning') { const n = new THREE.PointLight(0xff3030, 6, 10, 1.5); n.position.set(0, 4.5, -4); this.scene.add(n); }
+    if (k === 'tuning' || k === 'waffen') { const n = new THREE.PointLight(0xff3030, 6, 10, 1.5); n.position.set(0, 4.5, -4); this.scene.add(n); }
+    if (k === 'waffen') { const w = new THREE.PointLight(0xfff1dc, 14, 9, 1.2); w.position.set(-1, 3.5, -2.5); this.scene.add(w); }
     this.scene.add(new THREE.HemisphereLight(0xffffff, 0x555555, 0.6));
     this.scene.add(new THREE.AmbientLight(0xffffff, 0.25));
     if (k === 'autohaus') { const sp = new THREE.SpotLight(0xffffff, 60, 20, 0.6, 0.5, 1); sp.position.set(-1.5, 5.5, 3); sp.target.position.set(-1.5, 0, 0); this.scene.add(sp, sp.target); }
@@ -205,5 +291,38 @@ export class Interior {
     if (this.showCar) this.showCar.rotation.y = this.kind === 'autohaus' ? this.time * 0.45 : 0.5 + Math.sin(this.time * 0.3) * 0.4;
     animatePerson(this.person, this.time, false);
     this.person.rotation.y = Math.PI + Math.sin(this.time * 0.5) * 0.15;
+    if (this.guns) this.updateGunShop(dt);
+  }
+
+  updateGunShop(dt) {
+    const f = this.focus, k = Math.min(1, dt * 4);
+    // Kamera fährt vor die ausgewählte Waffe
+    let pos = this.camHome.pos, look = this.camHome.look;
+    if (f) {
+      const c = new THREE.Vector3(f.L / 2, f.H / 2, 0).applyEuler(f.homeRot).add(f.home);
+      const tilt = f.homeRot.x !== 0;
+      look = c;
+      pos = new THREE.Vector3(c.x, c.y + (tilt ? 0.55 : 0.12), c.z + (tilt ? 0.55 : 0.55 + f.L * 0.75));
+    }
+    this.camera.position.lerp(pos, k);
+    this.camLook.lerp(look, k);
+    this.camera.lookAt(this.camLook);
+    // ausgewählte Waffe löst sich von der Wand und dreht sich langsam hin und her
+    for (const g of this.guns) {
+      const on = g === f;
+      const tgt = g.home.clone(); if (on) tgt.z += g.homeRot.x !== 0 ? 0.05 : 0.18;
+      g.holder.position.lerp(tgt, k);
+      g.model.rotation.y += ((on ? Math.sin(this.time * 1.2) * 0.45 : 0) - g.model.rotation.y) * k;
+    }
+    this.gunSpot.intensity += ((f ? 7 : 0) - this.gunSpot.intensity) * k;
+    if (f) { this.gunSpot.position.set(f.home.x + f.L / 2, f.home.y + 1.6, f.home.z + 1.6); this.gunSpot.target.position.copy(f.home).add(new THREE.Vector3(f.L / 2, 0, 0)); }
+    // Verkäufer schaut zur ausgewählten Waffe (sonst zum Kunden), atmet leicht
+    const s = this.seller;
+    const tx = f ? f.home.x + f.L / 2 : this.person.position.x, tz = f ? f.home.z : this.person.position.z;
+    const want = Math.atan2(tx - s.position.x, tz - s.position.z);
+    let d = want - s.rotation.y; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI;
+    s.rotation.y += d * Math.min(1, dt * 3);
+    animatePerson(s, this.time, false);
+    s.userData.parts.armR.rotation.x = f ? -0.9 + Math.sin(this.time * 2) * 0.08 : 0; // zeigt auf die Waffe
   }
 }

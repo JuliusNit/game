@@ -23,6 +23,7 @@ Ein Handyspiel in einer Welt aus Voxeln (3D-Pixeln), in dem man in einer Stadt l
 ## Steuerung (Handy, quer)
 - Links: Gas, Handbremse, Bremse/Rückwärts. Gas, Bremse und Handbremse sind Pixel-Art wie das Lenkrad (Pedale und Hebel); das Gaspedal ist stufenlos (Finger weiter oben = mehr Gas).
 - Rechts: Lenkrad, das man mit dem Daumen im Kreis „kurbelt“. Loslassen = Rückstellung zur Mitte; im Drift lenken die Vorderräder automatisch gegen.
+- Zu Fuß (🚶-Knopf / E = aussteigen): rechts ein Knopf im großen Kreis zum Laufen, links der SCHUSS-Knopf. Geschossen wird nur zu Fuß, mit der Waffe aus dem Waffenladen. Läden kann man zu Fuß direkt betreten.
 
 ## Technik (aktuell)
 - Web-Prototyp mit Three.js + Vite, läuft im Handy-Browser. Alles prozedural per Code (keine externen Modelle), Sounds per WebAudio synthetisch.
@@ -38,5 +39,5 @@ Ein Handyspiel in einer Welt aus Voxeln (3D-Pixeln), in dem man in einer Stadt l
 - Fahrverhalten am echten Handy feinjustieren (Lenkrad-Empfindlichkeit, Drift-Assistent).
 - Rennen/Events auf Driftplatz und Bergstraße.
 - Schadensmodell (Beulen, abfallende Teile) auf die neue Stoßphysik aufsetzen; Leben/Schaden für den Spieler bei Explosionen.
-- Schießen ausbauen: freies Zielen, Polizei schießt zurück, Waffen im Laden.
+- Schießen ausbauen: freies Zielen, Polizei schießt zurück, Munition, Leben/Schaden für die Figur, Fußgänger reagieren auf Schüsse.
 - Wetter aufs Fahren wirken lassen (Schnee/Regen = weniger Grip), Events je Jahreszeit (z. B. Winter-Drift).

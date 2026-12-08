@@ -24,6 +24,7 @@ export class Controls {
     };
     bindBtn('btn-hb', 'hb');
     bindBtn('btn-fire', 'fire');
+    drawPixelCrosshair(document.getElementById('fire-px'));
 
     // Gaspedal stufenlos: je weiter oben der Finger auf dem Pedal, desto mehr Gas.
     // Ganz unten = MIN_GAS, ganz oben = Vollgas. Der Finger darf beim Halten rauf/runter rutschen.
@@ -88,6 +89,36 @@ export class Controls {
     const end = (e) => { if (e.pointerId === hornId) { hornId = null; this.hornBtn = false; return; } if (e.pointerId !== pid) return; pid = null; this.wheelHeld = false; };
     zone.addEventListener('pointerup', end);
     zone.addEventListener('pointercancel', end);
+
+    // Zu Fuß: Knopf im großen Kreis (rechts). Richtung = Laufrichtung, Abstand zur Mitte = Tempo
+    this.stick = { x: 0, y: 0 };
+    const sz = document.getElementById('stick-zone'), base = document.getElementById('stick'), knob = document.getElementById('stick-knob');
+    let spid = null;
+    const setStick = (e) => {
+      const r = base.getBoundingClientRect();
+      const R = r.width / 2 * 0.7;
+      let dx = (e.clientX - (r.left + r.width / 2)) / R, dy = (e.clientY - (r.top + r.height / 2)) / R;
+      const m = Math.hypot(dx, dy);
+      if (m > 1) { dx /= m; dy /= m; }
+      this.stick.x = dx; this.stick.y = -dy;
+      knob.style.transform = `translate(${(dx * R).toFixed(1)}px, ${(dy * R).toFixed(1)}px)`;
+    };
+    sz.addEventListener('pointerdown', (e) => { e.preventDefault(); if (spid !== null) return; spid = e.pointerId; try { sz.setPointerCapture(e.pointerId); } catch {} this.touchUsed = true; base.classList.add('down'); setStick(e); });
+    sz.addEventListener('pointermove', (e) => { if (e.pointerId !== spid) return; e.preventDefault(); setStick(e); });
+    const sEnd = (e) => { if (e.pointerId !== spid) return; spid = null; this.stick.x = 0; this.stick.y = 0; knob.style.transform = ''; base.classList.remove('down'); };
+    sz.addEventListener('pointerup', sEnd);
+    sz.addEventListener('pointercancel', sEnd);
+    sz.addEventListener('lostpointercapture', sEnd);
+  }
+
+  // Laufrichtung zu Fuß: Knopf im Kreis oder WASD/Pfeile (x = rechts, y = vorwärts, Länge ≤ 1)
+  get move() {
+    const k = this.keys;
+    let x = this.stick.x + ((k.KeyD || k.ArrowRight) ? 1 : 0) - ((k.KeyA || k.ArrowLeft) ? 1 : 0);
+    let y = this.stick.y + ((k.KeyW || k.ArrowUp) ? 1 : 0) - ((k.KeyS || k.ArrowDown) ? 1 : 0);
+    const m = Math.hypot(x, y);
+    if (m > 1) { x /= m; y /= m; }
+    return { x, y, run: !(k.ShiftLeft || k.ShiftRight) };
   }
 
   // car: für automatisches Gegenlenken beim Loslassen (wie Nachlauf beim echten Auto)
@@ -239,6 +270,19 @@ function drawPixelHandbrake(cv, pulled) {
   }
   // Drehpunkt
   px(4, BT + 1, '#c3c9d1'); px(5, BT + 1, '#c3c9d1');
+}
+
+// Fadenkreuz für den Schuss-Knopf (32x32)
+function drawPixelCrosshair(cv) {
+  const ctx = cv?.getContext?.('2d');
+  if (!ctx) return;
+  const px = (x, y, col) => { ctx.fillStyle = col; ctx.fillRect(x, y, 1, 1); };
+  for (let y = 0; y < 32; y++) for (let x = 0; x < 32; x++) {
+    const dx = x - 15.5, dy = y - 15.5, r = Math.hypot(dx, dy);
+    if (r > 11 && r < 13.2) px(x, y, '#fff');
+    else if ((Math.abs(dx) < 1 || Math.abs(dy) < 1) && r > 4 && r < 15.5) px(x, y, '#fff');
+    else if (r < 1.6) px(x, y, '#fff');
+  }
 }
 
 // Lenkrad als Pixel-Art (48x48), wird per CSS skaliert

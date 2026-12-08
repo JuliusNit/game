@@ -43,6 +43,7 @@ npm run build:single # eine einzige HTML-Datei nach dist-single/
 | `src/carModel.js` | Autos aus Form-Profilen, 0,0625-m-Voxel (Spieler) bzw. 0,125 m (Verkehr), 5 Modelle + Verkehrsmodelle |
 | `src/car.js` | Fahrphysik (Einspurmodell, Schräglauf, Traktionskreis, Getriebe, Turbo) |
 | `src/trucks.js` | LKW-Modelle (Koffer-LKW, Tanklaster) in 16 Voxel/m, ausgebrannter Zustand |
+| `src/weapons.js` | Waffen: Werte (Schaden, Feuerrate, Reichweite, Streuung) und Voxel-Modelle in 16 Voxel/m |
 | `src/explosion.js` | Explosionen (Feuerball, Rauch, Trümmer, Lichtblitz, brennendes Wrack), Leuchtspur und Funken beim Schießen |
 | `src/physics.js` | Stoßphysik: Autos als Kästen, Impuls mit Masse/Drehimpuls/Reibung (Auto, Verkehr, Zug, Wände) |
 | `src/tuning.js` | Autos (Autohaus), Teile, Felgen, Lacke, Garagen-Einrichtung, Spielstand (localStorage) |
@@ -54,6 +55,8 @@ npm run build:single # eine einzige HTML-Datei nach dist-single/
 Doku: [Kernidee](docs/kernidee.md) · [Sessions](docs/sessions/)
 
 ## Änderungen
+
+- 2026-12-08 – **Waffenladen + Laufen zu Fuß.** Neuer Laden „Waffenladen“ in der Stadt (gelbgrünes Schild, eigenes Kartensymbol). Innen: Verkäufer hinter dem Tresen, Waffen an der Lochwand, Pistole und Revolver im Tresen. Waffe antippen (im Raum oder in der Liste) = Kamera fährt hin, Waffe dreht sich, Werte-Balken (Schaden, Feuerrate, Reichweite, Genauigkeit). 7 Waffen in 16 Voxel/m: Pistole (gratis), Revolver, Maschinenpistole, Schrotflinte, Sturmgewehr, Scharfschützengewehr, Raketenwerfer. Schießen geht nur noch **zu Fuß**: 🚶-Knopf oder E = aussteigen, rechts ein Knopf im großen Kreis zum Laufen (WASD am PC), links der SCHUSS-Knopf (F). Zielhilfe auf Fahrzeuge vor einem, Laden zu Fuß betreten („🚪 Betreten“), „🚗 Einsteigen“ am Auto. Autos schieben bzw. werfen die Figur um, Explosionen auch; die Polizei jagt einen zu Fuß.
 
 - 2026-12-08 – Supra: die zwei äußeren Scheinwerfer-Voxel zeigen hinter dem Glas das dunkle Gehäuse statt einer Linse.
 
