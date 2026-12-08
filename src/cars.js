@@ -30,6 +30,10 @@ export const ENGINES = {
     col: { block: 0x8d9196, cover: 0x1c1d20, cover2: 0xb9bdc2, text: 0xc8102e, intake: 0xb9bdc2, box: 0x1d1e21 } },
   ls3: { name: 'GM LS3', full: '6.2 V8 (Swap)', layout: 'V8', cyl: 8, ps: 436, nm: 575, mass: 190, turbos: 0,
     col: { block: 0xd2691e, cover: 0x1c1d20, cover2: 0x1c1d20, text: 0xe8e8e8, intake: 0x1c1d20, box: 0x1d1e21 } },
+  v10: { name: 'Audi 5.2 FSI V10', full: '5.2 V10 (Swap)', layout: 'V10', cyl: 10, ps: 540, nm: 540, mass: 220, turbos: 0,
+    col: { block: 0x8d9196, cover: 0x1c1d20, cover2: 0x1c1d20, text: 0xc8102e, intake: 0xa9adb2, box: 0x1d1e21 } },
+  v12: { name: 'BMW S70/2 V12', full: '6.1 V12 (Swap)', layout: 'V12', cyl: 12, ps: 627, nm: 650, mass: 266, turbos: 0,
+    col: { block: 0xa9adb2, cover: 0xd4af37, cover2: 0xd4af37, text: 0x1c1d20, intake: 0x1c1d20, box: 0x1d1e21 } },
 };
 
 // Autos. body = Form in carModel.js. paint = Werkslack (Index in PAINTS).

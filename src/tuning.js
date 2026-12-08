@@ -14,6 +14,8 @@ export const PARTS = {
       { name: 'Swap: Toyota 2JZ-GTE', price: 0, tool: 3, swap: 'jz2', desc: '3.0 R6 Biturbo aus der Supra. Hält fast alles aus.' },
       { name: 'Swap: Nissan RB26DETT', price: 0, tool: 3, swap: 'rb26', desc: '2.6 R6 Biturbo aus dem GT-R, rote Ventildeckel.' },
       { name: 'Swap: GM LS3 V8', price: 0, tool: 3, swap: 'ls3', desc: '6.2 V8 aus der Corvette. Drehmoment-Hammer.' },
+      { name: 'Swap: Audi 5.2 V10', price: 0, tool: 3, swap: 'v10', desc: '5.2 V10-Sauger aus R8 und Gallardo. Kreischt bis 8000.' },
+      { name: 'Swap: BMW S70/2 V12', price: 0, tool: 3, swap: 'v12', desc: '6.1 V12 aus dem McLaren F1, Goldfolie im Motorraum.' },
     ],
   },
   turbo: {
@@ -212,7 +214,7 @@ export function computeStats(s) {
   return {
     mass, body: car.body, carName: car.name, carId: car.id, engineId: e.swap || car.engine, engineStage: e.stage || 0,
     rim: rm.rim, caliper: s.installed.tires > 0 ? 0xd32f2f : 0x5e6266,
-    torque: Math.round(nm), maxRpm, cyl: eng.cyl,
+    torque: Math.round(nm), maxRpm, cyl: eng.cyl, layout: eng.layout,
     ratios, final: finalStock * g.final, shiftTime: g.shift, eff: cal.eff,
     boost: t.boost, lag: t.lag, turbo: t.boost > 0 || eng.turbos > 0, turboKind: t.turbo || null, stockTurbos: eng.turbos,
     scoop: t.turbo === 'roots', exhaust: ex.pipe || null, exLoud: ex.loud,

@@ -759,9 +759,110 @@ export class World {
     if (sg) group.add(geometriesToGroup({ solid: sg }));
     const dg = this.buildDeckMesh();
     if (dg) group.add(geometriesToGroup({ solid: dg }));
+    const cg = this.buildCurbMesh();
+    if (cg) group.add(geometriesToGroup({ solid: cg }));
     const rg = buildRoofMesh(this.roofs);
     if (rg) group.add(geometriesToGroup({ solid: rg }));
     return group;
+  }
+
+  // Gerade Kante zwischen Fahrbahn und Gehweg (bzw. Mittelstreifen) auch an schrägen und gebogenen
+  // Straßen: Die Welt besteht aus 1-m-Blöcken, deshalb wäre die Grenze dort eine Treppe. Jede Randzelle
+  // bekommt eine hauchdünne Deckfläche, die genau an der echten Kante geteilt ist: zur Fahrbahn hin
+  // Asphalt, nach außen Gehweg. Die Texturen laufen nach Weltposition (16 px/m), also ohne Naht.
+  buildCurbMesh() {
+    const M = new MeshBuf(), W = this, best = new Map();
+    const lines = []; // { ex, ez, ox, oz, own, other: 'side'|'median' } je Abtastpunkt
+    for (const e of this.graph.edges) {
+      if (e.cls === 'country') continue;
+      const P = e.path, L = P.len, h = e.half, own = e.road.stamp ? e.road.stamp.id : 0;
+      const s0 = Math.max(0, e.a.clear - 0.5), s1 = Math.min(L, L - e.b.clear + 0.5);
+      // Gehwegbreite je Seite an jeder Stelle messen (äußerste Gehwegzelle), dann über ±3 m den Median nehmen:
+      // so liegt die äußere Kante genau auf der Mitte der bisherigen Treppe
+      const ss = [];
+      for (let s = s0; s <= s1; s += 0.25) ss.push(s);
+      const wid = { 1: [], '-1': [] };
+      for (const s of ss) {
+        const p = pathAt(P, s);
+        for (const sd of [1, -1]) {
+          let last = -1, seen = false;
+          for (let l = h - 0.5; l < h + 7; l += 0.25) {
+            const xi = Math.floor(p.x + p.nx * sd * l), zi = Math.floor(p.z + p.nz * sd * l), cc = xi + N * zi;
+            if (xi < 0 || zi < 0 || xi >= N || zi >= N) break;
+            if (this.sidewalk[cc] === 1 && !this.road[cc]) { last = l; seen = true; } else if (seen && !this.road[cc]) break;
+          }
+          wid[sd].push(last);
+        }
+      }
+      const medW = (sd, i) => { const a = wid[sd].slice(Math.max(0, i - 12), i + 13).filter((v) => v > 0).sort((u, v) => u - v); return a.length > 8 ? a[a.length >> 1] + 0.125 : -1; };
+      ss.forEach((s, i) => {
+        const p = pathAt(P, s);
+        for (const sd of [1, -1]) {
+          const ox = p.nx * sd, oz = p.nz * sd;
+          lines.push({ ex: p.x + ox * h, ez: p.z + oz * h, ox, oz, own, other: 'side' });
+          // äußere Gehwegkante (zu Rasen oder Platz)
+          const vw = medW(sd, i);
+          if (vw > h + 0.6) lines.push({ ex: p.x + ox * vw, ez: p.z + oz * vw, ox, oz, own, other: 'verge' });
+          // Mittelstreifen der Boulevards: Kante bei ±median, „außen“ = zur Mitte hin
+          if (e.cls === 'boulevard') { const md = CLS.boulevard.median; lines.push({ ex: p.x + ox * md, ez: p.z + oz * md, ox: -ox, oz: -oz, own, other: 'median' }); }
+        }
+      });
+    }
+    for (const ln of lines) {
+      const fx = Math.floor(ln.ex), fz = Math.floor(ln.ez);
+      for (let zi = fz - 1; zi <= fz + 1; zi++) for (let xi = fx - 1; xi <= fx + 1; xi++) {
+        if (xi < 1 || zi < 1 || xi >= N - 1 || zi >= N - 1) continue;
+        const d = Math.abs((xi + 0.5 - ln.ex) * ln.ox + (zi + 0.5 - ln.ez) * ln.oz); // Abstand Zellmitte – Kante
+        const along = Math.abs((xi + 0.5 - ln.ex) * ln.oz - (zi + 0.5 - ln.ez) * ln.ox);
+        if (d > 1.25 || along > 0.75) continue;
+        const c = xi + N * zi, k = d + along * 0.01, o = best.get(c);
+        if (!o || k < o.k) best.set(c, { k, ln });
+      }
+    }
+    const Y = GROUND + 0.006;
+    for (const [c, { ln }] of best) {
+      const x = c % N, z = (c / N) | 0;
+      if (this.top[c] !== GROUND || this.slopeCell[c] || (this.deckF[c] >= 0 && this.deckF[c] < GROUND + 3) || this.bridgeCells[c] || this.junction[c] || this.water[c]) continue;
+      if (this.get(x, GROUND, z)) continue; // etwas steht drauf
+      if (this.road[c] && this.pid[c] && this.pid[c] !== ln.own) continue; // fremde Straße
+      // innen: Fahrbahn (bzw. Gehweg bei der Rasenkante); außen: Gehweg, Mittelstreifen oder Rasen
+      const verge = ln.other === 'verge';
+      const isIn = (cc) => verge ? this.sidewalk[cc] === 1 && !this.road[cc] : !!this.road[cc];
+      const isOut = (cc) => ln.other === 'median' ? this.median[cc] : verge
+        ? (!this.road[cc] || this.kind[cc] === 4) && !this.sidewalk[cc] && !this.median[cc] && !this.water[cc] && this.top[cc] === GROUND && !this.slopeCell[cc] && (this.deckF[cc] < 0 || this.deckF[cc] > GROUND + 3) && !this.get(cc % N, GROUND, (cc / N) | 0) && [B.GRASS, B.ASPHALT, B.PLAZA, B.DIRT, B.PARKING].includes(this.get(cc % N, GROUND - 1, (cc / N) | 0))
+        : this.sidewalk[cc] === 1;
+      const mx = Math.floor(x + 0.5 - ln.ox), mz = Math.floor(z + 0.5 - ln.oz), mc = mx + N * mz;
+      const inC = isIn(c) ? c : isIn(mc) ? mc : -1;
+      if (inC < 0) continue;
+      const inId = verge ? this.get(inC % N, GROUND - 1, (inC / N) | 0) : B.ASPHALT;
+
+      const nx = Math.floor(x + 0.5 + ln.ox), nz = Math.floor(z + 0.5 + ln.oz), nc = nx + N * nz;
+      let outC = isOut(c) ? c : isOut(nc) ? nc : -1;
+      if (outC < 0) continue;
+      const outId = this.get(outC % N, GROUND - 1, (outC / N) | 0);
+      if (!outId) continue;
+      // Eckabstände zur Kante (positiv = außen)
+      const sq = [[x, z + 1], [x + 1, z + 1], [x + 1, z], [x, z]];
+      const dist = sq.map(([a, b]) => (a - ln.ex) * ln.ox + (b - ln.ez) * ln.oz);
+      const hasIn = dist.some((v) => v < -1e-4), hasOut = dist.some((v) => v > 1e-4);
+      const cellOut = isOut(c), cellIn = isIn(c);
+      // nur dort zeichnen, wo die Blockgrenze von der echten Kante abweicht
+      if (!(cellOut && hasIn) && !(cellIn && hasOut)) continue;
+      if (!cellOut && !cellIn) continue;
+      if (!inId) continue;
+      for (const [sign, id] of [[-1, inId], [1, outId]]) {
+        // Viereck an der Kante abschneiden (Sutherland-Hodgman, eine Halbebene)
+        const poly = [];
+        for (let i = 0; i < 4; i++) {
+          const a = sq[i], b = sq[(i + 1) % 4], da = dist[i] * sign, db = dist[(i + 1) % 4] * sign;
+          if (da >= 0) poly.push(a);
+          if ((da >= 0) !== (db >= 0)) { const t = da / (da - db); poly.push([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]); }
+        }
+        if (poly.length < 3) continue;
+        for (let i = 1; i < poly.length - 1; i++) M.tri([[poly[0][0], Y, poly[0][1]], [poly[i][0], Y, poly[i][1]], [poly[i + 1][0], Y, poly[i + 1][1]]], [0, 1, 0], id, x, GROUND - 1, z);
+      }
+    }
+    return M.geometry();
   }
 
   minimapCanvas() {
