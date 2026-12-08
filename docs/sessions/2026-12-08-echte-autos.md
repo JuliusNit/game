@@ -33,3 +33,9 @@
 - Heckflügel flacher, Felgen heller (0xcfc3ad).
 - Offen: Front (große dunkle Mund-Öffnung, Scheinwerfer-Pods) und längere, rundere Kabine wie bei Fenrate.
 - Vergleichsbild: /mnt/project-files/prototyp/screens/vergleich-supra-2.png
+
+## Nachtrag: Supra-Form (Runde 3, nach Julius' Kritik „null ähnlich“)
+- Seitenprofil aus Fenrates Seiten-Screenshot ausgemessen (Pixel → Meter, ~253 px/m) und als `topProf`/`roofProf` (stückweise lineare Höhenkurven) in BODY.supra hinterlegt. Generator nutzt diese, wenn vorhanden.
+- `crown` (gewölbte Haube/Heckdeckel, keine Delle mehr), `dome` (runde Glaskuppel, gebogene Windschutz- und Heckscheibe in der Draufsicht). `fenders` entfernt.
+- Julius will eine 1:1-Kopie als Basis und sagt dann, was geändert wird. Eine Datei gibt es nicht (Fenrate-Patreon, keine Lizenz), daher Nachbau aus den 4 Screenshots.
+- Vergleichsbild: /mnt/project-files/prototyp/screens/vergleich-supra-3.png

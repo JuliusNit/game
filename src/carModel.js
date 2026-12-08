@@ -31,7 +31,9 @@ export const BODY = {
   p964: { name: 'Porsche 964', L: 4.25, W: 1.652, rOH: 1.0, belt: 0.68, deck: 0.7, deckR: 0.5, hoodF: 0.5, cab: [0.72, 1.18, 2.2, 2.88], roof: 1.19, rc: 0.3, head: 'frog', tail: 'bar', grille: 'none', rim: 'five', tips: 'dual1', bay: 'rear' },
   nsx: { name: 'Honda NSX', L: 4.43, W: 1.81, rOH: 1.12, belt: 0.6, deck: 0.72, hoodF: 0.42, cab: [1.0, 1.6, 2.3, 2.92], roof: 1.05, rc: 0.3, head: 'popup', tail: 'bar', grille: 'none', intakes: 'side', rim: 'mesh', tips: 'dual1', bay: 'mid' },
   r34: { name: 'Nissan Skyline R34', L: 4.6, W: 1.785, rOH: 1.05, belt: 0.72, deck: 0.76, hoodF: 0.62, cab: [0.95, 1.4, 2.5, 3.15], roof: 1.22, rc: 0.14, head: 'r34', tail: 'round', grille: 'mesh', rim: 'five', tips: 'single', spoiler: 'pedestal', bay: 'front' },
-  supra: { name: 'Toyota Supra', L: 4.52, W: 1.81, rOH: 1.07, belt: 0.66, deck: 0.74, hoodF: 0.48, cab: [0.6, 1.2, 2.15, 2.8], roof: 1.12, rc: 0.42, head: 'tri', tail: 'supra', grille: 'mouth', rim: 'five', tips: 'single', spoiler: 'hoop', bay: 'front', darkLens: true, glass: 0x5d676f, rimColor: 0xcfc3ad, archTrim: 0, tumble: 0.5, sill: 0.11, fenders: 0.07, round: 0.22, rcF: 0.7, sideLine: true },
+  supra: { name: 'Toyota Supra', L: 4.52, W: 1.81, rOH: 0.97, belt: 0.74, deck: 0.96, hoodF: 0.45, cab: [0.8, 1.42, 2.37, 3.1], roof: 1.15, rc: 0.42, head: 'tri', tail: 'supra', grille: 'mouth', rim: 'five', tips: 'single', spoiler: 'hoop', bay: 'front', darkLens: true, glass: 0x4c555d, rimColor: 0xcfc3ad, archTrim: 0, tumble: 0.5, sill: 0.11, round: 0.16, crown: 0.06, dome: 0.28, rcF: 0.7, sideLine: true,
+    topProf: [[0, 0.42], [0.05, 0.66], [0.2, 0.88], [0.5, 0.95], [0.8, 0.96], [1.05, 0.86], [1.35, 0.75], [3.1, 0.75], [3.6, 0.71], [4.05, 0.63], [4.35, 0.54], [4.47, 0.45], [4.52, 0.3]],
+    roofProf: [[0.8, 0.96], [1.0, 1.05], [1.2, 1.11], [1.42, 1.145], [1.9, 1.15], [2.37, 1.14], [2.6, 1.1], [2.85, 0.98], [3.1, 0.76]] },
 };
 
 const C = { PAINT: 1, TRIM: 2, GLASS: 3, HEAD: 4, TAIL: 5, GRILLE: 6, CHROME: 7, WHITE: 8, BLUE: 9, RED: 10,
@@ -42,8 +44,15 @@ function shade(hex, f) { const c = new THREE.Color(hex); c.multiplyScalar(f); re
 const lerp = (a, b, t) => a + (b - a) * t;
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 
+// Stückweise lineares Profil [[z, y], ...]
+function prof(P, z) {
+  if (z <= P[0][0]) return P[0][1];
+  for (let i = 1; i < P.length; i++) if (z <= P[i][0]) { const [za, ya] = P[i - 1], [zb, yb] = P[i]; return ya + (yb - ya) * (z - za) / (zb - za); }
+  return P[P.length - 1][1];
+}
 function topAt(b, z) {
   const [z0, , , z3] = b.cab;
+  if (b.topProf) return prof(b.topProf, z);
   let t;
   if (z >= z3) { const u = (z - z3) / (b.L - z3); t = b.belt + (b.hoodF - b.belt) * Math.pow(u, 1.4); }
   else if (z <= z0) t = b.deckR !== undefined ? lerp(b.deckR, b.deck, Math.sqrt(z / z0)) : b.deck;
@@ -55,6 +64,7 @@ function topAt(b, z) {
 function roofAt(b, z) {
   const [z0, z1, z2, z3] = b.cab;
   if (z < z0 || z > z3) return -1;
+  if (b.roofProf) return prof(b.roofProf, z);
   const base = topAt(b, z);
   if (z < z1) { const u = (z - z0) / (z1 - z0); return lerp(base, b.roof, Math.sqrt(u) * 0.35 + u * 0.65); }
   if (z > z2) { const u = (z - z2) / (z3 - z2); return lerp(b.roof, base, u * 0.85 + u * u * 0.15); }
@@ -148,6 +158,7 @@ export function buildCarModel(st, { police = false, traffic = false, res, hoodOp
         let hw = hw0;
         // Kotflügel-Buckel (vorne/hinten außen höher als die Haubenmitte)
         let topX = top;
+        if (b.crown && (z > z3 || z < z0)) topX -= b.crown * (ax / W2b) ** 2;
         if (b.fenders) {
           const side = clamp((ax - (W2b - 0.62)) / 0.28, 0, 1);
           if (z > z3 + 0.05) topX += b.fenders * side - 0.02 * (1 - side);
@@ -163,7 +174,14 @@ export function buildCarModel(st, { police = false, traffic = false, res, hoodOp
           if (y < 0.12) hw -= (0.12 - y) * 0.7;
         }
         if (y >= bottom && y <= topX && ax <= hw) v = 1;
-        else if (roof > 0 && y > topX && y <= roof) {
+        else if (b.dome && roof > 0 && y > topX) {
+          const m = (z1 + z2) / 2, k = b.dome * (ax / 0.75) ** 2;
+          const zl = z > m ? Math.max(m, z + k) : Math.min(m, z - k);
+          const rl = zl > z3 || zl < z0 ? -1 : roofAt(b, zl);
+          const t = (y - top) / Math.max(0.05, b.roof - top);
+          const hwc = (hw0 - 0.1) * (1 - 0.28 * t) * Math.sqrt(Math.max(0, 1 - t ** 4));
+          if (y <= rl && ax <= hwc) v = 2;
+        } else if (roof > 0 && y > topX && y <= roof) {
           const hwc = hw0 - 0.1 - (y - top) * (b.tumble ?? 0.3) - (z > z2 ? (z - z2) * 0.05 : 0);
           if (ax <= hwc) v = 2;
         }
@@ -196,9 +214,9 @@ export function buildCarModel(st, { police = false, traffic = false, res, hoodOp
     boxM(0, b.W / 2 - 0.14, deckTop, deckTop + 0.06, 0.02, 0.12, upper);
   } else if (b.spoiler === 'hoop') {
     // Supra: Bogen-Heckflügel, Enden laufen seitlich auf den Kofferraumdeckel
-    boxM(0, b.W / 2 + 0.02, deckTop + 0.22, deckTop + 0.28, 0.0, 0.3, upper);
-    boxM(b.W / 2 - 0.18, b.W / 2 - 0.1, deckTop, deckTop + 0.22, 0.1, 0.3, upper);
-    boxM(b.W / 2 - 0.04, b.W / 2 + 0.02, deckTop + 0.14, deckTop + 0.28, 0.0, 0.3, upper);
+    boxM(0, b.W / 2 + 0.02, deckTop + 0.24, deckTop + 0.3, 0.1, 0.42, upper);
+    boxM(b.W / 2 - 0.2, b.W / 2 - 0.12, deckTop - 0.04, deckTop + 0.24, 0.2, 0.42, upper);
+    boxM(b.W / 2 - 0.04, b.W / 2 + 0.02, deckTop + 0.14, deckTop + 0.3, 0.1, 0.42, upper);
   } else if (b.spoiler === 'pedestal') {
     boxM(0.42, 0.42 + r, deckTop, deckTop + 0.14, 0.08, 0.2, upper);
     boxM(0, b.W / 2 - 0.1, deckTop + 0.14, deckTop + 0.18, 0.02, 0.26, upper);
@@ -351,10 +369,14 @@ export function buildCarModel(st, { police = false, traffic = false, res, hoodOp
         if (b.bed && z < b.bed[1] + 0.02 && z > b.bed[0] - 0.02 && y < 0.55) id = C.TRIM;
       }
     } else {
-      const roof = roofAt(b, z), hwc = planHW(b, z) - 0.1 - (y - top) * (b.tumble ?? 0.3);
+      const roof = roofAt(b, z);
+      let hwc = planHW(b, z) - 0.1 - (y - top) * (b.tumble ?? 0.3);
+      if (b.dome) { const t = (y - top) / Math.max(0.05, b.roof - top); hwc = (planHW(b, z) - 0.1) * (1 - 0.28 * t) * Math.sqrt(Math.max(0, 1 - t ** 4)) + 0.04; }
       const onRoof = y > roof - r * 1.2 && z > z1 - 0.02 && z < z2 + 0.02;
       id = C.GLASS;
-      if (onRoof && eT) id = st.blackRoof ? C.TRIM : upper;
+      if (b.dome && eT && y > b.roof - 0.09 && z > z1 - 0.1 && z < z2 + 0.08) id = st.blackRoof ? C.TRIM : upper;
+      else if (b.dome && !(eS && ax > hwc - 0.16 && z > z1 - 0.05 && z < z2 + 0.4)) id = z > z2 ? (ax > hwc - 0.1 ? upper : C.GLASS) : z < z1 ? (ax > hwc - 0.14 ? upper : C.GLASS) : y > b.roof - 0.09 ? upper : C.GLASS;
+      else if (onRoof && eT) id = st.blackRoof ? C.TRIM : upper;
       else if (z > z2 && !eS) id = ax > hwc - 0.08 ? upper : y < top + 0.05 ? C.TRIM : C.GLASS;
       else if (z < z1 && !eS) id = ax > hwc - 0.12 ? upper : C.GLASS;
       else if (eS) {
