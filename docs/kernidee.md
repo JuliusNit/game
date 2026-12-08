@@ -1,17 +1,17 @@
 # Kernidee – Voxel Drift City (Arbeitstitel)
 
-_Stand: 2026-12-08 (neue Stadt: Straßenhierarchie, Kreisverkehre, Hängebrücke, Stelzen-Highway, Wüste) · wird nach jeder Session aktualisiert_
+_Stand: 2026-12-08 (LKW, Tanklaster-Explosionen, Schießen) · wird nach jeder Session aktualisiert_
 
 ## In einem Satz
 Ein Handyspiel in einer Welt aus Voxeln (3D-Pixeln), in dem man in einer Stadt lebt, Autos tunt und driftet, mit Jobs Geld verdient und damit Auto und Garage hochrüstet – legal oder kriminell.
 
 ## Säulen
 1. **Autos & Tuning:** Echte Autos der 60er bis 90er (Supra, Skyline R34, RX-7, NSX, Silvia S14, 964, E24, 190 E, Mustang) mit recherchierten Serienwerten, die im Spiel nachgemessen stimmen. Start: Wahl zwischen Ford F-150 (stark, robust, mehr Lieferlohn) und Mazda MX-5 (leicht, schnell, Drifter). Autohaus sortiert von schwach nach stark mit Balkendiagrammen. Jeder Serienmotor ist ein Voxel-Modell in echten Farben, sichtbar unter der offenen Haube; Upgrades (Stage 1/2, Motor-Swaps, Turbos, Kompressor, Auspuff) tauschen das Teil sichtbar aus, Preis nach Leistungsgewinn. Motor, Getriebe, Turbo, Federung, Reifen, Felgen, Beleuchtung/Neon, Bodykits, Lack. Jedes Teil ändert Optik **und** Fahrverhalten. Teile kauft man im Tuning-Shop, eingebaut wird in der Garage.
-2. **Fahren & Driften:** Third-Person-Kamera. Driften startet nur per Handbremse (einmal antippen + lenken), sonst fährt das Auto normal mit Grip. Im Drift halten Gas und Lenkung den Winkel, die Vorderräder lenken selbst gegen; Gas weg = Auto fängt sich. Driften bringt Punkte und etwas Geld. Zusammenstöße sind echte Physik (Masse, Drehimpuls, Reibung): Heck-Treffer drehen Autos, Verkehr wird weggeschoben, der Zug reißt alles mit.
+2. **Fahren & Driften:** Third-Person-Kamera. Driften startet nur per Handbremse (einmal antippen + lenken), sonst fährt das Auto normal mit Grip. Im Drift halten Gas und Lenkung den Winkel, die Vorderräder lenken selbst gegen; Gas weg = Auto fängt sich. Driften bringt Punkte und etwas Geld. Zusammenstöße sind echte Physik (Masse, Drehimpuls, Reibung): Heck-Treffer drehen Autos, Verkehr wird weggeschoben, der Zug reißt alles mit. Auf dem Highway fahren LKW; Tanklaster explodieren beim Rammen ab 50 km/h oder wenn man sie anschießt (Schuss nach vorn aus dem Auto).
 3. **Garage als Zuhause:** feste Kameraansicht. Startet billig (Backstein, eine Glühbirne). Kosmetische Upgrades (Poster, Licht, Boden, Wände, Sofa, Gym-Ecke) und Werkstatt-Werkzeug. Werkzeug-Stufe schaltet bessere Tuningteile frei.
 4. **Läden sind echte Orte:** vor dem Laden in den Kreis fahren, aussteigen, hineingehen. Innen (feste Kamera) einkaufen bzw. Bankgeschäfte.
 5. **Stadt & Welt:** Ebenerdige Voxel-Stadt mit echter Straßenhierarchie (Boulevards mit begrüntem Mittelstreifen, Alleen, Straßen, Gassen), Ring mit runden Ecken, Diagonale vom Ring zum Sternplatz, drei Kreisverkehren mit Denkmal (Obelisk, Gründer-Statue, Brunnen), Aussichtsturm, Bahnhof mit Uhrturm. Ein Fluss läuft tief eingeschnitten durch die Stadt, im Hafenbecken breit, mit Kaimauern und Uferpromenaden; der Hafenboulevard überquert ihn auf einer großen Hängebrücke (Pylone 40 m hoch, Maßstab einer echten Großbrücke, eigener Stil). Ein Stelzen-Highway (Fahrbahn 9 m über der Straße) schneidet die Nordost-Ecke ab, läuft außen um die halbe Stadt und verschwindet an beiden Enden in der Felswand; vier Rampen führen neben der Straße hinunter und gehen in Zubringer über, die mit T-Kreuzungen ins Stadtnetz münden. Straßen überschneiden sich nicht, Kreuzungen sind saubere Flächen. Rundherum Wüste mit Canyon, Driftplatz, Berg mit Serpentinen und Bahnstrecke. Häuser in vielen Bauarten (Altbau, Büro, Plattenbau, Loft, Laden, Reihenhaus, Parkhaus) mit Türen, Schaufenstern, Balkonen, Gesimsen, Markisen. Die Welt ist aus 1-m-Blöcken mit 16-px-Texturen, Straßen steigen als glatte Schrägen an. Navi per Karte: zoom- und verschiebbar, Orte als weiße Pixel-Symbole (Garagentor, Auto, Geldschein, Schraubenschlüssel …), Antippen setzt das Ziel. Läden, Banken. Legale Jobs (Lieferungen) oder Mafia-Aufträge (mehr Geld, Polizei jagt einen). Ruf steigt oder sinkt (vom „Niemand“ zur „Stadtlegende“ oder zum „Paten der Unterwelt“).
-6. **Polizei:** verfolgt einen nach Straftaten. Abhängen oder festgenommen werden (Bargeld weg, Bankgeld sicher).
+6. **Polizei:** verfolgt einen nach Straftaten (z. B. Tanklaster sprengen, auf Polizei schießen). Abhängen oder festgenommen werden (Bargeld weg, Bankgeld sicher).
 
 ## Look
 - **Alles ist Pixel/Voxel:** Feste Regel: Alles hat die Auflösung des Spielerautos, 16 Voxel pro Meter (0,0625 m); große Flächen bekommen Pixel-Texturen in derselben Auflösung, gröber nur als Detailstufe in der Ferne. Umgesetzt: Spielerautos, Motoren und Tuningteile, die ganze Garage, die Welt-Texturen (16 px/m), Straßenmarkierungen und alle Fassadendetails. Noch offen (Liste in docs/objekte-aufloesung.md): Verkehr, Laternen, Pflanzen, Geländer, Läden innen (0,125–0,25 m). Auch die Bedienoberfläche ist Pixel-Stil.
@@ -37,5 +37,6 @@ Ein Handyspiel in einer Welt aus Voxeln (3D-Pixeln), in dem man in einer Stadt l
 - Modelle aus Datenbanken (.vox / MagicaVoxel) importieren, sobald Julius sie anbindet.
 - Fahrverhalten am echten Handy feinjustieren (Lenkrad-Empfindlichkeit, Drift-Assistent).
 - Rennen/Events auf Driftplatz und Bergstraße.
-- Schadensmodell (Beulen, abfallende Teile) auf die neue Stoßphysik aufsetzen.
+- Schadensmodell (Beulen, abfallende Teile) auf die neue Stoßphysik aufsetzen; Leben/Schaden für den Spieler bei Explosionen.
+- Schießen ausbauen: freies Zielen, Polizei schießt zurück, Waffen im Laden.
 - Wetter aufs Fahren wirken lassen (Schnee/Regen = weniger Grip), Events je Jahreszeit (z. B. Winter-Drift).

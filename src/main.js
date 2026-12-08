@@ -16,7 +16,8 @@ import { Landmarks } from './landmarks.js';
 import { Interior, buildPerson, animatePerson } from './interior.js';
 import { buildCarModel } from './carModel.js';
 import { Car } from './car.js';
-import { boxContact, resolve, carBody, writeCar, knock } from './physics.js';
+import { boxContact, resolve, carBody, writeCar, knock, rayBox } from './physics.js';
+import { Explosions } from './explosion.js';
 import { Controls } from './controls.js';
 import { Garage } from './garage.js';
 import { Audio } from './audio.js';
@@ -193,6 +194,69 @@ function updateSmoke(dt) {
   smokeMesh.instanceMatrix.needsUpdate = true;
 }
 
+// ---------- Explosionen + Schießen ----------
+const fx = new Explosions(city);
+// Druckwelle auf ein Fahrzeug (Spieler/Polizei): Stoß nach außen + nach oben, ~ 1/Masse
+function blastCar(car, x, y, z, R = 24) {
+  const dx = car.x - x, dz = car.z - z, d = Math.hypot(dx, dz);
+  if (d > R || Math.abs(car.y - y) > 8) return 0;
+  const k = 1 - d / R, dv = 22000 * k / car.m;
+  const B = carBody(car);
+  B.vx += (dx / (d || 1)) * dv; B.vz += (dz / (d || 1)) * dv; B.w += (Math.random() - 0.5) * dv * 0.35;
+  writeCar(car, B);
+  car.y += 0.15; car.vY = 2 + 7 * k; // hebt kurz ab
+  knock(car, dv);
+  return k;
+}
+function onTankerExplode(c) {
+  const d = Math.hypot(c.x - player.x, c.z - player.z);
+  fx.blast(c.x, c.y, c.z, 1);
+  const vol = Math.max(0.08, 1 - d / 220);
+  audio.burst(2.2, 70, 0.95 * vol); audio.burst(0.7, 320, 0.6 * vol); audio.burst(1.4, 1200, 0.25 * vol);
+  camState.shake = Math.min(1, Math.max(camState.shake, 1.4 - d / 90));
+  const k = game.walk ? 0 : blastCar(player, c.x, c.y, c.z);
+  for (const p of police) blastCar(p.car, c.x, c.y, c.z);
+  if (k > 0) endDrift(true);
+  if (d < 120) {
+    toast('💥 Tanklaster explodiert!', '#ff7a12');
+    if (game.wanted < 3 && (c.byPlayer || c.hitBy === player)) { setWanted(game.wanted + 1); }
+  }
+}
+const SHOT_RANGE = 150;
+let shootCd = 0, policeShotWarned = false;
+function updateShooting(dt) {
+  shootCd -= dt;
+  if (!controls.fire || game.walk || shootCd > 0) return;
+  shootCd = 0.14;
+  const s = Math.sin(player.heading), co = Math.cos(player.heading);
+  const spread = (Math.random() - 0.5) * 0.012;
+  const dx = Math.sin(player.heading + spread), dz = Math.cos(player.heading + spread);
+  const x0 = player.x + s * 2.6, z0 = player.z + co * 2.6, y0 = player.y + 1.0;
+  // Wand: Strahl in 0,25-m-Schritten
+  let tHit = SHOT_RANGE, what = null;
+  for (let t = 0; t < SHOT_RANGE; t += 0.25) if (world.topAt(x0 + dx * t, z0 + dz * t, y0 + 0.3) > y0) { tHit = t; what = 'wall'; break; }
+  const tv = traffic.raycast(x0, y0, z0, dx, dz, tHit);
+  if (tv) { tHit = tv.t; what = tv; }
+  let cop = null;
+  for (const p of police) {
+    if (Math.abs(p.car.y - player.y) > 2) continue;
+    const t = rayBox(x0, z0, dx, dz, tHit, p.car.x, p.car.z, p.car.heading, 2.3, 0.95);
+    if (t < tHit) { tHit = t; cop = p; }
+  }
+  const hx = x0 + dx * tHit, hz = z0 + dz * tHit;
+  fx.tracer(x0, y0, z0, hx, y0, hz);
+  audio.burst(0.06, 2600, 0.3); audio.burst(0.12, 260, 0.35);
+  if (cop) {
+    fx.spark(hx, y0, hz);
+    if (game.wanted < 3 && !policeShotWarned) { policeShotWarned = true; setWanted(game.wanted + 1); toast('Auf die Polizei geschossen! Fahndung erhöht', '#e74c3c'); setTimeout(() => (policeShotWarned = false), 4000); }
+  } else if (what && what !== 'wall') {
+    const c = what.c;
+    fx.spark(hx, y0, hz, c.kind === 'tanker');
+    if (c.kind === 'tanker' && !c.dead) { c.byPlayer = true; audio.beep(1900, 0.05, 0.08, 'triangle'); traffic.damage(c, 1); }
+    else if (!c.dead) c.wait = Math.max(c.wait, 2); // Fahrer erschrickt und bremst
+  } else if (what === 'wall') fx.spark(hx - dx * 0.1, y0, hz - dz * 0.1);
+}
+
 const flame = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.22, 0.5), new THREE.MeshBasicMaterial({ color: 0xffa21f }));
 const flameCore = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.12, 0.3), new THREE.MeshBasicMaterial({ color: 0xfff3a0 }));
 flame.add(flameCore); flame.visible = false;
@@ -272,6 +336,7 @@ function init() {
   lampGlow = new LampGlow(city, world.lamps || []);
   lights = new TrafficLights(city, world);
   traffic = new Traffic(city, world, 30, 14, lights);
+  traffic.onExplode = onTankerExplode;
   traffic.onHonk = (c) => audio.otherHorn(0.12 * Math.max(0, 1 - Math.hypot(c.x - player.x, c.z - player.z) / 40));
   props = new Props(city, world);
   new Barriers(city, world);
@@ -1107,6 +1172,7 @@ function updateCity(dt, t) {
     if (dc > 220) game.trainHorned = false;
   }
   updatePolice(dt, t);
+  updateShooting(dt);
   carCollisions();
   lights.update(dt);
   train.update(dt, t);
@@ -1156,6 +1222,7 @@ function updateCity(dt, t) {
   }
   for (const p of police) if (p.car.drifting && Math.random() < 0.3) emitSmoke(p.car.x, p.car.y + 0.3, p.car.z, 0, 0);
   updateSmoke(dt);
+  fx.update(dt);
 
   // Wasser / sichere Position
   if (player.inWater) {
@@ -1328,4 +1395,4 @@ setTimeout(() => {
 }, 50);
 
 // Debug-Zugriff für Tests
-window.__game = { renderer, city, get player() { return player; }, get state() { return state; }, get mode() { return mode; }, leaveGarage, enterGarage, setNight, skipDayNight, skipSeason, clock, get tod() { return tod; }, get season() { return seasonSt; }, openShop, closeShop, rebuildPlayerModel, switchCar, get playerModel() { return playerModel; }, camera, world: () => world, game, police, get traffic() { return traffic; } };
+window.__game = { renderer, city, get player() { return player; }, get state() { return state; }, get mode() { return mode; }, leaveGarage, enterGarage, setNight, skipDayNight, skipSeason, clock, get tod() { return tod; }, get season() { return seasonSt; }, openShop, closeShop, rebuildPlayerModel, switchCar, get playerModel() { return playerModel; }, camera, world: () => world, game, police, get traffic() { return traffic; }, controls, fx };

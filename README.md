@@ -42,6 +42,8 @@ npm run build:single # eine einzige HTML-Datei nach dist-single/
 | `src/props.js` | Feine Deko: Laternen, Bäume, Büsche, Bänke, Fassadendetails (Gesimse, Balkone, Markisen, Vordächer, Tanks, Schilder) |
 | `src/carModel.js` | Autos aus Form-Profilen, 0,0625-m-Voxel (Spieler) bzw. 0,125 m (Verkehr), 5 Modelle + Verkehrsmodelle |
 | `src/car.js` | Fahrphysik (Einspurmodell, Schräglauf, Traktionskreis, Getriebe, Turbo) |
+| `src/trucks.js` | LKW-Modelle (Koffer-LKW, Tanklaster) in 16 Voxel/m, ausgebrannter Zustand |
+| `src/explosion.js` | Explosionen (Feuerball, Rauch, Trümmer, Lichtblitz, brennendes Wrack), Leuchtspur und Funken beim Schießen |
 | `src/physics.js` | Stoßphysik: Autos als Kästen, Impuls mit Masse/Drehimpuls/Reibung (Auto, Verkehr, Zug, Wände) |
 | `src/tuning.js` | Autos (Autohaus), Teile, Felgen, Lacke, Garagen-Einrichtung, Spielstand (localStorage) |
 | `src/garage.js` | Garage mit fester Kamera |
@@ -52,6 +54,8 @@ npm run build:single # eine einzige HTML-Datei nach dist-single/
 Doku: [Kernidee](docs/kernidee.md) · [Sessions](docs/sessions/)
 
 ## Änderungen
+
+- 2026-12-08 – LKW und Tanklaster: Koffer-LKW und Tanklaster (16 Voxel/m) vor allem auf dem Highway (rechte Spur, 80 km/h), ein paar in der Stadt. Tanklaster explodieren beim Rammen ab 50 km/h oder nach 3 Treffern: Feuerball, Rauch, Trümmer, Druckwelle (schleudert Autos weg, zündet Tanklaster in der Nähe mit), brennendes Wrack. Neu: Schießen aus dem Auto (Taste F / Button SCHUSS). Fix: Aufprall aufs Heck langer LKW wurde übersehen.
 
 - 2026-12-08 – Supra-Form neu nach den Fenrate-Screenshots vermessen: Seitenprofil als Höhenkurve (hohes Heck, Liftback, steigende Haube), gewölbte Haube statt Delle, runde Glaskuppel mit gebogener Windschutzscheibe, hoher Bogenflügel, Radstand-Lage korrigiert.
 

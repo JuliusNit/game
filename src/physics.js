@@ -123,3 +123,17 @@ export function knock(car, dv) {
   car.impact = Math.max(car.impact || 0, dv);
   if (dv > 3) { car.driftMode = false; car.driftT = 0; }
 }
+
+// Strahl gegen gedrehten Kasten im Grundriss (Slab-Test). Rückgabe: Eintrittsabstand t oder Infinity.
+export function rayBox(x, z, dx, dz, maxT, bx, bz, h, hl, hw) {
+  const s = Math.sin(h), co = Math.cos(h), rx = x - bx, rz = z - bz;
+  const of = rx * s + rz * co, oq = rx * co - rz * s, df = dx * s + dz * co, dq = dx * co - dz * s;
+  let t0 = 0, t1 = maxT;
+  for (const [o, dd, e] of [[of, df, hl], [oq, dq, hw]]) {
+    if (Math.abs(dd) < 1e-9) { if (Math.abs(o) > e) return Infinity; continue; }
+    let a = (-e - o) / dd, b = (e - o) / dd;
+    if (a > b) [a, b] = [b, a];
+    t0 = Math.max(t0, a); t1 = Math.min(t1, b);
+  }
+  return t0 <= t1 ? t0 : Infinity;
+}

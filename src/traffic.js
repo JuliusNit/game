@@ -5,9 +5,15 @@
 import { N, CLS, pathAt } from './geo.js';
 import { buildCarModel } from './carModel.js';
 import { computeStats, defaultState } from './tuning.js';
-import { boxContact, resolve, carBody, writeCar, knock } from './physics.js';
+import { boxContact, resolve, carBody, writeCar, knock, rayBox } from './physics.js';
+import { buildTruckModel, setBurnt } from './trucks.js';
 
 const TMASS = 1300; // kg, typisches Stadtauto
+// LKW: Koffer-LKW 12 t, Tanklaster beladen 24 t (3-Achser, ~16 000 l)
+const TRUCK_MASS = { truck: 12000, tanker: 24000 };
+export const TANKER_CRASH = 50 / 3.6; // ab 50 km/h Aufprallgeschwindigkeit explodiert der Tank
+export const TANKER_HP = 3;           // Treffer, bis der Tank zündet
+const TRUCK_COLORS = [[0xd8d8d0, 0x2d5a8a, 0xf0f0ea], [0x8a2b2b, 0xc9a24a, 0xe8e4da], [0x2b2f36, 0xd83a2a, 0xf2f2f2], [0x2d5a8a, 0xf0b020, 0xdcdcd4], [0xe0e0e0, 0x3d6b46, 0xf4f4ee]];
 
 const COLORS = [0xd8d8d0, 0x2b2f36, 0x6b7c8f, 0x8a2b2b, 0x2d5a8a, 0xc9a24a, 0x3d6b46, 0xe0e0e0, 0x704a8a, 0xb0b4b8, 0x1e1e1e, 0xb8c4cc];
 const BODIES = ['kompakt', 'limo', 'kompakt', 'van', 'kombi', 'limo'];
@@ -41,7 +47,7 @@ function bezier(p0, c, p1, n = 10) {
 }
 
 export class Traffic {
-  constructor(scene, world, count = 30, hwCount = 14, lights = null) {
+  constructor(scene, world, count = 30, hwCount = 14, lights = null, trucks = { hw: 8, city: 4 }) {
     this.scene = scene; this.world = world; this.cars = []; this.lights = lights;
     this.graph = world.graph;
     const base = computeStats(defaultState());
@@ -75,6 +81,31 @@ export class Traffic {
       const c = { model: mk(i + 5), mode: 'hw', dir, lane, s: a + ((i + 0.5) / hwCount) * (b - a), speed: 20, max: lane > 3 ? 22 + (i % 3) * 2 : 27 + (i % 3) * 2, wait: 0, wheel: 0 };
       const p = pathAt(hw, c.s);
       c.x = p.x + p.nx * lane * dir; c.z = p.z + p.nz * lane * dir; c.y = p.y; c.heading = Math.atan2(p.tx * dir, p.tz * dir);
+      this.cars.push(c);
+    }
+    // LKW: vor allem auf dem Highway (rechte, langsame Spur), jeder dritte ein Tanklaster
+    const mkTruck = (i) => {
+      const kind = i % 3 === 1 ? 'tanker' : 'truck';
+      const [paint, accent, box] = TRUCK_COLORS[i % TRUCK_COLORS.length];
+      const model = buildTruckModel(kind, { paint, accent, box });
+      scene.add(model.group);
+      return { model, kind, mass: TRUCK_MASS[kind], hl: model.dims.L / 2, hp: kind === 'tanker' ? TANKER_HP : Infinity };
+    };
+    for (let i = 0; i < trucks.hw; i++) {
+      const dir = i % 2 ? 1 : -1;
+      const lane = HW_LANES[1];
+      const c = { ...mkTruck(i), mode: 'hw', dir, lane, s: a + ((i + 0.25) / trucks.hw) * (b - a), speed: 18, max: 21 + (i % 3) * 0.8, wait: 0, wheel: 0 };
+      const p = pathAt(hw, c.s);
+      c.x = p.x + p.nx * lane * dir; c.z = p.z + p.nz * lane * dir; c.y = p.y; c.heading = Math.atan2(p.tx * dir, p.tz * dir);
+      this.cars.push(c);
+    }
+    const big = edges.filter((e) => CLS[e.cls].lanes.length > 1 || e.cls !== 'country');
+    for (let i = 0; i < trucks.city; i++) {
+      const e = big[Math.floor(Math.random() * big.length)];
+      const c = { ...mkTruck(i + 2), mode: 'city', speed: 0, max: 8, wait: 0, wheel: 0, y: 0 };
+      this.enterEdge(c, e, i % 2 ? 1 : -1, 0, 0.5);
+      const p = polyAt(c.P, c.u), q = polyAt(c.P, c.u + 1);
+      c.x = p.x; c.z = p.z; c.y = p.y; c.heading = Math.atan2(q.x - p.x, q.z - p.z);
       this.cars.push(c);
     }
   }
@@ -171,8 +202,9 @@ export class Traffic {
     const check = (o) => {
       if (Math.abs(o.y - c.y) > 3) return;
       const rx = o.x - c.x, rz = o.z - c.z;
-      const along = rx * fx + rz * fz, side = Math.abs(rx * fz - rz * fx);
-      if (along > 0 && along < look && side < 1.9) gap = Math.min(gap, along);
+      // Abstand auf Pkw-Länge umrechnen: lange LKW (eigener oder vorausfahrender) brauchen mehr Platz
+      const along = rx * fx + rz * fz - ((o.hl ?? 2.3) - 2.3) - ((c.hl ?? 2.3) - 2.3), side = Math.abs(rx * fz - rz * fx);
+      if (along > -2 && along < look && side < 1.9 + ((o.hl ?? 2.3) > 3 || (c.hl ?? 2.3) > 3 ? 0.4 : 0)) gap = Math.min(gap, Math.max(0, along));
     };
     check(player);
     for (const o of this.cars) if (o !== c && !o.hidden && Math.abs(o.x - c.x) < 30 && Math.abs(o.z - c.z) < 30) check(o);
@@ -182,6 +214,8 @@ export class Traffic {
   update(dt, player, night) {
     this.dt = dt;
     for (const c of this.cars) {
+      if (c.fuse > 0) { c.fuse -= dt; if (c.fuse <= 0) this.explode(c); }
+      if (c.dead) { c.deadT -= dt; c.speed = 0; if (c.deadT <= 0) this.respawn(c, player); this.place(c, dt, night); continue; }
       if (this.knocked(c, dt)) { this.place(c, dt, night); continue; }
       if (c.mode === 'hw') { this.updateHw(c, dt, player, night); continue; }
       const gap = this.blockedAhead(c, player);
@@ -239,7 +273,7 @@ export class Traffic {
   place(c, dt, night) {
     if (c.yT !== undefined && c.yT !== null && !c.knock) c.y += (c.yT - c.y) * Math.min(1, dt * 10);
     else { const ty = this.world.topAt(c.x, c.z, c.y + 0.5); if (ty < c.y + 1.1) c.y += (ty - c.y) * Math.min(1, dt * 10); }
-    c.wheel += c.speed * dt / 0.4375;
+    c.wheel += c.speed * dt / (c.mass ? 0.5 : 0.4375);
     const m = c.model;
     m.group.visible = !c.hidden;
     m.group.position.set(c.x, c.y, c.z);
@@ -279,28 +313,87 @@ export class Traffic {
     return true;
   }
 
+  // ---------- Tanklaster: Beschuss, Explosion, Wrack ----------
+  damage(c, n = 1) {
+    if (c.kind !== 'tanker' || c.dead) return false;
+    c.hp -= n;
+    if (c.hp <= 0) { this.explode(c); return true; }
+    return false;
+  }
+  explode(c) {
+    if (c.dead) return;
+    c.dead = true; c.deadT = 25; c.fuse = 0; c.knock = null; c.speed = 0; c.hp = 0;
+    setBurnt(c.model, true);
+    // Druckwelle schiebt den umliegenden Verkehr weg (Impuls ~ 1/Masse), andere Tanklaster zünden mit
+    for (const o of this.cars) {
+      if (o === c || o.dead || o.hidden || Math.abs(o.y - c.y) > 6) continue;
+      const dx = o.x - c.x, dz = o.z - c.z, d = Math.hypot(dx, dz);
+      if (d > 22 || d < 0.1) continue;
+      if (o.kind === 'tanker' && d < 14) { o.fuse = 0.25 + Math.random() * 0.3; continue; }
+      const k = 1 - d / 22, dv = 18000 * k / (o.mass ?? TMASS);
+      const kn = o.knock || { vx: Math.sin(o.heading) * o.speed, vz: Math.cos(o.heading) * o.speed, w: 0 };
+      kn.vx += dx / d * dv; kn.vz += dz / d * dv; kn.w += (Math.random() - 0.5) * dv * 0.4;
+      o.knock = kn;
+    }
+    this.onExplode && this.onExplode(c);
+  }
+  respawn(c, player) {
+    c.dead = false; c.hp = c.kind === 'tanker' ? TANKER_HP : Infinity; c.knock = null; c.wait = 0; c.byPlayer = false; c.hitBy = null;
+    setBurnt(c.model, false);
+    if (c.mode === 'hw') {
+      // kommt aus dem Tunnel neu
+      c.s = c.dir > 0 ? Math.max(1, this.hwA - 35) : Math.min(this.world.hwPath.len - 1, this.hwB + 35);
+      c.speed = c.max * 0.8;
+    } else {
+      const edges = this.graph.edges.filter((e) => e.len > 30 && e.cls !== 'country');
+      let e = edges[0];
+      for (let i = 0; i < 20; i++) { e = edges[Math.floor(Math.random() * edges.length)]; const p = pathAt(e.path, e.len / 2); if (Math.hypot(p.x - player.x, p.z - player.z) > 80) break; }
+      this.enterEdge(c, e, 1, 0, 0.5);
+      const p = polyAt(c.P, c.u); c.x = p.x; c.z = p.z; c.y = p.y;
+    }
+  }
+  // Strahl (Schuss) gegen alle Fahrzeuge: nächster Treffer { c, t } oder null.
+  // Fahrzeug als Kasten (Grundriss + Höhe), Strahl horizontal in Höhe y.
+  raycast(x, y, z, dx, dz, maxT) {
+    let best = null;
+    for (const c of this.cars) {
+      if (c.hidden) continue;
+      const d = c.model.dims || { W: 1.9, L: 4.5 }, H = d.H || 1.5;
+      if (y < c.y || y > c.y + H) continue;
+      const t = rayBox(x, z, dx, dz, maxT, c.x, c.z, c.heading, d.L / 2, d.W / 2);
+      if (t < maxT && (!best || t < best.t)) best = { c, t };
+    }
+    return best;
+  }
+
   // Zusammenstoß eines Fahrzeugs (Spieler/Polizei) mit dem Verkehr: echter Stoß mit Massen,
   // Kontaktpunkt und Drehimpuls (Physik in src/physics.js)
   collide(car, onHit, massScale = 1) {
     for (const c of this.cars) {
-      if (c.hidden || Math.abs(car.x - c.x) > 6 || Math.abs(car.z - c.z) > 6 || Math.abs(car.y - c.y) > 2) continue;
+      const reach = (c.hl ?? 2.3) + 3.7; // halbe Länge + halbe Spielerlänge + Rand (LKW sind lang)
+      if (c.hidden || Math.abs(car.x - c.x) > reach || Math.abs(car.z - c.z) > reach || Math.abs(car.y - c.y) > 2) continue;
       const A = carBody(car);
       A.m *= massScale; A.I *= massScale; // robuste Autos (Pickup) zählen schwerer
       const d = c.model.dims || { W: 1.9, L: 4.5 };
       const k = c.knock;
-      const B = { x: c.x, z: c.z, h: c.heading, hw: d.W / 2, hl: d.L / 2, m: TMASS, I: TMASS * 1.7,
+      const m = c.dead ? Infinity : c.mass ?? TMASS; // Wrack steht fest
+      const B = { x: c.x, z: c.z, h: c.heading, hw: d.W / 2, hl: d.L / 2, m, I: c.mass ? m * (d.L * d.L + d.W * d.W) / 12 : m * 1.7,
         vx: k ? k.vx : Math.sin(c.heading) * c.speed, vz: k ? k.vz : Math.cos(c.heading) * c.speed, w: k ? k.w : 0 };
       const ct = boxContact(A, B);
       if (!ct) continue;
       const v0x = A.vx, v0z = A.vz;
       const j = resolve(A, B, ct, 0.3, 0.5);
       writeCar(car, A);
+      if (c.dead) continue;
       c.x = B.x; c.z = B.z;
       if (j > 0) {
         const dv = Math.hypot(A.vx - v0x, A.vz - v0z);
         knock(car, dv);
         c.knock = { vx: B.vx, vz: B.vz, w: B.w };
         onHit && onHit(dv);
+        // Aufprallgeschwindigkeit (Annäherung am Kontakt) aus dem Stoßimpuls: v = j / ((1+e)·m_red)
+        const vClose = j / (1.3 * (A.m * B.m) / (A.m + B.m));
+        if (c.kind === 'tanker' && vClose > TANKER_CRASH) { c.hitBy = car; this.explode(c); }
       }
     }
   }

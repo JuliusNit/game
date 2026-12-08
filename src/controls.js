@@ -9,7 +9,7 @@ export class Controls {
     this.wheelHeld = false;
     this.keys = {};
     this.touchUsed = false;
-    this.btn = { gas: false, hb: false, brake: false };
+    this.btn = { gas: false, hb: false, brake: false, fire: false };
 
     window.addEventListener('keydown', (e) => { this.keys[e.code] = true; if (e.code === 'Space') e.preventDefault(); });
     window.addEventListener('keyup', (e) => { this.keys[e.code] = false; });
@@ -23,6 +23,7 @@ export class Controls {
       el.addEventListener('lostpointercapture', () => { this.btn[key] = false; el.classList.remove('down'); });
     };
     bindBtn('btn-hb', 'hb');
+    bindBtn('btn-fire', 'fire');
 
     // Gaspedal stufenlos: je weiter oben der Finger auf dem Pedal, desto mehr Gas.
     // Ganz unten = MIN_GAS, ganz oben = Vollgas. Der Finger darf beim Halten rauf/runter rutschen.
@@ -112,6 +113,7 @@ export class Controls {
     this.brake = this.btn.brake || kbBrake ? 1 : 0;
     this.handbrake = !!(this.btn.hb || k.Space);
     this.horn = !!(this.hornBtn || k.KeyH);
+    this.fire = !!(this.btn.fire || k.KeyF);
 
     if (kbL || kbR) {
       const dir = (kbR ? 1 : 0) - (kbL ? 1 : 0);
