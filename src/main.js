@@ -306,7 +306,7 @@ function rebuildPlayerModel() {
   stats = computeStats(state);
   player.setStats(stats);
   if (playerModel) playerModel.group.parent?.remove(playerModel.group);
-  playerModel = buildCarModel(stats, { hoodOpen: mode === 'garage' });
+  playerModel = buildCarModel(stats);
   if (mode === 'garage') for (const w of playerModel.wheels) if (w.front) w.pivot.rotation.y = 0.35;
   playerModel.headlight.visible = night;
   playerModel.beam.visible = night && mode === 'city';

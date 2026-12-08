@@ -53,6 +53,8 @@ Doku: [Kernidee](docs/kernidee.md) · [Sessions](docs/sessions/)
 
 ## Änderungen
 
+- 2026-12-08 – Kotflügel decken die Räder immer ab (keine Räder mehr durch die Haube). Motorhaube ist jetzt immer ganz da oder per Tuning „Ohne Motorhaube“ (350 €, −14 kg) komplett weg; keine halb geöffnete Haube mehr in der Garage. Ohne Haube bleibt die ganze Front, der Motorraum folgt der runden Karosserie und die Radhäuser bleiben zu.
+
 - 2026-12-08 – Karosserien in allen Achsen rund (alle Autos): Bug und Heck oben/unten eingezogen, Ecken zu Dach und Boden hin runder, runde Unterkante, leicht gewölbte Hauben und Dächer. Supra besonders stark gerundet.
 
 - 2026-12-08 – Supra: gewölbtes Dach (längs und quer rund statt platt).

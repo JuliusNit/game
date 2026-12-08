@@ -144,7 +144,7 @@ export function buildCarModel(st, { police = false, traffic = false, res, hoodOp
 
   // Motorraum (nur bei offener Haube ausgeschnitten): vorne, Mitte (hinter der Kabine) oder Heck
   const bayKind = b.bay || 'front';
-  const bay = hoodOpen && !police && !traffic ? (bayKind === 'front' ? [z3 + 0.12, b.L - 0.24] : bayKind === 'mid' ? [0.3, z0 - 0.02] : [0.14, z0 - 0.04]) : null;
+  const bay = (hoodOpen || st.noHood) && !police && !traffic ? (bayKind === 'front' ? [z3 + 0.12, b.L] : bayKind === 'mid' ? [0.3, z0 - 0.02] : [0, z0 - 0.04]) : null;
   const archD = (z, y) => Math.min(Math.hypot(z - zR, y - yc), Math.hypot(z - zF, y - yc));
   for (let iz = 0; iz < GZ; iz++) {
     const z = Zp(iz);
@@ -167,6 +167,12 @@ export function buildCarModel(st, { police = false, traffic = false, res, hoodOp
         // Kotflügel-Buckel (vorne/hinten außen höher als die Haubenmitte)
         let topX = top;
         if (z > z3 || z < z0) topX -= (b.crown ?? 0.035) * (ax / W2b) ** 2;
+        { // Kotflügel decken die Räder immer ab
+          const dzW = Math.min(Math.abs(z - zF), Math.abs(z - zR));
+          const fz = clamp((WR + 0.22 - dzW) / 0.14, 0, 1), sx = clamp((ax - (W2b - 0.58)) / 0.14, 0, 1);
+          const need = yc + WR + 0.08;
+          if (topX < need) topX += (need - topX) * fz * sx;
+        }
         if (b.fenders) {
           const side = clamp((ax - (W2b - 0.62)) / 0.28, 0, 1);
           if (z > z3 + 0.05) topX += b.fenders * side - 0.02 * (1 - side);
@@ -192,7 +198,9 @@ export function buildCarModel(st, { police = false, traffic = false, res, hoodOp
         }
         if (v && ad < WR + 0.07 && ax > 0.5) v = 0;  // Radhäuser
         if (v === 1 && b.bed && z > b.bed[0] && z < b.bed[1] && y > 0.5 && ax < hw0 - 0.07) v = 0; // Ladefläche
-        if (v === 1 && bay && z > bay[0] && z < bay[1] && y > 0.06 && ax < hw0 - 0.09) v = y > topX - r * 1.01 ? 3 : 0; // Haube / Motorraum
+        // Haube ab: Motorraum folgt der Karosserieform (Wand 1-2 Voxel), Radhäuser bleiben geschlossen, Bug/Heck bleiben ganz
+        if (v === 1 && bay && z > bay[0] && z < bay[1] && y > 0.14 && ax < hw - 0.09 && !(ad < WR + 0.16 && ax > hw - 0.5)
+          && (bayKind !== 'front' || z < b.L - inset - 0.17) && (bayKind !== 'rear' || z > inset + 0.17)) v = 0;
         if (v) reg[I(ix, iy, iz)] = v;
       }
     }
@@ -253,7 +261,6 @@ export function buildCarModel(st, { police = false, traffic = false, res, hoodOp
 
   // --- Farben/Details nach Lage und Sichtbarkeit ---
   const g = new VoxGrid(GX, GY, GZ);
-  const hoodG = bay ? new VoxGrid(GX, GY, GZ) : null;
   const hl = b.hoodF - 0.09;
   const tl = b.deck - 0.07;
   const W2 = b.W / 2;
@@ -345,7 +352,6 @@ export function buildCarModel(st, { police = false, traffic = false, res, hoodOp
     const v = reg[I(ix, iy, iz)];
     if (!v) continue;
     if (v >= 100) { g.set(ix, iy, iz, v - 100); continue; }
-    if (v === 3) { hoodG.set(ix, iy, iz, upper); continue; }
     const x = X(ix), y = Y(iy), z = Zp(iz), ax = Math.abs(x);
     const eF = !R(ix, iy, iz + 1), eB = !R(ix, iy, iz - 1), eT = !R(ix, iy + 1, iz);
     const eS = !R(ix + 1, iy, iz) || !R(ix - 1, iy, iz);
@@ -436,24 +442,17 @@ export function buildCarModel(st, { police = false, traffic = false, res, hoodOp
   const offset = [-GX / 2 * r, 0, -PAD - zc];
   body.add(geometriesToGroup(g.mesh(pal, r, offset), { receiveShadow: false }));
   if (bay) {
-    // Haube aufgeklappt: Scharnier an der Kabinenseite
     const front = bayKind === 'front';
-    const hz = front ? bay[0] : bay[1], hy = topAt(b, hz);
-    const pivot = new THREE.Group();
-    pivot.position.set(0, hy, hz - zc);
-    const hoodMesh = geometriesToGroup(hoodG.mesh(pal, r, [offset[0], -hy, offset[2] - (hz - zc)]), { receiveShadow: false });
-    pivot.add(hoodMesh);
-    pivot.rotation.x = front ? -1.15 : 1.15;
-    body.add(pivot);
     // Motor im Motorraum
     const em = buildEngineModel(st.engineId, { stage: st.engineStage, turboKind: st.turboKind });
     let minTop = 9;
-    for (let z = bay[0]; z <= bay[1]; z += r) minTop = Math.min(minTop, topAt(b, z));
+    const eb = front ? [bay[0], b.L - 0.3] : bayKind === 'rear' ? [0.3, bay[1]] : bay;
+    for (let z = eb[0]; z <= eb[1]; z += r) minTop = Math.min(minTop, topAt(b, z));
     const eg = em.group;
     if (bayKind === 'mid') eg.rotation.y = Math.PI / 2;
     if (bayKind === 'rear') eg.rotation.y = Math.PI;
     const ey = Math.max(-0.2, minTop - em.size.y + 0.02);
-    eg.position.set(0, ey, (bay[0] + bay[1]) / 2 - zc - (front ? 0.05 : 0));
+    eg.position.set(0, ey, (eb[0] + eb[1]) / 2 - zc - (front ? 0.05 : 0));
     body.add(eg);
   }
 

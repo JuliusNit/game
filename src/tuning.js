@@ -77,6 +77,12 @@ export const PARTS = {
       { name: 'Drift-Widebody', price: 6000, tool: 2, grip: 1.1, drag: 0.97, lip: true, skirts: true, wide: true, wing: true, desc: 'Breite Backen + Heckflügel.' },
     ],
   },
+  hood: {
+    name: 'Motorhaube', items: [
+      { name: 'Serienhaube', price: 0, tool: 1, desc: 'Die Originalhaube, geschlossen.' },
+      { name: 'Ohne Motorhaube', price: 350, tool: 1, off: true, kg: -14, drag: 1.03, desc: 'Haube komplett ab: Motor offen sichtbar, 14 kg leichter, etwas mehr Luftwiderstand.' },
+    ],
+  },
 };
 
 export const PAINTS = [
@@ -189,13 +195,13 @@ function gearSet(n) {
 export function computeStats(s) {
   const I = (k) => PARTS[k].items[s.installed[k]] || PARTS[k].items[0];
   const car = carById(s.car);
-  const e = I('engine'), g = I('gearbox'), t = I('turbo'), ex = I('exhaust'), su = I('suspension'), ti = I('tires'), l = I('lights'), bk = I('bodykit'), rm = I('rims');
+  const e = I('engine'), g = I('gearbox'), t = I('turbo'), ex = I('exhaust'), su = I('suspension'), ti = I('tires'), l = I('lights'), bk = I('bodykit'), rm = I('rims'), hd = I('hood');
   const stock = ENGINES[car.engine];
   const eng = ENGINES[e.swap || car.engine];
   const cal = { eff: 0.9, cd: 0.42, ...(CAL[car.id] || {}), wr: car.wr };
   const nm = eng.nm * (e.tq || 1) * ex.tq;
   const maxRpm = redline(eng.ps, eng.nm) + (e.rpm || 0) + (car.rpmAdd || 0);
-  const mass = car.real.kg + (eng.mass - stock.mass) + ex.kg + (bk.wide ? 25 : 0) + (t.turbo ? 12 : 0);
+  const mass = car.real.kg + (eng.mass - stock.mass) + ex.kg + (bk.wide ? 25 : 0) + (t.turbo ? 12 : 0) + (hd.kg || 0);
   // Gesamtübersetzung: bei Höchstdrehzahl im letzten Gang knapp über der Spitze, die die
   // Leistung hergibt (Serie = echte Spitze, mehr PS = mehr Spitze, Luftwiderstand ~ v³)
   const n = g.n || car.gears;
@@ -212,7 +218,7 @@ export function computeStats(s) {
     scoop: t.turbo === 'roots', exhaust: ex.pipe || null, exLoud: ex.loud,
     rideHeight: Math.max(0.05, (car.ride ?? 0.14) + su.height), roll: su.roll,
     muF: ti.front * su.grip * bk.grip * car.grip, muR: ti.rear * su.grip * bk.grip * car.grip,
-    drag: cal.cd * bk.drag, wheelR: cal.wr, wb: car.wb, engineAt: car.engineAt || 'front',
+    drag: cal.cd * bk.drag * (hd.drag || 1), noHood: !!hd.off, wheelR: cal.wr, wb: car.wb, engineAt: car.engineAt || 'front',
     light: l, underglow: l.underglow,
     lip: !!bk.lip, skirts: !!bk.skirts, wide: !!bk.wide, wing: !!bk.wing,
     frontBias: (car.bias ?? 0.53) + (eng.mass - stock.mass) / 2000 * (car.engineAt === 'rear' ? -1 : 1),

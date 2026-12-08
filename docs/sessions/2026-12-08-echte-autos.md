@@ -46,3 +46,6 @@
 - A-Säulen für Kuppel-Autos (dome): Frontscheiben-Rand (ax > 0,74·hwc) und Seitenfenster vor wsZ(y)−0,11 in Lackfarbe.
 - Gewölbtes Dach: `roofCrown` (Querwölbung 0,08 m) und Längsbogen im `roofProf` (Scheitel 1,18 m).
 - Rundung in allen Achsen (alle Autos): `endR`/`endRr` (Bug/Heck je Höhe eingezogen), `cornerBoost` (Eckradius wächst nach oben/unten), runde Unterkante (r 0,17), `crown` Standard 0,035, `roofCrown` Standard 0,04. Glasfärbung nutzt `eSw` (echte Seitenflächen), sonst Lackpunkte auf gewölbtem Glas.
+- Kotflügel über den Rädern: Oberkante wird über den Rädern mindestens auf Radoberkante + 8 cm angehoben (passt sich der Fahrwerkshöhe an).
+- Motorhaube: neue Tuning-Kategorie `hood` (Serienhaube / Ohne Motorhaube). Keine aufgeklappte Haube mehr (Garage zeigt den echten Zustand). Shops zeigen das Auto weiterhin ohne Haube, damit der Motor sichtbar ist.
+- Motorraum folgt der Karosserie (Wand ~2 Voxel), Radhäuser bleiben geschlossen, Bug/Heck mit Rundung bleiben stehen.
