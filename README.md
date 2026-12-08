@@ -53,6 +53,8 @@ Doku: [Kernidee](docs/kernidee.md) · [Sessions](docs/sessions/)
 
 ## Änderungen
 
+- 2026-12-08 – Supra-Scheinwerfer: Karosseriekante über dem Glas entfernt (Glas reicht bis an die Haube), innen das dunkle Ende mit Karosserie gefüllt.
+
 - 2026-12-08 – Supra-Front runder: Karosserie über den Scheinwerfern weiter zurückgenommen, Bug gleichmäßig gewölbt (neuer Wert `endPow`), Ecken etwas runder.
 
 - 2026-12-08 – Supra-Scheinwerfer schmaler (8 statt 9 Voxel) und runder: obere Außenecke abgeschrägt, Ende innen läuft eine Reihe tiefer aus.
