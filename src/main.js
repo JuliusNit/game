@@ -107,8 +107,11 @@ const ramp = (keys) => {
 const SKY_TOP = ramp([[-1, 0x050a1c], [-0.2, 0x0b1430], [0, 0x34437c], [0.15, 0x4f86cf], [0.4, 0x3d88dc]]);
 const SKY_HOR = ramp([[-1, 0x141d40], [-0.2, 0x1f2a55], [0, 0xf08a5a], [0.12, 0xf6c08a], [0.35, 0xd6ecff]]);
 const FOG = ramp([[-1, 0x0f1733], [-0.2, 0x1a2348], [0, 0xb7826e], [0.15, 0xd9c8b6], [0.4, 0xc9e4fb]]);
-const SUN_COL = ramp([[0, 0xff8a3c], [0.2, 0xffd48a], [0.5, 0xfff0b0]]);
-const SUN_LIGHT = ramp([[0, 0xff9a5a], [0.25, 0xffe0b0], [0.6, 0xfff2d6]]);
+const SUN_COL = ramp([[0, 0xff4a1c], [0.08, 0xff7a30], [0.25, 0xffd48a], [0.5, 0xfff0b0]]);
+const SUN_LIGHT = ramp([[0, 0xff5226], [0.1, 0xff8448], [0.3, 0xffd8a8], [0.6, 0xfff2d6]]);
+const GLOW = ramp([[-0.3, 0x5a2a5a], [-0.08, 0xc8402a], [0, 0xff4e1e], [0.15, 0xff9a40], [0.4, 0xffc070]]);
+const CLOUD_GLOW = ramp([[-0.25, 0x6a2058], [-0.06, 0xd02848], [0.04, 0xff2a1a], [0.25, 0xff6a30]]);
+const VIS_DIR = new THREE.Vector3(), GLOW_DIR = new THREE.Vector3(), DUSK_HEMI = new THREE.Color(0xffa07a), tmpD = new THREE.Color();
 const MOON = new THREE.Color(0xdfe8ff), GREY = new THREE.Color(0x8d939b), tmpA = new THREE.Color(), tmpB = new THREE.Color(), tmpC = new THREE.Color();
 const CLOUD_NIGHT = new THREE.Color(0x283050), CLOUD_DAY = new THREE.Color(0xffffff), CLOUD_RAIN = new THREE.Color(0x8a9098);
 const CLOUD_EM_NIGHT = new THREE.Color(0x0a0f1e), CLOUD_EM_DAY = new THREE.Color(0x9aa8b8);
@@ -120,28 +123,40 @@ function applyDaylight(s, st) {
   const a = Math.PI * s.arc;
   const elev = Math.sin(a) * (s.isDay ? s.sunElevation : 0.7);
   SUN_DIR.set(Math.cos(a), elev, 0.45).normalize();
+  VIS_DIR.copy(SUN_DIR); // sichtbares Gestirn: darf unter den Horizont sinken
+  // Abend-/Morgenrot hängt an der echten Sonne, auch wenn sie schon unter dem Horizont ist
+  if (s.isDay) GLOW_DIR.copy(SUN_DIR); else GLOW_DIR.set(s.hour > 12 ? -1 : 1, 0, 0.45).normalize();
+  const dusk = (1 - smoothstep(0.02, 0.42, Math.abs(h))) * (1 - overcast * 0.55);
+  const glowCol = tmpD.copy(GLOW(h));
   // Himmel
   const grey = overcast * 0.55;
   tmpA.copy(SKY_TOP(h)).lerp(GREY, grey * L);
   tmpB.copy(SKY_HOR(h)).lerp(GREY, grey * L);
   tmpC.copy(s.isDay ? SUN_COL(h) : MOON).multiplyScalar(1 - overcast * 0.8);
-  sky.setColors(tmpA, tmpB, tmpC, (1 - smoothstep(0, 0.5, L)) * (1 - st.clouds * 0.85));
+  sky.setColors(tmpA, tmpB, tmpC, (1 - smoothstep(0, 0.5, L)) * (1 - st.clouds * 0.85), s.isDay ? 0 : 1, glowCol, dusk * 0.95);
+  sky.uniforms.glowDir.value.copy(GLOW_DIR);
   // Nebel (bei Regen/Schnee dichter)
-  const fogCol = FOG(h).lerp(GREY, grey * L);
+  const fogCol = FOG(h).lerp(GREY, grey * L).lerp(glowCol, dusk * 0.35);
   city.background.copy(fogCol);
   city.fog.color.copy(fogCol);
   city.fog.near = (25 + 35 * L) * (1 - st.precip * 0.4);
   city.fog.far = (150 + 90 * L) * (1 - st.precip * 0.35);
   // Licht: Sonne tags, schwaches Mondlicht nachts; Schatten fällt nie von unten
-  const day = smoothstep(-0.05, 0.3, h);
-  sun.intensity = (s.isDay ? 2.2 * day : 0.25 * smoothstep(0, 0.3, -h)) * (1 - overcast * 0.6) + 0.02;
+  // tief stehende Sonne: schon kräftig, aber rot – die Stadt wird rot angestrahlt
+  const day = smoothstep(-0.02, 0.1, h) * (0.6 + 0.4 * smoothstep(0.1, 0.4, h));
+  sun.intensity = (s.isDay ? 2.3 * day : 0.25 * smoothstep(0, 0.3, -h)) * (1 - overcast * 0.6) + 0.02;
   sun.color.copy(s.isDay ? SUN_LIGHT(h) : tmpA.set(0x8ea8ff));
-  if (SUN_DIR.y < 0.15) { SUN_DIR.y = 0.15; SUN_DIR.normalize(); }
+  if (SUN_DIR.y < 0.1) { SUN_DIR.y = 0.1; SUN_DIR.normalize(); } // lange Abendschatten, aber nie von unten
   hemi.intensity = (0.28 + 0.92 * L) * (1 - overcast * 0.15) + st.snow * 0.15 * L; // Schnee hellt auf
-  hemi.color.lerpColors(tmpA.set(0x6f84c4), tmpB.set(0xcfe8ff), L);
+  hemi.color.lerpColors(tmpA.set(0x6f84c4), tmpB.set(0xcfe8ff), L).lerp(DUSK_HEMI, dusk * 0.55);
   // Wolken: nachts dunkel, bei Regen grau, Deckkraft nach Bewölkung
   const cc = tmpA.lerpColors(CLOUD_NIGHT, CLOUD_DAY, L).lerp(CLOUD_RAIN, overcast * 0.6);
-  clouds.setLook(cc, tmpB.lerpColors(CLOUD_EM_NIGHT, CLOUD_EM_DAY, L).multiplyScalar(1 - overcast * 0.4), 0.45 + 0.5 * st.clouds);
+  const cGlow = CLOUD_GLOW(h);
+  cc.lerp(cGlow, dusk * 0.6); // Abend-/Morgenrot färbt die Wolken
+  clouds.setLook(cc, tmpB.lerpColors(CLOUD_EM_NIGHT, CLOUD_EM_DAY, L).multiplyScalar(1 - overcast * 0.4), 0.6 + 0.35 * st.clouds, GLOW_DIR, cGlow, dusk);
+  // Wolken ziehen im Lauf des Tages auf und wieder ab (zusätzlich zum Wetter)
+  const drift = 0.14 * Math.sin((s.day * 1440 + s.hour * 60) / 1440 * Math.PI * 2 * 3 + s.day * 1.7);
+  clouds.setCover(Math.min(1, Math.max(0, 0.12 + 0.88 * st.clouds + drift)));
   // Fenster leuchten stufenlos auf
   MATERIALS.lit.emissiveIntensity = 0.9 * (1 - smoothstep(0.25, 0.65, L));
   // Laternen, Scheinwerfer usw. schalten bei Dämmerung (mit Abstand, damit nichts flackert)
@@ -950,7 +965,7 @@ function updateCamera(dt) {
   // Sonne folgt dem Spieler (Schattenbereich)
   sun.position.set(player.x + SUN_DIR.x * 90, player.y + SUN_DIR.y * 90, player.z + SUN_DIR.z * 90);
   sun.target.position.set(player.x, player.y, player.z);
-  sky.follow(camera, SUN_DIR);
+  sky.follow(camera, VIS_DIR);
 }
 
 // ---------- Navi-Route ----------
@@ -1412,4 +1427,4 @@ setTimeout(() => {
 }, 50);
 
 // Debug-Zugriff für Tests
-window.__game = { renderer, city, get player() { return player; }, get state() { return state; }, get mode() { return mode; }, leaveGarage, enterGarage, setNight, skipDayNight, skipSeason, clock, get tod() { return tod; }, get season() { return seasonSt; }, openShop, closeShop, rebuildPlayerModel, switchCar, get playerModel() { return playerModel; }, camera, world: () => world, game, police, get traffic() { return traffic; }, controls, fx };
+window.__game = { renderer, city, get clouds() { return clouds; }, get sky() { return sky; }, get player() { return player; }, get state() { return state; }, get mode() { return mode; }, leaveGarage, enterGarage, setNight, skipDayNight, skipSeason, clock, get tod() { return tod; }, get season() { return seasonSt; }, openShop, closeShop, rebuildPlayerModel, switchCar, get playerModel() { return playerModel; }, camera, world: () => world, game, police, get traffic() { return traffic; }, controls, fx };
