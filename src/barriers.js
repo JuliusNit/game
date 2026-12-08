@@ -142,7 +142,6 @@ function alignToRun(list) {
   }
 }
 
-export const __barrierModels = { bridgeSteel, bridgeStone, bridgeTruss, concreteWall, steelBeam, quayRail };
 export class Barriers {
   constructor(scene, world) {
     const all = (world.barriers || []).map((b) => ({ ...b }));

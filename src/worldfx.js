@@ -81,7 +81,6 @@ function lightPoleModel() {
 }
 
 // ---------- Gleise ----------
-export const __fxModels = { track: trackModel, cactus0: () => cactusModel(0), cactus1: () => cactusModel(1), cactus2: () => cactusModel(2), ampel: lightPoleModel, loco: () => buildTrain().loco.geo, wagon: () => buildTrain().wagon.geo };
 export class Railway {
   constructor(scene, world) {
     const path = world.railPath;

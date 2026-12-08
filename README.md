@@ -38,8 +38,10 @@ npm run build:single # eine einzige HTML-Datei nach dist-single/
 | `src/seasons.js` | Jahreszeiten-Werte (Gras, Laub, Blüten, Schnee), Wetter pro Tag, Regen-/Schnee-/Laub-Partikel |
 | `src/nav.js` | Navi: kürzeste Route über das Straßennetz (A*, zwei Ebenen: Boden und Highway) |
 | `src/traffic.js` | Stadtverkehr auf dem Straßengraphen (Spuren, Abbiegen, Kreisverkehre, Ampeln) und Highway-Verkehr |
-| `src/interior.js` | Innenräume (Bank, Tuning-Shop, Möbelhaus, Autohaus) |
-| `src/props.js` | Feine Deko: Laternen, Bäume, Büsche, Bänke, Fassadendetails (Gesimse, Balkone, Markisen, Vordächer, Tanks, Schilder) |
+| `src/interior.js` | Innenräume (Bank, Tuning-Shop, Möbelhaus, Autohaus, Waffenladen): Kamera, Auto, Teile, Waffen |
+| `src/interiorRoom.js` | Raum + Einrichtung der Läden und Spielfigur (`buildPerson`) in 16 Voxel/m |
+| `src/pixelfont.js` | 5×7-Pixelschrift für 3D-Buchstaben (Schilder, Leuchtschrift) |
+| `src/props.js` | Feine Deko in 16 Voxel/m: Laternen, Bäume, Büsche, Bänke, Fassadendetails (Gesimse, Balkone, Markisen, Vordächer, Tanks, Schilder), Schaufenster + Schilder der Läden |
 | `src/carModel.js` | Autos aus Form-Profilen, 0,0625-m-Voxel (Spieler) bzw. 0,125 m (Verkehr), 5 Modelle + Verkehrsmodelle |
 | `src/car.js` | Fahrphysik (Einspurmodell, Schräglauf, Traktionskreis, Getriebe, Turbo) |
 | `src/trucks.js` | LKW-Modelle (Koffer-LKW, Tanklaster) in 16 Voxel/m, ausgebrannter Zustand |
@@ -55,6 +57,8 @@ npm run build:single # eine einzige HTML-Datei nach dist-single/
 Doku: [Kernidee](docs/kernidee.md) · [Sessions](docs/sessions/)
 
 ## Änderungen
+
+- 2026-12-08 – **Läden und Welt in Auto-Auflösung (16 Voxel/m).** Alle Laden-Innenräume neu gebaut (Bank, Tuning-Shop, Autohaus, Waffenladen, Möbelhaus, neue Datei `src/interiorRoom.js`): Böden mit Fugen in 16 px/m (Marmor, Epoxid mit Flocken, Großfliesen, Schiefer, Parkett-Dielen), Wände mit echten 3D-Leisten, Kassetten, Trapezblech-Sicken und Lochwand mit offenen Löchern, eingelassene Deckenleuchten. Einrichtung im Detail: Bankschalter mit Glas und Messingrahmen, runde Tresortür mit Riegeln und Handrad, Geldautomat mit Tastatur, Absperrpfosten mit Kordel; Schwerlastregal mit Reifen, Felgen, Turbos, Auspuffanlagen und Ölkanistern, Werkzeugwagen, Kompressor; Drehteller mit LED-Fuge, Verkaufstisch, Prospektständer; Sofa mit Kissen, Couchtisch, Sessel, Stehlampe, Bücherregal, Bett. 3D-Leuchtschrift (BANK, TUNING, AUTO, WAFFEN). Personal hinter jeder Theke. **Spielfigur** neu in 16 Voxel/m (Gesicht mit Nase, Augen, Ohren, Kragen, Gürtel, Schuhe); gilt auch für Fußgänger, Verkäufer und die Figur zu Fuß (Waffe sitzt jetzt in der Faust). **Läden außen:** Schild mit 3D-Leuchtbuchstaben statt 1-m-Leuchtblock, Schaufensterpfosten, Sockel, Kämpfer, Türgriffe und Bögen in 3D. **Straße:** Laternen, Bänke, Mülleimer, Hydranten, Büsche, Blumen, Klimageräte, Dachlüfter, Bäume in der Nähe, alle Geländer und Leitplanken, Ampeln, Gleise, Schranken mit Andreaskreuz, Zug (Lok + Wagen mit Fenstern, Türen, Drehgestellen), Kakteen und Schilderbrücken („AUSFAHRT“) in 16 Voxel/m. Verkehrsautos in der Nähe (6 nächste bis 40 m) und die Polizei in 16 Voxel/m, weiter weg 0,125 m als Detailstufe.
 
 - 2026-12-08 – **Waffenladen + Laufen zu Fuß.** Neuer Laden „Waffenladen“ in der Stadt (gelbgrünes Schild, eigenes Kartensymbol). Innen: Verkäufer hinter dem Tresen, Waffen an der Lochwand, Pistole und Revolver im Tresen. Waffe antippen (im Raum oder in der Liste) = Kamera fährt hin, Waffe dreht sich, Werte-Balken (Schaden, Feuerrate, Reichweite, Genauigkeit). 7 Waffen in 16 Voxel/m: Pistole (gratis), Revolver, Maschinenpistole, Schrotflinte, Sturmgewehr, Scharfschützengewehr, Raketenwerfer. Schießen geht nur noch **zu Fuß**: 🚶-Knopf oder E = aussteigen, rechts ein Knopf im großen Kreis zum Laufen (WASD am PC), links der SCHUSS-Knopf (F). Zielhilfe auf Fahrzeuge vor einem, Laden zu Fuß betreten („🚪 Betreten“), „🚗 Einsteigen“ am Auto. Autos schieben bzw. werfen die Figur um, Explosionen auch; die Polizei jagt einen zu Fuß.
 

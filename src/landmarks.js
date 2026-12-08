@@ -98,7 +98,6 @@ function gantryModel() {
   return g.greedy(PAL, S, [-W / 2 * S, 0, -6 * S]);
 }
 
-export const __lmModels = { gantry: gantryModel };
 export class Landmarks {
   constructor(scene, world) {
     const add = (geos, x, y, z, rot = 0) => { const g = geometriesToGroup(geos); g.position.set(x, y, z); g.rotation.y = rot; scene.add(g); return g; };

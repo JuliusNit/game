@@ -1,6 +1,6 @@
 # Objekte nach Auflösung – und was im echten Leben variiert
 
-Stand: 2026-12-08.
+Stand: 2026-12-08 (Läden und Welt angeglichen).
 
 ## Regel (fest, steht auch in `CLAUDE.md`)
 
@@ -17,13 +17,17 @@ Stand: 2026-12-08.
 | ~~Welt-Texturen (Atlas)~~ | `src/textures.js` | ~~8 px pro Block~~ → **16 px pro Block** | 16 px pro Block | erledigt 2026-12-08 (alle Kacheln + Fassaden-Overlays neu, Wasser ebenfalls 16 px) |
 | ~~Fassadendetails, Straßenmarkierungen~~ | `src/props.js`, `src/roadmarks.js`, `src/landmarks.js` | – | 0,0625 m | neu 2026-12-08 direkt in 0,0625 m (Gesimse, Balkone, Markisen, Vordächer, Tanks, Schilder, Statue, Brunnen, Uhr) |
 | Welt-Gitter (Gelände, Gebäude, Straßen) | `src/world.js` | 1-m-Blöcke | Fläche mit 16-px-Textur, Details als 0,0625-m-Modelle | Gitter bleibt 1 m für Kollision/Performance, Regel wird über Textur + feine Deko erfüllt |
-| Verkehr + Polizei | `src/carModel.js` | 0,125 m | 0,0625 m | nah 0,0625 m, fern 0,125 m als LOD |
-| Laternen, Bänke, Mülleimer, Hydranten, Büsche, Bäume nah | `src/props.js` | 0,125 m | 0,0625 m | Bäume mittel 0,25 m ist ok (LOD) |
-| Geländer, Leitplanken, Kaigeländer | `src/barriers.js` | 0,125 m | 0,0625 m | Kaigeländer neu, aber noch 0,125 m |
-| Schilderbrücken Highway | `src/landmarks.js` | 0,125 m | 0,0625 m | |
-| Ampeln, Bahn, Zug, Kakteen, Fußgänger | `src/worldfx.js` | 0,125 m (Zug-Teile 0,25 m) | 0,0625 m | |
-| Läden, Bank, Autohaus, Waffenladen innen | `src/interior.js` | Raum 0,25 m, Figuren 0,125 m | 0,0625 m | wie die Garage umbauen; Waffen und Tresen-Ständer im Waffenladen sind schon 0,0625 m (`src/weapons.js`) |
-| Spielfigur zu Fuß | `src/interior.js` (`buildPerson`) | 0,125 m | 0,0625 m | Waffe in der Hand ist schon 0,0625 m |
+| ~~Verkehr + Polizei~~ | `src/traffic.js`, `src/main.js` | ~~0,125 m~~ → **0,0625 m nah** | 0,0625 m | erledigt 2026-12-08: 6 nächste Verkehrsautos bis 40 m und Polizei in 0,0625 m, weiter weg 0,125 m (LOD) |
+| ~~Laternen, Bänke, Mülleimer, Hydranten, Büsche, Blumen, Klimageräte, Dachlüfter, Bäume nah~~ | `src/props.js` | ~~0,125 m~~ → **0,0625 m** | 0,0625 m | erledigt 2026-12-08; Bäume: bis 18 m 0,0625, bis 35 m 0,125, dann 0,25/0,5 m (LOD) |
+| ~~Geländer, Leitplanken, Kaigeländer~~ | `src/barriers.js` | ~~0,125 m~~ → **0,0625 m** | 0,0625 m | erledigt 2026-12-08 (runde Handläufe, gedrechselte Docken, New-Jersey-Profil, W-Profil) |
+| ~~Schilderbrücken Highway~~ | `src/landmarks.js` | ~~0,125 m~~ → **0,0625 m** | 0,0625 m | erledigt 2026-12-08 (Fachwerk, 3D-Schrift AUSFAHRT) |
+| ~~Ampeln, Bahn, Zug, Kakteen, Schranken, Fußgänger~~ | `src/worldfx.js` | ~~0,125 / 0,25 m~~ → **0,0625 m** | 0,0625 m | erledigt 2026-12-08; Ampel-Lampen selbst sind noch einfache Leuchtkästen |
+| ~~Läden, Bank, Autohaus, Waffenladen, Möbelhaus innen~~ | `src/interiorRoom.js` | ~~Raum 0,25 m~~ → **0,0625 m** | 0,0625 m | erledigt 2026-12-08 (Raum, Einrichtung, Personal) |
+| ~~Spielfigur zu Fuß, Fußgänger, Verkäufer~~ | `src/interiorRoom.js` (`buildPerson`) | ~~0,125 m~~ → **0,0625 m** | 0,0625 m | erledigt 2026-12-08 |
+| ~~Läden außen: Schild (1-m-Leuchtblock), Schaufenster~~ | `src/buildings.js`, `src/props.js` | ~~1 m~~ → **0,0625 m** | 0,0625 m | erledigt 2026-12-08: 3D-Schild mit Leuchtbuchstaben, Pfosten, Sockel, Türgriffe |
+| Hängebrücke: Seile, Hänger, Träger, Pfeilerköpfe | `src/landmarks.js` | glatte Kästen (keine Voxel) | Voxel 0,0625 m | offen: als Voxel-Modelle mit Nieten/Fachwerk bauen |
+| Ampel-Lampen | `src/worldfx.js` | glatte Leuchtkästen 0,28 m | Voxel 0,0625 m | offen (schalten Farbe, daher eigene Meshes) |
+| Lkw, Tanklaster | `src/trucks.js` | 0,0625 m | 0,0625 m | schon richtig |
 
 Die Tabellen weiter unten sind die ursprüngliche Bestandsaufnahme (was im echten Leben variiert).
 
@@ -62,7 +66,7 @@ Spalte „Variiert im echten Leben“: Was sich in der Wirklichkeit von Exemplar
 
 | Objekt | Datei | Variiert im echten Leben |
 |---|---|---|
-| Läden / Bank innen | `src/interior.js` | Regale, Theken, Kassen, Kühlschränke, Böden |
+| Läden / Bank innen (jetzt 0,0625 m) | `src/interiorRoom.js` | Regale, Theken, Kassen, Kühlschränke, Böden |
 | Bäume (mittlere Entfernung, LOD) | `src/props.js` | Art, Größe, Kronenform, Jahreszeit |
 | Einzelne Effekte | `src/worldfx.js` | – |
 

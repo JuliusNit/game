@@ -476,4 +476,3 @@ export class Props {
     }
   }
 }
-export const __models = { tree: () => treeModel(0, V16), tree8: () => treeModel(0, FINE),  lamp: lampModel, bench: benchModel, bin: binModel, hydrant: hydrantModel, bush: () => bushModel(1), flower: flowerModel, ac: acModel, vent: roofVentModel };
