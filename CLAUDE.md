@@ -9,6 +9,8 @@ Diese Regeln gelten für jede Claude-Session auf diesem Repo. Antworte Julius au
 
 5. **Feinheit von Gegenständen (feste Regel):** Alle Gegenstände haben die Auflösung des Spielerautos: **16 Voxel pro Meter (0,0625 m)**. Große Flächen wie Wände und Boden bekommen Pixel-Texturen in genau dieser Auflösung (1 Pixel = 0,0625 m). Gröber ist nur als Detailstufe (LOD) in der Ferne erlaubt. Alles, was (noch) abweicht, steht in `docs/objekte-aufloesung.md` unter „Abweichungen“ und wird dort beim Angleichen abgehakt.
 
+6. **Erst prüfen, dann melden (Julius hat keine Energie, ständig zu korrigieren):** Alles, was im Vorbild 3D ist, echt 3D bauen, nichts schwarz aufmalen, nicht raten. Vor jeder Meldung selbst aus mehreren Winkeln (vorne, schräg vorne links/rechts, Seite, oben) rendern und mit der Vorlage abgleichen, bis Position, Größe und Form aus jedem Winkel übereinstimmen. Lücken, Stufen und schwebende Voxel selbst suchen und beheben. Erst melden, wenn es stimmt, und die Vergleichsbilder mitschicken.
+
 ## Technik in Kürze
 - Vite + Three.js, alles prozedural (Voxel), Sounds per WebAudio, Spielstand in localStorage.
 - `npm run dev` zum Testen, `npm run build:single` erzeugt eine einzelne HTML-Datei in `dist-single/`.

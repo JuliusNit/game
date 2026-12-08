@@ -59,3 +59,9 @@
 - Julius: „zu breit und eckig, aber sonst richtig“ → GRID ['.HLLHLLH','HLLLHLLH','.......H'] (8 breit, Außenecke oben weg). Einlass/Öffnung unverändert.
 - Julius: „oben Karosserie zurück, Front minimal runder“ → supra endR 0,1 mit endPow 1,6 (Einzug ∝ sy^1,6 statt Kreisbogen, sonst Wulst in der Mitte), cornerBoost 0,2, rcF 0,56.
 - Julius-Markierung (rot = Karosserie füllen, gelb = Karosserie weg bis Glas): GRID ['.GGGGGG.','.HLLHLL.','HLLLHLL.'], obere Reihe G = Glas vor dunklem Gehäuse, inneres Ende/Auslauf entfernt.
+- Julius-Markierung außen links → GRID ['..GGGGG.','..LLHLL.','.LLLHLL.'] (äußere H-Zellen weg).
+- Julius: „Schnauze noch runder“ → supra endR 0,13, cornerBoost 0,26, rcF 0,66.
+- Scheinwerfer-Raster verallgemeinert: `b.lamp = { grid, xo, top, perCell?, dome? }` (G Glas vor Gehäuse, H Gehäuse, L Linse, R Chrom-Reflektor, B Blinker). Gilt nur für Spielerauto (nicht Verkehr/Polizei), dann malt headAt nichts. Supra, R34, S14, 964 (perCell wegen schräger Kotflügel, dome = gewölbtes Glas), 190 E. Offen: Kühlergrills/Einlässe der anderen Autos noch aufgemalt; RX-7/NSX/MX-5 (Klappscheinwerfer), E24, Mustang noch alt.
+- Julius: 964 hässlich, Scheinwerfer kleiner/3D/ohne Rahmen; Supra-Lücke außen. → lamp.pod (Topf in Wagenfarbe, Front = Karosserie in Lampenmitte + pod, Zellen mit Karosserie davor bleiben Karosserie), 964 4×4-Raster, topProf mit abfallender Haube, crown −0,1 (Kotflügel höher). Supra GRID ['..GGGGG.','..LLHLL.','..LLHLL.']. Prüf-Skript /tmp/multi.sh (vorne, schräg links/rechts, Seite, oben). Neue Regel 6 in CLAUDE.md. 964 ohne Foto-Vorlage gebaut (Bildseiten gesperrt).
+- Julius: Supra-Änderung rückgängig, Voxel darüber auch Glas → GRID ['..GGGGG.','.LLLHLL.','.LLLHLL.'].
+- Julius: außen hinter Glas dunkler Hintergrund statt Lampe → GRID ['..GGGGG.','.GLLHLL.','.GLLHLL.'].
