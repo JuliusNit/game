@@ -41,7 +41,7 @@ export class Interior {
       this.camera.position.copy(this.camHome.pos); this.camLook.copy(this.camHome.look); this.camera.lookAt(this.camLook);
       this.buildGunShop();
     }
-    if (kind === 'tuning') this.buildLiftStage();
+    if (kind === 'tuning') { this.camHome = { pos: new THREE.Vector3(-1.9, 3.1, 3.9), look: new THREE.Vector3(-1.9, 0.95, -2.1) }; this.person.visible = false; this.camera.position.copy(this.camHome.pos); this.camLook.copy(this.camHome.look); this.camera.lookAt(this.camLook); }
   }
 
   // ---------- Tuning-Shop: Auto steht frei auf einer hochgefahrenen Hebebühne, mit dem Finger drehbar ----------
@@ -159,6 +159,102 @@ export class Interior {
     this.camera.lookAt(o.target);
   }
 
+  // ---------- Tuning-Shop: Teile liegen auf dem Tisch / hängen an der Lochwand, antippen = Kamera fährt hin ----------
+  // make(k) liefert das Voxel-Modell eines Teils (16 Voxel/m) für die Kategorie k
+  buildPartShop(make) {
+    if (this.shopGroup) { this.scene.remove(this.shopGroup); this.shopGroup.traverse((o) => o.geometry?.dispose()); }
+    const grp = this.shopGroup = new THREE.Group(); this.scene.add(grp);
+    const V = 1 / 16;
+    // Möbel in 16 Voxel/m: Lochwand vor dem Regal, zwei Werkbänke, Felgen-/Reifenregal, Podest
+    const pal = [, { color: 0x4b4f45, jitter: 0.04 }, { color: 0x24261f, jitter: 0.02 }, { color: 0x2b2e33, jitter: 0.04 }, { color: 0x8a5a34, jitter: 0.06 }, { color: 0x9da3a8, jitter: 0.04 }, { color: 0x2e6fd8, jitter: 0.04 }, { color: 0xe67e22, jitter: 0.04 }];
+    const add = (g, at) => grp.add(geometriesToGroup(g.mesh(pal, V, at)));
+    { // Lochwand 2,8 m breit
+      const pg = new VoxGrid(45, 46, 3);
+      for (let x = 0; x < 45; x++) for (let y = 14; y < 46; y++) pg.set(x, y, 1, (x % 3 === 1 && y % 3 === 1) ? 2 : 1);
+      for (const x of [0, 44]) pg.box(x, 0, 0, x, 45, 2, 3);
+      pg.box(0, 45, 0, 44, 45, 2, 3); pg.box(0, 14, 0, 44, 14, 2, 3);
+      add(pg, [-5.2, 0, -3.75]);
+    }
+    const bench = (x0, z0) => { // Werkbank 2 m × 0,8 m, Platte 0,875 m hoch
+      const tb = new VoxGrid(32, 14, 13);
+      tb.box(0, 12, 0, 31, 13, 12, 4);
+      for (const x of [1, 30]) for (const z of [1, 11]) tb.box(x, 0, z, x, 11, z, 5);
+      tb.box(1, 3, 1, 30, 3, 11, 3);
+      add(tb, [x0, 0, z0]);
+    };
+    bench(-5.1, -1.7); bench(-2.5, -1.7);
+    { // Schwerlastregal für Räder: 1,8 m breit, drei Böden
+      const rk = new VoxGrid(29, 36, 10);
+      for (const x of [0, 28]) for (const z of [0, 9]) rk.box(x, 0, z, x, 35, z, 6);
+      for (const y of [1, 12, 23, 35]) { rk.box(0, y, 0, 28, y, 0, 7); rk.box(0, y, 9, 28, y, 9, 7); for (let x = 1; x < 28; x++) for (let z = 1; z < 9; z++) if (x % 3 === 0 || z % 3 === 0) rk.set(x, y, z, 5); }
+      add(rk, [0.2, 0, -3.35]);
+    }
+    { // Podest für die Motorhaube
+      const pd = new VoxGrid(22, 4, 16); pd.box(0, 0, 0, 21, 3, 15, 3); pd.box(1, 3, 1, 20, 3, 14, 5);
+      add(pd, [0.3, 0, -1.4]);
+    }
+    const TOP = 14 * V, R = (y) => (y + 1) * V;
+    // [Kategorie, Platz, Drehung y, Größe (längste Kante in m), Optionen: wall = hängt an der Lochwand, rx/ry = Teil selbst drehen]
+    const SPOTS = [
+      // Werkbank links: Motor, Getriebe
+      ['engine', [-4.55, TOP, -1.3], 0.45, 0.95], ['gearbox', [-3.55, TOP, -1.3], 0.35, 0.6],
+      // Werkbank Mitte: Lader, Lack, Neon-Leiste
+      ['turbo', [-2.05, TOP, -1.3], -0.3, 0.5], ['paint', [-1.4, TOP, -1.25], 0.3, 0.42], ['neon', [-0.85, TOP, -1.3], -0.5, 0.6],
+      // Lochwand: Auspuff und Flügel oben, Fahrwerk und Licht unten
+      ['exhaust', [-4.45, 2.2, -3.56], 0, 1.3, { wall: 1, ry: Math.PI / 2 }], ['wing', [-3.0, 2.25, -3.56], 0, 1.1, { wall: 1 }],
+      ['suspension', [-4.5, 1.05, -3.56], 0, 0.8, { wall: 1 }], ['lights', [-3.1, 1.2, -3.56], 0, 0.45, { wall: 1 }],
+      // Räderregal: Reifen unten, Felge Mitte
+      ['tires', [1.1, R(1), -2.95], 0, 0.62, { ry: Math.PI }], ['rims', [1.1, R(12), -2.95], 0, 0.62, { ry: Math.PI }],
+      // Podest: Motorhaube schräg ausgestellt
+      ['hood', [1.0, 4 * V, -0.9], -0.3, 1.1, { rx: -0.35 }],
+    ];
+    this.parts = [];
+    for (const [k, p, ry, size, o = {}] of SPOTS) {
+      const holder = new THREE.Group(); holder.position.set(...p); holder.rotation.y = ry; grp.add(holder);
+      const part = { k, holder, size, o, home: holder.position.clone(), H: 0.3, W: 0.3 };
+      this.parts.push(part);
+      this.setPartModel(k, make(k));
+    }
+    this.ray = this.ray || new THREE.Raycaster();
+    this.partFocus = null;
+    this.partSpot = this.partSpot || new THREE.SpotLight(0xfff4e0, 0, 6, 0.5, 0.5, 1);
+    this.scene.add(this.partSpot, this.partSpot.target);
+  }
+  // Modell eines Teils (neu) einsetzen: auf Größe bringen, mittig auf den Platz stellen, Trefferbox dazu
+  setPartModel(k, m) {
+    const part = this.parts?.find((p) => p.k === k); if (!part) return;
+    if (part.model) part.holder.remove(part.model);
+    if (part.hit) { part.holder.remove(part.hit); part.hit.geometry.dispose(); }
+    part.model = null; part.hit = null;
+    if (!m) return;
+    if (part.o.rx || part.o.ry) { const w = new THREE.Group(); m.rotation.x += part.o.rx || 0; m.rotation.y += part.o.ry || 0; w.add(m); m = w; }
+    const box = new THREE.Box3().setFromObject(m), sz = box.getSize(new THREE.Vector3());
+    m.scale.multiplyScalar(part.size / Math.max(sz.x, sz.y, sz.z, 0.01));
+    const b2 = new THREE.Box3().setFromObject(m), c = b2.getCenter(new THREE.Vector3());
+    m.position.x -= c.x; m.position.z -= part.o.wall ? b2.min.z : c.z; m.position.y -= b2.min.y;
+    const spin = new THREE.Group(); spin.add(m); part.holder.add(spin); part.model = spin;
+    const s2 = b2.getSize(new THREE.Vector3());
+    const hit = new THREE.Mesh(new THREE.BoxGeometry(s2.x + 0.15, s2.y + 0.15, s2.z + 0.15), new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false }));
+    hit.position.y = s2.y / 2; hit.userData.partK = k; part.holder.add(hit); part.hit = hit;
+    part.H = s2.y; part.W = Math.max(s2.x, s2.z);
+  }
+  pickPart(nx, ny) {
+    if (!this.parts) return null;
+    this.ray.setFromCamera({ x: nx, y: ny }, this.camera);
+    const hits = this.ray.intersectObjects(this.parts.map((p) => p.hit).filter(Boolean), false);
+    return hits.length ? hits[0].object.userData.partK : null;
+  }
+  setPartFocus(k) { this.partFocus = this.parts?.find((p) => p.k === k) || null; }
+  updatePartShop(dt) {
+    const f = this.partFocus, k = Math.min(1, dt * 3.5);
+    let pos = this.camHome.pos, look = this.camHome.look;
+    if (f) { const d = 1.1 + Math.max(f.W, f.H) * 1.6; look = f.home.clone().add(new THREE.Vector3(d * 0.32, f.H / 2, 0)); pos = look.clone().add(new THREE.Vector3(0.15, 0.3 + f.H * 0.3, d)); }
+    this.camera.position.lerp(pos, k); this.camLook.lerp(look, k); this.camera.lookAt(this.camLook);
+    for (const p of this.parts) if (p.model) p.model.rotation.y += ((p === f ? Math.sin(this.time * 1.1) * 0.6 : 0) - p.model.rotation.y) * k;
+    this.partSpot.intensity += ((f ? 6 : 0) - this.partSpot.intensity) * k;
+    if (f) { this.partSpot.position.copy(f.home).add(new THREE.Vector3(0.3, 1.8, 1.4)); this.partSpot.target.position.copy(f.home); }
+  }
+
   // ---------- Waffenladen: Verkäufer, Waffen an der Wand und im Tresen ----------
   buildGunShop() {
     this.seller = buildPerson({ shirt: 0x4a5530, pants: 0x2b2f36, hair: 0x1a1410, skin: 0xc68a5e, beard: 0x2a1d14, cap: 0x2b2f26 });
@@ -267,6 +363,7 @@ export class Interior {
     animatePerson(this.person, this.time, false);
     this.person.rotation.y = Math.PI + Math.sin(this.time * 0.5) * 0.15;
     if (this.guns) this.updateGunShop(dt);
+    if (this.parts) this.updatePartShop(dt);
   }
 
   updateGunShop(dt) {

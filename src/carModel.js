@@ -81,7 +81,11 @@ function planHW(b, z, boost = 0) {
 }
 
 // ---------------------------------------------------------------------------
-export function buildCarModel(st, { police = false, traffic = false, res, hoodOpen = false, showcase = false } = {}) {
+export function buildCarModel(st, opts = {}) {
+  const { police = false, traffic = false, res, _grid = false, showcase = false } = opts;
+  // hinge: Haube als eigenes, aufklappbares Teil (Garage). Motorraum ist dann ausgeschnitten, die Haube deckt ihn zu.
+  const hinge = !!opts.hinge && !st.noHood && !police && !traffic;
+  const hoodOpen = opts.hoodOpen || hinge;
   const b = BODY[st.body] || BODY.kompakt;
   const r = res || (police || traffic ? 0.125 : VS);
   const fine = r < 0.1;
@@ -149,6 +153,7 @@ export function buildCarModel(st, { police = false, traffic = false, res, hoodOp
   const [z0, z1, z2, z3] = b.cab;
   const WB = st.wb || WHEELBASE, zR = b.rOH, zF = b.rOH + WB;
   const rideH = st.rideHeight ?? 0.22;
+  const MIN_CLEAR = 0.03;                     // kleinster Abstand Karosserie/Unterboden zum Boden (Räder sind das Niedrigste)
   // Karosserie wird immer gleich gebaut (Radhäuser für das tiefste Fahrwerk, rideBase); das Fahrwerk
   // verschiebt nur die Räder. Ohne rideBase (Verkehr, Polizei) wie bisher: Radhaus um die echte Radlage.
   const rideRef = st.rideBase ?? rideH;
@@ -858,6 +863,43 @@ export function buildCarModel(st, { police = false, traffic = false, res, hoodOp
       }
     }
   }
+  if (_grid) return { g, reg };
+  // Aufklappbare Haube: Außenhaut des geschlossenen Autos über dem Motorraum (+ 1 Lage darunter) wird ein eigenes Teil mit Scharnier an der Kabinenseite
+  let hood = null;
+  if (hinge && bay) {
+    const cl = buildCarModel(st, { res: r, _grid: true });
+    const hg = new VoxGrid(GX, GY, GZ), CR = (ix, iy, iz) => (inG(ix, iy, iz) ? cl.reg[I(ix, iy, iz)] : 0);
+    let n = 0;
+    for (let iz = 0; iz < GZ; iz++) for (let ix = 0; ix < GX; ix++) for (let iy = GY - 1; iy >= 0; iy--) {
+      const k = I(ix, iy, iz), id = cl.g.get(ix, iy, iz), z = Zp(iz);
+      if (!cl.reg[k] || (reg[k] && (reg[k] < 100 || Y(iy) < topAt(b, z) - 2 * r)) || !id || z < bay[0] - r || z > bay[1] + r) continue;
+      const exp = !CR(ix, iy + 1, iz) || !CR(ix + 1, iy, iz) || !CR(ix - 1, iy, iz) || !CR(ix, iy, iz + 1) || !CR(ix, iy, iz - 1);
+      if (!exp) continue;
+      if (CR(ix, iy + 1, iz) && Y(iy) < topAt(b, z) - 0.2) continue;               // nur die Haut oben, nicht die Seitenwände
+      hg.set(ix, iy, iz, id); g.set(ix, iy, iz, 0); n++;
+      if (iy > 0 && cl.reg[I(ix, iy - 1, iz)] && !(reg[I(ix, iy - 1, iz)] && reg[I(ix, iy - 1, iz)] < 100) && !hg.get(ix, iy - 1, iz)) { hg.set(ix, iy - 1, iz, C.PAINT2); g.set(ix, iy - 1, iz, 0); }
+    }
+    // Rest der Karosserie wie beim geschlossenen Auto (Scheinwerfer, Kanten bleiben exakt gleich); nur neu freigelegte Zellen (Motorraum-Wände) und Anbauteile aus dem offenen Bau
+    const cut = (ix, iy, iz) => inG(ix, iy, iz) && cl.reg[I(ix, iy, iz)] && !(reg[I(ix, iy, iz)] && reg[I(ix, iy, iz)] < 100) && !hg.get(ix, iy, iz);
+    for (let iz = 0; iz < GZ; iz++) for (let iy = 0; iy < GY; iy++) for (let ix = 0; ix < GX; ix++) {
+      const k = I(ix, iy, iz), v = reg[k];
+      if (v >= 100 && !cl.reg[k] && Y(iy) > topAt(b, Zp(iz)) - 3 * r) { g.set(ix, iy, iz, 0); continue; } // Motorraum-Teile, die über die geschlossene Haube ragen
+      if (!v || !cl.reg[k] || hg.get(ix, iy, iz)) continue;
+      if (v >= 100) { if (cl.reg[k] >= 100) g.set(ix, iy, iz, cl.g.get(ix, iy, iz)); continue; } // Anbauteile wie Leuchten: wie geschlossen
+      const fresh = cut(ix + 1, iy, iz) || cut(ix - 1, iy, iz) || cut(ix, iy + 1, iz) || cut(ix, iy - 1, iz) || cut(ix, iy, iz + 1) || cut(ix, iy, iz - 1);
+      const shown = !CR(ix + 1, iy, iz) || !CR(ix - 1, iy, iz) || !CR(ix, iy + 1, iz) || !CR(ix, iy - 1, iz) || !CR(ix, iy, iz + 1) || !CR(ix, iy, iz - 1);
+      if (!fresh || shown) g.set(ix, iy, iz, cl.g.get(ix, iy, iz));
+    }
+    if (n) {
+      const front = bayKind === 'front', zh = front ? bay[0] : bay[1];
+      const pivot = new THREE.Group();
+      pivot.position.set(0, topAt(b, zh) + r, zh - zc);
+      const m = geometriesToGroup(hg.mesh(pal, r, offset, true, [0.38, 0.6, 0.8, 1.0]), { receiveShadow: false });
+      m.position.set(0, -pivot.position.y, -pivot.position.z);
+      pivot.add(m); body.add(pivot);
+      hood = { pivot, dir: front ? -1 : 1, max: front ? 1.15 : 1.0, set(t) { pivot.rotation.x = this.dir * this.max * t; } };
+    }
+  }
   body.add(geometriesToGroup(g.mesh(pal, r, offset, true, [0.38, 0.6, 0.8, 1.0]), { receiveShadow: false })); // kräftigere Schatten in Ecken/Vertiefungen
   if (bay) {
     const front = bayKind === 'front';
@@ -869,9 +911,54 @@ export function buildCarModel(st, { police = false, traffic = false, res, hoodOp
     const eg = em.group;
     if (bayKind === 'mid') eg.rotation.y = Math.PI / 2;
     if (bayKind === 'rear') eg.rotation.y = Math.PI;
-    const ey = Math.max(-0.2, minTop - em.size.y + (bayKind === 'rear' ? 0.1 : 0.02));
+    const ey = Math.max(-0.2, minTop - em.size.y + (hinge ? -0.14 : bayKind === 'rear' ? 0.1 : 0.02)); // mit Klapphaube: Platz für die 2 Voxel dicke Haube
     eg.position.set(0, ey, (eb[0] + eb[1]) / 2 - zc - (front ? 0.05 : 0));
     body.add(eg);
+  }
+
+  // --- Unterboden (sieht man auf der Hebebühne): Ölwanne, Getriebe, Kardanwelle, Differenzial, Tank, Auspuff je Anlage ---
+  if (!police && !traffic && fine) {
+    const ug = new VoxGrid(GX, 2, GZ);
+    const ix = (x) => Math.floor((x + GX * r / 2) / r), iz = (z) => Math.floor((z + PAD) / r);
+    const ub = (xa, xb, za, zb, ya, yb, id, sym = true) => { for (let a = ix(xa); a <= ix(xb); a++) for (let c = iz(za); c <= iz(zb); c++) for (let y = ya; y <= yb; y++) { ug.set(a, y, c, id); if (sym) ug.set(ix(-X(a)), y, c, id); } };
+    const front = bayKind === 'front';
+    const zEng = front ? zF + 0.15 : bayKind === 'rear' ? zR - 0.45 : zR + 0.55;  // Mitte Ölwanne
+    ub(0, 0.22, zEng - 0.22, zEng + 0.22, 0, 1, C.HOUSING);                          // Ölwanne
+    for (let z = zEng - 0.18; z <= zEng + 0.18; z += 2 * r) ub(0, 0.2, z, z, 0, 0, C.DISC); // Kühlrippen
+    ub(0, 0.04, zEng + 0.23, zEng + 0.3, 0, 0, C.CHROME);                            // Ablassschraube
+    if (front) {
+      ub(0, 0.13, zF - 0.75, zEng - 0.23, 1, 1, C.DISC);                              // Getriebe
+      ub(0, 0.0, zR + 0.25, zF - 0.76, 1, 1, C.TRIM, false);                           // Kardanwelle
+      ub(0, 0.18, zR - 0.12, zR + 0.24, 0, 1, C.HOUSING);                             // Differenzial
+      ub(0.3, 0.56, zR + 0.35, zR + 0.85, 1, 1, C.TRIM);                              // Tank
+    } else {
+      ub(0, 0.16, zR - 0.1, zR + 0.25, 0, 1, C.DISC);                                 // Getriebe/Differenzial-Block
+      ub(0.25, 0.55, zF - 0.1, zF + 0.4, 1, 1, C.TRIM);                               // Tank vorn
+    }
+    // Auspuff: Krümmer-Rohr → Kat → Mitteltopf → Endtopf, je nach Anlage
+    const pipe0 = st.exhaust || 'serie'; // neue Anlagen auf die Unterboden-Bauarten abbilden; Zoomies haben keine Leitung nach hinten
+    const pipe = pipe0 === 'cannon' ? 'titan' : pipe0 === 'quad' ? 'dual' : pipe0 === 'center' || pipe0 === 'stack' ? 'single' : pipe0;
+    const col = pipe === 'titan' ? (z) => (Math.floor(z / 0.19) % 2 ? C.TITAN : C.TITAN2) : pipe === 'serie' ? () => C.DISC : () => C.CHROME;
+    const run = (x, za, zb) => { for (let z = za; z <= zb; z += r) ub(x, x, z, z, 1, 1, col(z), false); };
+    const xp = 0.32, zA = front ? zEng - 0.05 : zEng + 0.3, zEnd = 0.12;
+    if (pipe === 'zoomies') { /* Rohre gehen direkt vom Krümmer durch die Haube */ }
+    else if (front) {
+      run(xp, zR + 0.9, zA);
+      if (pipe !== 'side') {
+        ub(xp - 0.08, xp + 0.08, zF - 1.05, zF - 0.75, 0, 1, pipe === 'serie' ? C.HOUSING : C.CHROME, false); // Kat
+        if (pipe === 'serie') { ub(0.12, 0.62, zEnd, zEnd + 0.38, 0, 1, C.DISC); run(xp, zEnd, zR + 0.9); }        // großer Endtopf
+        else if (pipe === 'dual') { run(-xp, zEnd, zR + 0.9); run(xp, zEnd, zR + 0.9); ub(0.22, 0.42, zEnd, zEnd + 0.26, 0, 1, C.CHROME); } // zwei Töpfe
+        else { run(xp, zEnd, zR + 0.9); ub(0.2, 0.44, zEnd, zEnd + 0.3, 0, 1, pipe === 'titan' ? C.TITAN : C.CHROME); } // ein Topf (Titan bei der Kanone)
+      } else { const zs = zR + WR + 0.2; run(xp, zs, zR + 0.9); for (let x = xp; x <= planHW(b, zs) - 0.04; x += r) ub(x, x, zs, zs, 1, 1, C.CHROME, false); }
+    } else {
+      // Heck-/Mittelmotor: kurzer Weg vom Motor zum Topf hinter der Hinterachse
+      ub(0.1, 0.6, zEnd, zEnd + 0.3, 0, 1, pipe === 'titan' ? C.TITAN : pipe === 'serie' ? C.HOUSING : C.CHROME);
+      run(xp, zEnd + 0.3, zA);
+    }
+    // Regel (Julius): nichts am Auto darf an den Boden, die Räder sind immer das Niedrigste.
+    // Unterboden-Teile hängen höchstens bis 3 cm über dem Boden, bei tiefem Fahrwerk rücken sie in den Wagenboden hoch.
+    const ugY = Math.max(-2 * r, MIN_CLEAR - rideH);
+    body.add(geometriesToGroup(ug.mesh(pal, r, [offset[0], ugY, offset[2]]), { receiveShadow: false }));
   }
 
   // --- Räder: Reifen mit Profil, Felge je Tuning, Bremsscheibe + Sattel dahinter ---
@@ -980,7 +1067,7 @@ export function buildCarModel(st, { police = false, traffic = false, res, hoodOp
   beam.visible = false;
   group.add(beam);
 
-  return { group, body, wheels, headlight, underglow, lightbar, beam, tailMat: beam.userData.tailMat, tailLight: headlight.userData?.tail, dims: { L: b.L, W: b.W, rear: -zc, front: b.L - zc } };
+  return { group, body, hood, wheels, headlight, underglow, lightbar, beam, tailMat: beam.userData.tailMat, tailLight: headlight.userData?.tail, dims: { L: b.L, W: b.W, rear: -zc, front: b.L - zc } };
 }
 
 let ugTex = null;

@@ -158,9 +158,9 @@ function inline(g, eng, o) {
   return { cx, z0, z1, top: 9, intakeX: cx - 6, exX: cx + 6 };
 }
 
-// V-Motor (V6/V8): zwei Zylinderbänke, Ansaugspinne in der Mitte
+// V-Motor (V6/V8/V10/V12): zwei Zylinderbänke, Ansaugspinne in der Mitte
 function vee(g, eng, o) {
-  const n = eng.layout === 'V8' ? 4 : 3, L = n * 2 + 4, cx = 7;
+  const n = { V6: 3, V8: 4, V10: 5, V12: 6 }[eng.layout] || 3, L = n * 2 + 4, cx = 7;
   const z0 = 3, z1 = z0 + L - 1;
   for (let z = z0 + 1; z <= z1 - 1; z++) for (let x = cx - 2; x <= cx + 2; x++) for (let y = 0; y <= 1; y++) g.set(x, y, z, P.PAN);
   for (let z = z0; z <= z1; z++) for (let y = 2; y <= 5; y++) { const w = 2 + (y - 2); for (let x = cx - w - 1; x <= cx + w + 1; x++) g.set(x, y, z, P.BLOCK); }
@@ -234,7 +234,7 @@ function intakeParts(g, eng, info, kind) {
   if (L === 'B6' || (eng.col.aircleaner && kind === 'box')) return;
   if (kind === 'itb') {
     // Ansaugtrompeten: pro Zylinder ein Chrom-Trichter, oben offen
-    const n = L === 'I6' ? 6 : L === 'V8' ? 8 : L === 'V6' ? 6 : L === 'ROT' ? 2 : 4;
+    const n = L === 'I6' ? 6 : L === 'V12' ? 12 : L === 'V10' ? 10 : L === 'V8' ? 8 : L === 'V6' ? 6 : L === 'ROT' ? 2 : 4;
     const rows = L === 'V8' || L === 'V6' ? [info.cx - 1, info.cx + 1] : [ix + 1];
     const per = Math.ceil(n / rows.length);
     for (const xr of rows) for (let i = 0; i < per; i++) { const zz = info.z0 + 2 + i * 2; for (let y = top - 2; y <= top + 1; y++) g.set(xr, y, zz, y === top + 1 ? P.RUBBER : P.CHROME); g.set(xr, top + 1, zz + 1, P.CHROME); }
@@ -261,7 +261,7 @@ export function buildEngineModel(id, { stage = 0, turboKind = null, compKind = n
   const ik = intake || (stage >= 1 ? 'cone' : 'box');
   const o = { stage, id, intake: ik, noStockTurbo: !!turboKind };
   const L = eng.layout;
-  const info = L === 'V8' || L === 'V6' ? vee(g, eng, o) : L === 'B6' ? boxer(g, eng, o) : L === 'ROT' ? rotary(g, eng, o) : inline(g, eng, o);
+  const info = L === 'V8' || L === 'V6' || L === 'V10' || L === 'V12' ? vee(g, eng, o) : L === 'B6' ? boxer(g, eng, o) : L === 'ROT' ? rotary(g, eng, o) : inline(g, eng, o);
   intakeParts(g, eng, info, ik);
   // Tuning-Turbos: Größe nach Stufe, Biturbo = zwei mittlere; Ladeluftrohr nach vorn
   const size = { t25: 1, t28: 2, t35: 3, t42: 4, twin: 2 }[turboKind];

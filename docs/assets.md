@@ -1,7 +1,6 @@
 # Assets & Lizenzen
 
-Stand 2026-12-07: **Alle Grafiken und Sounds werden per Code erzeugt** (Voxel-Modelle, Pixel-Texturen, WebAudio-Synthese).
-Einzige Ausnahme seit 2026-12-08: eine echte Werkstatt-Aufnahme (siehe unten).
+Stand 2026-12-08: Alle Grafiken werden per Code erzeugt (Voxel-Modelle, Pixel-Texturen). Sounds: Motor, Turbo und Fehlzündungen sind kurze Ausschnitte echter Aufnahmen von Pixabay (Pixabay-Inhaltslizenz, Quellen und Urheber in docs/sounds.md); außerdem eine echte Werkstatt-Aufnahme (siehe unten); alles andere ist WebAudio-Synthese.
 
 ## Eingebundene fremde Dateien
 

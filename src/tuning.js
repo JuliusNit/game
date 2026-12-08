@@ -18,6 +18,8 @@ export const PARTS = {
       { name: 'Swap: Toyota 2JZ-GTE', price: 0, tool: 3, swap: 'jz2', desc: '3.0 R6 Biturbo aus der Supra. Hält fast alles aus.' },
       { name: 'Swap: Nissan RB26DETT', price: 0, tool: 3, swap: 'rb26', desc: '2.6 R6 Biturbo aus dem GT-R, rote Ventildeckel.' },
       { name: 'Swap: GM LS3 V8', price: 0, tool: 3, swap: 'ls3', desc: '6.2 V8 aus der Corvette. Drehmoment-Hammer.' },
+      { name: 'Swap: Audi 5.2 V10', price: 0, tool: 3, swap: 'v10', desc: '5.2 V10-Sauger aus R8 und Gallardo. Kreischt bis 8000.' },
+      { name: 'Swap: BMW S70/2 V12', price: 0, tool: 3, swap: 'v12', desc: '6.1 V12 aus dem McLaren F1, Goldfolie im Motorraum.' },
     ],
   },
   intake: {
@@ -178,7 +180,7 @@ export const PARTS = {
 };
 // Alte Spielstände (v2): Index der Teile von früher → neu
 const MIGRATE = {
-  engine: [0, 1, 2, 5, 6, 7], turbo: [0, 2, 3, 0], exhaust: [0, 1, 3, 5], gearbox: [0, 2, 4], suspension: [0, 3, 5],
+  engine: [0, 1, 2, 5, 6, 7, 8, 9], turbo: [0, 2, 3, 0], exhaust: [0, 1, 3, 5], gearbox: [0, 2, 4], suspension: [0, 3, 5],
 };
 // Lackarten (Material) und Folien/Designs (zweite Farbe = Akzentfarbe)
 export const FINISHES = [
@@ -225,7 +227,7 @@ export const DECOR = {
   tool: { name: 'Werkstatt-Werkzeug', items: [
     { name: 'Alte Werkbank', price: 0, desc: 'Werkzeugstufe 1' },
     { name: 'Werkzeugwagen + Wand', price: 2500, desc: 'Werkzeugstufe 2 – schaltet bessere Teile frei' },
-    { name: 'Hebebühne + Kompressor', price: 8000, desc: 'Werkzeugstufe 3 – alle Teile' },
+    { name: 'Profi-Werkzeug + Kompressor', price: 8000, desc: 'Werkzeugstufe 3 – alle Teile' },
   ] },
   walls: { name: 'Wände', items: [
     { name: 'Roher Backstein', price: 0 }, { name: 'Verputzt', price: 600 }, { name: 'Weiß + Rennstreifen', price: 1500 },
@@ -392,7 +394,7 @@ export function computeStats(s) {
   return {
     mass, body: car.body, carName: car.name, carId: car.id, engineId: e.swap || car.engine, engineStage: e.stage || 0,
     rim: rm.rim, caliper: s.installed.tires > 0 ? 0xd32f2f : 0x5e6266,
-    torque: Math.round(nm), maxRpm, cyl: eng.cyl,
+    torque: Math.round(nm), maxRpm, cyl: eng.cyl, layout: eng.layout,
     ratios, final: finalStock * g.final, shiftTime: g.shift, eff: cal.eff, lsd: g.lsd || 0,
     boost: t.boost, lag: t.lag, turbo: t.boost > 0 || eng.turbos > 0, turboKind: t.turbo || null, stockTurbos: eng.turbos,
     cBoost, cKind: cp.ckind || null, compKind: cp.comp || null, intake: ik.intake || 'box',
