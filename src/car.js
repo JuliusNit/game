@@ -315,8 +315,11 @@ export class Car {
     this.ax = axAcc / N; this.ay = ayAcc / N;
     this.wheelRot += this.vx * dt / this.wr;
     // Optik: Wanken/Nicken je nach Fahrwerk
-    const rollT = clamp(this.ay * 0.012 * st.roll + (this.driftMode ? -Math.sign(this.beta) * 0.035 : 0), -0.14, 0.14);
-    const pitchT = clamp(-this.ax * 0.008 * st.roll, -0.08, 0.08);
+    // Wanken/Nicken nur so weit, dass die Räder nie durch Kotflügel/Radlauf schauen:
+    // Radlauf hat 9 cm Luft über dem Reifen, davon höchstens 2,5 cm für die Bewegung
+    const rollMax = Math.min(0.14, 0.025 / 0.78), pitchMax = Math.min(0.08, 0.025 / ((st.wb || 2.5) / 2));
+    const rollT = clamp(this.ay * 0.012 * st.roll + (this.driftMode ? -Math.sign(this.beta) * 0.035 : 0), -rollMax, rollMax);
+    const pitchT = clamp(-this.ax * 0.008 * st.roll, -pitchMax, pitchMax);
     this.roll += (rollT - this.roll) * Math.min(1, dt * 6);
     this.pitch += (pitchT - this.pitch) * Math.min(1, dt * 6);
     this.drifting = spd > 7 && Math.abs(this.beta) > 0.22 && !this.airborne;

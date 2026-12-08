@@ -56,6 +56,8 @@ Doku: [Kernidee](docs/kernidee.md) · [Sessions](docs/sessions/)
 
 ## Änderungen
 
+- 2026-12-08 – **Tuning-Shop mit Hebebühne.** Das Auto steht frei (ohne Raum) auf einer hochgefahrenen Zwei-Säulen-Hebebühne (16 Voxel/m) über einem Pixel-Boden mit Markierungen. Mit Finger oder Maus in alle Richtungen drehen (auch von unten), mit zwei Fingern bzw. Mausrad zoomen; nach 6 s ohne Berühren dreht es sich langsam. Reifen kommen auch mit ganz tiefem Fahrwerk nicht mehr durch die Kotflügel: Radhaus-Oberkante bleibt immer mindestens 1 Voxel stark, Kotflügel decken die Reifen seitlich ganz ab, Kotflügel sitzen höher (Rad + 10 cm), sichtbares Wanken/Nicken begrenzt auf max. 2,5 cm Radweg. Für alle 11 Autos per Strahltest von oben geprüft (0 Treffer).
+
 - 2026-12-08 – **Waffenladen + Laufen zu Fuß.** Neuer Laden „Waffenladen“ in der Stadt (gelbgrünes Schild, eigenes Kartensymbol). Innen: Verkäufer hinter dem Tresen, Waffen an der Lochwand, Pistole und Revolver im Tresen. Waffe antippen (im Raum oder in der Liste) = Kamera fährt hin, Waffe dreht sich, Werte-Balken (Schaden, Feuerrate, Reichweite, Genauigkeit). 7 Waffen in 16 Voxel/m: Pistole (gratis), Revolver, Maschinenpistole, Schrotflinte, Sturmgewehr, Scharfschützengewehr, Raketenwerfer. Schießen geht nur noch **zu Fuß**: 🚶-Knopf oder E = aussteigen, rechts ein Knopf im großen Kreis zum Laufen (WASD am PC), links der SCHUSS-Knopf (F). Zielhilfe auf Fahrzeuge vor einem, Laden zu Fuß betreten („🚪 Betreten“), „🚗 Einsteigen“ am Auto. Autos schieben bzw. werfen die Figur um, Explosionen auch; die Polizei jagt einen zu Fuß.
 
 - 2026-12-08 – Supra: die zwei äußeren Scheinwerfer-Voxel zeigen hinter dem Glas das dunkle Gehäuse statt einer Linse.

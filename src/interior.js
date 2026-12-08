@@ -65,6 +65,86 @@ export class Interior {
       this.camera.position.copy(this.camHome.pos); this.camLook.copy(this.camHome.look); this.camera.lookAt(this.camLook);
       this.buildGunShop();
     }
+    if (kind === 'tuning') this.buildLiftStage();
+  }
+
+  // ---------- Tuning-Shop: Auto steht frei auf einer hochgefahrenen Hebebühne, mit dem Finger drehbar ----------
+  buildLiftStage() {
+    this.room.visible = false;          // Auto steht frei, nicht im Raum
+    this.person.visible = false;
+    this.scene.background = new THREE.Color(0x15181c);
+    // Hallenboden als Pixel-Textur (16 px/m): Beton mit Fugen und gelber Markierung um die Bühne
+    const M = 24, PX = 16, cv = document.createElement('canvas'); cv.width = cv.height = M * PX;
+    const cx = cv.getContext('2d');
+    for (let y = 0; y < M * PX; y++) for (let x = 0; x < M * PX; x++) {
+      const n = ((x * 73856093) ^ (y * 19349663)) >>> 0, v = 52 + (n % 9);
+      cx.fillStyle = `rgb(${v},${v + 2},${v + 5})`; cx.fillRect(x, y, 1, 1);
+    }
+    cx.fillStyle = '#2a2d31';
+    for (let i = 0; i <= M; i += 3) { cx.fillRect(i * PX, 0, 1, M * PX); cx.fillRect(0, i * PX, M * PX, 1); }
+    cx.fillStyle = '#d9b22b';
+    const h = M * PX / 2, bx = 2.2 * PX, bz = 3.4 * PX;
+    for (let i = -bx; i <= bx; i++) if (((i + bx) >> 3) % 2 === 0) { cx.fillRect(h + i, h - bz, 1, 2); cx.fillRect(h + i, h + bz - 1, 1, 2); }
+    for (let i = -bz; i <= bz; i++) if (((i + bz) >> 3) % 2 === 0) { cx.fillRect(h - bx, h + i, 2, 1); cx.fillRect(h + bx - 1, h + i, 2, 1); }
+    const tex = new THREE.CanvasTexture(cv); tex.magFilter = THREE.NearestFilter; tex.minFilter = THREE.NearestFilter; tex.colorSpace = THREE.SRGBColorSpace;
+    const floor = new THREE.Mesh(new THREE.PlaneGeometry(M, M), new THREE.MeshLambertMaterial({ map: tex }));
+    floor.rotation.x = -Math.PI / 2; floor.position.set(0, 0.002, 0); floor.receiveShadow = true;
+    this.scene.add(floor);
+    // Licht von oben und schräg vorn, damit das Auto von allen Seiten gut aussieht
+    const key = new THREE.DirectionalLight(0xffffff, 1.1); key.position.set(-4, 9, 6); this.scene.add(key);
+    const rim = new THREE.DirectionalLight(0xcfe0ff, 0.8); rim.position.set(5, 6, -6); this.scene.add(rim);
+    const under = new THREE.PointLight(0xffffff, 6, 6, 1.5); under.position.set(0, 0.4, 0); this.scene.add(under);
+    this.lift = new THREE.Group(); this.scene.add(this.lift);
+    this.LIFT_H = 1.75;                 // Oberkante der Tragarme (Unterkante Schweller)
+    this.orbit = { yaw: -0.65, pitch: 0.28, dist: 6.2, target: new THREE.Vector3(0, this.LIFT_H + 0.45, 0) };
+    this.idleT = 0;
+  }
+
+  // Zwei-Säulen-Hebebühne passend zur Wagenbreite, 16 Voxel/m
+  buildLift(W, L) {
+    this.lift.clear();
+    const V = 0.0625, H = this.LIFT_H;
+    const half = Math.ceil((W / 2 + 0.42) / V), nx = half * 2 + 6, ny = Math.ceil(3.3 / V), nz = 40;
+    const g = new VoxGrid(nx, ny, nz);
+    const pal = [, { color: 0x2f5d9e, jitter: 0.03 }, { color: 0x8d949b, jitter: 0.04 }, { color: 0x2b2e33, jitter: 0.04 }, { color: 0xd9b22b, jitter: 0.03 }, { color: 0x1c1d20, jitter: 0.02 }];
+    const cz = nz / 2, yA = Math.round(H / V);
+    for (const sx of [-1, 1]) {
+      const px0 = sx < 0 ? 0 : nx - 6;
+      g.box(px0, 0, cz - 5, px0 + 5, 0, cz + 4, 3);                  // Fußplatte
+      g.box(px0 + 1, 1, cz - 2, px0 + 4, ny - 2, cz + 1, 1);          // Säule
+      g.box(px0, ny - 1, cz - 3, px0 + 5, ny - 1, cz + 2, 1);          // Kopf
+      g.box(px0 + 2, 1, cz + 2, px0 + 3, ny - 2, cz + 2, 2);          // Führung (Stahl)
+      g.box(px0, yA - 4, cz - 3, px0 + 5, yA - 1, cz + 2, 2);          // Schlitten, hochgefahren
+      // zwei Tragarme je Seite vom Schlitten schräg nach vorn/hinten unter die Aufnahmepunkte am Schweller, Gummiteller oben
+      const xs = sx < 0 ? px0 + 5 : px0, xp = Math.round(nx / 2 + sx * ((W / 2 - 0.22) / V));
+      for (const dz of [-1, 1]) {
+        const zp = cz + dz * 16, n = Math.max(Math.abs(xp - xs), Math.abs(zp - cz));
+        for (let i = 0; i <= n; i++) { const x = Math.round(xs + (xp - xs) * i / n), z = Math.round(cz + (zp - cz) * i / n); g.box(x - 1, yA - 2, z - 1, x + 1, yA - 1, z + 1, 2); }
+        g.box(xp - 1, yA, zp - 1, xp + 1, yA, zp + 1, 5);
+      }
+      g.box(sx < 0 ? px0 + 5 : px0 - 1, 1, cz - 1, sx < 0 ? px0 + 6 : px0, 2, cz, 4);  // gelbe Warnkante unten
+    }
+    const m = geometriesToGroup(g.mesh(pal, V, [-nx / 2 * V, 0, -cz * V]), { castShadow: true });
+    this.lift.add(m);
+  }
+
+  // Finger/Maus: drehen (dx, dy in Pixeln), Zoom (Faktor)
+  orbitBy(dx, dy) {
+    const o = this.orbit; if (!o) return;
+    o.yaw -= dx * 0.008; o.pitch = Math.max(-1.2, Math.min(1.45, o.pitch + dy * 0.006));
+    this.idleT = 0;
+  }
+  zoomBy(f) { const o = this.orbit; if (!o) return; o.dist = Math.max(3.2, Math.min(12, o.dist * f)); this.idleT = 0; }
+  updateOrbit(dt) {
+    const o = this.orbit;
+    this.idleT += dt;
+    if (this.idleT > 6) o.yaw += dt * 0.12;                              // nach einer Weile langsam weiterdrehen
+    // Kamera nie unter den Boden: Abstand passt sich beim Blick von unten an
+    const sp = Math.sin(o.pitch), cp = Math.cos(o.pitch);
+    let d = o.dist;
+    if (sp < 0) d = Math.min(d, (o.target.y - 0.25) / -sp);
+    this.camera.position.set(o.target.x + Math.sin(o.yaw) * cp * d, o.target.y + sp * d, o.target.z + Math.cos(o.yaw) * cp * d);
+    this.camera.lookAt(o.target);
   }
 
   // ---------- Waffenladen: Verkäufer, Waffen an der Wand und im Tresen ----------
@@ -246,6 +326,7 @@ export class Interior {
       plant(2, 34); plant(26, 2);
     }
     const room = geometriesToGroup(g.mesh(pal, S, OFF), { castShadow: false });
+    this.room = room;
     this.scene.add(room);
     const lightCol = k === 'tuning' ? 0xf2f7ff : 0xfff1dc;
     const p1 = new THREE.PointLight(lightCol, 30, 24, 1.2); p1.position.set(0, 5, 2); this.scene.add(p1);
@@ -263,7 +344,14 @@ export class Interior {
     this.showCar = model ? model.group : null;
     if (!model) return;
     model.headlight.visible = false;
-    if (this.kind === 'autohaus') model.group.position.set(-1.5, 0.25, 0); else model.group.position.set(-2.0, 0.25, 1.0);
+    if (this.kind === 'autohaus') model.group.position.set(-1.5, 0.25, 0);
+    else if (this.lift) {
+      // auf der Hebebühne: Unterkante der Karosserie liegt auf den Tragarmen, Räder hängen frei
+      const d = model.dims, rideH = model.body.position.y;
+      model.group.position.set(0, this.LIFT_H - rideH, -(d.front + d.rear) / 2);
+      if (this.liftW !== d.W) { this.liftW = d.W; this.buildLift(d.W, d.L); }
+      this.orbit.target.set(0, this.LIFT_H + 0.45, 0);
+    } else model.group.position.set(-2.0, 0.25, 1.0);
     this.scene.add(model.group);
   }
 
@@ -273,10 +361,10 @@ export class Interior {
       this.stand = new THREE.Group();
       const g = new VoxGrid(6, 13, 6); g.box(0, 0, 0, 5, 0, 5, 1); g.box(2, 1, 2, 3, 11, 3, 2); g.box(0, 12, 0, 5, 12, 5, 1);
       this.stand.add(geometriesToGroup(g.mesh([, { color: 0x2b2e33, jitter: 0.04 }, { color: 0x9da3a8, jitter: 0.04 }], 0.0625, [-3 * 0.0625, 0, -3 * 0.0625])));
-      this.stand.position.set(0.6, 0, 3.4);
+      this.stand.position.set(this.lift ? 2.6 : 0.6, 0, this.lift ? 2.4 : 3.4);
       this.scene.add(this.stand);
       this.standSpot = new THREE.SpotLight(0xffffff, 25, 8, 0.5, 0.5, 1);
-      this.standSpot.position.set(0.6, 3.5, 5.0); this.standSpot.target = this.stand;
+      this.standSpot.position.set(this.lift ? 2.6 : 0.6, 3.5, this.lift ? 4.0 : 5.0); this.standSpot.target = this.stand;
       this.scene.add(this.standSpot);
     }
     if (this.part) this.stand.remove(this.part);
@@ -288,7 +376,8 @@ export class Interior {
   update(dt) {
     this.time += dt;
     if (this.part) this.part.rotation.y = this.time * 0.6;
-    if (this.showCar) this.showCar.rotation.y = this.kind === 'autohaus' ? this.time * 0.45 : 0.5 + Math.sin(this.time * 0.3) * 0.4;
+    if (this.showCar && this.kind === 'autohaus') this.showCar.rotation.y = this.time * 0.45;
+    if (this.orbit) this.updateOrbit(dt);
     animatePerson(this.person, this.time, false);
     this.person.rotation.y = Math.PI + Math.sin(this.time * 0.5) * 0.15;
     if (this.guns) this.updateGunShop(dt);
