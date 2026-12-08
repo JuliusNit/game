@@ -139,7 +139,7 @@ export function buildCarModel(st, opts = {}) {
   pal[C.RED] = { color: 0xff2020, group: 'glow', jitter: 0 };
   pal[C.TIRE] = { color: 0x151515, jitter: 0.05 };
   pal[C.TIRE2] = { color: 0x2a2a2a, jitter: 0.05 };
-  pal[C.RIM] = { color: st.rimColor ?? b.rimColor ?? 0xc2c7cf, jitter: 0.04 };
+  pal[C.RIM] = { color: st.rimColor ?? b.rimColor ?? 0xc2c7cf, jitter: 0.04, group: st.rimChrome ? 'chrome' : undefined };
   pal[C.HUB] = { color: 0x55595f, jitter: 0.05 };
   pal[C.DISC] = { color: 0x7d8084, jitter: 0.08 };
   pal[C.CALIPER] = { color: st.caliper ?? 0xd32f2f, jitter: 0.04 };
@@ -963,7 +963,27 @@ export function buildCarModel(st, opts = {}) {
 
   // --- Räder: Reifen mit Profil, Felge je Tuning, Bremsscheibe + Sattel dahinter ---
   const rimStyle = st.rim || b.rim || 'steel';
+  // Felgenbilder: a = Winkel ab oben (0 = Speiche zeigt nach oben), dadurch links/rechts spiegelgleich.
+  // sp = Speiche mit fester Breite wm (Meter) bei N Speichen. Rückgabe [Außenlage, tiefere Lage (null = Bremse)].
+  const sp = (a, dd, N, wm) => Math.cos(N * a) > Math.cos(Math.min(Math.PI * 0.95, N * wm / (2 * Math.max(dd, 0.04))));
+  const RIM = {
+    steel: (dd, a) => [dd < 0.07 ? C.CHROME : dd > 0.15 && dd < 0.2 && Math.cos(6 * a) > 0.2 ? 0 : C.RIM, null],
+    five: (dd, a, R) => [dd < 0.06 ? C.HUB : dd > R - 0.035 || sp(a, dd, 5, 0.075) ? C.RIM : 0, null],
+    six: (dd, a, R) => [dd < 0.03 ? C.CHROME : dd < 0.065 ? C.HUB : dd > R - 0.03 || sp(a, dd, 6, 0.085) ? C.RIM : 0, null],
+    y10: (dd, a, R) => [dd < 0.06 ? C.HUB : dd > R - 0.03 || (dd < 0.15 ? sp(a, dd, 5, 0.085) : sp(a, dd, 10, 0.045)) ? C.RIM : 0, null],
+    multi: (dd, a, R) => [dd < 0.05 ? C.HUB : dd < 0.085 ? C.CHROME : dd > R - 0.03 || sp(a, dd, 12, 0.035) ? C.RIM : 0, null],
+    mesh: (dd, a, R) => [dd < 0.06 ? C.HUB : dd > R - 0.035 ? C.CHROME : sp(a, dd, 10, 0.04) || Math.abs(dd - 0.17) < 0.025 ? C.RIM : 0, null],
+    holes: (dd, a, R) => [dd < 0.06 ? C.CHROME : dd > R - 0.03 ? C.RIM : Math.abs(dd - 0.19) < 0.04 && Math.cos(8 * a) > 0.2 ? 0 : C.RIM, null],
+    dish: (dd, a, R) => [dd < 0.05 ? C.HUB : dd > R - 0.04 ? C.RIM : dd > 0.1 && dd < 0.23 && Math.cos(12 * a) > 0.35 ? 0 : C.RIM, null],
+    aero: (dd) => [dd < 0.045 ? C.HUB : C.CHROME, null],
+    // Deep Dish / dreiteilig: polierter Außenring außen, Speichenstern eine Lage tiefer (echt vertieft)
+    deep: (dd, a, R, lip) => dd > lip - 0.02 ? [C.CHROME, null] : [0, dd < 0.06 ? C.HUB : sp(a, dd, 6, 0.07) ? C.RIM : null],
+    split: (dd, a, R, lip) => dd > lip - 0.02 ? [C.CHROME, null] : dd > lip - 0.06 ? [Math.cos(16 * a) > 0.55 ? C.CHROME : C.TRIM, null] : [0, dd < 0.06 ? C.CHROME : sp(a, dd, 8, 0.05) ? C.RIM : null],
+  };
+  const rimFn = RIM[rimStyle] || RIM.steel;
+  const rW = opts.rimRes || r; // nur Prüfansicht: Rad testweise feiner rastern
   const wheelGeo = (outerSide) => {
+    const r = rW;
     const n = Math.ceil(WR * 2 / r), w = Math.max(2, Math.round(tireW / r));
     const wg = new VoxGrid(w, n, n);
     const c = n / 2;
@@ -980,16 +1000,12 @@ export function buildCarModel(st, opts = {}) {
         const dd = d * q;
         if (d > WR - r * 1.05) id = Math.floor((ang + Math.PI) * 18 / Math.PI) % 2 ? C.TIRE : C.TIRE2;
         else if (dd < rimR) {
+          const [face, deep] = rimFn(dd, Math.atan2(dz, dy), rimR, lip);
           if (outer) {
-            let face = 0;
-            if (rimStyle === 'steel') face = dd < 0.07 ? C.CHROME : (dd > 0.16 && dd < 0.2 && Math.floor((ang + Math.PI) * 6 / Math.PI) % 2 === 0) ? 0 : C.RIM;
-            else if (rimStyle === 'five') { const a = ((ang + Math.PI) * 5 / (2 * Math.PI)) % 1; face = dd < 0.06 ? C.HUB : dd > rimR - 0.035 ? C.RIM : (a < 0.24 || a > 0.9) ? C.RIM : 0; }
-            else if (rimStyle === 'mesh') { const a = ((ang + Math.PI) * 10 / (2 * Math.PI)) % 1; const k = ((ang + Math.PI) * 10 / (2 * Math.PI) + dd * 9) % 1; face = dd < 0.06 ? C.HUB : dd > rimR - 0.035 ? C.RIM : (a < 0.18 || k < 0.15) ? C.RIM : 0; }
-            else if (rimStyle === 'holes') { const a = ((ang + Math.PI) * 15 / (2 * Math.PI)) % 1; face = dd < 0.06 ? C.CHROME : dd > rimR - 0.03 ? C.RIM : (Math.abs(dd - 0.19) < 0.04 && Math.abs(a - 0.5) < 0.25) ? C.TRIM : C.RIM; }
-            else if (rimStyle === 'deep') { const a = ((ang + Math.PI) * 6 / (2 * Math.PI)) % 1; face = dd > lip - 0.02 ? C.CHROME : dd < 0.06 ? C.HUB : a < 0.22 ? C.TRIM : 0; }
             id = face;
             if (!id) continue;
-          } else if (second) {
+          } else if (second && deep) id = deep;
+          else if (second) {
             const calip = dd > 0.12 && dd < 0.24 && ang > 0.5 && ang < 1.5;
             id = calip ? C.CALIPER : dd < 0.22 ? C.DISC : C.TRIM;
           } else id = C.TRIM;

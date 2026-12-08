@@ -9,7 +9,8 @@ import { ENGINES } from './cars.js';
 const VS = 0.0625;
 const P = { BLOCK: 1, COVER: 2, COVER2: 3, TEXT: 4, INTAKE: 5, BOX: 6, STEEL: 7, IRON: 8, TURB: 9, COMP: 10, BELT: 11, PULLEY: 12,
   ALT: 13, FILTER: 14, CHROME: 15, TI1: 16, TI2: 17, IC: 18, HOSE: 19, FAN: 20, GOLD: 21, PAN: 22, GBOX: 23, BLACK: 24, RUBBER: 25,
-  SPRING: 26, DAMPER: 27, BAG: 28, NOS: 29, LABEL: 30, RED: 31, CARB: 32, ALU: 33 };
+  SPRING: 26, DAMPER: 27, BAG: 28, NOS: 29, LABEL: 30, RED: 31, CARB: 32, ALU: 33,
+  SOOT: 34, WELD: 35, FILTER2: 36, ANOD: 37, BRONZE: 38 };
 
 function palette(col, { stage = 0, spring = 0x6e7378 } = {}) {
   const pal = [];
@@ -31,6 +32,8 @@ function palette(col, { stage = 0, spring = 0x6e7378 } = {}) {
   set(P.PAN, 0x2a2c30, 0.05); set(P.GBOX, 0x9a9ea3, 0.05); set(P.BLACK, 0x1b1c1f, 0.04); set(P.RUBBER, 0x101010, 0.03);
   set(P.SPRING, spring, 0.03, 'shiny'); set(P.DAMPER, 0x2a2c30, 0.04); set(P.BAG, 0x121212, 0.05);
   set(P.NOS, 0x1d4fb8, 0.02, 'shiny'); set(P.LABEL, 0xeeeeee, 0.02); set(P.RED, 0xd32f2f, 0.04); set(P.CARB, 0xb08d57, 0.05); set(P.ALU, 0xaab0b6, 0.05);
+  // Ruß im Rohr, Schweißnaht (leicht angelaufen), dunkle Filterfalte, eloxiertes Blau (Fittings), Bronze-Anlauffarbe
+  set(P.SOOT, 0x0b0b0c, 0.02); set(P.WELD, 0x8c7a5e, 0.08); set(P.FILTER2, 0x8e0c20, 0.05); set(P.ANOD, 0x1f6fe0, 0.03, 'shiny'); set(P.BRONZE, 0xa8743a, 0.06, 'shiny');
   return pal;
 }
 
@@ -61,7 +64,12 @@ function turbo(g, x, y, z, size, side = 1, opt = {}) {
   const c0 = size >= 3 ? 3 : 3;
   discX(g, X(c0), y, z, rC, P.COMP); discX(g, X(c0 + 1), y, z, rC - 0.6, P.COMP); voluteX(g, X(c0), y, z, rC, P.COMP);
   // Ansaugstutzen (offen) mit Gummirand
-  for (let k = 2; k <= 3; k++) { discX(g, X(c0 + k), y, z, rC - 1.1, P.COMP); discX(g, X(c0 + k), y, z, Math.max(0.6, rC - 2), k === 3 ? P.RUBBER : P.COMP); }
+  // Ansaugstutzen offen: vorne hohl, dahinter sieht man das Verdichterrad (Schaufeln hell/dunkel)
+  const ri = Math.max(0.6, rC - 2);
+  for (let k = 2; k <= 3; k++) discX(g, X(c0 + k), y, z, rC - 1.1, P.COMP);
+  for (let a = -2; a <= 2; a++) for (let b = -2; b <= 2; b++) { const d = Math.hypot(a, b); if (d > ri + 0.4) continue;
+    g.set(X(c0 + 3), y + a, z + b, 0);
+    g.set(X(c0 + 2), y + a, z + b, d < 0.5 ? P.CHROME : ((Math.round((Math.atan2(a, b) + Math.PI) / (Math.PI / 3))) % 2 ? P.ALU : P.SOOT)); }
   // Druckrohr tangential nach oben, Silikonschlauch blau
   const top = y + Math.ceil(rC) + 1;
   for (let yy = y + 1; yy <= top + 1; yy++) g.set(X(c0), yy, z - Math.ceil(rC) + 1, yy > top - 1 ? P.HOSE : P.COMP);
@@ -247,7 +255,10 @@ function intakeParts(g, eng, info, kind) {
       g.set(ix - 2, top - 2, Math.min(23, info.z1 + 6), P.CHROME);
       return;
     }
-    cylX(g, 0, top - 2, fz, 2, ix - 3, ix - 1, P.FILTER); g.set(ix - 4, top - 2, fz, P.CHROME);
+    // Pilzfilter: Falten abwechselnd hell/dunkel rot, Chrom-Schelle am Anschluss, Deckel mit Logo
+    for (let x = ix - 3; x <= ix - 1; x++) for (let a = -2; a <= 2; a++) for (let b = -2; b <= 2; b++) { const d = Math.hypot(a, b); if (d > 2.6) continue;
+      g.set(x, top - 2 + a, fz + b, x === ix - 1 && d > 1.6 ? P.CHROME : (Math.round((Math.atan2(a, b) + Math.PI) / (Math.PI / 4))) % 2 ? P.FILTER : P.FILTER2); }
+    for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) g.set(ix - 4, top - 2 + a, fz + b, a === 0 && b === 0 ? P.BLACK : P.CHROME);
     return;
   }
   if (eng.col.pancake) { cylY(g, ix - 1, fz - 2, 3, top - 1, top, P.BOX); g.set(ix - 1, top + 1, fz - 2, P.CHROME); return; }
@@ -296,14 +307,21 @@ function nosBottle(g, cx, cy, cz, lb, heater) {
   for (let i = 0; i < len; i++) {
     const end = i === 0 || i === len - 1;
     discX(g, x0 + i, cy, cz, end ? R - 0.5 : R, P.NOS);
-    if (Math.abs(i - Math.floor(len / 2) + 1) <= 0) discX(g, x0 + i, cy, cz, R, P.LABEL);
-    if (heater && i === 2) discX(g, x0 + i, cy, cz, R + 0.3, P.BLACK);
-    if (i === 1 || i === len - 2) discX(g, x0 + i, cy, cz, R + 0.35, P.BLACK);
+    const mid = Math.floor(len / 2);
+    if (i === mid - 1 || i === mid) discX(g, x0 + i, cy, cz, R, P.LABEL);              // weißes Etikett, 2 Lagen breit
+    if (i === mid + 1) discX(g, x0 + i, cy, cz, R, P.RED);                             // roter Streifen daneben
+    if (heater && (i === 2 || i === 3)) discX(g, x0 + i, cy, cz, R + 0.3, P.BLACK);   // Heizmanschette
+    if (i === 1 || i === len - 2) discX(g, x0 + i, cy, cz, R + 0.35, P.BLACK);       // Halteschellen
   }
-  g.set(x0 + Math.floor(len / 2) - 1, cy + Math.round(R), cz, P.RED);
-  for (let k = 1; k <= 2; k++) g.set(x0 + len - 1 + k, cy, cz, P.CHROME);
-  g.set(x0 + len + 1, cy + 1, cz, P.BLACK);
-  for (const i of [1, len - 2]) for (let y = 0; y < cy - Math.ceil(R); y++) g.set(x0 + i, y, cz, P.BLACK); // Halter
+  const Ri = Math.round(R), xe = x0 + len;
+  if (heater) { g.set(x0 + 2, cy + Ri + 1, cz, P.RED); for (let y = 0; y <= cy; y++) g.set(x0 + 3, y, cz - Ri - 1, P.BLACK); } // Kontroll-LED + Kabel
+  g.set(xe, cy, cz, P.STEEL);                                                         // Flaschenhals
+  g.set(xe + 1, cy, cz, P.CHROME); g.set(xe + 1, cy + 1, cz, P.CHROME);               // Ventilkörper
+  for (const [dx, dz] of [[0, 0], [-1, 0], [1, 0], [0, -1], [0, 1]]) g.set(xe + 1 + dx, cy + 2, cz + dz, P.RED); // Handrad oben
+  g.set(xe + 1, cy, cz + 1, P.LABEL); g.set(xe + 1, cy, cz + 2, P.BLACK);             // Manometer (weißes Ziffernblatt, schwarzer Rand)
+  g.set(xe + 2, cy, cz, P.ANOD);                                                      // blauer Anschluss
+  for (let y = cy; y >= 1; y--) g.set(xe + 3, y, cz, y % 2 ? P.STEEL : P.CHROME);    // Stahlflex-Leitung nach unten
+  for (const i of [1, len - 2]) { for (let y = 0; y < cy - Math.ceil(R); y++) g.set(x0 + i, y, cz, P.BLACK); g.set(x0 + i, 0, cz + 1, P.CHROME); g.set(x0 + i, 0, cz - 1, P.CHROME); } // Halter + Schrauben
 }
 
 // Einzelteile für den Ausstellungsständer im Laden
@@ -340,12 +358,18 @@ export function buildPartModel(kind, item, st) {
     // Federbein: Dämpfer + Feder in Teilefarbe bzw. Luftbalg
     pal = palette(ENGINES.jz2.col, { spring: item.spring ?? 0x6e7378 });
     for (const cx of [7, 17]) {
-      cylY(g, cx, 12, 1, 1, 13, P.DAMPER);
-      g.set(cx, 0, 12, P.CHROME);
-      if (item.air) { cylY(g, cx, 12, 2, 1, 6, P.CHROME); for (let y = 7; y <= 13; y++) cylY(g, cx, 12, y % 3 === 0 ? 2 : 3, y, y, P.BAG); }
+      // Dämpferkörper: Serie schwarz, Gewinde mit Gewindehülse (Alu/Stahl gestreift) und farbigem Körper
+      const dBody = item.adj ? P.ANOD : P.DAMPER; // blau eloxiert, hebt sich von jeder Federfarbe ab
+      cylY(g, cx, 12, 1, 1, 13, dBody);
+      if (item.adj) for (let y = 2; y <= 7; y++) cylY(g, cx, 12, 1, y, y, y % 2 ? P.ALU : P.STEEL);
+      g.set(cx, 0, 12, P.CHROME); g.set(cx, 0, 11, P.CHROME); g.set(cx, 0, 13, P.CHROME); // Auge unten mit Bolzen
+      if (item.air) { cylY(g, cx, 12, 2, 1, 6, P.CHROME); for (let y = 7; y <= 13; y++) cylY(g, cx, 12, y % 3 === 0 ? 2 : 3, y, y, P.BAG); g.set(cx + 3, 13, 12, P.ANOD); g.set(cx + 4, 13, 12, P.BLACK); } // Luftanschluss
       else for (let y = 4; y <= 13; y++) if (y % 2) cylY(g, cx, 12, 2, y, y, P.SPRING);
-      cylY(g, cx, 12, 3, 14, 14, item.stiff ? P.GOLD : P.STEEL); // Domlager (Gewinde: Stellrad)
-      if (item.adj) for (let y = 2; y <= 3; y++) cylY(g, cx, 12, 2, y, y, P.RED); // Höhenverstellung
+      if (!item.air) cylY(g, cx, 12, 2, 3, 3, item.adj ? P.RED : P.STEEL);                   // unterer Federteller
+      g.set(cx, 14, 12, P.RUBBER);                                                           // Anschlagpuffer
+      cylY(g, cx, 12, 3, 14, 14, item.stiff ? P.GOLD : P.STEEL);                            // Domlager (Gewinde: Stellrad)
+      for (const [a, b] of [[2, 0], [-1, 2], [-1, -2]]) g.set(cx + a, 15, 12 + b, P.CHROME); // drei Stehbolzen
+      if (item.stiff) g.set(cx, 15, 12, P.RED);                                               // Härte-Stellrad oben
     }
   } else if (kind === 'arms') {
     if (!item.camber && item.lock === 1) return null;
@@ -355,27 +379,71 @@ export function buildPartModel(kind, item, st) {
     if (item.lock > 1) { for (let y = 3; y <= 10; y++) g.set(21, y, 12, P.RED); for (let z = 12; z <= 16; z++) g.set(21, 6, z, P.RED); } // Achsschenkel mit langem Lenkhebel
     if (item.wb) for (let z = 4; z <= 20; z++) g.set(12, 2, z, z % 2 ? P.CHROME : P.HOSE); // Zugstrebe (Radstand)
   } else if (kind === 'exhaust') {
-    const pipe = item.pipe || 'serie';
-    const ti = (z) => (z % 5 < 2 ? P.TI2 : P.TI1);
-    const tube = pipe === 'cannon' ? ti : () => (pipe === 'serie' ? P.IRON : P.STEEL);
-    for (let z = 4; z <= 21; z++) g.set(12, 4, z, tube(z));
-    if (pipe !== 'side' && pipe !== 'zoomies' && pipe !== 'stack') for (let z = 7; z <= 13; z++) for (let x = 9; x <= 15; x++) for (let y = 2; y <= 6; y++) if (Math.hypot((x - 12) / 3.4, (y - 4) / 2.4) <= 1) g.set(x, y, z, pipe === 'serie' ? P.PAN : pipe === 'cannon' ? P.TI1 : P.STEEL);
-    const tip = (x, r, id, zA = 1, zB = 3) => { for (let y = -r; y <= r; y++) for (let xx = -r; xx <= r; xx++) if (xx * xx + y * y <= r * r + 0.5) for (let z = zA; z <= zB; z++) g.set(x + xx, 4 + y, z, xx * xx + y * y >= (r - 1) * (r - 1) || z === zB ? (typeof id === 'function' ? id(z) : id) : P.RUBBER); };
-    if (pipe === 'dual') { tip(9, 1, P.CHROME); tip(15, 1, P.CHROME); for (let x = 9; x <= 15; x++) g.set(x, 4, 4, P.STEEL); }
-    else if (pipe === 'quad') { for (const x of [6, 9, 15, 18]) tip(x, 1, P.CHROME); for (let x = 6; x <= 18; x++) g.set(x, 4, 4, P.STEEL); }
-    else if (pipe === 'center') { tip(10, 1, P.CHROME); tip(14, 1, P.CHROME); for (let x = 10; x <= 14; x++) g.set(x, 4, 4, P.STEEL); }
-    else if (pipe === 'cannon') tip(12, 2, (z) => (z <= 1 ? P.GOLD : z <= 2 ? P.TI2 : P.TI1), 0, 4);
-    else if (pipe === 'side') { for (let x = 12; x <= 18; x++) g.set(x, 4, 21, P.STEEL); tip(12, 1, P.STEEL); }
-    else if (pipe === 'stack') { for (let k = 0; k <= 11; k++) for (const x of [9, 15]) { g.set(x, 4 + k, 4 - Math.floor(k / 3), k > 9 ? P.TI1 : P.CHROME); g.set(x, 4 + k, 5 - Math.floor(k / 3), P.CHROME); } }
-    else if (pipe === 'zoomies') { for (let i = 0; i < 4; i++) for (let k = 0; k <= 6; k++) g.set(8 + k, 3 + k, 6 + i * 3, k > 4 ? P.TI1 : P.CHROME); for (let z = 6; z <= 15; z++) g.set(7, 2, z, P.STEEL); }
-    else tip(12, 1, P.STEEL);
+    const pipe = item.pipe || 'serie', serie = pipe === 'serie';
+    // Rohre sind hohl: Ring aus Voxeln, offenes Ende innen mit Ruß in der Tiefe
+    const ringZ = (x, y, z, r, id) => { const R = r + 0.5; for (let a = -r - 1; a <= r + 1; a++) for (let b = -r - 1; b <= r + 1; b++) { const d = Math.hypot(a, b); if (d <= R + 0.15 && d >= R - 1) g.set(x + a, y + b, z, id); } };
+    const ringX = (x, y, z, r, id) => { const R = r + 0.5; for (let a = -r - 1; a <= r + 1; a++) for (let b = -r - 1; b <= r + 1; b++) { const d = Math.hypot(a, b); if (d <= R + 0.15 && d >= R - 1) g.set(x, y + a, z + b, id); } };
+    const crossZ = (x, y, z, id) => { for (const [a, b] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]]) g.set(x + a, y + b, z, id); };
+    const sootZ = (x, y, z, r) => { for (let a = -r; a <= r; a++) for (let b = -r; b <= r; b++) if (Math.hypot(a, b) < r + 0.5 - 1) g.set(x + a, y + b, z, P.SOOT); };
+    // Endrohr: Körper, polierter Rand außen, Spannschelle innen, Ruß im Rohr
+    const tip = (x, r, col, zA = 1, zB = 3, rim = P.CHROME) => { for (let z = zA; z <= zB; z++) ringZ(x, 4, z, r, z === zA ? rim : z === zB ? P.STEEL : col(z)); sootZ(x, 4, zB, r); };
+    const bodyC = pipe === 'cannon' ? (z) => (z % 5 < 2 ? P.TI2 : P.TI1) : serie ? () => P.IRON : () => P.STEEL;
+    if (pipe !== 'zoomies') {
+      // Hauptrohr mit Schweißnähten, am Krümmer-Ende angelaufen (Gold → Bronze → Blau)
+      for (let z = 5; z <= 20; z++) crossZ(12, 4, z, z === 6 || z === 15 ? P.WELD : !serie && z === 20 ? P.GOLD : !serie && z === 19 ? P.BRONZE : !serie && z === 18 ? P.TI1 : bodyC(z));
+      // Flansch mit Loch und vier Schrauben
+      for (let x = 10; x <= 14; x++) for (let y = 2; y <= 6; y++) g.set(x, y, 21, P.IRON);
+      g.set(12, 4, 21, P.SOOT);
+      for (const [x, y] of [[10, 2], [14, 2], [10, 6], [14, 6]]) g.set(x, y, 22, P.CHROME);
+      // Gummi-Aufhänger mit Haltestange
+      for (const z of [5, 17]) { g.set(12, 6, z, P.RUBBER); g.set(12, 7, z, P.STEEL); }
+    }
+    if (pipe !== 'side' && pipe !== 'zoomies' && pipe !== 'stack') {
+      // Topf: ovaler Mantel, Endkappen, Naht oben, Etikett auf beiden Seiten (Serie: rostig, ohne Etikett)
+      const mantle = serie ? P.PAN : pipe === 'cannon' ? P.TI1 : P.STEEL, cap = serie ? P.IRON : pipe === 'cannon' ? P.TI2 : P.ALU;
+      for (let z = 7; z <= 13; z++) for (let x = 9; x <= 15; x++) for (let y = 2; y <= 6; y++) if (Math.hypot((x - 12) / 3.4, (y - 4) / 2.4) <= 1) g.set(x, y, z, z === 7 || z === 13 ? cap : mantle);
+      for (let z = 8; z <= 12; z++) g.set(12, 6, z, P.WELD);
+      if (serie) for (const [x, y, z] of [[10, 5, 9], [14, 3, 11], [11, 2, 10], [13, 6, 8]]) g.set(x, y, z, P.IRON);
+      else for (const x of [9, 15]) for (let y = 3; y <= 5; y++) for (let z = 9; z <= 11; z++) g.set(x, y, z, y === 4 && z === 10 ? P.RED : P.LABEL);
+    }
+    if (pipe === 'dual') { tip(9, 1, () => P.CHROME); tip(15, 1, () => P.CHROME); for (let x = 9; x <= 15; x++) crossZ(x, 4, 4, P.STEEL); }
+    else if (pipe === 'quad') { for (const x of [5, 9, 15, 19]) tip(x, 1, () => P.CHROME); for (let x = 5; x <= 19; x++) crossZ(x, 4, 4, P.STEEL); }
+    else if (pipe === 'center') { tip(10, 1, () => P.CHROME, 1, 3, P.ALU); tip(14, 1, () => P.CHROME, 1, 3, P.ALU); for (let x = 10; x <= 14; x++) crossZ(x, 4, 4, P.STEEL); }
+    else if (pipe === 'cannon') tip(12, 2, (z) => (z <= 1 ? P.BRONZE : z <= 2 ? P.TI2 : P.TI1), 0, 4, P.GOLD);
+    else if (pipe === 'side') {
+      // Knick nach außen, offenes Rohr seitlich, Ende blau angelaufen
+      for (let x = 12; x <= 17; x++) crossZ(x, 4, 4, P.STEEL); crossZ(12, 4, 5, P.WELD);
+      for (let x = 18; x <= 20; x++) ringX(x, 4, 4, 1, x === 20 ? P.TI1 : x === 19 ? P.TI2 : P.STEEL); g.set(18, 4, 4, P.SOOT);
+    } else if (pipe === 'stack') {
+      // Zwei Rohre steigen schräg nach oben, oben offen und blau angelaufen
+      for (let x = 9; x <= 15; x++) crossZ(x, 4, 4, P.STEEL);
+      for (const x of [9, 15]) for (let k = 0; k <= 12; k++) {
+        const y = 4 + k, z = 4 - Math.floor(k / 3), top = k >= 11, col = k >= 10 ? P.TI1 : k >= 8 ? P.TI2 : P.CHROME;
+        for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]]) if (top || Math.abs(a) + Math.abs(b) < 2) g.set(x + a, y, z + b, col);
+        g.set(x, y, z, top ? (k === 11 ? P.SOOT : 0) : col);
+      }
+    } else if (pipe === 'zoomies') {
+      // Zylinderkopf-Flansch mit Schrauben, vier kurze Rohre schräg nach oben, offen mit Ruß
+      for (let z = 4; z <= 17; z++) for (let x = 6; x <= 8; x++) g.set(x, 1, z, P.IRON);
+      for (let z = 4; z <= 17; z += 3) g.set(7, 2, z, P.CHROME);
+      for (let i = 0; i < 4; i++) for (let k = 0; k <= 6; k++) {
+        const z = 6 + i * 3, col = k <= 1 ? P.GOLD : k <= 3 ? P.BRONZE : P.TI1;
+        if (k < 6) { g.set(8 + k, 2 + k, z, col); g.set(8 + k, 3 + k, z, col); g.set(8 + k, 2 + k, z - 1, col); g.set(8 + k, 2 + k, z + 1, col); }
+        else { for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) g.set(8 + k, 2 + k + a, z + b, P.TI1); g.set(8 + k, 2 + k, z, P.SOOT); }
+      }
+    } else tip(12, 1, () => P.STEEL, 1, 3, P.STEEL);
   } else if (kind === 'gearbox') {
     for (let z = 4; z <= 18; z++) for (let x = 8; x <= 16; x++) for (let y = 2; y <= 9; y++) {
       const r = z < 8 ? 4.5 : 3.2;
       if (Math.hypot(x - 12, y - 5.5) <= r) g.set(x, y, z, (z % 4 === 0) ? P.ALT : P.GBOX);
     }
-    for (let y = 10; y <= 14; y++) g.set(12, y, 14, P.CHROME);
-    g.set(12, 15, 14, item.n === 6 ? P.FILTER : P.BLACK);
+    // Schraubenkranz an der Kupplungsglocke, Ablassschraube, Schaltmanschette + Knauf
+    for (let a = 0; a < 12; a++) { const t = a / 12 * Math.PI * 2; g.set(Math.round(12 + Math.cos(t) * 4.6), Math.round(5.5 + Math.sin(t) * 4.6), 3, P.CHROME); }
+    g.set(12, 1, 12, P.GOLD);
+    for (let x = 11; x <= 13; x++) for (let z = 13; z <= 15; z++) g.set(x, 10, z, P.RUBBER);
+    for (let y = 11; y <= 14; y++) g.set(12, y, 14, P.CHROME);
+    if (item.n === 6) { for (const [a, b] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]]) g.set(12 + a, 15, 14 + b, P.FILTER); g.set(12, 16, 14, P.FILTER); } // sequenziell: roter Kugelknauf
+    else { g.set(12, 15, 14, P.BLACK); g.set(12, 16, 14, P.LABEL); }                                  // schwarzer Knauf mit Schaltschema
     if (item.lsd) for (let z = 19; z <= 21; z++) cylZ(g, 12, 5, 2, z, z, item.lsd > 1 ? P.RED : P.ALT); // Sperrdifferenzial
   } else return null;
   return geometriesToGroup(g.mesh(pal, VS, [-12 * VS, 0, -12 * VS]), { receiveShadow: false });

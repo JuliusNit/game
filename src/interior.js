@@ -250,7 +250,12 @@ export class Interior {
     let pos = this.camHome.pos, look = this.camHome.look;
     if (f) { const d = 1.1 + Math.max(f.W, f.H) * 1.6; look = f.home.clone().add(new THREE.Vector3(d * 0.32, f.H / 2, 0)); pos = look.clone().add(new THREE.Vector3(0.15, 0.3 + f.H * 0.3, d)); }
     this.camera.position.lerp(pos, k); this.camLook.lerp(look, k); this.camera.lookAt(this.camLook);
-    for (const p of this.parts) if (p.model) p.model.rotation.y += ((p === f ? Math.sin(this.time * 1.1) * 0.6 : 0) - p.model.rotation.y) * k;
+    // Angetipptes Teil wird nur nach vorn (zur Kamera) gezogen, es dreht sich nicht – drehen tut nur das Hologramm
+    for (const p of this.parts) {
+      if (p.model) p.model.rotation.y += (0 - p.model.rotation.y) * k;
+      const want = p === f ? p.home.clone().add(new THREE.Vector3(0, 0.04, 0.32)) : p.home;
+      p.holder.position.lerp(want, k);
+    }
     this.partSpot.intensity += ((f ? 6 : 0) - this.partSpot.intensity) * k;
     if (f) { this.partSpot.position.copy(f.home).add(new THREE.Vector3(0.3, 1.8, 1.4)); this.partSpot.target.position.copy(f.home); }
   }

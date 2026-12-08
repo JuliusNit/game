@@ -28,7 +28,7 @@ window.setCar = (car = 's14', parts = {}, show = false, zoom = null, only = null
   }
   const st = computeStats(s);
   if (model) scene.remove(model.group);
-  model = buildCarModel(st, { showcase: show });
+  model = buildCarModel(st, { showcase: show, rimRes: window.rimRes });
   scene.add(model.group); window.model = model; window.redraw = draw;
   window.zoom = zoom;
   document.getElementById('info').textContent = `${st.carName}  ${JSON.stringify(parts)}${show ? '  (Kofferraum offen)' : ''}`;
@@ -37,13 +37,13 @@ window.setCar = (car = 's14', parts = {}, show = false, zoom = null, only = null
 };
 function draw() {
   const L = model.dims.L, cols = window.only != null ? 1 : 3, rows = window.only != null ? 1 : 2, w = W / cols, h = H / rows;
-  const z = window.zoom, focus = z === 'front' ? model.dims.front - 0.4 : z === 'rear' ? model.dims.rear + 0.4 : 0;
-  const dist = z === 'low' ? L * 1.7 + 1.2 : z ? 3.2 : L * 1.9 + 1.6, camY = z === 'low' ? 0.28 : z ? 0.9 : 1.4, lookY = z === 'low' ? 0.3 : 0.55;
+  const z = window.zoom, focus = z === 'wheel' ? model.dims.front - 0.95 : z === 'front' ? model.dims.front - 0.4 : z === 'rear' ? model.dims.rear + 0.4 : 0;
+  const dist = z === 'part' ? 2.6 : z === 'wheel' ? 2.2 : z === 'low' ? L * 1.7 + 1.2 : z ? 3.2 : L * 1.9 + 1.6, camY = z === 'part' ? 1.0 : z === 'wheel' ? 0.32 : z === 'low' ? 0.28 : z ? 0.9 : 1.4, lookY = z === 'part' ? 0.5 : z === 'wheel' ? 0.3 : z === 'low' ? 0.3 : 0.55;
   VIEWS.forEach(([name, a0], i0) => {
     if (window.only != null && i0 !== window.only) return;
     const i = window.only != null ? 0 : i0;
     const a = a0 === 'top' ? a0 : z === 'rear' ? a0 + Math.PI : a0;
-    const cam = new THREE.PerspectiveCamera(z ? 34 : 30, w / h, 0.05, 100);
+    const cam = new THREE.PerspectiveCamera(z === 'wheel' ? 34 : z ? 34 : 30, w / h, 0.05, 100);
     if (a === 'top') { cam.position.set(0, dist * 1.5, focus + 0.01); cam.lookAt(0, 0, focus); }
     else { cam.position.set(Math.sin(a) * dist, camY, focus + Math.cos(a) * dist); cam.lookAt(0, lookY, focus); }
     const x = (i % cols) * w, y = H - (Math.floor(i / cols) + 1) * h;
@@ -53,3 +53,18 @@ function draw() {
 }
 const q = new URLSearchParams(location.search);
 window.setCar(q.get('car') || 's14', JSON.parse(q.get('p') || '{}'), q.has('show'));
+
+// Einzelteil aus allen Winkeln: showPart('exhaust', 2) – Teil steht in der Mitte, Kamera näher
+import { buildPartModel } from '../src/partsModel.js';
+import { PARTS } from '../src/tuning.js';
+window.showPart = (kind, i, car = 's14') => {
+  const s = defaultState(); s.car = car; s.cars = [car]; s.starterPending = false;
+  const st = computeStats(s);
+  if (model) scene.remove(model.group);
+  const m = buildPartModel(kind, PARTS[kind].items[i], st);
+  const group = new THREE.Group(); group.add(m); group.position.y = 0.3;
+  model = { group, dims: { L: 0.9, front: 0.45, rear: -0.45 } };
+  scene.add(group); window.zoom = 'part';
+  document.getElementById('info').textContent = `${PARTS[kind].name}: ${PARTS[kind].items[i].name}`;
+  draw();
+};

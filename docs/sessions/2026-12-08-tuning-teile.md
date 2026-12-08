@@ -21,3 +21,9 @@ Julius wollte (per Sprache, teils unverständlich, Nachricht brach bei „Und“
 - Auf main war inzwischen der Tuning-Ablauf neu (Garage mit Hebebühne, Tuning-Leiste und Hologramm, Tuning-Shop als Teileladen). Die neuen Teilearten hängen jetzt dort: Leistung (Motor, Luftfilter, Turbo, Kompressor, Nitro, Auspuff, Getriebe), Fahrwerk (Federung, Achse, Einstellungen = Regler, Reifen, Felgen), Optik (Lack, Lackart, Folie, Akzentfarbe, Front, Schweller, Heck, Kotflügel, Flügel, Haube, Licht, Neon). Im Teileladen stehen unten Kacheln für jede Teileart.
 - Regler sind ein eigener Garagen-Reiter „Einstellungen“. CSS-Klasse der Regler heißt `.tunerow` (`.tune` war schon vom Garagen-Tuning belegt und machte das Bild schwarz).
 - Unterboden-Auspuff von main kennt die neuen Anlagen (Kanone = Titan, Quad = doppelt, Zoomies ohne Leitung nach hinten); Turbo-Sound: T35/T42 = großer Lader, Kompressoren heulen.
+
+## Nachtrag: mehr Details und Felgen
+- Julius: Auspuff-Endrohre waren volle Kreuze → jetzt hohle Rohre mit Ruß innen; mehr Details/Farben an allen Teilen (Auspuff, Turbo, Nitro, Fahrwerk, Getriebe, Luftfilter). Regal-Teil im Laden dreht nicht mehr, wird nur vorgezogen.
+- Felgen: 6 neue Formen + Felgenfarbe (`RIM_COLORS`, je Auto gespeichert). Muster werden aus dem Winkel ab oben berechnet → links/rechts spiegelgleich.
+- **Offen (Entscheidung Julius):** Bei 16 Voxel/m ist die Felgenfläche nur ca. 6×6 Voxel, feine Speichen sind dort nicht darstellbar. Prüfansicht kann Räder testweise feiner rastern (`window.rimRes = 0.0625/3` in `tools/carview.html`, Zoom `'wheel'`); im Spiel bleibt es bei 16 Voxel/m (Regel 5), bis Julius eine Ausnahme für Felgen erlaubt.
+- Prüfansicht: `showPart(kind, index)` zeigt ein Einzelteil aus 6 Winkeln.

@@ -117,7 +117,13 @@ export const PARTS = {
       { name: 'Stahlfelgen', price: 300, tool: 1, rim: 'steel', desc: 'Mit Radkappe. Erfüllt ihren Zweck.' },
       { name: '5-Speichen Sport', price: 700, tool: 1, rim: 'five', desc: 'Klassisch, zeigt die Bremse.' },
       { name: 'Kreuzspeichen (Mesh)', price: 1600, tool: 2, rim: 'mesh', desc: 'Filigranes Netz-Design.' },
-      { name: 'Deep Dish', price: 2200, tool: 2, rim: 'deep', desc: 'Breites Chrom-Horn, schwarze Speichen.' },
+      { name: 'Deep Dish', price: 2200, tool: 2, rim: 'deep', color: 0x1e1f22, desc: 'Breites Chrom-Horn, die Speichen liegen tief innen.' },
+      { name: '6-Speichen Rennfelge', price: 1400, tool: 1, rim: 'six', color: 0xa8743a, desc: 'Sechs kräftige Speichen, leicht und steif. Ab Werk bronze.' },
+      { name: 'Y-Speichen (10 fein)', price: 1300, tool: 1, rim: 'y10', desc: 'Fünf Speichen, die sich außen zu zehn feinen teilen.' },
+      { name: 'Vielspeichen (12 fein)', price: 1800, tool: 2, rim: 'multi', color: 0x4a4f57, desc: 'Zwölf dünne Speichen, große Chrom-Nabe. Ab Werk gunmetal.' },
+      { name: 'Turbofan-Scheibe', price: 1500, tool: 2, rim: 'dish', color: 0xeeeeee, desc: 'Geschlossene Scheibe mit zwölf Lüftungsschlitzen, wie im Rennsport der 80er.' },
+      { name: 'Moon-Disc (Chrom-Vollscheibe)', price: 900, tool: 1, rim: 'aero', desc: 'Glatte, spiegelnde Radscheibe ohne Speichen. Old-School.' },
+      { name: 'Dreiteilig mit Nieten', price: 3200, tool: 3, rim: 'split', color: 0xd4af37, desc: 'Polierter Außenring, Nietenkranz, tief liegender 8-Speichen-Stern. Ab Werk gold.' },
     ],
   },
   front: {
@@ -203,6 +209,12 @@ export const LIVERIES = [
   { name: 'Carbon-Dach', price: 800, id: 'carbonroof', desc: 'Dach in Sichtcarbon-Folie.' },
 ];
 // Regler (Garage). Werte je Auto; nur verfügbar, wenn das passende Teil eingebaut ist
+// Felgenfarbe (0 = Farbe, die die Felge ab Werk hat)
+export const RIM_COLORS = [
+  { name: 'Wie ab Werk', color: null }, { name: 'Silber', color: 0xc2c7cf }, { name: 'Gunmetal', color: 0x4a4f57 }, { name: 'Mattschwarz', color: 0x1e1f22 },
+  { name: 'Weiß', color: 0xeeeeee }, { name: 'Gold', color: 0xd4af37 }, { name: 'Bronze', color: 0xa8743a }, { name: 'Chrom', color: 0xe1e5ea, chrome: true },
+  { name: 'Rot', color: 0xc0392b }, { name: 'Blau', color: 0x2e6fd8 }, { name: 'Neongrün', color: 0x7cff3a }, { name: 'Orange', color: 0xff8a1f }, { name: 'Pink', color: 0xff4fb0 },
+];
 export const TUNE_DEFAULT = { height: null, stiff: 0.5, camberF: 0, camberR: 0, track: 0, wb: 0 };
 
 export const PAINTS = [
@@ -259,7 +271,7 @@ export function defaultState() {
   const decor = {}, decorOwned = {};
   for (const k of Object.keys(DECOR)) { decor[k] = 0; decorOwned[k] = [0]; }
   return { money: 2000, bank: 0, rep: 0, owned, installed, paint: 0, paintsOwned: [0], neon: 0, decor, decorOwned, night: false, quality: 'auto', car: 'mx5', cars: [], setups: {}, starterPending: true, v: 3, weapons: ['pistole'], weapon: 'pistole', mag: {}, ammo: {},
-    tune: { ...TUNE_DEFAULT }, finish: 0, finishesOwned: [0], livery: 0, liveriesOwned: [0], accent: 1 };
+    tune: { ...TUNE_DEFAULT }, finish: 0, finishesOwned: [0], livery: 0, liveriesOwned: [0], accent: 1, rimColor: 0 };
 }
 
 // Teile-Stand v2 → v3: Indizes umrechnen, altes Bodykit auf die neuen Einzelteile verteilen
@@ -309,7 +321,7 @@ export function loadState() {
   return s;
 }
 // Auto wechseln: Einbau, Lack, Folie und Regler des aktuellen Autos merken, die des neuen laden
-const PER_CAR = ['paint', 'neon', 'finish', 'livery', 'accent'];
+const PER_CAR = ['paint', 'neon', 'finish', 'livery', 'accent', 'rimColor'];
 export function switchCar(s, id) {
   if (s.cars.includes(s.car)) s.setups[s.car] = { installed: { ...s.installed }, tune: { ...s.tune }, ...Object.fromEntries(PER_CAR.map((k) => [k, s[k]])) };
   const su = s.setups[id];
@@ -317,7 +329,7 @@ export function switchCar(s, id) {
   if (su) { s.installed = { ...su.installed }; s.tune = { ...TUNE_DEFAULT, ...(su.tune || {}) }; for (const k of PER_CAR) if (su[k] !== undefined) s[k] = su[k]; }
   else {
     for (const k of Object.keys(s.installed)) s.installed[k] = 0;
-    s.tune = { ...TUNE_DEFAULT }; s.finish = 0; s.livery = 0;
+    s.tune = { ...TUNE_DEFAULT }; s.finish = 0; s.livery = 0; s.rimColor = 0;
     s.paint = carById(id).paint ?? 0;
     if (!s.paintsOwned.includes(s.paint)) s.paintsOwned.push(s.paint);
   }
@@ -393,7 +405,7 @@ export function computeStats(s) {
   const base = susGrip * aero * car.grip * trackGrip;
   return {
     mass, body: car.body, carName: car.name, carId: car.id, engineId: e.swap || car.engine, engineStage: e.stage || 0,
-    rim: rm.rim, caliper: s.installed.tires > 0 ? 0xd32f2f : 0x5e6266,
+    rim: rm.rim, rimColor: (RIM_COLORS[s.rimColor || 0] || RIM_COLORS[0]).color ?? rm.color, rimChrome: !!(RIM_COLORS[s.rimColor || 0] || {}).chrome, caliper: s.installed.tires > 0 ? 0xd32f2f : 0x5e6266,
     torque: Math.round(nm), maxRpm, cyl: eng.cyl, layout: eng.layout,
     ratios, final: finalStock * g.final, shiftTime: g.shift, eff: cal.eff, lsd: g.lsd || 0,
     boost: t.boost, lag: t.lag, turbo: t.boost > 0 || eng.turbos > 0, turboKind: t.turbo || null, stockTurbos: eng.turbos,

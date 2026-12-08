@@ -513,7 +513,7 @@ export class Audio {
   partSwap(k) {
     if (!this.ctx) return;
     const t = this.ctx.currentTime;
-    if (k === 'paint' || k === 'finish' || k === 'livery' || k === 'accent') { this.spray(t); return; }
+    if (k === 'paint' || k === 'finish' || k === 'livery' || k === 'accent' || k === 'rimColor') { this.spray(t); return; }
     if (k === 'neon') { this.ratchet(5, t); this.beep(120, 0.35, 0.05, 'sawtooth'); return; }
     if (k === 'decor') { this.clank(2, 0.45, t); return; }
     if (k === 'car') { this.clank(1, 0.4, t); this.impactWrench(0.35, t + 0.5); return; }
