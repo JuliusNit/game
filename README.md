@@ -53,6 +53,8 @@ Doku: [Kernidee](docs/kernidee.md) · [Sessions](docs/sessions/)
 
 ## Änderungen
 
+- 2026-12-08 – Supra: A-Säulen zwischen Front- und Seitenscheiben (folgen der Frontscheibe).
+
 - 2026-12-08 – Durchsichtige Autoscheiben (alle Autos): Glas als eigenes transparentes Material, Innenraum hohl mit Sitzen, Kopfstützen, Mittelkonsole, Armaturenbrett und Lenkrad.
 
 - 2026-12-08 – Supra-Form neu nach den Fenrate-Screenshots vermessen: Seitenprofil als Höhenkurve (hohes Heck, Liftback, steigende Haube), gewölbte Haube statt Delle, runde Glaskuppel mit gebogener Windschutzscheibe, hoher Bogenflügel, Radstand-Lage korrigiert.

@@ -315,6 +315,8 @@ export function buildCarModel(st, { police = false, traffic = false, res, hoodOp
     }
   };
 
+  // z, an dem die Frontscheibe (Mitte) die Höhe y erreicht
+  const wsZ = (y) => { let lo = z2, hi = z3; for (let k = 0; k < 14; k++) { const m = (lo + hi) / 2; if (roofAt(b, m) > y) lo = m; else hi = m; } return lo; };
   // Innenraum: Bereich unter Dach/Scheiben, der ausgehöhlt wird
   const floorY = Math.max(0.24, yc - 0.02), mid = (z1 + z2) / 2;
   const cabinIn = (ax, y, z, v) => !b.bed && z > z0 + 0.05 && z < z3 && y > floorY && (v === 2 || (y > floorY && ax < planHW(b, z) - 0.12 && z > z0 + 0.1 && z < z3 - 0.06));
@@ -402,7 +404,7 @@ export function buildCarModel(st, { police = false, traffic = false, res, hoodOp
       const onRoof = y > roof - r * 1.2 && z > z1 - 0.02 && z < z2 + 0.02;
       id = C.GLASS;
       if (b.dome && eT && y > b.roof - 0.09 && z > z1 - 0.1 && z < z2 + 0.08) id = st.blackRoof ? C.TRIM : upper;
-      else if (b.dome && !(eS && ax > hwc - 0.16 && z > z1 - 0.05 && z < z2 + 0.4)) id = z > z2 ? (ax > hwc - 0.1 ? upper : C.GLASS) : z < z1 ? (ax > hwc - 0.14 ? upper : C.GLASS) : y > b.roof - 0.09 ? upper : C.GLASS;
+      else if (b.dome && !(eS && ax > hwc - 0.16 && z > z1 - 0.05 && z < z3)) id = z > z2 - 0.05 ? (ax > hwc * 0.74 ? upper : C.GLASS) : z < z1 ? (ax > hwc - 0.14 ? upper : C.GLASS) : y > b.roof - 0.09 ? upper : C.GLASS;
       else if (onRoof && eT) id = st.blackRoof ? C.TRIM : upper;
       else if (z > z2 && !eS) id = ax > hwc - 0.08 ? upper : y < top + 0.05 ? C.TRIM : C.GLASS;
       else if (z < z1 && !eS) id = ax > hwc - 0.12 ? upper : C.GLASS;
@@ -411,6 +413,7 @@ export function buildCarModel(st, { police = false, traffic = false, res, hoodOp
         else if (y < top + (b.sill ?? 0.05)) id = b.sill ? upper : b.head === 'round2' ? C.CHROME : C.TRIM;
         else if (Math.abs(z - bPillar) < 0.05) id = C.TRIM;
         else if (z < z1 + 0.12 || z > z3 - 0.06) id = upper;
+        else if (b.dome && z > wsZ(y) - 0.11) id = upper; // A-Säule entlang der Frontscheibe
         else id = C.GLASS;
       }
       if (b.softTop && !police && !traffic) { // Stoffverdeck: Dach, C-Säule und Rand dunkel, kleine Heckscheibe
