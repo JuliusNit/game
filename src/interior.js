@@ -110,7 +110,7 @@ export class Interior {
     this.showCar = model ? model.group : null;
     if (!model) return;
     model.headlight.visible = false;
-    if (this.kind === 'autohaus') model.group.position.set(-1.5, 0.25, 0); else model.group.position.set(-2.0, 0.25, 1.0);
+    if (this.kind === 'autohaus') model.group.position.set(-1.5, 0.25, 0); else model.group.position.set(-2.0, 0, 1.0); // Drehteller 0,25 m hoch; Tuning: auf dem Boden (Hebebühne folgt)
     this.scene.add(model.group);
   }
 
