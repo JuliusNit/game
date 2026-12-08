@@ -93,9 +93,9 @@ function inline(g, eng, o) {
   return { cx, z0, z1, top: 9, intakeX: cx - 6, exX: cx + 6 };
 }
 
-// V-Motor (V6/V8): zwei Zylinderbänke, Ansaugspinne in der Mitte
+// V-Motor (V6/V8/V10/V12): zwei Zylinderbänke, Ansaugspinne in der Mitte
 function vee(g, eng, o) {
-  const n = eng.layout === 'V8' ? 4 : 3, L = n * 2 + 4, cx = 7;
+  const n = { V6: 3, V8: 4, V10: 5, V12: 6 }[eng.layout] || 3, L = n * 2 + 4, cx = 7;
   const z0 = 3, z1 = z0 + L - 1;
   for (let z = z0 + 1; z <= z1 - 1; z++) for (let x = cx - 2; x <= cx + 2; x++) for (let y = 0; y <= 1; y++) g.set(x, y, z, P.PAN);
   for (let z = z0; z <= z1; z++) for (let y = 2; y <= 5; y++) { const w = 2 + (y - 2); for (let x = cx - w - 1; x <= cx + w + 1; x++) g.set(x, y, z, P.BLOCK); }
@@ -169,7 +169,7 @@ export function buildEngineModel(id, { stage = 0, turboKind = null } = {}) {
   const g = new VoxGrid(24, 16, 24);
   const o = { stage, id, noStockTurbo: !!turboKind && turboKind !== 'roots' };
   const L = eng.layout;
-  const info = L === 'V8' || L === 'V6' ? vee(g, eng, o) : L === 'B6' ? boxer(g, eng, o) : L === 'ROT' ? rotary(g, eng, o) : inline(g, eng, o);
+  const info = L === 'V8' || L === 'V6' || L === 'V10' || L === 'V12' ? vee(g, eng, o) : L === 'B6' ? boxer(g, eng, o) : L === 'ROT' ? rotary(g, eng, o) : inline(g, eng, o);
   // Luftfilter: Serie = Kasten vorne links, Stage 1+ = roter offener Sportfilter
   const fz = info.z1 - 1;
   if (L !== 'B6' && !(eng.col.aircleaner && stage < 1)) {

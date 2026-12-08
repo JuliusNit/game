@@ -1,7 +1,6 @@
 # Assets & Lizenzen
 
-Stand 2026-12-07: **Alle Grafiken und Sounds werden per Code erzeugt** (Voxel-Modelle, Pixel-Texturen, WebAudio-Synthese).
-Es sind keine fremden Dateien im Projekt, daher gibt es keine Lizenzpflichten.
+Stand 2026-12-08: Alle Grafiken werden per Code erzeugt (Voxel-Modelle, Pixel-Texturen). Sounds: Motor, Turbo und Fehlzündungen sind kurze Ausschnitte echter Aufnahmen von Pixabay (Pixabay-Inhaltslizenz, Quellen und Urheber in docs/sounds.md); alles andere ist WebAudio-Synthese.
 
 Falls später fertige Modelle dazukommen, nur Quellen mit freier Lizenz (am besten CC0) nutzen und hier eintragen:
 

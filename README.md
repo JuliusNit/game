@@ -52,13 +52,15 @@ npm run build:single # eine einzige HTML-Datei nach dist-single/
 | `src/tuning.js` | Autos (Autohaus), Teile, Felgen, Lacke, Garagen-Einrichtung, Spielstand (localStorage) |
 | `src/garage.js` | Garage mit fester Kamera |
 | `src/controls.js` | Touch-Lenkrad und Tasten |
-| `src/audio.js` | Synthetische Sounds (Motor, Schalten, Hupe, Zug, Reifen, Turbo, Sirene) |
+| `src/audio.js` | Sounds: Motor/Turbo/Knaller aus echten Aufnahmen (`src/sounds/`, je Motorbauart und Auspuff), Schalten, Hupe, Zug, Reifen, Sirene synthetisch |
 | `src/music.js` | Prozedurale Musik im Stil der 2000er-Rennspiele ohne Gesang (Liquid DnB, Rollers, DnB, Nu-Metal, Big Beat), Szene und Tempo steuern Stück und Intensität |
 | `src/main.js` | Spielablauf, HUD, Jobs, Polizei, Minikarte |
 
 Doku: [Kernidee](docs/kernidee.md) · [Sessions](docs/sessions/)
 
 ## Änderungen
+
+- 2026-12-08 – **Echte Motorsounds.** Motor, Turbo und Fehlzündungen klingen jetzt nach echten Aufnahmen von Pixabay (Quellen in docs/sounds.md): eigene Klänge für 4-Zylinder, 6-Zylinder, V8, V10 und V12, je eine Leerlauf- und eine Hochdrehzahl-Aufnahme, die mit der Drehzahl umgestimmt und überblendet werden (Tonhöhe passt bei allen Motoren von 850 bis 8000 U/min zur Zündfrequenz, im Browser nachgemessen). Jeder Auspuff klingt anders: Serie gedämpft, Sportauspuff satt mit Bass, Titan rau, Straight Pipe laut und verzerrt; ab Sportauspuff knallt es beim Gaswegnehmen. Turbo pfeift (großer Turbo tiefer, mit Flattern), Kompressor heult. Neue Motor-Swaps: Audi 5.2 V10 und BMW S70/2 V12.
 
 - 2026-12-08 – Driftplatz: Die Kreise und der rot-weiße Ring waren dunkelbraun statt weiß bzw. rot-weiß (die Linien zeigten mit der Rückseite nach oben und bekamen kein Licht). Gilt auch für den Kreis auf dem Gipfel.
 

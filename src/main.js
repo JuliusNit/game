@@ -1637,7 +1637,7 @@ function updateCity(dt, t) {
       flame.position.set(player.x - s * back + c * 0.5, player.y + player.st.rideHeight + 0.13, player.z - c * back - s * 0.5);
       flame.rotation.set(0, player.heading, 0);
       flame.scale.setScalar(0.7 + Math.random() * 0.8);
-      if (!game.popT || game.popT <= 0) { audio.burst(0.06, 600, 0.35); game.popT = 0.07 + Math.random() * 0.06; }
+      if (!game.popT || game.popT <= 0) { audio.pop(0.5); game.popT = 0.07 + Math.random() * 0.06; }
     } else flame.visible = false;
     game.popT = (game.popT || 0) - dt;
   }
@@ -1864,4 +1864,4 @@ setTimeout(() => {
 }, 50);
 
 // Debug-Zugriff für Tests
-window.__game = { renderer, city, get clouds() { return clouds; }, get sky() { return sky; }, get player() { return player; }, get state() { return state; }, get mode() { return mode; }, leaveGarage, enterGarage, setNight, skipDayNight, skipSeason, clock, get tod() { return tod; }, get season() { return seasonSt; }, openShop, closeShop, rebuildPlayerModel, switchCar, get playerModel() { return playerModel; }, camera, world: () => world, game, police, get traffic() { return traffic; }, controls, fx, exitCar, enterCar, get interior() { return interior; }, step: (n = 1, dt = 1 / 60) => { for (let i = 0; i < n; i++) { t += dt; updateCity(dt, t); } } };
+window.__game = { renderer, audio, city, get clouds() { return clouds; }, get sky() { return sky; }, get player() { return player; }, get state() { return state; }, get mode() { return mode; }, leaveGarage, enterGarage, setNight, skipDayNight, skipSeason, clock, get tod() { return tod; }, get season() { return seasonSt; }, openShop, closeShop, rebuildPlayerModel, switchCar, get playerModel() { return playerModel; }, camera, world: () => world, game, police, get traffic() { return traffic; }, controls, fx, exitCar, enterCar, get interior() { return interior; }, step: (n = 1, dt = 1 / 60) => { for (let i = 0; i < n; i++) { t += dt; updateCity(dt, t); } } };
