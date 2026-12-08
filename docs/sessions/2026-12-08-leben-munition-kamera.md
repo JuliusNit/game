@@ -15,6 +15,9 @@ Julius: Auflösung wie das Auto (Laden + Figur), Kamera beim Laufen in alle Rich
 - Kamera: nach unten ziehen hebt die Kamera, nach oben ziehen bringt sie unter Kopfhöhe (Blick nach oben).
 - Sturz 5 m: −47. Auto mit 9 m/s: −49 („Autsch! Angefahren (−49)“). Tanklaster 7 m entfernt: −70. Bei 30 Leben und Explosion 3 m daneben: bewusstlos, wieder 100, 1,5 m neben dem Auto. Erholung von 50 auf 71 in 12 s.
 
+## Nachtrag
+- Lauf-Kreis und Knopf als Pixel-Art (`drawPixelStick`, `drawPixelKnob` in `src/controls.js`, 64 × 64 bzw. 22 × 22 Pixel, per CSS hochskaliert). Im Browser angesehen: Ring pixelig, Knopf bleibt ganz ausgelenkt im Ring.
+
 ## Offen
 - Handy-Test (Wischen für die Kamera neben Kreis-Knopf und SCHUSS).
 - Zielen nach oben/unten (Schüsse fliegen waagrecht), Polizei schießt nicht zurück.

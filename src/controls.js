@@ -93,10 +93,12 @@ export class Controls {
     // Zu Fuß: Knopf im großen Kreis (rechts). Richtung = Laufrichtung, Abstand zur Mitte = Tempo
     this.stick = { x: 0, y: 0 };
     const sz = document.getElementById('stick-zone'), base = document.getElementById('stick'), knob = document.getElementById('stick-knob');
+    drawPixelStick(document.getElementById('stick-px'));
+    drawPixelKnob(document.getElementById('knob-px'));
     let spid = null;
     const setStick = (e) => {
       const r = base.getBoundingClientRect();
-      const R = r.width / 2 * 0.7;
+      const R = r.width / 2 * 0.6; // Knopf bleibt im Ring
       let dx = (e.clientX - (r.left + r.width / 2)) / R, dy = (e.clientY - (r.top + r.height / 2)) / R;
       const m = Math.hypot(dx, dy);
       if (m > 1) { dx /= m; dy /= m; }
@@ -270,6 +272,53 @@ function drawPixelHandbrake(cv, pulled) {
   }
   // Drehpunkt
   px(4, BT + 1, '#c3c9d1'); px(5, BT + 1, '#c3c9d1');
+}
+
+// Lauf-Kreis als Pixel-Art (64x64): schwarzer Rand, Metallring mit Licht von oben links,
+// dunkle durchscheinende Fläche, vier Pfeile
+function drawPixelStick(cv) {
+  const ctx = cv?.getContext?.('2d');
+  if (!ctx) return;
+  const S = 64, c = 31.5;
+  const px = (x, y, col) => { ctx.fillStyle = col; ctx.fillRect(x, y, 1, 1); };
+  for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
+    const dx = x - c, dy = y - c, r = Math.hypot(dx, dy);
+    const light = (-dx - dy) / (r || 1);
+    let col = null;
+    if (r <= 31.5 && r > 30.2) col = '#0b0c0e';
+    else if (r <= 30.2 && r > 26.6) col = light > 0.5 ? '#7d848e' : light > -0.3 ? '#4f555e' : '#33373e';
+    else if (r <= 26.6 && r > 25.4) col = '#0b0c0e';
+    else if (r <= 25.4) col = ((x + y) % 2 === 0) ? 'rgba(20,22,26,0.62)' : 'rgba(30,33,38,0.5)';
+    if (col) px(x, y, col);
+  }
+  // Pfeile innen am Rand (oben, unten, links, rechts)
+  const arrow = (ax, ay, ux, uy) => {
+    for (let i = 0; i < 4; i++) for (let j = -i; j <= i; j++) {
+      const x = Math.round(ax + ux * i + uy * j), y = Math.round(ay + uy * i - ux * j);
+      px(x, y, i === 3 || Math.abs(j) === i ? '#0b0c0e' : '#c3c9d1');
+    }
+  };
+  arrow(31.5, 6, 0, 1); arrow(31.5, 57, 0, -1); arrow(6, 31.5, 1, 0); arrow(57, 31.5, -1, 0);
+}
+// Knopf als Pixel-Kugel (22x22)
+function drawPixelKnob(cv) {
+  const ctx = cv?.getContext?.('2d');
+  if (!ctx) return;
+  const S = 22, c = 10.5;
+  const px = (x, y, col) => { ctx.fillStyle = col; ctx.fillRect(x, y, 1, 1); };
+  for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
+    const dx = x - c, dy = y - c, r = Math.hypot(dx, dy);
+    if (r > 10.8) continue;
+    let col;
+    if (r > 9.6) col = '#0b0c0e';
+    else {
+      const l = (-dx - dy) / 9.6; // Licht oben links
+      col = l > 0.75 ? '#ffffff' : l > 0.2 ? '#d9dde3' : l > -0.55 ? '#a9b0b9' : '#6e747d';
+      if (r < 3.2) col = (x + y) % 2 ? '#8d949e' : '#a9b0b9'; // geriffelte Mitte
+      if (r >= 3.2 && r < 4.2) col = '#0b0c0e';
+    }
+    px(x, y, col);
+  }
 }
 
 // Fadenkreuz für den Schuss-Knopf (32x32)
