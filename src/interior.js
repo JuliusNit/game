@@ -181,8 +181,27 @@ export class Interior {
     this.scene.add(model.group);
   }
 
+  // Tuning-Shop: das angetippte Teil als Voxel-Modell auf einem Ständer neben der Bühne
+  setPart(model) {
+    if (!this.stand) {
+      this.stand = new THREE.Group();
+      const g = new VoxGrid(6, 13, 6); g.box(0, 0, 0, 5, 0, 5, 1); g.box(2, 1, 2, 3, 11, 3, 2); g.box(0, 12, 0, 5, 12, 5, 1);
+      this.stand.add(geometriesToGroup(g.mesh([, { color: 0x2b2e33, jitter: 0.04 }, { color: 0x9da3a8, jitter: 0.04 }], 0.0625, [-3 * 0.0625, 0, -3 * 0.0625])));
+      this.stand.position.set(0.6, 0, 3.4);
+      this.scene.add(this.stand);
+      this.standSpot = new THREE.SpotLight(0xffffff, 25, 8, 0.5, 0.5, 1);
+      this.standSpot.position.set(0.6, 3.5, 5.0); this.standSpot.target = this.stand;
+      this.scene.add(this.standSpot);
+    }
+    if (this.part) this.stand.remove(this.part);
+    this.part = model;
+    this.stand.visible = !!model; this.standSpot.visible = !!model;
+    if (model) { model.position.y = 0.8125; model.scale.setScalar(1.4); this.stand.add(model); }
+  }
+
   update(dt) {
     this.time += dt;
+    if (this.part) this.part.rotation.y = this.time * 0.6;
     if (this.showCar) this.showCar.rotation.y = this.kind === 'autohaus' ? this.time * 0.45 : 0.5 + Math.sin(this.time * 0.3) * 0.4;
     animatePerson(this.person, this.time, false);
     this.person.rotation.y = Math.PI + Math.sin(this.time * 0.5) * 0.15;

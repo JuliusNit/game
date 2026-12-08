@@ -92,7 +92,7 @@ export class Audio {
     this.lfoDepth.gain.setTargetAtTime(cyl === 8 ? 0.45 : 0.18 + (1 - load) * 0.1, t, 0.1);
     this.g3.gain.setTargetAtTime(0.1 + load * 0.25, t, 0.05);
     this.exFilter.frequency.setTargetAtTime(f * 1.5 + 80, t, 0.03);
-    this.exGain.gain.setTargetAtTime(0.25 + load * 0.6, t, 0.05);
+    this.exGain.gain.setTargetAtTime((0.25 + load * 0.6) * (st.exLoud || 1), t, 0.05);
     this.engFilter.frequency.setTargetAtTime(260 + load * 1800 + car.rpm * 0.18, t, 0.04);
     this.engPeak.frequency.setTargetAtTime(cyl === 8 ? 140 : 220 + car.rpm * 0.03, t, 0.1);
     this.engGain.gain.setTargetAtTime(vol * (garage ? 0.05 : 0.08 + load * 0.11), t, 0.05);

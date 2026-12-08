@@ -1,0 +1,24 @@
+# Session 2026-12-08 – Echte Autos, Motoren, Upgrades
+
+## Wunsch (Julius)
+- Echte Autos: Toyota Supra (Sketchfab-Voxelmodell als Vorbild), Mazda RX-7, Nissan Skyline R34, Silvia S14, Honda NSX, BMW E24, Mercedes 190E, Porsche 911 (964), alter Ford Mustang.
+- Serienwerte recherchieren (Spitze, PS, Gewicht, Beschleunigung), Balkendiagramme beim Autokauf, sortiert von schwach nach stark, Werte für die Dramaturgie leicht anpassen.
+- Pro Auto den Serienmotor als Voxel-Modell, im Laden und im Auto sichtbar, echte Farben.
+- Allgemeine Upgrades (Turbos, Motoren, Auspuff), die das alte Teil optisch austauschen und die Werte ändern, Preis nach Werten.
+- Startauto: Wahl zwischen altem Ford F-150 und einem schwachen 20–35 Jahre alten Sportwagen, unterschiedlich verteilt gleich gut.
+
+## Umgesetzt
+- `src/cars.js`: 11 Autos mit Serienwerten und 12 Motoren (inkl. LS3-Swap). Tabelle + Quellen: `docs/autos-und-motoren.md`.
+- `src/perf.js`: misst 0–100 und Spitze in der echten Fahrphysik; `scripts/calibrate.mjs` stimmt Wirkungsgrad/Luftwiderstand pro Auto ab, sodass die Serienwerte im Spiel stimmen. Höchstdrehzahl wird so gewählt, dass PS **und** Nm stimmen.
+- Fahrphysik (`car.js`): Radstand und Radgröße je Auto, Wirkungsgrad je Auto.
+- `src/carModel.js`: 11 neue Karosserien nach echten Maßen (Klappscheinwerfer, Supra-Dreifachlinsen, 964-Froschaugen, R34-Scheinwerfer, Mustang-Dreifach-Rückleuchten, Supra-Bogenflügel, R34-Flügel, MX-5-Stoffverdeck, Mercedes-Grill mit Stern, BMW-Nieren, Gullydeckel-Felgen). Motorhaube kann aufgeklappt werden (vorne, Mittelmotor, Heckmotor) und zeigt den eingebauten Motor.
+- `src/partsModel.js`: Motoren als Voxel-Modelle (Reihen-4/6, V6/V8, Boxer, Wankel) mit Serienfarben, Turbos, Ladeluftkühler, Roots-Kompressor, Sportluftfilter (Stage 1), Fächerkrümmer + polierte Deckel (Stage 2), Auspuffanlagen, Getriebe.
+- Teile: Motor (Serie, Stage 1, Stage 2, Swap 2JZ/RB26/LS3), Lader (GT28, GT35, Roots), neuer Auspuff (Sport, Titan, Straight Pipe seitlich), Getriebe je Auto. Tausch ist sichtbar (Motorraum, Endrohre, Kompressor aus der Haube) und hörbar (Auspuff lauter). Preis = PS-Gewinn am eigenen Auto.
+- UI: Autohaus sortiert nach Gesamtwertung, Datenblatt mit Balken (PS, Nm, Spitze, 0–100, Gewicht) im Vergleich zum eigenen Auto. Tuning-Shop: Teil auf einem Ständer + Balken „mit diesem Teil“. Werte-Tab mit Balken (grau = Serie). Garage zeigt das Auto mit offener Haube.
+- Startauto-Wahl bei neuem Spiel: F-150 (stark, robust, +50 % Lieferlohn) oder MX-5 (leicht, schnell, Drifter). Alte Spielstände: alte Autos werden erstattet, dann Startauto wählen.
+- Sketchfab-Supra: keine freie Lizenz, nur über Patreon → nicht übernommen, Autos nach Vorbild selbst als Voxel gebaut.
+
+## Offen
+- Feinschliff der Karosserien (Details wie Türgriffe/Spiegel je Modell, Mustang-Chromstoßstangen, 964-Kotflügelform) nach Julius' Feedback.
+- Autos tauschen in der Stadt (Verkehr nutzt noch die alten Fantasie-Karosserien).
+- Echtes Allrad für den R34 (Spiel hat nur Hinterradantrieb).

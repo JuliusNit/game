@@ -67,7 +67,8 @@ Spalte „Variiert im echten Leben“: Was sich in der Wirklichkeit von Exemplar
 
 | Objekt | Datei | Variiert im echten Leben |
 |---|---|---|
-| Spielerauto (0,0625 m), 5 Modelle | `src/carModel.js` | Felgen, Spoiler, Lack, Scheinwerfer, Kühlergrill |
+| Spielerauto (0,0625 m), 11 echte Modelle | `src/carModel.js` | Felgen, Spoiler, Lack, Scheinwerfer, Kühlergrill, Motorhaube offen |
+| Motoren + Tuningteile (0,0625 m) | `src/partsModel.js` | 12 Motoren, Turbos, Kompressor, Auspuff, Getriebe – von Anfang an in 16 Voxel/m |
 | Verkehr / Polizei (0,125 m) | `src/carModel.js` | Modell, Farbe, Zustand (Dellen, Dreck) |
 | Laternen | `src/props.js` | Mast-Form, Ein-/Zweiarmig, Lampenkopf |
 | Ampeln | `src/worldfx.js` | Mit/ohne Fußgängerampel, Ausleger über der Straße |

@@ -1,33 +1,49 @@
 // Tuning-Teile, Garagen-Einrichtung, Spielstand (localStorage)
 
+import { ENGINES, CARS, CAL, carById, redline, peakPS } from './cars.js';
+export { CARS, carById, ENGINES };
+
+// Teile. Leistungsteile wirken je nach Auto unterschiedlich (Preis richtet sich nach dem
+// PS-Gewinn, siehe partPrice). model = welches Voxel-Modell im Laden/Motorraum gezeigt wird.
 export const PARTS = {
   engine: {
     name: 'Motor', items: [
-      { name: 'Serie R4 1.6', price: 0, tool: 1, torque: 165, maxRpm: 6800, cyl: 4, desc: 'Brav und sparsam.' },
-      { name: 'Stage 1', price: 1200, tool: 1, torque: 200, maxRpm: 7200, cyl: 4, desc: 'Chip + offene Ansaugung.' },
-      { name: 'Stage 2', price: 3500, tool: 2, torque: 245, maxRpm: 7900, cyl: 4, desc: 'Scharfe Nockenwellen, dreht hoch.' },
-      { name: 'V8-Swap 5.0', price: 12000, tool: 3, torque: 430, maxRpm: 7000, cyl: 8, mass: 120, scoop: true, desc: 'Brutal. Schwerer Vorderwagen.' },
+      { name: 'Serienmotor', price: 0, tool: 1, stage: 0, desc: 'Der Originalmotor des Autos.' },
+      { name: 'Stage 1: Ansaugung + Chip', price: 0, tool: 1, stage: 1, tq: 1.1, rpm: 200, desc: 'Offener Sportluftfilter, Steuergerät neu abgestimmt.' },
+      { name: 'Stage 2: Nockenwellen + Fächerkrümmer', price: 0, tool: 2, stage: 2, tq: 1.22, rpm: 600, desc: 'Scharfe Nockenwellen, Edelstahl-Krümmer, polierte Ventildeckel.' },
+      { name: 'Swap: Toyota 2JZ-GTE', price: 0, tool: 3, swap: 'jz2', desc: '3.0 R6 Biturbo aus der Supra. Hält fast alles aus.' },
+      { name: 'Swap: Nissan RB26DETT', price: 0, tool: 3, swap: 'rb26', desc: '2.6 R6 Biturbo aus dem GT-R, rote Ventildeckel.' },
+      { name: 'Swap: GM LS3 V8', price: 0, tool: 3, swap: 'ls3', desc: '6.2 V8 aus der Corvette. Drehmoment-Hammer.' },
+    ],
+  },
+  turbo: {
+    name: 'Lader', items: [
+      { name: 'Serie', price: 0, tool: 1, boost: 0, lag: 0, desc: 'Wie ab Werk (Saugmotor oder Serien-Turbo).' },
+      { name: 'Garrett GT28 (kleiner Turbo)', price: 0, tool: 2, boost: 0.25, lag: 0.45, turbo: 'small', desc: 'Spricht schnell an, mit Ladeluftkühler.' },
+      { name: 'Garrett GT35 (großer Turbo)', price: 0, tool: 3, boost: 0.55, lag: 1.2, turbo: 'big', desc: 'Turboloch, dann Tritt ins Kreuz.' },
+      { name: 'Roots-Kompressor', price: 0, tool: 3, boost: 0.3, lag: 0.08, turbo: 'roots', desc: 'Sofort Druck. Der Lader schaut aus der Motorhaube.' },
+    ],
+  },
+  exhaust: {
+    name: 'Auspuff', items: [
+      { name: 'Serienauspuff', price: 0, tool: 1, tq: 1.0, loud: 1.0, kg: 0, desc: 'Leise und brav.' },
+      { name: 'Edelstahl-Sportauspuff', price: 0, tool: 1, tq: 1.03, loud: 1.3, kg: -5, pipe: 'dual', desc: 'Zwei Endrohre, satter Klang.' },
+      { name: 'Titan-Anlage', price: 0, tool: 2, tq: 1.05, loud: 1.45, kg: -12, pipe: 'titan', desc: 'Blau angelaufenes Titan, ein dickes Endrohr, sehr leicht.' },
+      { name: 'Straight Pipe (Seitenausgang)', price: 0, tool: 3, tq: 1.06, loud: 1.8, kg: -15, pipe: 'side', desc: 'Kein Topf, Rohr vor dem Hinterrad raus. Extrem laut.' },
     ],
   },
   gearbox: {
     name: 'Getriebe', items: [
-      { name: '4-Gang Serie', price: 0, tool: 1, ratios: [3.4, 2.0, 1.35, 1.0], final: 3.9, shift: 0.38, desc: 'Lange Gänge, langsames Schalten.' },
-      { name: '5-Gang Sport', price: 1500, tool: 1, ratios: [3.2, 2.15, 1.55, 1.2, 0.95], final: 3.9, shift: 0.22, desc: 'Kürzer abgestuft.' },
-      { name: '6-Gang Sequenziell', price: 5000, tool: 2, ratios: [3.0, 2.25, 1.75, 1.4, 1.15, 0.95], final: 4.1, shift: 0.07, desc: 'Blitzschnelle Gangwechsel.' },
-    ],
-  },
-  turbo: {
-    name: 'Turbo', items: [
-      { name: 'Kein Turbo', price: 0, tool: 1, boost: 0, lag: 0, desc: 'Saugmotor.' },
-      { name: 'Kleiner Turbo', price: 2500, tool: 2, boost: 0.35, lag: 0.45, desc: 'Spricht schnell an.' },
-      { name: 'Großer Turbo', price: 7000, tool: 3, boost: 0.85, lag: 1.3, desc: 'Turboloch, dann Tritt ins Kreuz.' },
+      { name: 'Seriengetriebe', price: 0, tool: 1, final: 1.0, shift: 0.32, desc: 'Wie ab Werk.' },
+      { name: 'Kurze Übersetzung + Sperre', price: 1500, tool: 1, final: 1.12, shift: 0.22, desc: 'Zieht besser durch, weniger Spitze.' },
+      { name: '6-Gang Sequenziell', price: 5000, tool: 2, n: 6, final: 1.05, shift: 0.07, desc: 'Blitzschnelle Gangwechsel.' },
     ],
   },
   suspension: {
     name: 'Federung', items: [
-      { name: 'Serienfahrwerk', price: 0, tool: 1, height: 0.26, roll: 1.0, grip: 1.0, desc: 'Weich, viel Wanken.' },
-      { name: 'Sportfahrwerk', price: 1000, tool: 1, height: 0.17, roll: 0.55, grip: 1.05, desc: 'Tiefer und straffer.' },
-      { name: 'Gewindefahrwerk', price: 3000, tool: 2, height: 0.08, roll: 0.28, grip: 1.1, desc: 'Ganz tief, kaum Wanken.' },
+      { name: 'Serienfahrwerk', price: 0, tool: 1, height: 0, roll: 1.0, grip: 1.0, desc: 'Weich, viel Wanken.' },
+      { name: 'Sportfahrwerk', price: 1000, tool: 1, height: -0.05, roll: 0.55, grip: 1.05, desc: 'Tiefer und straffer.' },
+      { name: 'Gewindefahrwerk', price: 3000, tool: 2, height: -0.09, roll: 0.28, grip: 1.1, desc: 'Ganz tief, kaum Wanken.' },
     ],
   },
   tires: {
@@ -47,7 +63,8 @@ export const PARTS = {
   },
   rims: {
     name: 'Felgen', items: [
-      { name: 'Stahlfelgen', price: 0, tool: 1, rim: 'steel', desc: 'Mit Radkappe. Erfüllt ihren Zweck.' },
+      { name: 'Serienfelgen', price: 0, tool: 1, rim: null, desc: 'Wie ab Werk.' },
+      { name: 'Stahlfelgen', price: 300, tool: 1, rim: 'steel', desc: 'Mit Radkappe. Erfüllt ihren Zweck.' },
       { name: '5-Speichen Sport', price: 700, tool: 1, rim: 'five', desc: 'Klassisch, zeigt die Bremse.' },
       { name: 'Kreuzspeichen (Mesh)', price: 1600, tool: 2, rim: 'mesh', desc: 'Filigranes Netz-Design.' },
       { name: 'Deep Dish', price: 2200, tool: 2, rim: 'deep', desc: 'Breites Chrom-Horn, schwarze Speichen.' },
@@ -72,17 +89,10 @@ export const PAINTS = [
   { name: 'Blau', color: 0x2e6fd8, price: 400 },
   { name: 'Lila', color: 0x8e44ad, price: 500 },
   { name: 'Mintgrün', color: 0x7fe0c2, price: 600 },
+  { name: 'Silber', color: 0xaeb4bb, price: 400 },
+  { name: 'Dunkelgrün', color: 0x1f4a33, price: 500 },
+  { name: 'Bayside Blau', color: 0x1d4fb8, price: 600 },
 ];
-// Autohaus: Modelle mit eigenen Grundwerten (Teile wirken zusätzlich)
-export const CARS = [
-  { id: 'kompakt', body: 'kompakt', name: 'Pixel Kompakt', price: 0, mass: 0, torque: 1.0, grip: 1.0, rpm: 0, desc: 'Dein Startauto. Leicht, ehrlich, verzeiht viel.' },
-  { id: 'pickup', body: 'pickup', name: 'Ranger Pickup', price: 14000, mass: 380, torque: 1.35, grip: 0.95, rpm: -400, ride: 0.1, desc: 'Schwer, hoch, viel Drehmoment. Ladefläche inklusive.' },
-  { id: 'coupe', body: 'coupe', name: 'Kaze S Coupé', price: 18000, mass: -60, torque: 1.18, grip: 1.06, rpm: 500, desc: 'Japanisches Drift-Coupé. Dreht hoch, liegt flach.' },
-  { id: 'muscle', body: 'muscle', name: 'Thunder V8', price: 32000, mass: 190, torque: 1.55, grip: 0.96, rpm: -600, cyl: 8, bias: 0.56, desc: 'Amerikanischer V8. Laut, quer, unvernünftig.' },
-  { id: 'super', body: 'super', name: 'Veloce GT', price: 85000, mass: -30, torque: 1.95, grip: 1.2, rpm: 900, bias: 0.44, desc: 'Mittelmotor-Supersportler. Sehr schnell, sehr flach.' },
-];
-export const carById = (id) => CARS.find((c) => c.id === id) || CARS[0];
-
 export const NEONS = [0x00e5ff, 0xff2bd6, 0x39ff14, 0xff3b1f, 0x8a5cff];
 
 // Garagen-Einrichtung: Stufe 0 = nichts/Start
@@ -113,13 +123,15 @@ export const DECOR = {
 };
 
 const SAVE_KEY = 'voxeldrift-save-v1';
+const OLD_CARS = { kompakt: 0, pickup: 14000, coupe: 18000, muscle: 32000, super: 85000 };
 
+// Neues Spiel: noch kein Auto – in der Garage wählt man F-150 oder MX-5 (starterPending)
 export function defaultState() {
   const owned = {}, installed = {};
   for (const k of Object.keys(PARTS)) { owned[k] = [0]; installed[k] = 0; }
   const decor = {}, decorOwned = {};
   for (const k of Object.keys(DECOR)) { decor[k] = 0; decorOwned[k] = [0]; }
-  return { money: 2000, bank: 0, rep: 0, owned, installed, paint: 0, paintsOwned: [0], neon: 0, decor, decorOwned, night: false, quality: 'auto', car: 'kompakt', cars: ['kompakt'], setups: {} };
+  return { money: 2000, bank: 0, rep: 0, owned, installed, paint: 0, paintsOwned: [0], neon: 0, decor, decorOwned, night: false, quality: 'auto', car: 'mx5', cars: [], setups: {}, starterPending: true, v: 2 };
 }
 
 let memoryStore = null;
@@ -128,20 +140,31 @@ export function loadState() {
   try { s = JSON.parse(localStorage.getItem(SAVE_KEY)); } catch { s = memoryStore; }
   const d = defaultState();
   if (!s) return d;
-  // fehlende Felder ergänzen (neue Versionen)
+  // Spielstand vor den echten Autos: alte Autos und Teile werden erstattet, neues Startauto wählen
+  if (!s.v || s.v < 2) {
+    let refund = 0;
+    for (const id of s.cars || []) refund += OLD_CARS[id] || 0;
+    const keep = { money: (s.money || 0) + refund, bank: s.bank || 0, rep: s.rep || 0, decor: s.decor, decorOwned: s.decorOwned, quality: s.quality, infinite: s.infinite, paintsOwned: s.paintsOwned };
+    s = { ...d, ...Object.fromEntries(Object.entries(keep).filter(([, v]) => v !== undefined)) };
+  }
   for (const k of Object.keys(d)) if (s[k] === undefined) s[k] = d[k];
   for (const k of Object.keys(d.owned)) { if (!s.owned[k]) s.owned[k] = [0]; if (s.installed[k] === undefined) s.installed[k] = 0; }
   for (const k of Object.keys(d.decor)) { if (s.decor[k] === undefined) s.decor[k] = 0; if (!s.decorOwned[k]) s.decorOwned[k] = [0]; }
-  if (!s.cars.includes(s.car)) s.car = s.cars[0] || 'kompakt';
+  if (s.cars.length && !s.cars.includes(s.car)) s.car = s.cars[0];
+  if (!s.cars.length) s.starterPending = true;
   return s;
 }
 // Auto wechseln: Einbau/Lack des aktuellen Autos merken, den des neuen laden
 export function switchCar(s, id) {
-  s.setups[s.car] = { installed: { ...s.installed }, paint: s.paint, neon: s.neon };
+  if (s.cars.includes(s.car)) s.setups[s.car] = { installed: { ...s.installed }, paint: s.paint, neon: s.neon };
   const su = s.setups[id];
   s.car = id;
   if (su) { s.installed = { ...su.installed }; s.paint = su.paint; s.neon = su.neon; }
-  else { for (const k of Object.keys(s.installed)) s.installed[k] = 0; }
+  else {
+    for (const k of Object.keys(s.installed)) s.installed[k] = 0;
+    s.paint = carById(id).paint ?? 0;
+    if (!s.paintsOwned.includes(s.paint)) s.paintsOwned.push(s.paint);
+  }
   for (const k of Object.keys(PARTS)) if (s.installed[k] === undefined) s.installed[k] = 0;
 }
 export function saveState(s) {
@@ -149,44 +172,56 @@ export function saveState(s) {
 }
 export function toolLevel(s) { return s.decor.tool + 1; }
 
-// Aus installierten Teilen Fahrwerte berechnen
+// Welcher Motor steckt drin (Serie oder Swap)
+export function engineOf(s) {
+  const car = carById(s.car), e = PARTS.engine.items[s.installed.engine] || PARTS.engine.items[0];
+  return ENGINES[e.swap || car.engine];
+}
+
+// Getriebe-Übersetzungen: n Gänge, geometrisch gestuft (1. Gang ≈ 3,4, letzter ≈ 0,85)
+function gearSet(n) {
+  const r1 = 3.4, rn = n >= 6 ? 0.8 : 0.86;
+  return Array.from({ length: n }, (_, i) => +(r1 * Math.pow(rn / r1, i / (n - 1))).toFixed(3));
+}
+
+// Aus Auto + installierten Teilen Fahrwerte berechnen
 export function computeStats(s) {
-  const I = (k) => PARTS[k].items[s.installed[k]];
-  const e = I('engine'), g = I('gearbox'), t = I('turbo'), su = I('suspension'), ti = I('tires'), l = I('lights'), bk = I('bodykit'), rm = I('rims');
+  const I = (k) => PARTS[k].items[s.installed[k]] || PARTS[k].items[0];
   const car = carById(s.car);
-  const mass = 1150 + car.mass + (e.mass || 0) + (bk.wide ? 25 : 0);
+  const e = I('engine'), g = I('gearbox'), t = I('turbo'), ex = I('exhaust'), su = I('suspension'), ti = I('tires'), l = I('lights'), bk = I('bodykit'), rm = I('rims');
+  const stock = ENGINES[car.engine];
+  const eng = ENGINES[e.swap || car.engine];
+  const cal = { eff: 0.9, cd: 0.42, ...(CAL[car.id] || {}), wr: car.wr };
+  const nm = eng.nm * (e.tq || 1) * ex.tq;
+  const maxRpm = redline(eng.ps, eng.nm) + (e.rpm || 0) + (car.rpmAdd || 0);
+  const mass = car.real.kg + (eng.mass - stock.mass) + ex.kg + (bk.wide ? 25 : 0) + (t.turbo ? 12 : 0);
+  // Gesamtübersetzung: bei Höchstdrehzahl im letzten Gang knapp über der Spitze, die die
+  // Leistung hergibt (Serie = echte Spitze, mehr PS = mehr Spitze, Luftwiderstand ~ v³)
+  const n = g.n || car.gears;
+  const ratios = gearSet(n);
+  const psNow = peakPS(nm, maxRpm, t.boost), psStock = stock.ps;
+  const vTop = car.real.top / 3.6 * Math.cbrt(psNow / psStock) * 1.03;
+  const finalStock = (maxRpm * 2 * Math.PI / 60) * cal.wr / (ratios[n - 1] * vTop);
   return {
-    mass, body: car.body, carName: car.name,
+    mass, body: car.body, carName: car.name, carId: car.id, engineId: e.swap || car.engine, engineStage: e.stage || 0,
     rim: rm.rim, caliper: s.installed.tires > 0 ? 0xd32f2f : 0x5e6266,
-    torque: Math.round(e.torque * car.torque), maxRpm: e.maxRpm + car.rpm, cyl: car.cyl || e.cyl, scoop: !!e.scoop,
-    ratios: g.ratios, final: g.final * 1.17, shiftTime: g.shift,
-    boost: t.boost, lag: t.lag, turbo: t.boost > 0,
-    rideHeight: su.height + (car.ride || 0), roll: su.roll,
+    torque: Math.round(nm), maxRpm, cyl: eng.cyl,
+    ratios, final: finalStock * g.final, shiftTime: g.shift, eff: cal.eff,
+    boost: t.boost, lag: t.lag, turbo: t.boost > 0 || eng.turbos > 0, turboKind: t.turbo || null, stockTurbos: eng.turbos,
+    scoop: t.turbo === 'roots', exhaust: ex.pipe || null, exLoud: ex.loud,
+    rideHeight: Math.max(0.05, (car.ride ?? 0.14) + su.height), roll: su.roll,
     muF: ti.front * su.grip * bk.grip * car.grip, muR: ti.rear * su.grip * bk.grip * car.grip,
-    drag: 0.42 * bk.drag,
+    drag: cal.cd * bk.drag, wheelR: cal.wr, wb: car.wb, engineAt: car.engineAt || 'front',
     light: l, underglow: l.underglow,
     lip: !!bk.lip, skirts: !!bk.skirts, wide: !!bk.wide, wing: !!bk.wing,
-    frontBias: (car.bias ?? 0.53) + (e.mass ? 0.05 : 0),
+    frontBias: (car.bias ?? 0.53) + (eng.mass - stock.mass) / 2000 * (car.engineAt === 'rear' ? -1 : 1),
     paint: PAINTS[s.paint].color, neon: NEONS[s.neon],
+    cargo: car.cargo || 1, tough: car.tough || 1,
   };
 }
 
-// grobe Kennzahlen für die Anzeige
-export function displayStats(st) {
-  const peakHp = Math.round((st.torque * (1 + st.boost * 0.8)) * (st.maxRpm * 0.85) / 7121);
-  const topGear = st.ratios[st.ratios.length - 1];
-  const vGear = (st.maxRpm * 2 * Math.PI / 60) * 0.32 / (topGear * st.final);
-  const vDrag = Math.cbrt((peakHp * 745.7 * 0.8) / st.drag);
-  const top = Math.round(Math.min(vGear, vDrag) * 3.6);
-  return {
-    PS: Math.round(peakHp * 1.014),
-    'Gewicht': st.mass + ' kg',
-    'Grip v/h': st.muF.toFixed(2) + ' / ' + st.muR.toFixed(2),
-    'Spitze ca.': top + ' km/h',
-    'Schaltzeit': Math.round(st.shiftTime * 1000) + ' ms',
-  };
-}
-
+// Spitzenleistung (PS) aus der Drehmomentkurve
+export function statPS(st) { return Math.round(peakPS(st.torque, st.maxRpm, st.boost)); }
 export function repTitle(rep) {
   if (rep <= -60) return 'Pate der Unterwelt';
   if (rep <= -30) return 'Gangster';
@@ -195,4 +230,24 @@ export function repTitle(rep) {
   if (rep < 30) return 'Ehrlicher Fahrer';
   if (rep < 60) return 'Geschäftsmann';
   return 'Stadtlegende';
+}
+
+// ---------- Preise nach Leistung ----------
+import { measure, rating } from './perf.js';
+export function carRating(id) { return rating(measure(computeStats({ ...defaultState(), car: id, cars: [id] }))); }
+// Startautos: fester Preis. Sonst steigt der Preis mit der Gesamtwertung (schneller als linear)
+export function carPrice(id) {
+  if (carById(id).starter) return 6000;
+  return Math.round(1000 * Math.pow(1.075, carRating(id) - 20) / 500) * 500;
+}
+// Leistungsteile kosten je nach PS-Gewinn an genau diesem Auto
+export function partPrice(s, k, i) {
+  const it = PARTS[k].items[i];
+  if (i === 0) return 0;
+  if (!['engine', 'turbo', 'exhaust'].includes(k)) return it.price;
+  const s0 = { ...s, installed: { ...s.installed, [k]: 0 } }, s1 = { ...s, installed: { ...s.installed, [k]: i } };
+  const gain = Math.max(0, statPS(computeStats(s1)) - statPS(computeStats(s0)));
+  const base = k === 'engine' ? (it.swap ? 6000 : 400) : k === 'turbo' ? 1200 : 300;
+  const per = k === 'exhaust' ? 70 : 45;
+  return Math.round((base + gain * per + (it.kg ? -it.kg * 40 : 0)) / 50) * 50;
 }
