@@ -16,3 +16,8 @@ Julius wollte (per Sprache, teils unverständlich, Nachricht brach bei „Und“
 - Federn sind im Radhaus von außen fast nur von unten zu sehen (Reifen verdeckt sie); Farbe gut auf dem Shop-Ständer sichtbar.
 - Nitro-Flaschen im Shop sieht man nur, wenn man das Auto zum Heck dreht.
 - Was Julius nach „Und“ noch sagen wollte, ist unbekannt.
+
+## Zusammenführung mit main
+- Auf main war inzwischen der Tuning-Ablauf neu (Garage mit Hebebühne, Tuning-Leiste und Hologramm, Tuning-Shop als Teileladen). Die neuen Teilearten hängen jetzt dort: Leistung (Motor, Luftfilter, Turbo, Kompressor, Nitro, Auspuff, Getriebe), Fahrwerk (Federung, Achse, Einstellungen = Regler, Reifen, Felgen), Optik (Lack, Lackart, Folie, Akzentfarbe, Front, Schweller, Heck, Kotflügel, Flügel, Haube, Licht, Neon). Im Teileladen stehen unten Kacheln für jede Teileart.
+- Regler sind ein eigener Garagen-Reiter „Einstellungen“. CSS-Klasse der Regler heißt `.tunerow` (`.tune` war schon vom Garagen-Tuning belegt und machte das Bild schwarz).
+- Unterboden-Auspuff von main kennt die neuen Anlagen (Kanone = Titan, Quad = doppelt, Zoomies ohne Leitung nach hinten); Turbo-Sound: T35/T42 = großer Lader, Kompressoren heulen.
