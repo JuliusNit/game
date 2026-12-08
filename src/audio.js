@@ -1,7 +1,7 @@
 // Synthetische Sounds mit WebAudio: Motor (mehrere Obertöne, Zylinder-Pulsieren),
 // Schaltvorgänge (Klack, Zündunterbrechung, Abblasventil), Hupe, Zughorn, Reifen, Turbo, Sirene.
 export class Audio {
-  constructor() { this.ctx = null; this.enabled = true; this.hornOn = false; }
+  constructor() { this.ctx = null; this.enabled = true; this.hornOn = false; this.vol = { all: 1, motor: 1, fx: 1 }; this.paused = false; }
 
   start() {
     if (this.ctx) { if (this.ctx.state === 'suspended') this.ctx.resume(); return; }
@@ -11,6 +11,10 @@ export class Audio {
     this.master = ctx.createGain(); this.master.gain.value = 0.6;
     const comp = ctx.createDynamicsCompressor(); comp.threshold.value = -14; comp.ratio.value = 4;
     this.master.connect(comp); comp.connect(ctx.destination);
+    // getrennte Lautstärke: Motor (Motor, Reifen, Turbo) und Effekte (alles andere)
+    this.eng = ctx.createGain(); this.eng.connect(this.master);
+    this.fx = ctx.createGain(); this.fx.connect(this.master);
+    this.setVolume(this.vol);
 
     // Rauschpuffer
     const buf = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate);
@@ -47,7 +51,7 @@ export class Audio {
     this.shiftDuck = ctx.createGain(); this.shiftDuck.gain.value = 1;
     shaper.connect(this.lump); this.exGain.connect(this.lump);
     this.lump.connect(this.engFilter); this.engFilter.connect(this.engPeak); this.engPeak.connect(this.engGain);
-    this.engGain.connect(this.shiftDuck); this.shiftDuck.connect(this.master);
+    this.engGain.connect(this.shiftDuck); this.shiftDuck.connect(this.eng);
     for (const o of [this.eng1, this.eng2, this.eng3, this.lfo]) o.start();
     exNoise.start();
 
@@ -55,25 +59,25 @@ export class Audio {
     const noise = ctx.createBufferSource(); noise.buffer = buf; noise.loop = true;
     this.tireFilter = ctx.createBiquadFilter(); this.tireFilter.type = 'bandpass'; this.tireFilter.frequency.value = 1100; this.tireFilter.Q.value = 6;
     this.tireGain = ctx.createGain(); this.tireGain.gain.value = 0;
-    noise.connect(this.tireFilter); this.tireFilter.connect(this.tireGain); this.tireGain.connect(this.master);
+    noise.connect(this.tireFilter); this.tireFilter.connect(this.tireGain); this.tireGain.connect(this.eng);
     noise.start();
 
     // Turbo-Pfeifen
     this.turbo = ctx.createOscillator(); this.turbo.type = 'sine'; this.turbo.frequency.value = 3000;
     this.turboGain = ctx.createGain(); this.turboGain.gain.value = 0;
-    this.turbo.connect(this.turboGain); this.turboGain.connect(this.master); this.turbo.start();
+    this.turbo.connect(this.turboGain); this.turboGain.connect(this.eng); this.turbo.start();
 
     // Sirene
     this.siren = ctx.createOscillator(); this.siren.type = 'triangle';
     this.sirenGain = ctx.createGain(); this.sirenGain.gain.value = 0;
-    this.siren.connect(this.sirenGain); this.sirenGain.connect(this.master); this.siren.start();
+    this.siren.connect(this.sirenGain); this.sirenGain.connect(this.fx); this.siren.start();
 
     // Hupe: zwei verstimmte Töne (wie eine echte Zweiklang-Fanfare)
     this.hornGain = ctx.createGain(); this.hornGain.gain.value = 0;
     const hf = ctx.createBiquadFilter(); hf.type = 'lowpass'; hf.frequency.value = 2200;
     const hs = ctx.createWaveShaper(); const hc = new Float32Array(256); for (let i = 0; i < 256; i++) { const x = i / 128 - 1; hc[i] = Math.tanh(x * 4); } hs.curve = hc;
     for (const f of [415, 520]) { const o = ctx.createOscillator(); o.type = 'square'; o.frequency.value = f; const g = ctx.createGain(); g.gain.value = 0.5; o.connect(g); g.connect(hs); o.start(); }
-    hs.connect(hf); hf.connect(this.hornGain); this.hornGain.connect(this.master);
+    hs.connect(hf); hf.connect(this.hornGain); this.hornGain.connect(this.fx);
   }
 
   update(car, { siren = 0, muted = false, garage = false } = {}) {
@@ -81,7 +85,7 @@ export class Audio {
     const t = this.ctx.currentTime;
     const st = car.st;
     const vol = muted ? 0 : 1;
-    this.master.gain.setTargetAtTime(muted ? 0 : 0.6, t, 0.05);
+    this.master.gain.setTargetAtTime(muted ? 0 : 0.6 * this.vol.all, t, 0.05);
     const cyl = st.cyl || 4;
     const f = (car.rpm / 60) * (cyl / 2);
     const load = car.throttle;
@@ -108,6 +112,17 @@ export class Audio {
     this.siren.frequency.setTargetAtTime((Math.floor(t * 1.6) % 2) ? 900 : 650, t, 0.02);
   }
 
+  // Lautstärken 0..1 (Gesamt, Motor, Effekte); pausiert = Motor und Effekte still
+  setVolume(v) {
+    Object.assign(this.vol, v);
+    if (!this.ctx) return;
+    const t = this.ctx.currentTime;
+    this.eng.gain.setTargetAtTime(this.paused ? 0 : this.vol.motor, t, 0.05);
+    this.fx.gain.setTargetAtTime(this.paused ? 0 : this.vol.fx, t, 0.05);
+    this.master.gain.setTargetAtTime(0.6 * this.vol.all, t, 0.05);
+  }
+  setPaused(p) { this.paused = p; this.setVolume({}); }
+
   horn(on) {
     if (!this.ctx || on === this.hornOn) return;
     this.hornOn = on;
@@ -120,7 +135,7 @@ export class Audio {
     const g = ctx.createGain(); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + 0.02); g.gain.setValueAtTime(vol, t + 0.3); g.gain.linearRampToValueAtTime(0, t + 0.36);
     const f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 1800;
     for (const fr of [370 + Math.random() * 40, 465]) { const o = ctx.createOscillator(); o.type = 'square'; o.frequency.value = fr; o.connect(f); o.start(t); o.stop(t + 0.4); }
-    f.connect(g); g.connect(this.master);
+    f.connect(g); g.connect(this.fx);
   }
   trainHorn(vol = 0.2) {
     if (!this.ctx || vol < 0.01) return;
@@ -128,7 +143,7 @@ export class Audio {
     const g = ctx.createGain(); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + 0.08); g.gain.setValueAtTime(vol, t + 1.3); g.gain.linearRampToValueAtTime(0, t + 1.6);
     const f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 1400;
     for (const fr of [277, 349, 415]) { const o = ctx.createOscillator(); o.type = 'sawtooth'; o.frequency.value = fr; o.connect(f); o.start(t); o.stop(t + 1.7); }
-    f.connect(g); g.connect(this.master);
+    f.connect(g); g.connect(this.fx);
   }
 
   // Gangwechsel: Zündunterbrechung (Motor kurz leiser), mechanisches Klacken,
@@ -157,7 +172,7 @@ export class Audio {
     const fl = ctx.createBiquadFilter(); fl.type = 'bandpass'; fl.Q.value = 2.5;
     fl.frequency.setValueAtTime(3800, t); fl.frequency.exponentialRampToValueAtTime(1400, t + 0.35);
     const g = ctx.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.22 * vol, t + 0.02); g.gain.exponentialRampToValueAtTime(0.001, t + 0.4);
-    src.connect(fl); fl.connect(g); g.connect(this.master);
+    src.connect(fl); fl.connect(g); g.connect(this.fx);
     src.start(t); src.stop(t + 0.45);
   }
 
@@ -167,7 +182,7 @@ export class Audio {
     const src = ctx.createBufferSource(); src.buffer = this.noiseBuf;
     const fl = ctx.createBiquadFilter(); fl.type = 'bandpass'; fl.frequency.value = freq; fl.Q.value = 1;
     const g = ctx.createGain(); g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
-    src.connect(fl); fl.connect(g); g.connect(this.master);
+    src.connect(fl); fl.connect(g); g.connect(this.fx);
     src.start(t, Math.random() * 1.5); src.stop(t + dur + 0.05);
   }
   beep(freq = 880, dur = 0.12, vol = 0.15, type = 'square') {
@@ -175,7 +190,7 @@ export class Audio {
     const ctx = this.ctx, t = ctx.currentTime;
     const o = ctx.createOscillator(); o.type = type; o.frequency.value = freq;
     const g = ctx.createGain(); g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
-    o.connect(g); g.connect(this.master); o.start(t); o.stop(t + dur + 0.02);
+    o.connect(g); g.connect(this.fx); o.start(t); o.stop(t + dur + 0.02);
   }
   cash() { this.beep(1318, 0.1, 0.12); setTimeout(() => this.beep(1760, 0.18, 0.12), 90); }
 }

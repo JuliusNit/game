@@ -23,8 +23,9 @@ Ein Handyspiel in einer Welt aus Voxeln (3D-Pixeln), in dem man in einer Stadt l
 ## Steuerung (Handy, quer)
 - Links: Gas, Handbremse, Bremse/Rückwärts. Gas, Bremse und Handbremse sind Pixel-Art wie das Lenkrad (Pedale und Hebel); das Gaspedal ist stufenlos (Finger weiter oben = mehr Gas).
 - Rechts: Lenkrad, das man mit dem Daumen im Kreis „kurbelt“. Loslassen = Rückstellung zur Mitte; im Drift lenken die Vorderräder automatisch gegen.
-- Zu Fuß (🚶-Knopf / E = aussteigen): rechts ein Knopf im großen Kreis zum Laufen, links der SCHUSS-Knopf. Geschossen wird nur zu Fuß, mit der Waffe aus dem Waffenladen (Magazin + Vorrat, Nachladen, Munition im Laden). Läden kann man zu Fuß direkt betreten. Wischen auf dem Bildschirm dreht und neigt die Kamera.
-- Leben: 100 Punkte. Angefahren werden, Explosionen, Stürze und harte Unfälle kosten Leben, man erholt sich langsam; bei 0 wacht man neben dem Auto wieder auf (kein Game Over).
+- Zu Fuß (Aussteigen-Knopf erscheint, wenn das Auto steht; E): rechts ein Knopf im großen Kreis zum Laufen, links der runde Schussknopf (Fadenkreuz) mit Munitionsbalken darunter und kleinem Nachladeknopf. Geschossen wird in die Richtung, in die die Figur läuft (mit leichter Zielhilfe). Sturm- und Scharfschützengewehr haben ein Zielfernrohr (Knopf über dem Schussknopf, Ziehen zielt, außerhalb tippen schließt). Läden kann man zu Fuß direkt betreten. Wischen dreht und neigt die Kamera.
+- Bildschirm so leer wie möglich: keine Hilfetexte, keine Uhr. Oben mittig nur ein kleiner Pause-Knopf mit Pixel-Menü (Lautstärken je Bereich, Grafik, Kamera). Geld erscheint nur kurz beim Verdienen/Ausgeben und in Läden, der Ruf nur, wenn er sich ändert. Tag und Nacht laufen von selbst (ein Tag = 20 Minuten), man kann sie nicht umschalten. In die Garage kommt man nur durch Hinfahren.
+- Leben: 100 Punkte, zu Fuß als Balken unten mittig. Angefahren werden, Explosionen, Stürze und harte Unfälle kosten Leben, man erholt sich langsam; bei 0 wacht man neben dem Auto wieder auf (kein Game Over).
 
 ## Technik (aktuell)
 - Web-Prototyp mit Three.js + Vite, läuft im Handy-Browser. Alles prozedural per Code (keine externen Modelle), Sounds per WebAudio synthetisch.
@@ -35,7 +36,7 @@ Ein Handyspiel in einer Welt aus Voxeln (3D-Pixeln), in dem man in einer Stadt l
 - Später möglich: als App verpacken (z. B. Capacitor) oder auf eine Engine (Godot/Unity) umsteigen, wenn das Konzept steht.
 
 ## Offene Fragen / Ideen
-- Musik: Punk-Rock-Stücke für Rennen; Lautstärke-Regler; Musik am echten Handy abhören (Bass auf Handylautsprechern, Rechenlast).
+- Musik: Punk-Rock-Stücke für Rennen; Musik am echten Handy abhören (Bass auf Handylautsprechern, Rechenlast).
 - Testmodus „unendlich Geld“ ist aktuell an (zum Ausprobieren).
 - Verkehrsregeln für den Spieler (Blitzer, rote Ampel = Polizei?), Fußgänger über die Straße (Zebrastreifen sind schon da).
 - Verkehr auch über die Highway-Rampen fahren lassen; mehr Gebäudedichte in der Innenstadt; Schilder mit echtem Text.
