@@ -2,7 +2,7 @@
 
 ## Gewünscht
 Julius hat eine echte Aufnahme geliefert (`auto-shop-soundscape`, freesound_community) und wollte sie so in die Garage einbauen, dass die Geräusche zu den Aktionen passen: Hebebühne, Schrauben, Teile tauschen.
-Vorher stand im selben Text „mach alles 20 Voxel pro Meter“, direkt gefolgt von „doch nicht“. Das wurde als zurückgenommen gewertet und **nicht** umgesetzt (Regel bleibt 16 Voxel/m). Ist noch zu klären.
+Vorher stand im selben Text „mach alles 20 Voxel pro Meter“, direkt gefolgt von „doch nicht“. Das wurde als zurückgenommen gewertet; Julius hat bestätigt: **bei 16 Voxel/m bleiben** (Regel 5 unverändert).
 
 ## Umgesetzt
 - Aufnahme liegt in `src/assets/sounds/werkstatt.mp3` (19,4 s). Per Spektrum zerlegt:
@@ -16,4 +16,3 @@ Vorher stand im selben Text „mach alles 20 Voxel pro Meter“, direkt gefolgt 
 - Julius soll die Geräusche anhören (konnte nur per Analyse, nicht per Gehör geprüft werden): Ob Pumpe und Werkzeuge richtig klingen.
 - Lizenz der Aufnahme auf der Download-Seite bestätigen (`docs/assets.md`).
 - Die eigene Garage hat zwar eine Hebebühne (Werkzeug Stufe 2), dort fährt aber noch nichts.
-- „20 Voxel pro Meter“: klären, ob das gemeint war.
