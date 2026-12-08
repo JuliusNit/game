@@ -39,3 +39,22 @@
 - `crown` (gewölbte Haube/Heckdeckel, keine Delle mehr), `dome` (runde Glaskuppel, gebogene Windschutz- und Heckscheibe in der Draufsicht). `fenders` entfernt.
 - Julius will eine 1:1-Kopie als Basis und sagt dann, was geändert wird. Eine Datei gibt es nicht (Fenrate-Patreon, keine Lizenz), daher Nachbau aus den 4 Screenshots.
 - Vergleichsbild: /mnt/project-files/prototyp/screens/vergleich-supra-3.png
+
+## Nachtrag: Durchsichtige Scheiben
+- voxel.js: neue Materialgruppe `glass` (transparent, Deckkraft 0,24). Glas zeichnet nur Flächen zur Luft, feste Voxel hinter Glas werden gezeichnet.
+- carModel.js: C.GLASS in Gruppe `glass`. Innenraum wird ausgehöhlt (`cabinIn`), dazu `interiorAt`: Sitze (C.SEAT), Mittelkonsole/Armaturenbrett (C.DASH), Lenkrad links (+x). Boden C.INTERIOR.
+- A-Säulen für Kuppel-Autos (dome): Frontscheiben-Rand (ax > 0,74·hwc) und Seitenfenster vor wsZ(y)−0,11 in Lackfarbe.
+- Gewölbtes Dach: `roofCrown` (Querwölbung 0,08 m) und Längsbogen im `roofProf` (Scheitel 1,18 m).
+- Rundung in allen Achsen (alle Autos): `endR`/`endRr` (Bug/Heck je Höhe eingezogen), `cornerBoost` (Eckradius wächst nach oben/unten), runde Unterkante (r 0,17), `crown` Standard 0,035, `roofCrown` Standard 0,04. Glasfärbung nutzt `eSw` (echte Seitenflächen), sonst Lackpunkte auf gewölbtem Glas.
+- Kotflügel über den Rädern: Oberkante wird über den Rädern mindestens auf Radoberkante + 8 cm angehoben (passt sich der Fahrwerkshöhe an).
+- Motorhaube: neue Tuning-Kategorie `hood` (Serienhaube / Ohne Motorhaube). Keine aufgeklappte Haube mehr (Garage zeigt den echten Zustand). Shops zeigen das Auto weiterhin ohne Haube, damit der Motor sichtbar ist.
+- Motorraum folgt der Karosserie (Wand ~2 Voxel), Radhäuser bleiben geschlossen, Bug/Heck mit Rundung bleiben stehen.
+- Autohaus/Tuningshop: Haube drauf (Julius).
+- Motorraum-Details (Julius: „nicht so eckig, wie in echt“): Radhausschale, Dom, Apron, Boden im Fill-Loop; Kühler/Spritzwand/Bremskraftverstärker/Batterie/Behälter per boxM. Keine Fotos verfügbar (Bildseiten gesperrt), nach typischem Aufbau gebaut.
+- Scheinwerferglas: C.LENS ist jetzt Gruppe `glass` (durchsichtig). Nachlauf vor dem Meshen: hinter jedem Glasvoxel 1 Voxel Hohlraum, dann Chrom-Reflektor, runde Leuchtmittel (C.HEAD) im 12-cm-Raster.
+- Supra-Front: head 'supraF' (Gehäuse + 2 Linsen), `sideVent` (Einlass + kleine Außenöffnung), `hoodLens` statt darkLens für Haubenlinsen (jetzt aus). Nase im topProf höher.
+- Regel von Julius: Was im Vorbild 3D aussieht, wird geometrisch 3D gebaut (Vertiefungen/Kanten), nicht als schwarze Voxel aufgemalt. Umsetzung: `frontRecess` (Höhlen in der Front je (x,y)-Säule ab Frontfläche ausgehöhlt). Andere Autos (Grills/Einlässe) noch aufgemalt, als Nächstes umstellen.
+- Scheinwerfer nach Vorlage gezählt (9×3, Linsen 3×2), headY 0,3, rcF 0,5, cornerBoost 0,15, endR 0,07. Vertiefungs-Innenwände je Tiefe dunkler (GAP/INTAKE), Auto-AO-Kurve [0,38 0,6 0,8 1].
+- Scheinwerfer-Feinschliff: Rückwand je Spalte (zMin über alle Zeilen), sonst standen auf der gewölbten Front einzelne Lackvoxel frei im Gehäuse. Gehäuserahmen H 2 Voxel tief (HOUSING), Linsen L 1 Voxel tief (LENSG), Glastönung 0x4a5058. Vergleich: prototyp/screens/supra-scheinwerfer-vergleich.png.
+- Julius: „zu breit und eckig, aber sonst richtig“ → GRID ['.HLLHLLH','HLLLHLLH','.......H'] (8 breit, Außenecke oben weg). Einlass/Öffnung unverändert.
+- Julius: „oben Karosserie zurück, Front minimal runder“ → supra endR 0,1 mit endPow 1,6 (Einzug ∝ sy^1,6 statt Kreisbogen, sonst Wulst in der Mitte), cornerBoost 0,2, rcF 0,56.

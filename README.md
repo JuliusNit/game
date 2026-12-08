@@ -55,7 +55,37 @@ Doku: [Kernidee](docs/kernidee.md) · [Sessions](docs/sessions/)
 
 ## Änderungen
 
-- 2026-12-08 – LKW und Tanklaster: Koffer-LKW und Tanklaster (16 Voxel/m) vor allem auf dem Highway (rechte Spur, 80 km/h), ein paar in der Stadt. Tanklaster explodieren beim Rammen ab 50 km/h oder nach 3 Treffern: Feuerball, Rauch, Trümmer, Druckwelle (schleudert Autos weg, zündet Tanklaster in der Nähe mit), brennendes Wrack. Neu: Schießen aus dem Auto (Taste F / Button SCHUSS). Fix: Aufprall aufs Heck langer LKW wurde übersehen.
+- 2026-12-08 – LKW und Tanklaster: Koffer-LKW und Tanklaster (16 Voxel/m) vor allem auf dem Highway (rechte Spur, 80 km/h), ein paar in der Stadt. Tanklaster explodieren beim Rammen ab 50 km/h oder nach 3 Treffern: Feuerball, Rauch, Trümmer, Druckwelle (schleudert Autos weg, zündet Tanklaster in der Nähe mit), brennendes Wrack. Neu: Schießen aus dem Auto (Taste F / Button SCHUSS). Fix: Aufprall aufs Heck langer LKW wurde übersehen.
+
+- 2026-12-08 – Supra-Front runder: Karosserie über den Scheinwerfern weiter zurückgenommen, Bug gleichmäßig gewölbt (neuer Wert `endPow`), Ecken etwas runder.
+
+- 2026-12-08 – Supra-Scheinwerfer schmaler (8 statt 9 Voxel) und runder: obere Außenecke abgeschrägt, Ende innen läuft eine Reihe tiefer aus.
+
+- 2026-12-08 – Supra-Scheinwerfer: keine schwebenden Karosserie-Voxel mehr im Gehäuse (je Spalte gemeinsame Rückwand), Linsen stehen als helle Blöcke vor dem dunklen, tieferen Gehäuserahmen (wie Vorlage), Glas etwas heller getönt.
+
+- 2026-12-08 – Supra-Scheinwerfer exakt nach Julius' Vorlage abgezählt (Gehäuse 9×3 Voxel, zwei Linsen je 3×2, innen 1 Voxel tiefer gezogen), flacher in der Front statt um die Ecke; Front weniger stark gerundet. Dunklere Schatten in Vertiefungen (Innenwände je Tiefe dunkler, kräftigere Eckschatten am Auto).
+
+- 2026-12-08 – Supra-Scheinwerfer tiefer (5 Voxel) mit durchgehender getönter Glasscheibe bündig vorne; Linsen stehen aus dem Gehäuseboden.
+
+- 2026-12-08 – Supra-Front echt 3D: Scheinwerfergehäuse 3 Voxel tief eingelassen mit getöntem Glas, Reflektor und Leuchtmittel; breiter Lufteinlass und Seitenöffnung als echte Vertiefungen (Schatten vom Renderer statt schwarz aufgemalt). Kein Kennzeichen mehr vorne bei der Supra.
+
+- 2026-12-08 – Supra-Front nach Fenrate: eingelassenes dunkles Scheinwerfergehäuse mit zwei runden Linsen nebeneinander, darunter breiter Lufteinlass und kleine Öffnung außen; Nase höher, keine Scheinwerfer mehr auf der Haube.
+
+- 2026-12-08 – Scheinwerfer unter Glas (Supra, Klappscheinwerfer-Blinker u. a.): durchsichtiges Glas, dahinter Hohlraum, Chrom-Reflektor und runde Leuchtmittel. Offene Scheinwerfer bleiben Lichtquelle direkt vorne.
+
+- 2026-12-08 – Motorraum wie in echt (ohne Haube sichtbar): runde Radhausschalen, Federbeindome, Federbein-Bleche, Boden; vorne Kühler mit Lüfterzarge und Schlossträger, Spritzwand mit Dämmung, Bremskraftverstärker und Hauptbremszylinder, Batterie, Kühlwasser- und Scheibenwasserbehälter. Mittel-/Heckmotor: Trennwand zum Innenraum.
+
+- 2026-12-08 – Autohaus und Tuningshop zeigen die Autos mit Haube (Motor nur noch auf dem Ständer bzw. mit „Ohne Motorhaube“ sichtbar).
+
+- 2026-12-08 – Kotflügel decken die Räder immer ab (keine Räder mehr durch die Haube). Motorhaube ist jetzt immer ganz da oder per Tuning „Ohne Motorhaube“ (350 €, −14 kg) komplett weg; keine halb geöffnete Haube mehr in der Garage. Ohne Haube bleibt die ganze Front, der Motorraum folgt der runden Karosserie und die Radhäuser bleiben zu.
+
+- 2026-12-08 – Karosserien in allen Achsen rund (alle Autos): Bug und Heck oben/unten eingezogen, Ecken zu Dach und Boden hin runder, runde Unterkante, leicht gewölbte Hauben und Dächer. Supra besonders stark gerundet.
+
+- 2026-12-08 – Supra: gewölbtes Dach (längs und quer rund statt platt).
+
+- 2026-12-08 – Supra: A-Säulen zwischen Front- und Seitenscheiben (folgen der Frontscheibe).
+
+- 2026-12-08 – Durchsichtige Autoscheiben (alle Autos): Glas als eigenes transparentes Material, Innenraum hohl mit Sitzen, Kopfstützen, Mittelkonsole, Armaturenbrett und Lenkrad.
 
 - 2026-12-08 – Supra-Form neu nach den Fenrate-Screenshots vermessen: Seitenprofil als Höhenkurve (hohes Heck, Liftback, steigende Haube), gewölbte Haube statt Delle, runde Glaskuppel mit gebogener Windschutzscheibe, hoher Bogenflügel, Radstand-Lage korrigiert.
 

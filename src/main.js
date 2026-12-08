@@ -371,7 +371,7 @@ function rebuildPlayerModel() {
   stats = computeStats(state);
   player.setStats(stats);
   if (playerModel) playerModel.group.parent?.remove(playerModel.group);
-  playerModel = buildCarModel(stats, { hoodOpen: mode === 'garage' });
+  playerModel = buildCarModel(stats);
   if (mode === 'garage') for (const w of playerModel.wheels) if (w.front) w.pivot.rotation.y = 0.35;
   playerModel.headlight.visible = night;
   playerModel.beam.visible = night && mode === 'city';
@@ -705,14 +705,14 @@ function showPreview() {
     if (preview && preview.k === 'paint') s2.paint = preview.i;
     else if (preview) s2.installed[preview.k] = preview.i;
     const st2 = computeStats(s2);
-    interior.setCar(buildCarModel(st2, { hoodOpen: true }));
+    interior.setCar(buildCarModel(st2));
     // Teil selbst als Voxel-Modell auf dem Ausstellungsständer
     const pk = preview && PARTS[preview.k] ? preview.k : null;
     interior.setPart(pk ? buildPartModel(pk, PARTS[pk].items[preview.i], st2) : null);
   } else if (interior.kind === 'autohaus') {
     const id = preview ? preview.i : (CARS.find((c) => !state.cars.includes(c.id)) || CARS[0]).id;
     const s2 = { ...defaultState(), car: id, cars: [id], paint: carById(id).paint };
-    interior.setCar(buildCarModel(computeStats(s2), { hoodOpen: true }));
+    interior.setCar(buildCarModel(computeStats(s2)));
     if (!preview) preview = { k: 'car', i: id };
   }
 }
