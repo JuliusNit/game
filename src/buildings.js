@@ -14,7 +14,7 @@ const ANG = { N: Math.PI, S: 0, W: -Math.PI / 2, E: Math.PI / 2 };
 
 export function placeCity(W, ctx) {
   const NN = N * N;
-  const det = W.details = { cornice: [], balcony: [], awning: [], canopy: [], tank: [], antenna: [], sign: [] };
+  const det = W.details = { cornice: [], balcony: [], awning: [], canopy: [], tank: [], antenna: [], sign: [], storefront: [] };
   // ---------- freie Flächen ----------
   const nearDeck = new Uint8Array(NN);
   for (let c = 0; c < NN; c++) if (ctx.deckF[c] >= 0) {
@@ -421,14 +421,15 @@ function park(W, k, ok, id) {
 }
 
 // ---------- Läden ----------
+const SIGN_COLORS = { garage: 0xf39c12, bank: 0x27ae60, tuning: 0xe74c3c, moebel: 0x3498db, autohaus: 0x9b59b6, waffen: 0x9acd32 };
 function buildSpecial(W, type, L) {
   const cfg = {
-    garage: { wall: 6, sign: B.SIGN_GARAGE, h: 6, w: 12, d: 11, name: 'Deine Garage' },
-    bank: { wall: 10, sign: B.SIGN_BANK, h: 12, w: 14, d: 12, name: 'Bank' },
-    tuning: { wall: 7, sign: B.SIGN_SHOP, h: 7, w: 14, d: 12, name: 'Tuning-Shop' },
-    moebel: { wall: 3, sign: B.SIGN_DECO, h: 8, w: 14, d: 12, name: 'Möbelhaus' },
-    autohaus: { wall: 4, sign: B.SIGN_CAR, h: 7, w: 16, d: 12, name: 'Autohaus' },
-    waffen: { wall: 8, sign: B.SIGN_GUN, h: 6, w: 13, d: 11, name: 'Waffenladen' },
+    garage: { wall: 6, sign: B.SIGN_GARAGE, h: 6, w: 12, d: 11, name: 'Deine Garage', label: 'GARAGE' },
+    bank: { wall: 10, sign: B.SIGN_BANK, h: 12, w: 14, d: 12, name: 'Bank', label: '€ BANK' },
+    tuning: { wall: 7, sign: B.SIGN_SHOP, h: 7, w: 14, d: 12, name: 'Tuning-Shop', label: 'TUNING SHOP' },
+    moebel: { wall: 3, sign: B.SIGN_DECO, h: 8, w: 14, d: 12, name: 'Möbelhaus', label: 'MÖBELHAUS' },
+    autohaus: { wall: 4, sign: B.SIGN_CAR, h: 7, w: 16, d: 12, name: 'Autohaus', label: 'AUTOHAUS' },
+    waffen: { wall: 8, sign: B.SIGN_GUN, h: 6, w: 13, d: 11, name: 'Waffenladen', label: 'WAFFEN' },
   }[type];
   const doorSouth = !!L.fronts.S && (!L.fronts.N || L.fronts.S >= L.fronts.N);
   const w = Math.min(cfg.w, L.x1 - L.x0), d = Math.min(cfg.d, L.z1 - L.z0);
@@ -459,7 +460,12 @@ function buildSpecial(W, type, L) {
   const r = { x0: ox, z0: oz, x1: ox + w, z1: oz + d };
   writeBox(W, r, cfg.h, cfg.wall, E, new Uint8Array(N * N));
   for (let x = ox; x < ox + w; x++) for (let z = oz; z < oz + d; z++) W.set(x, GROUND + cfg.h, z, B.ROOF);
-  for (let x = ox + 1; x < ox + w - 1; x++) W.set(x, GROUND + cfg.h - 2, fz + dir, cfg.sign);
+  // Schild und Schaufensterrahmen als feine 3D-Modelle (16 Voxel/m, siehe props.js)
+  const plane = doorSouth ? fz + 1 : fz, FRONT = doorSouth ? 'S' : 'N';
+  const cells = [];
+  for (let a = 0; a < w; a++) for (let yy = 0; yy < cfg.h; yy++) { const k = E(yy, a, w, FRONT); if (k !== 'wall' && k !== 'band') cells.push([a, yy, k]); }
+  W.details.storefront.push({ x0: ox, w, z: plane, dir, y: GROUND, cells, door: [dx0 - ox, doorW], type,
+    sign: { a0: 1, a1: w - 1, y: GROUND + cfg.h - 2, text: cfg.label, color: SIGN_COLORS[type] } });
   W.buildings.push({ ox, oz, w, d, h: cfg.h, s: ox * 7 + oz, type: 'special', flatRoof: true });
   // Vorplatz vor dem Tor bis zum Gehweg pflastern
   for (let z = fz + dir; Math.abs(z - fz) < 8; z += dir) {

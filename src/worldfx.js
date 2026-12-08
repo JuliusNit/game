@@ -5,7 +5,6 @@ import { GROUND, CLS } from './geo.js';
 import { buildPerson, animatePerson } from './interior.js';
 import { boxContact, resolve, carBody, writeCar, knock } from './physics.js';
 
-const FINE = 0.125;
 const PAL = [];
 const pal = (id, color, extra = {}) => (PAL[id] = { color, ...extra });
 pal(1, 0x5a4636, { jitter: 0.12 });  // Schwelle Holz
@@ -17,6 +16,7 @@ pal(6, 0xe8d36a, { jitter: 0.05 });  // Kaktusblüte
 pal(7, 0xd0d3d6, { jitter: 0.03 });  // Schranke weiß
 pal(8, 0xc0392b, { jitter: 0.03 });  // Schranke rot
 pal(9, 0xffd23f, { jitter: 0.03 });  // Warnschild
+pal(10, 0xe8e0c0, { jitter: 0.03 }); // Kaktus-Stacheln
 
 function instanced(scene, geos, count, shadow = true) {
   const out = [];
@@ -42,34 +42,46 @@ export function pathAt(path, s) {
   return { x: a.x + (b.x - a.x) * t, z: a.z + (b.z - a.z) * t, y: a.y + (b.y - a.y) * t, tx: a.tx, tz: a.tz, nx: a.nx, nz: a.nz, s };
 }
 
+const V16 = 1 / 16; // Auflösung des Spielerautos
+// runde Querschnitte: stehend (y), liegend entlang x
+function cylY(g, cx, cz, r, y0, y1, id) { for (let x = Math.floor(cx - r); x <= cx + r; x++) for (let z = Math.floor(cz - r); z <= cz + r; z++) if (Math.hypot(x + 0.5 - cx, z + 0.5 - cz) <= r) g.box(x, y0, z, x, y1, z, id); }
+function cylX(g, cy, cz, r, x0, x1, id) { for (let y = Math.floor(cy - r); y <= cy + r; y++) for (let z = Math.floor(cz - r); z <= cz + r; z++) if (Math.hypot(y + 0.5 - cy, z + 0.5 - cz) <= r) g.box(x0, y, z, x1, y, z, id); }
+
 function trackModel() {
-  // 2 m Gleisstück: 3 Schwellen + 2 Schienen (Spur 1,435 m)
-  const g = new VoxGrid(22, 2, 16);
-  for (const z of [1, 6, 11]) g.box(0, 0, z, 21, 0, z + 2, 1);
-  for (const x of [5, 16]) g.box(x, 1, 0, x, 1, 15, 2);
-  return g.greedy(PAL, FINE, [-11 * FINE, 0, -8 * FINE]);
+  // 2 m Gleisstück (16 Voxel/m): 3 Schwellen mit Rippenplatten + 2 Schienen im Profil (Fuß, Steg, Kopf)
+  const g = new VoxGrid(44, 5, 32);
+  for (const z of [2, 13, 24]) { g.box(0, 0, z, 43, 1, z + 4, 1); for (const x of [8, 31]) g.box(x, 2, z + 1, x + 4, 2, z + 3, 2); }
+  for (const x of [9, 32]) { g.box(x, 2, 0, x + 2, 2, 31, 2); g.box(x + 1, 3, 0, x + 1, 3, 31, 2); g.box(x, 4, 0, x + 2, 4, 31, 2); }
+  return g.greedy(PAL, V16, [-22 * V16, 0, -16 * V16]);
 }
 function cactusModel(v) {
-  const h = 18 + v * 6;
-  const g = new VoxGrid(14, h + 2, 6);
-  g.box(5, 0, 1, 8, h, 4, 4);
-  for (let y = 0; y <= h; y += 2) g.set(6, y, 0, 5);
-  const arm = (x0, dir, y0, len) => {
-    for (let i = 0; i < 4; i++) g.box(x0 + dir * i, y0, 2, x0 + dir * i, y0 + 2, 3, 4);
-    const ax = x0 + dir * 3; g.box(Math.min(ax, ax + dir), y0, 2, Math.max(ax, ax + dir), y0 + len, 3, 5);
+  // Säulenkaktus: runder Stamm mit Rippen, zwei gebogene Arme, Stacheln, Blüte (16 Voxel/m)
+  const h = (18 + v * 6) * 2;
+  const g = new VoxGrid(28, h + 4, 12);
+  const rib = (x, y, z, cx, cz) => (Math.floor((Math.atan2(z + 0.5 - cz, x + 0.5 - cx) + Math.PI) / (Math.PI * 2) * 10) % 2 ? 4 : 5);
+  for (let y = 0; y <= h; y++) { const r = y > h - 3 ? 3.4 - (y - h + 3) * 0.8 : 3.4; for (let x = 10; x < 18; x++) for (let z = 2; z < 10; z++) if (Math.hypot(x + 0.5 - 14, z + 0.5 - 6) <= r) g.set(x, y, z, rib(x, y, z, 14, 6)); }
+  const arm = (dir, y0, len) => {
+    for (let i = 0; i <= 6; i++) cylX(g, y0, 6, 2.3, dir > 0 ? 17 + i : 10 - i, dir > 0 ? 17 + i : 10 - i, 4); // waagrecht raus
+    const ax = dir > 0 ? 22 : 5;
+    cylY(g, ax + 0.5, 6, 2.3, y0, y0 + len, 5); cylY(g, ax + 0.5, 6, 1.6, y0 + len + 1, y0 + len + 1, 5);
   };
-  arm(9, 1, 7 + v, 7); if (v !== 1) arm(4, -1, 10 - v, 6);
-  g.set(6, h + 1, 2, 6); g.set(7, h + 1, 3, 6);
-  return g.mesh(PAL, FINE, [-7 * FINE, 0, -3 * FINE]);
+  arm(1, 14 + v * 2, 14); if (v !== 1) arm(-1, 20 - v * 2, 12);
+  for (let y = 2; y < h; y += 3) for (const [x, z] of [[14, 2], [10, 6], [17, 6], [14, 9]]) if (hash3(x, y, v) < 0.5) g.set(x + (x < 14 ? -1 : x > 14 ? 1 : 0), y, z + (z < 6 ? -1 : z > 6 ? 1 : 0), 10); // Stacheln
+  g.box(13, h + 1, 5, 14, h + 2, 6, 6);
+  return g.mesh(PAL, V16, [-14 * V16, 0, -6 * V16]);
 }
 function lightPoleModel() {
-  const g = new VoxGrid(6, 34, 6);
-  g.box(2, 0, 2, 3, 33, 3, 3);        // Mast
-  g.box(1, 24, 3, 4, 33, 5, 3);       // Gehäuse (zeigt nach +z)
-  return g.mesh(PAL, FINE, [-3 * FINE, 0, -3 * FINE]);
+  // Ampelmast (16 Voxel/m): Fuß, runder Mast, Gehäuse mit Blende (Rand gelb), drei Schuten über den Lampen
+  const g = new VoxGrid(16, 70, 14);
+  cylY(g, 8, 4, 2.6, 0, 1, 3); cylY(g, 8, 4, 1.6, 2, 69, 3);    // Mast-Mitte = Ursprung
+  g.box(4, 48, 5, 11, 68, 9, 3);                                  // Gehäuse, Front bei z = 10 → 0,375 m (dort sitzen die Lampen)
+  g.box(2, 46, 4, 13, 69, 4, 9); g.box(3, 47, 4, 12, 68, 4, 3);  // Blende mit gelbem Rand
+  for (const y of [66, 60, 54]) { g.box(5, y, 10, 10, y, 12, 3); g.box(5, y - 4, 10, 5, y, 11, 3); g.box(10, y - 4, 10, 10, y, 11, 3); } // Schuten
+  return g.mesh(PAL, V16, [-8 * V16, 0, -4 * V16]);
 }
 
 // ---------- Gleise ----------
+export const __fxModels = { track: trackModel, cactus0: () => cactusModel(0), cactus1: () => cactusModel(1), cactus2: () => cactusModel(2), ampel: lightPoleModel, loco: () => buildTrain().loco.geo, wagon: () => buildTrain().wagon.geo };
 export class Railway {
   constructor(scene, world) {
     const path = world.railPath;
@@ -86,24 +98,55 @@ export class Railway {
 
 // ---------- Zug ----------
 function buildTrain() {
+  // Lok und Wagen in 16 Voxel/m: Drehgestelle mit runden Rädern, Puffer, eingelassene Fenster mit Rahmen,
+  // Türen mit Griffen, Dachlüfter, bei der Lok Stromabnehmer, Führerstandsfenster und Scheinwerfer.
   const pl = [];
   const P2 = (id, c, e = {}) => (pl[id] = { color: c, ...e });
-  P2(1, 0xc0392b, { jitter: 0.04 }); P2(2, 0x2b2f36, { jitter: 0.04 }); P2(3, 0x9fc6e0, { jitter: 0.02, group: 'lit' });
-  P2(4, 0xe9e4d8, { jitter: 0.03 }); P2(5, 0x1d1f22, { jitter: 0.04 }); P2(6, 0xfff3b0, { group: 'glow' }); P2(7, 0x7f8c8d, { jitter: 0.05 });
-  const S = 0.25;
+  P2(1, 0xc0392b, { jitter: 0.03 }); P2(2, 0x2b2f36, { jitter: 0.03 }); P2(3, 0x9fc6e0, { jitter: 0.02, group: 'lit' });
+  P2(4, 0xe9e4d8, { jitter: 0.02 }); P2(5, 0x1d1f22, { jitter: 0.03 }); P2(6, 0xfff3b0, { group: 'glow' }); P2(7, 0x7f8c8d, { jitter: 0.04 });
+  P2(8, 0xb7bcc2, { jitter: 0.03 }); P2(9, 0x4a4e54, { jitter: 0.03 }); P2(10, 0xd0d5db, { jitter: 0.02 });
+  const S = V16;
   const car = (loco) => {
-    const L = loco ? 56 : 64, W = 12, Hh = 16;
+    const L = loco ? 224 : 256, W = 48, Hh = 64;
     const g = new VoxGrid(W, Hh, L);
-    g.box(1, 0, 4, W - 2, 2, 9, 5); g.box(1, 0, L - 10, W - 2, 2, L - 5, 5);  // Drehgestelle
-    for (const z of [5, 8, L - 9, L - 6]) { g.box(0, 0, z, 0, 1, z + 1, 7); g.box(W - 1, 0, z, W - 1, 1, z + 1, 7); }
-    g.box(0, 3, 0, W - 1, 3, L - 1, 2);           // Rahmen
-    g.box(0, 4, 0, W - 1, Hh - 3, L - 1, loco ? 1 : 4);
-    g.box(1, Hh - 2, 1, W - 2, Hh - 2, L - 2, 7);  // Dach
-    g.box(0, 6, 0, W - 1, 6, L - 1, loco ? 4 : 1); // Zierstreifen
-    // Fenster
-    for (let z = 4; z < L - 4; z += 5) { g.box(0, 9, z, 0, 11, z + 2, 3); g.box(W - 1, 9, z, W - 1, 11, z + 2, 3); }
-    if (loco) { g.box(2, 8, L - 1, W - 3, 11, L - 1, 3); g.box(2, 5, L - 1, 3, 5, L - 1, 6); g.box(W - 4, 5, L - 1, W - 3, 5, L - 1, 6); }
-    return { geo: g.mesh(pl, S, [-W / 2 * S, 0.35, -L / 2 * S]), len: L * S };
+    const body = loco ? 1 : 4, stripe = loco ? 4 : 1;
+    // Drehgestelle: Rahmen + je 2 Achsen mit runden Rädern auf beiden Seiten
+    for (const zc of [28, L - 28]) {
+      g.box(4, 2, zc - 18, W - 5, 9, zc + 18, 5);
+      for (const dz of [-11, 11]) for (const x of [2, 3, W - 4, W - 3]) for (let y = 0; y < 14; y++) for (let z = zc + dz - 7; z <= zc + dz + 7; z++) {
+        const d = Math.hypot(y + 0.5 - 7, z + 0.5 - (zc + dz)); if (d < 7) g.set(x, y, z, d < 2 ? 8 : d > 6 ? 9 : 7);
+      }
+    }
+    g.box(0, 12, 4, W - 1, 13, L - 5, 2);                         // Rahmen
+    g.box(0, 14, 4, W - 1, Hh - 6, L - 5, body);                  // Kasten
+    g.box(0, 22, 4, W - 1, 23, L - 5, stripe);                    // Zierstreifen
+    // Dach gewölbt
+    for (let y = Hh - 5; y < Hh; y++) { const inset = (y - (Hh - 5)) * 2 + 1; g.box(inset, y, 5, W - 1 - inset, y, L - 6, 7); }
+    // Fenster: 2 Voxel tief eingelassen, Rahmen schwarz, Glas leuchtend (nachts)
+    const win = (z0, z1, y0, y1) => { for (const [xo, xi] of [[0, 1], [W - 1, W - 2]]) { g.box(xo, y0, z0, xo, y1, z1, 0); g.box(xi, y0, z0, xi, y1, z1, 3); g.box(xo, y0 - 1, z0 - 1, xo, y0 - 1, z1 + 1, 5); g.box(xo, y1 + 1, z0 - 1, xo, y1 + 1, z1 + 1, 5); } };
+    const door = (z0) => { for (const x of [0, W - 1]) { g.box(x, 14, z0, x, 50, z0 + 13, 9); g.box(x, 16, z0 + 1, x, 48, z0 + 12, body); g.box(x, 34, z0 + 2, x, 46, z0 + 5, 3); g.box(x, 34, z0 + 8, x, 46, z0 + 11, 3); g.box(x + (x ? 1 : -1), 28, z0 + 6, x + (x ? 1 : -1), 31, z0 + 7, 10); } };
+    if (loco) {
+      for (let z = 40; z < L - 40; z += 22) win(z, z + 12, 34, 44);
+      // Führerstände beide Enden: große Frontscheibe, Scheinwerfer, Puffer
+      for (const [zf, dir] of [[L - 5, 1], [4, -1]]) {
+        g.box(6, 36, zf, W - 7, 50, zf, 0); g.box(6, 36, zf - dir, W - 7, 50, zf - dir, 3); g.box(5, 35, zf, W - 6, 35, zf, 5); g.box(5, 51, zf, W - 6, 51, zf, 5);
+        g.box(6, 22, zf, 11, 25, zf, 6); g.box(W - 12, 22, zf, W - 7, 25, zf, 6);
+        win(dir > 0 ? L - 24 : 10, dir > 0 ? L - 12 : 22, 36, 48);
+      }
+      // Stromabnehmer: Sockel, Scherenarme, Schleifleiste
+      g.box(16, Hh - 1, 90, 31, Hh - 1, 110, 9);
+      for (let i = 0; i < 12; i++) { g.box(22, Hh - 1 + i, 100 - i, 25, Hh - 1 + i, 100 - i, 9); g.box(22, Hh - 1 + i, 100 + i, 25, Hh - 1 + i, 100 + i, 9); }
+      g.box(10, Hh + 11 - 1, 98, W - 11, Hh + 11 - 1, 102, 8);
+    } else {
+      for (let z = 30; z < L - 30; z += 20) if (Math.abs(z + 6 - L / 2) > 20) win(z, z + 13, 32, 46);
+      door(L / 2 - 7); door(10); door(L - 24);
+      for (let z = 40; z < L - 40; z += 48) g.box(16, Hh - 1, z, W - 17, Hh, z + 12, 9); // Dachlüfter
+      g.box(14, 16, 2, W - 15, Hh - 8, 3, 9); g.box(14, 16, L - 4, W - 15, Hh - 8, L - 3, 9); // Übergang (Faltenbalg)
+    }
+    // Puffer + Kupplung an beiden Enden
+    for (const [z0, z1] of [[0, 3], [L - 4, L - 1]]) for (const cx of [8, W - 8]) for (let x = cx - 3; x < cx + 3; x++) for (let y = 14; y < 20; y++) if (Math.hypot(x + 0.5 - cx, y + 0.5 - 17) <= 3) g.box(x, y, z0, x, y, z1, z0 ? (z1 === L - 1 ? 8 : 9) : 8);
+    g.box(W / 2 - 2, 15, 0, W / 2 + 1, 18, 3, 9); g.box(W / 2 - 2, 15, L - 4, W / 2 + 1, 18, L - 1, 9); // Kupplung
+    return { geo: g.greedy(pl, S, [-W / 2 * S, 0.35, -L / 2 * S]), len: L * S };
   };
   return { loco: car(true), wagon: car(false) };
 }
@@ -127,12 +170,15 @@ export class Train {
     this.crossing = world.railCrossing;
     // Bahnübergang: Schranken
     // Schranke über eine ganze Boulevard-Richtungsfahrbahn (9 m)
-    const AL = 72;
-    const sb = new VoxGrid(2, 2, AL);
-    sb.box(0, 0, 0, 1, 1, AL - 1, 7); for (let z = 0; z < AL; z += 8) sb.box(0, 0, z, 1, 1, z + 3, 8);
-    const post = new VoxGrid(4, 10, 4); post.box(1, 0, 1, 2, 9, 2, 3); post.box(0, 7, 0, 3, 9, 0, 9);
-    const geoArm = sb.mesh(PAL, FINE, [-FINE, -FINE, 0]);
-    const geoPost = post.mesh(PAL, FINE, [-2 * FINE, 0, -2 * FINE]);
+    const AL = 144; // 16 Voxel/m: Schrankenbaum rot-weiß, Mast mit Andreaskreuz
+    const sb = new VoxGrid(4, 4, AL);
+    sb.box(0, 0, 0, 3, 3, AL - 1, 7); for (let z = 0; z < AL; z += 16) sb.box(0, 0, z, 3, 3, z + 7, 8);
+    sb.box(1, 0, AL - 1, 2, 3, AL - 1, 3);
+    const post = new VoxGrid(20, 26, 8);
+    cylY(post, 10, 4, 2.2, 0, 1, 3); cylY(post, 10, 4, 1.4, 2, 20, 3);
+    for (let i = 0; i < 18; i++) for (const [x, y] of [[1 + i, 7 + i * 0.95], [18 - i, 7 + i * 0.95]]) post.box(x, Math.round(y), 0, x, Math.round(y) + 1, 0, (i >> 2) % 2 ? 7 : 8); // Andreaskreuz
+    const geoArm = sb.mesh(PAL, V16, [-2 * V16, -2 * V16, 0]);
+    const geoPost = post.mesh(PAL, V16, [-10 * V16, 0, -4 * V16]);
     this.barriers = [];
     const c = this.crossing;
     if (c) {

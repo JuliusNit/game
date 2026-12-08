@@ -54,6 +54,7 @@ export class Traffic {
     const mk = (i) => {
       const st = { ...base, paint: COLORS[i % COLORS.length], rideHeight: 0.22, wide: false, lip: false, skirts: false, wing: false, scoop: false, turbo: false, body: BODIES[i % BODIES.length] };
       const model = buildCarModel(st, { traffic: true });
+      model.st = st;
       scene.add(model.group);
       return model;
     };
@@ -211,8 +212,25 @@ export class Traffic {
     return gap;
   }
 
+  // Detailstufe: die nächsten Autos (bis 40 m) bekommen das Modell in 16 Voxel/m wie das Spielerauto,
+  // weiter weg bleibt 0,125 m. Pro Durchgang wird höchstens ein feines Modell neu gebaut.
+  updateLod(dt, player) {
+    this.lodT = (this.lodT || 0) - dt;
+    if (this.lodT > 0) return;
+    this.lodT = 0.4;
+    const near = this.cars.filter((c) => c.model.st && !c.dead).map((c) => ({ c, d: Math.hypot(c.x - player.x, c.z - player.z) }))
+      .filter((q) => q.d < 40).sort((a, b) => a.d - b.d).slice(0, 6).map((q) => q.c);
+    let built = false;
+    for (const c of this.cars) {
+      const want = near.includes(c);
+      if (want && !c.fine && !built) { c.fine = buildCarModel(c.model.st, { traffic: true, res: 1 / 16 }); this.scene.add(c.fine.group); built = true; }
+      c.fineOn = want && !!c.fine;
+    }
+  }
+
   update(dt, player, night) {
     this.dt = dt;
+    this.updateLod(dt, player);
     for (const c of this.cars) {
       if (c.fuse > 0) { c.fuse -= dt; if (c.fuse <= 0) this.explode(c); }
       if (c.dead) { c.deadT -= dt; c.speed = 0; if (c.deadT <= 0) this.respawn(c, player); this.place(c, dt, night); continue; }
@@ -274,13 +292,16 @@ export class Traffic {
     if (c.yT !== undefined && c.yT !== null && !c.knock) c.y += (c.yT - c.y) * Math.min(1, dt * 10);
     else { const ty = this.world.topAt(c.x, c.z, c.y + 0.5); if (ty < c.y + 1.1) c.y += (ty - c.y) * Math.min(1, dt * 10); }
     c.wheel += c.speed * dt / (c.mass ? 0.5 : 0.4375);
-    const m = c.model;
-    m.group.visible = !c.hidden;
-    m.group.position.set(c.x, c.y, c.z);
-    m.group.rotation.set(0, c.heading, 0);
-    for (const w of m.wheels) w.spin.rotation.x = c.wheel;
-    m.beam.visible = night && !c.hidden;
-    if (m.headlight) m.headlight.visible = false;
+    for (const m of c.fine ? [c.model, c.fine] : [c.model]) {
+      const on = !c.hidden && (m === c.fine) === !!c.fineOn;
+      m.group.visible = on;
+      if (!on) { m.beam.visible = false; continue; }
+      m.group.position.set(c.x, c.y, c.z);
+      m.group.rotation.set(0, c.heading, 0);
+      for (const w of m.wheels) w.spin.rotation.x = c.wheel;
+      m.beam.visible = night;
+      if (m.headlight) m.headlight.visible = false;
+    }
   }
 
   // Nach einem Stoß rutscht das Verkehrsauto frei weiter (Reifen bremsen mit ≈ μ·g),

@@ -1,10 +1,11 @@
-// Feine Sehenswürdigkeiten und Bauteile (0,0625–0,125 m): Statue auf dem Hafenplatz,
+// Feine Sehenswürdigkeiten und Bauteile (16 Voxel/m = 0,0625 m): Statue auf dem Hafenplatz,
 // Brunnen-Fontäne, Bahnhofsuhr, Tragseile/Hänger/Versteifungsträger der Hängebrücke,
 // Pfeilerköpfe unter dem Highway, Schilderbrücken vor den Ausfahrten.
 import * as THREE from 'three';
 import { VoxGrid, MATERIALS, geometriesToGroup, hash3 } from './voxel.js';
 import { GROUND, riverX, riverHalf, pathAt } from './geo.js';
 import { Instanced } from './props.js';
+import { FONT } from './pixelfont.js';
 
 const PAL = [];
 const pal = (id, color, extra = {}) => (PAL[id] = { color, ...extra });
@@ -73,25 +74,31 @@ function clockModel() {
   for (let i = 0; i < 11; i++) g.set(13 + i, 12, 1, 8);                       // Minutenzeiger
   return g.mesh(PAL, F, [-13 * F, -13 * F, 0]);
 }
-// Schilderbrücke über den Highway (Schild über den rechten Spuren)
+// Schilderbrücke über den Highway (Schild über den rechten Spuren), 16 Voxel/m:
+// Fachwerk-Stützen, zwei Gurte mit Diagonalen, grünes Schild mit Rand, 3D-Schrift „AUSFAHRT“ und Pfeil.
 function gantryModel() {
-  const S = 0.125, W = 164;
-  const g = new VoxGrid(W, 66, 6);
-  for (const x of [0, W - 3]) g.box(x, 0, 1, x + 2, 64, 3, 11);
-  g.box(0, 58, 1, W - 1, 60, 3, 12);
-  g.box(0, 62, 1, W - 1, 63, 3, 12);
-  for (let x = 2; x < W - 2; x += 6) g.box(x, 60, 2, x, 62, 2, 11);
-  // Schild über den rechten Spuren (lokal +x = rechts in Fahrtrichtung)
-  const x0 = W / 2 + 12, x1 = W / 2 + 64;
-  g.box(x0, 40, 4, x1, 57, 4, 9);
-  g.box(x0, 40, 4, x1, 40, 4, 10); g.box(x0, 57, 4, x1, 57, 4, 10); g.box(x0, 40, 4, x0, 57, 4, 10); g.box(x1, 40, 4, x1, 57, 4, 10);
-  for (const [y, len] of [[52, 30], [47, 22]]) for (let x = x0 + 4; x < x0 + 4 + len; x++) if ((x * 7) % 5 !== 0) { g.set(x, y, 5, 10); g.set(x, y + 2, 5, 10); if (x % 3) g.set(x, y + 1, 5, 10); }
+  const S = F, W = 328;
+  const g = new VoxGrid(W, 132, 12);
+  for (const x0 of [0, W - 6]) {
+    g.box(x0, 0, 0, x0 + 5, 1, 11, 12);                                  // Fußplatte
+    g.box(x0, 2, 2, x0 + 1, 128, 3, 11); g.box(x0 + 4, 2, 2, x0 + 5, 128, 3, 11); // zwei Stiele
+    for (let y = 4; y < 124; y += 8) for (let i = 0; i < 4; i++) g.set(x0 + 1 + i, y + i, 2, 11); // Diagonalen
+  }
+  g.box(0, 116, 1, W - 1, 119, 4, 12); g.box(0, 126, 1, W - 1, 129, 4, 12); // Gurte
+  for (let x = 4; x < W - 4; x += 12) for (let i = 0; i < 6; i++) { g.set(x + i, 120 + i, 2, 11); g.set(x + 11 - i, 120 + i, 3, 11); } // Fachwerk
+  const x0 = W / 2 + 20, x1 = W / 2 + 150;
+  g.box(x0, 80, 5, x1, 115, 6, 9);                                          // Schildtafel
+  g.box(x0, 80, 7, x1, 81, 7, 10); g.box(x0, 114, 7, x1, 115, 7, 10); g.box(x0, 80, 7, x0 + 1, 115, 7, 10); g.box(x1 - 1, 80, 7, x1, 115, 7, 10);
+  for (const x of [x0 + 10, x1 - 10]) g.box(x, 112, 4, x + 1, 119, 4, 12); // Halter
+  let cx = x0 + 6;
+  for (const ch of 'AUSFAHRT') { const m = FONT[ch]; for (let r = 0; r < 7; r++) for (let c = 0; c < 5; c++) if (m[r][c] === '1') g.box(cx + c * 2, 106 - r * 2, 7, cx + c * 2 + 1, 107 - r * 2, 7, 10); cx += 12; }
   // Pfeil schräg nach rechts unten
-  for (let i = 0; i < 8; i++) { g.set(x1 - 10 + i, 52 - i, 5, 10); g.set(x1 - 9 + i, 52 - i, 5, 10); }
-  g.box(x1 - 4, 44, 5, x1 - 2, 46, 5, 10); g.box(x1 - 6, 44, 5, x1 - 2, 44, 5, 10);
-  return g.greedy(PAL, S, [-W / 2 * S, 0, -3 * S]);
+  for (let i = 0; i < 14; i++) g.box(x1 - 22 + i, 98 - i, 7, x1 - 20 + i, 99 - i, 7, 10);
+  g.box(x1 - 10, 84, 7, x1 - 6, 89, 7, 10); g.box(x1 - 16, 84, 7, x1 - 6, 86, 7, 10);
+  return g.greedy(PAL, S, [-W / 2 * S, 0, -6 * S]);
 }
 
+export const __lmModels = { gantry: gantryModel };
 export class Landmarks {
   constructor(scene, world) {
     const add = (geos, x, y, z, rot = 0) => { const g = geometriesToGroup(geos); g.position.set(x, y, z); g.rotation.y = rot; scene.add(g); return g; };

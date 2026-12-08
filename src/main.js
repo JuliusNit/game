@@ -321,7 +321,7 @@ function equipFootGun() {
   if (footGun) arm.remove(footGun);
   footGun = buildWeaponModel(state.weapon);
   footGun.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(new THREE.Vector3(0, -1, 0), new THREE.Vector3(0, 0, 1), new THREE.Vector3(-1, 0, 0)));
-  footGun.position.set(0.06, -0.68 + footGun.userData.L * GRIP[state.weapon], 0.12);
+  footGun.position.set(0.06, -0.57 + footGun.userData.L * GRIP[state.weapon], -0.09); // Griff in der Faust (Figur in 16 Voxel/m)
   footGun.traverse((o) => { if (o.isMesh) o.castShadow = true; });
   arm.add(footGun);
   $('weapon-hud').textContent = '🔫 ' + weaponById(state.weapon).name;
@@ -996,7 +996,7 @@ function spawnPolice() {
   if (!p) p = randomRoadPoint(player, 40);
   const car = new Car(policeStats, world);
   car.reset(p.x, p.z, Math.atan2(player.x - p.x, player.z - p.z), p.y);
-  const model = buildCarModel(policeStats, { police: true });
+  const model = buildCarModel(policeStats, { police: true, res: 1 / 16 }); // Polizei kommt nah ran: Auflösung wie das Spielerauto
   model.headlight.visible = night;
   model.beam.visible = night;
   city.add(model.group);
