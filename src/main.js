@@ -744,7 +744,7 @@ function enterGarage(first = false) {
   garage.liftT = 0; garage.hoodT = 0; garage.shiftT = 0; garage.setView('home');
   if (state.starterPending) { $('garage-ui').classList.remove('hidden'); setGv('off'); renderUI(); }
   else if (first) { $('garage-ui').classList.add('hidden'); setGv('idle'); }
-  else { $('garage-ui').classList.add('hidden'); setGv('anim'); garage.playEnter(() => setGv('idle')); }
+  else { $('garage-ui').classList.add('hidden'); setGv('anim'); garage.playEnter(() => { if (mode === 'garage') setGv('idle'); }); }
   resize();
 }
 
@@ -956,7 +956,8 @@ function openShop(kind) {
       else if (ev === 'latch') audio.liftLatch();
       else if (ev === 'top') audio.clank(1, 0.5);
     };
-    interior.startLift();
+    shopCat = null; shopShown = null;
+    interior.buildPartShop((k) => shopMake(k));
   }
   $('b-drive').textContent = game.foot ? '⬅ Raus auf die Straße' : '⬅ Zurück zum Auto';
   renderUI();
@@ -1100,8 +1101,9 @@ function renderUI() {
       const s2 = JSON.parse(JSON.stringify(state)); s2.installed[preview.k] = preview.i;
       partSheet = `<div class="sheet">${bars(measure(computeStats(s2)), ownMeasure())}</div>`;
     }
-    h += `<div class="note">Teil antippen = Teil auf dem Ständer + Werte-Vergleich. Gekauft wird hier, <b>eingebaut in deiner Garage</b> (Tuning-Knopf). Preis richtet sich nach dem Leistungsgewinn an <b>deinem</b> Auto. Bessere Teile brauchen bessere Werkzeuge in deiner Garage.</div>`;
+    h += `<div class="note">Teil im Laden antippen = nur diese Teile + Werte-Vergleich, daneben tippen = alle. Gekauft wird hier, <b>eingebaut in deiner Garage</b> (Tuning-Knopf). Preis richtet sich nach dem Leistungsgewinn an <b>deinem</b> Auto. Bessere Teile brauchen bessere Werkzeuge in deiner Garage.</div>`;
     for (const [k, cat] of Object.entries(PARTS)) {
+      if (shopCat && shopCat !== k) continue;
       h += `<div class="cat">${cat.name}${k === 'engine' ? ' – drin: ' + engineOf(state).name : ''}</div>`;
       cat.items.forEach((it, i) => {
         const owned = state.owned[k].includes(i), inst = state.installed[k] === i;
@@ -1249,17 +1251,30 @@ $('tab-body').addEventListener('click', (e) => {
 
 // Vorschau-Auto im Laden (Tuning: dein Auto mit dem angetippten Teil, Autohaus: das Modell)
 let preview = null;
+// Tuning-Shop: welche Teil-Gruppe gerade angetippt ist (Liste zeigt nur die), null = alles
+let shopCat = null, shopShown = null;
+const SHOP_ICON_ITEM = { paint: 3, neon: 1 };
+// Ausstellungsstück je Kategorie: das beste Teil (bzw. ein ausgewähltes), passend zu deinem Auto
+function shopMake(k, i) {
+  if (k === 'paint' || k === 'neon') return buildHoloPart(k, i ?? SHOP_ICON_ITEM[k], computeStats(state));
+  const items = PARTS[k]?.items; if (!items) return null;
+  if (i == null) i = k === 'hood' ? 0 : k === 'bodykit' ? Math.max(0, items.findIndex((it) => it.wing)) : items.length - 1;
+  const s2 = JSON.parse(JSON.stringify(state)); s2.installed[k] = i;
+  const st2 = computeStats(s2);
+  const model = (k === 'rims' || k === 'tires' || k === 'hood') ? buildCarModel(st2, { hinge: true }) : null;
+  return buildHoloPart(k, items[i], st2, model) || (k === 'hood' ? shopMake(k, 0) : null);
+}
 function showPreview() {
   if (!interior) return;
   if (interior.kind === 'tuning') {
-    const s2 = JSON.parse(JSON.stringify(state));
-    if (preview && preview.k === 'paint') s2.paint = preview.i;
-    else if (preview) s2.installed[preview.k] = preview.i;
-    const st2 = computeStats(s2);
-    interior.setCar(buildCarModel(st2));
-    // Teil selbst als Voxel-Modell auf dem Ausstellungsständer
-    const pk = preview && PARTS[preview.k] ? preview.k : null;
-    interior.setPart(pk ? buildPartModel(pk, PARTS[pk].items[preview.i], st2) : null);
+    // kein Auto im Laden: das angetippte Teil wird an seinem Platz gezeigt, Kamera fährt hin
+    const want = preview && (PARTS[preview.k] || preview.k === 'paint') ? preview.k + ':' + preview.i : null;
+    if (shopShown !== want) {
+      if (shopShown) interior.setPartModel(shopShown.split(':')[0], shopMake(shopShown.split(':')[0]));
+      if (want) interior.setPartModel(preview.k, shopMake(preview.k, preview.i));
+      shopShown = want;
+    }
+    interior.setPartFocus(preview ? preview.k : shopCat);
   } else if (interior.kind === 'autohaus') {
     const id = preview ? preview.i : (CARS.find((c) => !state.cars.includes(c.id)) || CARS[0]).id;
     const s2 = { ...defaultState(), car: id, cars: [id], paint: carById(id).paint };
@@ -2067,6 +2082,15 @@ function resize() {
 window.addEventListener('resize', resize);
 // Waffenladen: Waffe im Raum antippen = ansehen, daneben tippen = zurück
 $('game').addEventListener('click', (e) => {
+  if (mode === 'interior' && interior && interior.kind === 'tuning' && interior.parts) {
+    const r = $('game').getBoundingClientRect();
+    const k = interior.pickPart((e.clientX - r.left) / r.width * 2 - 1, -((e.clientY - r.top) / r.height * 2 - 1));
+    if (preview && preview.k !== k) { preview = null; showPreview(); }
+    shopCat = k; uiTab = k === 'paint' || k === 'neon' ? 'paint' : 'tuning';
+    interior.setPartFocus(k); renderUI();
+    if (k) audio.beep(990, 0.04, 0.06, 'triangle');
+    return;
+  }
   if (mode !== 'interior' || !interior || interior.kind !== 'waffen') return;
   const r = $('game').getBoundingClientRect();
   const id = interior.pick((e.clientX - r.left) / r.width * 2 - 1, -((e.clientY - r.top) / r.height * 2 - 1));
