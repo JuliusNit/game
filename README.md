@@ -55,6 +55,8 @@ Doku: [Kernidee](docs/kernidee.md) · [Sessions](docs/sessions/)
 
 ## Änderungen
 
+- 2026-12-08 – Echte eingelassene Scheinwerfer (wie bei der Supra) auch bei R34 (Linse + Reflektor nebeneinander), Silvia S14 (schmal, schräg mit Blinker außen), 964 (rund, Chrom-Reflektor unter gewölbtem Glas) und 190 E (eckig unter flachem Glas, Blinker außen). Neues Feld `lamp` je Auto: Raster aus G/H/L/R/B-Zellen.
+
 - 2026-12-08 – Supra-Schnauze runder (Bug stärker eingezogen, Ecken runder).
 
 - 2026-12-08 – Supra-Scheinwerfer: dunkle Lücke am äußeren Ende mit Karosserie gefüllt, Gehäuse schließt außen direkt an der Linse ab.

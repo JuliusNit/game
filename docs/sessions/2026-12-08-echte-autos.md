@@ -61,3 +61,4 @@
 - Julius-Markierung (rot = Karosserie füllen, gelb = Karosserie weg bis Glas): GRID ['.GGGGGG.','.HLLHLL.','HLLLHLL.'], obere Reihe G = Glas vor dunklem Gehäuse, inneres Ende/Auslauf entfernt.
 - Julius-Markierung außen links → GRID ['..GGGGG.','..LLHLL.','.LLLHLL.'] (äußere H-Zellen weg).
 - Julius: „Schnauze noch runder“ → supra endR 0,13, cornerBoost 0,26, rcF 0,66.
+- Scheinwerfer-Raster verallgemeinert: `b.lamp = { grid, xo, top, perCell?, dome? }` (G Glas vor Gehäuse, H Gehäuse, L Linse, R Chrom-Reflektor, B Blinker). Gilt nur für Spielerauto (nicht Verkehr/Polizei), dann malt headAt nichts. Supra, R34, S14, 964 (perCell wegen schräger Kotflügel, dome = gewölbtes Glas), 190 E. Offen: Kühlergrills/Einlässe der anderen Autos noch aufgemalt; RX-7/NSX/MX-5 (Klappscheinwerfer), E24, Mustang noch alt.
