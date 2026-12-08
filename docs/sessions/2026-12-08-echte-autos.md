@@ -22,3 +22,20 @@
 - Feinschliff der Karosserien (Details wie Türgriffe/Spiegel je Modell, Mustang-Chromstoßstangen, 964-Kotflügelform) nach Julius' Feedback.
 - Autos tauschen in der Stadt (Verkehr nutzt noch die alten Fantasie-Karosserien).
 - Echtes Allrad für den R34 (Spiel hat nur Hinterradantrieb).
+
+## Nachtrag: Vorlagen-Suche und Supra nach Fenrate
+- Julius wollte freie Voxel-Vorlagen je Auto. Ergebnis: freie, lizenzierte Voxel-Modelle gibt es kaum (RX-7 von meat_boze, CC BY). Kostenpflichtig: RX-7 FD und Silvia S15 (sk8troad3, itch.io). Teardown-Mods (10 Voxel/m, ohne Lizenz zum Weiterverwenden): Supra Mk4, Silvia S14, 964. Für NSX, E24, 190 E, F-150 nichts gefunden. Downloads von Sketchfab/itch/CGTrader sind aus der Cloud-Umgebung gesperrt; Dateien muss Julius hochladen.
+- Supra nach Julius' Screenshots der Fenrate-Supra umgebaut (Proportionen, Lichter, Flügel, Farben), Vergleichsbild unter /mnt/project-files/prototyp/screens/vergleich-supra.png. Fenrate-Auflösung geschätzt ≈ 15 Voxel/m.
+- Offen: Julius' Urteil zum Vergleich; ggf. weitere Autos nach Vorlagen.
+
+## Nachtrag: Supra-Form (Runde 2)
+- Neue Body-Flags in carModel.js: `fenders` (Kotflügel-Buckel), `round` (runde Schultern), `rcF` (eigener Radius vorne), `sideLine` (eine Seitenlinie), `archTrim: 0` (keine schwarzen Radläufe).
+- Heckflügel flacher, Felgen heller (0xcfc3ad).
+- Offen: Front (große dunkle Mund-Öffnung, Scheinwerfer-Pods) und längere, rundere Kabine wie bei Fenrate.
+- Vergleichsbild: /mnt/project-files/prototyp/screens/vergleich-supra-2.png
+
+## Nachtrag: Supra-Form (Runde 3, nach Julius' Kritik „null ähnlich“)
+- Seitenprofil aus Fenrates Seiten-Screenshot ausgemessen (Pixel → Meter, ~253 px/m) und als `topProf`/`roofProf` (stückweise lineare Höhenkurven) in BODY.supra hinterlegt. Generator nutzt diese, wenn vorhanden.
+- `crown` (gewölbte Haube/Heckdeckel, keine Delle mehr), `dome` (runde Glaskuppel, gebogene Windschutz- und Heckscheibe in der Draufsicht). `fenders` entfernt.
+- Julius will eine 1:1-Kopie als Basis und sagt dann, was geändert wird. Eine Datei gibt es nicht (Fenrate-Patreon, keine Lizenz), daher Nachbau aus den 4 Screenshots.
+- Vergleichsbild: /mnt/project-files/prototyp/screens/vergleich-supra-3.png

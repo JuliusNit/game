@@ -53,6 +53,10 @@ Doku: [Kernidee](docs/kernidee.md) · [Sessions](docs/sessions/)
 
 ## Änderungen
 
+- 2026-12-08 – Supra-Form neu nach den Fenrate-Screenshots vermessen: Seitenprofil als Höhenkurve (hohes Heck, Liftback, steigende Haube), gewölbte Haube statt Delle, runde Glaskuppel mit gebogener Windschutzscheibe, hoher Bogenflügel, Radstand-Lage korrigiert.
+
+- 2026-12-08 – Supra runder nach Fenrate-Vorbild: Kotflügel-Buckel, runde Schultern, rundere Nase, eine Seitenlinie statt schwarzer Radläufe, flacherer Heckflügel, helle Felgen.
+
 Neueste oben. Jede Session trägt hier ein, was sich geändert hat (Details in [docs/sessions/](docs/sessions/)).
 
 ### 2026-12-08 – Saubere Kreuzungen, Rampen mit Zubringern, Zoom-Karte mit Symbolen
@@ -62,6 +66,10 @@ Neueste oben. Jede Session trägt hier ein, was sich geändert hat (Details in [
 - Große Karte: zoomen (Mausrad, zwei Finger, +/−), verschieben durch Ziehen, Antippen setzt bzw. löscht das Ziel.
 - Orte auf Karte und Minikarte als weiße Pixel-Symbole: Garagentor (Garage), Auto (Autohaus), Geldschein (Bank), Schraubenschlüssel (Tuning), Sofa (Möbel), Paket (Lieferung), Hut (Mafia), Flagge (Ziel), Pin (Wegpunkt).
 - Fix: Endlosschleife beim Zeichnen gestrichelter Linien (Rundungsfehler) behoben.
+
+### 2026-12-08 – Supra nach Fenrate-Vorbild
+- Toyota Supra nach Julius' Vorlage (Fenrate-Voxelmodell, Screenshots) angepasst: Kabine weiter vorn, schmaleres Glashaus, dunkle Scheinwerfer, die bis auf die Haube reichen, hoher Bogenflügel mit Endplatten außen, rote Rückleuchten mit schwarzer Blende, graue Scheiben, helle Felgen, neue Werksfarbe „Super White (Creme)“. Kein Voxel-für-Voxel-Kopieren (Modell ist nicht frei lizenziert), sondern in unserem 16-Voxel/m-Raster nachgebaut.
+- Fenrate-Supra hat etwa 15 Voxel pro Meter (Rad ≈ 10 Voxel), also fast dieselbe Feinheit wie unsere 16.
 
 ### 2026-12-08 – Neue Stadt: Gelände, Straßennetz, Häuser, Stelzen-Highway
 - Stadt ist ebenerdig, der Fluss läuft tief eingeschnitten hindurch (Wasser 6 m unter der Straße), im Hafenbecken bis 86 m breit, mit Kaimauern, Promenaden und Geländern.

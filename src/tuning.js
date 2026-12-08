@@ -92,6 +92,7 @@ export const PAINTS = [
   { name: 'Silber', color: 0xaeb4bb, price: 400 },
   { name: 'Dunkelgrün', color: 0x1f4a33, price: 500 },
   { name: 'Bayside Blau', color: 0x1d4fb8, price: 600 },
+  { name: 'Super White (Creme)', color: 0xf2e7d8, price: 400 },
 ];
 export const NEONS = [0x00e5ff, 0xff2bd6, 0x39ff14, 0xff3b1f, 0x8a5cff];
 
