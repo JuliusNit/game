@@ -127,7 +127,11 @@ export function buildCarModel(st, { police = false, traffic = false, res, hoodOp
   const [z0, z1, z2, z3] = b.cab;
   const WB = st.wb || WHEELBASE, zR = b.rOH, zF = b.rOH + WB;
   const rideH = st.rideHeight ?? 0.22;
-  const yc = WR - rideH;
+  // Karosserie wird immer gleich gebaut (Radhäuser für das tiefste Fahrwerk, rideBase); das Fahrwerk
+  // verschiebt nur die Räder. Ohne rideBase (Verkehr, Polizei) wie bisher: Radhaus um die echte Radlage.
+  const rideRef = st.rideBase ?? rideH;
+  const yc = WR - rideRef;
+  const AIR = st.rideBase != null ? 0.03 : 0.09; // Luft über dem Reifen bei rideRef
   const wide = !!st.wide;
   const flare = wide ? 0.11 : 0;
   const tireW = wide ? 0.28 : 0.24;
@@ -173,7 +177,7 @@ export function buildCarModel(st, { police = false, traffic = false, res, hoodOp
         { // Kotflügel decken die Räder immer ab
           const dzW = Math.min(Math.abs(z - zF), Math.abs(z - zR));
           const fz = clamp((WR + 0.22 - dzW) / 0.14, 0, 1), sx = clamp((ax - (W2b - 0.58)) / 0.14, 0, 1);
-          const need = yc + WR + 0.1;
+          const need = yc + WR + AIR + 0.01;
           if (topX < need) topX += (need - topX) * fz * sx;
         }
         if (b.fenders) {
@@ -203,15 +207,15 @@ export function buildCarModel(st, { police = false, traffic = false, res, hoodOp
           const hwc = hw0 - 0.1 - (y - top) * (b.tumble ?? 0.3) - (z > z2 ? (z - z2) * 0.05 : 0);
           if (ax <= hwc) v = 2;
         }
-        if (v && ad < WR + 0.09 && ax > 0.5 && !(y > yc && (v === 2 || y + r > topX))) v = 0;  // Radhäuser (9 cm Luft, Federweg 2,5 cm); oberste Lage über dem Rad bleibt als Kotflügel
-        if (v === 1 && b.bed && z > b.bed[0] && z < b.bed[1] && y > 0.5 && ax < hw0 - 0.07 && !(ad < WR + 0.16 && ax > 0.4)) v = 0; // Ladefläche (Radkästen bleiben stehen)
+        if (v && ad < WR + AIR && ax > 0.5 && !(y > yc && (v === 2 || y + r > topX))) v = 0;  // Radhäuser (9 cm Luft, Federweg 2,5 cm); oberste Lage über dem Rad bleibt als Kotflügel
+        if (v === 1 && b.bed && z > b.bed[0] && z < b.bed[1] && y > 0.5 && ax < hw0 - 0.07 && !(ad < WR + AIR + 0.07 && ax > 0.4)) v = 0; // Ladefläche (Radkästen bleiben stehen)
         // Haube ab: Motorraum folgt der Karosserieform (Wand 1-2 Voxel), Radhäuser bleiben geschlossen, Bug/Heck bleiben ganz
         if (v === 1 && bay && z > bay[0] && z < bay[1] && ax < hw - 0.09
           && (bayKind !== 'front' || z < b.L - inset - 0.17) && (bayKind !== 'rear' || z > inset + 0.17)) {
           const zA = bayKind === 'front' ? zF : zR;                          // Achse im Motorraum
           const wellX = hw - 0.4;                                              // Innenkante Radhaus
           const tower = Math.hypot(ax - (hw - 0.34), (z - zA) * 1.1) < 0.12 && y < topX - 0.05 - Math.max(0, Math.hypot(ax - (hw - 0.34), z - zA) - 0.06) * 0.8;
-          const tub = ad < WR + 0.13 && ax > wellX - Math.max(0, ad - WR) * 0.6; // runde Radhausschale
+          const tub = ad < WR + AIR + 0.04 && ax > wellX - Math.max(0, ad - WR) * 0.6; // runde Radhausschale
           const apron = ax > wellX - 0.06 && y < topX - 0.1 && y > yc + WR - 0.05 && Math.abs(z - zA) < WR + 0.35; // Federbein-Blech
           const floor = y <= 0.12 + Math.max(0, ax - (hw - 0.5)) * 0.4;        // Boden mit runder Kante
           if (floor) v = 100 + C.TRIM;
@@ -478,7 +482,7 @@ export function buildCarModel(st, { police = false, traffic = false, res, hoodOp
       id = y > 0.42 || !police ? upper : C.PAINT;
       if (police && eS && y < top - 0.05 && z > doorR - 0.05 && z < doorF + 0.02) id = C.WHITE;
       const ad = archD(z, y);
-      if (ad < WR + 0.09 + r * (b.archTrim ?? 1.6) && ax > 0.5 && !eT) id = C.TRIM;
+      if (ad < WR + AIR + r * (b.archTrim ?? 1.6) && ax > 0.5 && !eT) id = C.TRIM;
       if (y < (b.archTrim === 0 ? 0.04 : 0.1) && eS) id = C.TRIM;
       // Front
       if (z > b.L - 0.24 && (eF || eT)) {

@@ -63,7 +63,6 @@ function applyQuality() {
   renderer.shadowMap.enabled = sh;
   sun.castShadow = sh;
   $('game').style.imageRendering = state.quality === 'pixel' ? 'pixelated' : 'auto';
-  $('b-quality').classList.toggle('off', state.quality === 'fast');
   // Materialien neu kompilieren
   for (const m of Object.values(MATERIALS)) m.needsUpdate = true;
   resize();
@@ -169,13 +168,7 @@ function applyDaylight(s, st) {
   else if (night && L > 0.48) setNight(false);
 }
 
-function updateClockHud() {
-  const s = tod;
-  const icon = seasonSt.weather.icon || (s.light > 0.4 ? '☀️' : '🌙');
-  const txt = `${icon} ${s.time} · ${s.season.name}, Tag ${s.dayOfSeason}`;
-  if (txt !== clockText) { clockText = txt; $('clock').textContent = txt; $('clock').title = `${s.phase} · ${seasonSt.weather.name} · Jahr ${s.year}`; }
-}
-// Testen: N = Tag/Nacht vorspulen, J = nächste Jahreszeit (oder Uhr antippen)
+// Nur für Tests (window.__game): Tag/Nacht vorspulen, nächste Jahreszeit
 function skipDayNight() {
   tod = clock.skipToHour(tod.light > 0.45 ? tod.sunset + 1.2 : tod.sunrise + 1.5);
   toast(`${tod.time} · ${tod.phase}`);
@@ -328,21 +321,73 @@ function updateReload(dt) {
     audio.beep(760, 0.05, 0.08, 'square'); saveState(state);
   }
 }
+// Munition als ein Balken unter dem Schussknopf: geht mit jedem Schuss runter, füllt sich beim Nachladen
+let ammoKey = '';
 function weaponHud() {
   const f = game.foot;
   if (!f) return;
   const a = ammoOf(state.weapon);
-  const txt = `🔫 ${a.W.name}  ${f.reload > 0 ? 'lädt nach …' : a.mag + ' / ' + a.res}`;
-  if ($('weapon-hud').textContent !== txt) $('weapon-hud').textContent = txt;
-  $('weapon-hud').style.color = a.mag === 0 && !(f.reload > 0) ? '#ff6b5a' : '';
+  const fill = f.reload > 0 ? (a.mag + (Math.min(a.W.mag, a.mag + a.res) - a.mag) * (1 - f.reload / a.W.reload)) / a.W.mag : a.mag / a.W.mag;
+  const cls = f.reload > 0 ? 'reload' : a.mag === 0 ? 'empty' : '';
+  const key = fill.toFixed(3) + cls + a.W.mag;
+  if (key === ammoKey) return;
+  ammoKey = key;
+  const el = $('ammo-fill');
+  el.style.width = (Math.max(0, Math.min(1, fill)) * 100).toFixed(1) + '%';
+  el.className = cls;
+  // Trennstriche je Schuss (bei kleinen Magazinen)
+  const seg = $('ammo-seg'), w = seg.clientWidth;
+  seg.style.background = a.W.mag <= 30 && w > 0 ? `repeating-linear-gradient(90deg, transparent 0 ${w / a.W.mag - 2}px, #1c1f24 ${w / a.W.mag - 2}px ${w / a.W.mag}px)` : 'none';
+  $('btn-scope').classList.toggle('hidden', !a.W.scope);
+}
+// ---------- Zielfernrohr (Sturmgewehr, Scharfschützengewehr) ----------
+function openScope() {
+  const f = game.foot, W = weaponById(state.weapon);
+  if (!f || !W.scope || f.down > 0) return;
+  game.scope = W.scope;
+  camState.yaw = f.h; camState.scopePitch = 0;
+  $('scope').classList.remove('hidden'); $('btn-scope').classList.add('on');
+  document.body.classList.add('scoped');
+  if (walker) walker.visible = false;
+  audio.beep(1300, 0.03, 0.05, 'triangle');
+}
+function closeScope() {
+  if (!game.scope) return;
+  game.scope = 0;
+  $('scope').classList.add('hidden'); $('btn-scope').classList.remove('on');
+  document.body.classList.remove('scoped');
+  if (walker) walker.visible = true;
+  camState.pitch = 0.3;
+}
+{
+  const sc = $('scope');
+  let drag = null;
+  sc.addEventListener('pointerdown', (e) => { drag = { id: e.pointerId, x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, t: performance.now() }; try { sc.setPointerCapture(e.pointerId); } catch {} });
+  sc.addEventListener('pointermove', (e) => {
+    if (!drag || drag.id !== e.pointerId || !game.scope) return;
+    const sens = 5.5 / Math.max(window.innerWidth, 400) / game.scope;
+    camState.yaw -= (e.clientX - drag.x) * sens;
+    camState.scopePitch = clamp(camState.scopePitch - (e.clientY - drag.y) * sens, -0.5, 0.5);
+    drag.x = e.clientX; drag.y = e.clientY;
+  });
+  const up = (e) => {
+    if (!drag || drag.id !== e.pointerId) return;
+    const moved = Math.hypot(e.clientX - drag.x0, e.clientY - drag.y0);
+    // kurz außerhalb des Fadenkreuz-Kreises antippen = Zielfernrohr zu
+    const r = sc.getBoundingClientRect(), R = Math.min(r.width, r.height) * 0.42;
+    if (e.type === 'pointerup' && moved < 10 && Math.hypot(e.clientX - (r.left + r.width / 2), e.clientY - (r.top + r.height / 2)) > R) closeScope();
+    drag = null;
+  };
+  sc.addEventListener('pointerup', up); sc.addEventListener('pointercancel', up);
+  $('btn-scope').addEventListener('pointerdown', (e) => { e.preventDefault(); audio.start(); if (game.scope) closeScope(); else openScope(); });
 }
 function updateShooting(dt) {
   shootCd -= dt;
   const f = game.foot;
   updateReload(dt);
   if (!f) return;
-  // beim Schießen schaut die Figur dorthin, wohin die Kamera schaut
-  if (controls.fire && f.down <= 0) f.h += wrapAngle(camState.yaw - f.h) * Math.min(1, dt * 18);
+  // Zielfernrohr: die Figur schaut dorthin, wohin das Fernrohr zeigt
+  if (game.scope) f.h = camState.yaw;
   if (!controls.fire || shootCd > 0 || f.down > 0 || f.reload > 0) return;
   const W = weaponById(state.weapon), am = ammoOf(W.id);
   if (am.mag <= 0) {
@@ -352,13 +397,14 @@ function updateShooting(dt) {
   }
   state.mag[W.id]--;
   shootCd = W.rate;
-  // zum Ziel drehen (Zielhilfe), dann aus der Hand schießen
-  const aim = aimAssist(f.x, f.z, camState.yaw, W.range);
-  if (aim !== null) f.h = aim;
+  // geschossen wird in Laufrichtung der Figur (mit Zielhilfe), im Zielfernrohr genau dorthin, wo man hinschaut
+  const aim = game.scope ? null : aimAssist(f.x, f.z, f.h, W.range);
+  const h = aim !== null ? aim : f.h;
   f.recoil = 1;
-  const s = Math.sin(f.h), c = Math.cos(f.h);
+  if (game.scope) camState.scopePitch = Math.min(0.5, camState.scopePitch + 0.012 * W.dmg); // Rückstoß
+  const s = Math.sin(h), c = Math.cos(h);
   const x0 = f.x + s * 0.7 - c * 0.2, z0 = f.z + c * 0.7 + s * 0.2, y0 = f.y + 1.35;
-  for (let i = 0; i < W.pellets; i++) fireRay(W, x0, y0, z0, f.h);
+  for (let i = 0; i < W.pellets; i++) fireRay(W, x0, y0, z0, h);
   fx.spark(x0 + s * 0.3, y0, z0 + c * 0.3);
   if (W.id === 'rpg') { audio.burst(0.5, 400, 0.4); audio.burst(0.3, 1500, 0.2); }
   else if (W.id === 'schrot') { audio.burst(0.18, 180, 0.55); audio.burst(0.08, 1800, 0.35); }
@@ -394,11 +440,9 @@ function knockedOut(why) {
 function updateHealth(dt) {
   hpRegenT -= dt;
   if (hpRegenT <= 0 && game.hp < 100) game.hp = Math.min(100, game.hp + 4 * dt); // erholt sich langsam
-  const show = !!game.foot || game.hp < 100;
-  $('health').classList.toggle('hidden', !show);
-  if (!show) return;
-  const txt = '❤ ' + Math.ceil(game.hp);
-  if ($('hp-txt').textContent !== txt) { $('hp-txt').textContent = txt; $('hp-fill').style.width = game.hp + '%'; $('hp-fill').style.background = game.hp < 30 ? '#ff3b2b' : '#e74c3c'; }
+  $('hpbar').classList.toggle('hurt', game.hp < 100);
+  const w = Math.ceil(game.hp) + '%';
+  if ($('hp-fill').style.width !== w) { $('hp-fill').style.width = w; $('hp-fill').style.filter = game.hp < 30 ? 'brightness(1.4)' : ''; }
 }
 
 // ---------- Zu Fuß: aussteigen, laufen, einsteigen ----------
@@ -442,17 +486,14 @@ function exitCar() {
   equipFootGun();
   endDrift(true);
   document.body.classList.add('onfoot');
-  $('weapon-hud').classList.remove('hidden');
-  $('b-foot').textContent = '🚗';
-  toast('Zu Fuß: rechts im Kreis laufen, links SCHUSS', '#fff');
+  ammoKey = ''; weaponHud();
 }
 function endFoot() {
   if (!game.foot) return;
+  closeScope();
   game.foot = null;
   if (walker) { city.remove(walker); walker.rotation.set(0, 0, 0); }
   document.body.classList.remove('onfoot');
-  $('weapon-hud').classList.add('hidden');
-  $('b-foot').textContent = '🚶';
 }
 function enterCar() {
   const f = game.foot;
@@ -498,19 +539,19 @@ function updateFoot(dt, t) {
     const nx = f.x + f.kx * dt, nz = f.z + f.kz * dt;
     if (!footBlocked(nx, f.z, f.y)) f.x = nx; if (!footBlocked(f.x, nz, f.y)) f.z = nz;
     f.kx *= 1 - Math.min(1, dt * 3); f.kz *= 1 - Math.min(1, dt * 3);
-  } else if (mag > 0.08) {
+  } else if (mag > 0.08 && !game.scope) {
     // Richtung relativ zur Kamera: oben = von der Kamera weg
     const y = camState.yaw, sy = Math.sin(y), cy = Math.cos(y);
     const dx = sy * mv.y - cy * mv.x, dz = cy * mv.y + sy * mv.x;
     const want = Math.atan2(dx, dz);
-    if (!controls.fire) f.h += wrapAngle(want - f.h) * Math.min(1, dt * 14);
-    const v = (mv.run ? RUN_V : WALK_V) * Math.min(1, mag) * (controls.fire ? 0.5 : 1);
+    f.h += wrapAngle(want - f.h) * Math.min(1, dt * 14);
+    const v = (mv.run ? RUN_V : WALK_V) * Math.min(1, mag);
     const nx = f.x + dx / mag * Math.min(1, mag) * v * dt, nz = f.z + dz / mag * Math.min(1, mag) * v * dt;
     if (!footBlocked(nx, f.z, f.y)) f.x = nx;
     if (!footBlocked(f.x, nz, f.y)) f.z = nz;
     moving = true;
     // Kamera dreht langsam mit, wenn man nach vorn läuft
-    if (camState.dragT <= 0 && !controls.fire) camState.yaw += wrapAngle(f.h - camState.yaw) * Math.min(1, dt * 1.6 * Math.max(0, mv.y));
+    if (camState.dragT <= 0) camState.yaw += wrapAngle(f.h - camState.yaw) * Math.min(1, dt * 1.6 * Math.max(0, mv.y));
     f.anim = (f.anim || 0) + dt * v * 2.2;
   }
   // Fahrzeuge schieben die Figur weg (Verkehr, Polizei, eigenes Auto)
@@ -677,7 +718,6 @@ function setNight(v) {
   MATERIALS.lit.emissive.set(0xffc766);
   if (playerModel) { playerModel.headlight.visible = v; playerModel.beam.visible = v && mode === 'city'; }
   for (const p of police) { p.model.headlight.visible = v; p.model.beam.visible = v; }
-  $('b-night').textContent = v ? '☀️' : '🌙';
 }
 
 // ---------- Garage / Läden UI ----------
@@ -697,6 +737,7 @@ function enterGarage(first = false) {
   $('hud').classList.add('hidden');
   $('garage-ui').classList.remove('hidden');
   $('g-title').textContent = 'Deine Garage';
+  audio.workshopAmbience(0.16); // leise Werkstatt-Halle
   $('b-drive').textContent = '🚗 Losfahren';
   if (!first) uiTab = 'car';
   renderUI();
@@ -717,6 +758,7 @@ function leaveGarage(first = false) {
   $('garage-ui').classList.add('hidden');
   camState.init = false;
   audio.start();
+  audio.workshopAmbience(0);
   resize();
   if (!first) startWalk('in', gp);
 }
@@ -733,12 +775,23 @@ function openShop(kind) {
   $('garage-ui').classList.remove('hidden');
   $('g-title').textContent = SHOPS[kind];
   preview = null; showPreview();
+  // Tuning-Shop: Werkstatt-Halle, und die Hebebühne fährt mit deinem Auto hoch (Pumpe, Rasten, Einrasten)
+  audio.workshopAmbience(kind === 'tuning' ? 0.3 : 0);
+  if (kind === 'tuning') {
+    interior.onLift = (ev, dur) => {
+      if (ev === 'start') audio.liftPump(dur);
+      else if (ev === 'latch') audio.liftLatch();
+      else if (ev === 'top') audio.clank(1, 0.5);
+    };
+    interior.startLift();
+  }
   $('b-drive').textContent = game.foot ? '⬅ Raus auf die Straße' : '⬅ Zurück zum Auto';
   renderUI();
   resize();
 }
 function closeShop() {
   game.overlay = null;
+  audio.workshopAmbience(0);
   mode = 'city';
   $('garage-ui').classList.add('hidden');
   $('hud').classList.remove('hidden');
@@ -786,6 +839,7 @@ $('b-enter').addEventListener('click', () => {
   if (!act || game.walk) return;
   audio.start();
   if (act.type === 'car') { enterCar(); return; }
+  if (act.type === 'exit') { exitCar(); return; }
   if (game.wanted > 0) { toast('Erst die Polizei abhängen!', '#e74c3c'); return; }
   if (act.type === 'door') { game.walkPlace = act.place; openShop(act.place.type); return; }
   const m = act.marker;
@@ -793,7 +847,6 @@ $('b-enter').addEventListener('click', () => {
   startWalk('out', place);
 });
 $('btn-reload').addEventListener('pointerdown', (e) => { e.preventDefault(); startReload(); });
-$('b-foot').addEventListener('click', () => { audio.start(); if (game.foot) enterCar(); else exitCar(); });
 
 $('b-drive').addEventListener('click', () => {
   audio.start();
@@ -950,6 +1003,7 @@ function renderUI() {
 
 $('tabs').addEventListener('click', (e) => { const t = e.target.closest('[data-tab]'); if (t) { uiTab = t.dataset.tab; renderUI(); } });
 $('tab-body').addEventListener('click', (e) => {
+  audio.start(); // Klick = Nutzergeste, Ton darf starten
   const btn = e.target.closest('button[data-act]');
   if (!btn) {
     // Zeile antippen = Vorschau im Laden
@@ -986,7 +1040,7 @@ $('tab-body').addEventListener('click', (e) => {
     saveState(state); rebuildPlayerModel(); uiTab = 'car'; audio.cash();
     toast(`${carById(id).name} ist jetzt dein Auto!`, '#f39c12'); renderUI(); return;
   }
-  if (act === 'drive') { switchCar(state, row.dataset.id); saveState(state); rebuildPlayerModel(); renderUI(); return; }
+  if (act === 'drive') { if (row.dataset.id !== state.car) audio.partSwap('car'); switchCar(state, row.dataset.id); saveState(state); rebuildPlayerModel(); renderUI(); return; }
   if (act === 'ammo') {
     const W = weaponById(row.dataset.id);
     if (!spend(W.packPrice)) return;
@@ -1008,17 +1062,21 @@ $('tab-body').addEventListener('click', (e) => {
   if (kind === 'part') {
     const it = PARTS[k].items[i];
     if (act === 'buy') { if (!spend(partPrice(state, k, i))) return; state.owned[k].push(i); audio.cash(); }
+    if (state.installed[k] !== i) audio.partSwap(k); // Werkzeug passend zum Teil
     state.installed[k] = i;
     rebuildPlayerModel();
   } else if (kind === 'paint') {
     const p = PAINTS[i];
     if (act === 'buy') { if (!spend(p.price)) return; state.paintsOwned.push(i); audio.cash(); }
+    if (state.paint !== i) audio.partSwap('paint');
     state.paint = i; rebuildPlayerModel();
   } else if (kind === 'neon') {
+    if (state.neon !== i) audio.partSwap('neon');
     state.neon = i; rebuildPlayerModel(); garage.build(state);
   } else if (kind === 'decor') {
     const it = DECOR[k].items[i];
     if (act === 'buy') { if (!spend(it.price)) return; state.decorOwned[k].push(i); audio.cash(); }
+    if (state.decor[k] !== i) audio.partSwap('decor');
     state.decor[k] = i;
     garage.build(state);
   }
@@ -1265,6 +1323,17 @@ const PITCH_MIN = -0.25, PITCH_MAX = 1.35;
 }
 function updateFootCamera(dt) {
   const f = game.foot;
+  if (game.scope) {
+    const yw = camState.yaw, sp = camState.scopePitch || 0;
+    const eye = new THREE.Vector3(f.x + Math.sin(yw) * 0.3, f.y + 1.6, f.z + Math.cos(yw) * 0.3);
+    camState.pos.copy(eye); camera.position.copy(eye);
+    camera.lookAt(eye.x + Math.sin(yw) * Math.cos(sp) * 10, eye.y + Math.sin(sp) * 10, eye.z + Math.cos(yw) * Math.cos(sp) * 10);
+    const fov = 60 / game.scope;
+    if (Math.abs(camera.fov - fov) > 0.01) { camera.fov = fov; camera.updateProjectionMatrix(); }
+    sun.position.set(f.x + SUN_DIR.x * 90, f.y + SUN_DIR.y * 90, f.z + SUN_DIR.z * 90);
+    sun.target.position.set(f.x, f.y, f.z);
+    return;
+  }
   camState.dragT -= dt;
   const dist = camState.footDist ?? FOOT_DIST[state.cam ?? 1] ?? 7, p = camState.pitch;
   const head = f.y + 1.5;
@@ -1563,9 +1632,6 @@ function mapTap(x, z) {
   cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
   cv.addEventListener('click', (e) => e.stopPropagation());
   cv.addEventListener('wheel', (e) => { e.preventDefault(); const [x, y] = local(e); zoomMapAt(e.deltaY < 0 ? 1.25 : 0.8, x, y); }, { passive: false });
-  $('map-in').addEventListener('click', (e) => { e.stopPropagation(); zoomMapAt(1.5, cv.width / 2, cv.height / 2); });
-  $('map-out').addEventListener('click', (e) => { e.stopPropagation(); zoomMapAt(1 / 1.5, cv.width / 2, cv.height / 2); });
-  $('map-close').addEventListener('click', (e) => { e.stopPropagation(); closeBigMap(); });
 }
 
 // ---------- Stadt-Update ----------
@@ -1684,10 +1750,13 @@ function updateCity(dt, t) {
     if (door) act = { type: 'door', place: door, text: '🚪 Betreten: ' + SHOPS[door.type] };
     else if (Math.hypot(player.x - f.x, player.z - f.z) < 3.6) act = { type: 'car', text: '🚗 Einsteigen' };
   } else if (nm && SHOPS[nm.kind] && player.speed < 2.5 && !game.walk) act = { type: 'marker', marker: nm, text: '🚶 Aussteigen: ' + SHOPS[nm.kind] };
+  else if (!game.walk) {
+    game.stillT = player.speed < 0.6 ? (game.stillT || 0) + dt : 0;
+    if (game.stillT > 1) act = { type: 'exit', text: '🚶 Aussteigen' };
+  }
   game.enterAction = act;
   $('b-enter').classList.toggle('hidden', !act);
   if (act && $('b-enter').textContent !== act.text) $('b-enter').textContent = act.text;
-  $('b-foot').classList.toggle('off', !game.foot && player.speed > 2.5);
 
   // Job-Anzeige + Zielpfeil
   if (game.job) {
@@ -1718,13 +1787,28 @@ function updateCity(dt, t) {
   $('rpm').style.width = (player.rpm / stats.maxRpm * 100).toFixed(1) + '%';
   $('boostbar').style.display = stats.boost > 0 ? '' : 'none';
   $('boost').style.width = (player.boost / Math.max(0.01, stats.boost) * 100).toFixed(0) + '%';
-  $('money').textContent = moneyText();
-  $('rep-title').textContent = repTitle(state.rep);
-  $('rep-fill').style.left = (50 + state.rep / 2) + '%';
+  updateFlashHud(dt);
   $('wanted').textContent = '★'.repeat(game.wanted);
-  $('b-garage').classList.toggle('off', game.wanted > 0);
   if (game.toastT > 0) { game.toastT -= dt; if (game.toastT <= 0) $('toast').style.opacity = 0; }
   if (game.foot) { const car = player; player = footProxy(); drawMinimap(); player = car; } else drawMinimap();
+}
+
+// Geld erscheint nur kurz, wenn es sich ändert (zählt hoch), Ruf nur, wenn er steigt oder fällt
+const flash = { money: null, shown: 0, moneyT: 0, rep: null, repT: 0, delta: 0 };
+function updateFlashHud(dt) {
+  if (flash.money === null) { flash.money = flash.shown = state.money; flash.rep = state.rep; }
+  if (state.money !== flash.money) { flash.delta += state.money - flash.money; flash.money = state.money; flash.moneyT = 3.5; }
+  if (state.rep !== flash.rep) { flash.rep = state.rep; flash.repT = 4; }
+  flash.moneyT -= dt; flash.repT -= dt;
+  if (flash.moneyT > 0) {
+    const d = flash.money - flash.shown;
+    flash.shown = Math.abs(d) < 1 ? flash.money : flash.shown + d * Math.min(1, dt * 4);
+    const txt = (state.infinite ? '∞ €' : fmt(flash.shown)) + (flash.delta ? `<small class="${flash.delta < 0 ? 'neg' : ''}">${flash.delta > 0 ? '+' : '−'}${fmt(Math.abs(flash.delta))}</small>` : '');
+    if ($('money').innerHTML !== txt) $('money').innerHTML = txt;
+  } else { flash.delta = 0; flash.shown = flash.money; }
+  $('money').classList.toggle('show', flash.moneyT > 0);
+  if (flash.repT > 0) { $('rep-title').textContent = repTitle(state.rep); $('rep-fill').style.left = (50 + state.rep / 2) + '%'; }
+  $('rep').classList.toggle('show', flash.repT > 0);
 }
 
 function resetToSafe() {
@@ -1735,47 +1819,71 @@ function resetToSafe() {
 }
 
 // HUD-Knöpfe
-$('b-night').addEventListener('click', skipDayNight);
-$('clock').addEventListener('click', skipSeason);
-$('b-cam').addEventListener('click', () => { state.cam = ((state.cam ?? 1) + 1) % CAM_LEVELS.length; saveState(state); toast('Kamera: ' + CAM_LEVELS[state.cam].n); });
 // Minikarte antippen = große Karte
 $('minimap').addEventListener('click', openBigMap);
 $('bigmap-wrap').addEventListener('click', (e) => { if (e.target.id === 'bigmap-wrap') closeBigMap(); });
-if (!isTouch) $('b-touch').classList.remove('hidden');
-$('b-touch').addEventListener('click', () => {
-  document.body.classList.toggle('desktop');
-  $('b-touch').classList.toggle('off', document.body.classList.contains('desktop'));
-});
-$('b-sound').addEventListener('click', () => { muted = !muted; $('b-sound').textContent = muted ? '🔇' : '🔊'; audio.start(); });
 music.onSong = (name, style) => { if (music.on) toast('♪ ' + name + ' – ' + style, '#7fd3ff'); };
-music.setOn(state.music !== false);
-$('b-music').classList.toggle('off', !music.on);
-$('b-music').addEventListener('click', () => {
-  audio.start(); music.setOn(!music.on); state.music = music.on; saveState(state);
-  $('b-music').classList.toggle('off', !music.on);
-  if (!music.on) toast('Musik aus');
-});
-$('b-quality').addEventListener('click', () => {
-  const order = ['pixel', 'sharp', 'fast'];
-  state.quality = order[(order.indexOf(state.quality) + 1) % 3]; saveState(state); applyQuality();
-  toast('Grafik: ' + QUALITY_NAMES[state.quality]);
-});
-$('b-reset').addEventListener('click', () => {
+function resetCar() {
   // nächster Straßenpunkt
   let best = null, bd = 1e9;
   for (const p of spawnPool) { const d = Math.hypot(p.x - player.x, p.z - player.z); if (d < bd) { bd = d; best = p; } }
   game.lastSafe = { x: best.x, z: best.z, y: best.y, h: player.heading };
   resetToSafe();
+}
+// ---------- Pause-Menü: Lautstärken, Grafik, Kamera, Steuerung ----------
+state.vol = Object.assign({ all: 1, music: state.music === false ? 0 : 1, motor: 1, fx: 1 }, state.vol || {});
+function applyVolumes() {
+  audio.setVolume({ all: state.vol.all, motor: state.vol.motor, fx: state.vol.fx });
+  music.setVolume(state.vol.music);
+}
+applyVolumes();
+function renderPause() {
+  for (const el of document.querySelectorAll('#pause .vol')) {
+    const k = el.dataset.k, v = Math.round(state.vol[k] * 10);
+    el.innerHTML = '<button data-d="-1">−</button>' + Array.from({ length: 10 }, (_, i) => `<i data-i="${i + 1}" class="${i < v ? 'on' : ''}"></i>`).join('') + '<button data-d="1">+</button>';
+  }
+  $('p-quality').textContent = { pixel: 'Pixel', sharp: 'Scharf', fast: 'Schnell' }[state.quality] || 'Pixel';
+  $('p-cam').textContent = CAM_LEVELS[state.cam ?? 1].n;
+  $('p-touch').textContent = document.body.classList.contains('desktop') ? 'Tastatur' : 'Touch';
+  $('p-touch-row').classList.toggle('hidden', isTouch);
+}
+function setPaused(p) {
+  game.paused = p;
+  $('pause').classList.toggle('hidden', !p);
+  audio.setPaused(p);
+  if (p) { controls.btn.fire = false; renderPause(); }
+}
+$('b-pause').addEventListener('click', () => { audio.start(); setPaused(true); });
+$('p-resume').addEventListener('click', () => setPaused(false));
+$('pause').addEventListener('click', (e) => {
+  if (e.target.id === 'pause') { setPaused(false); return; }
+  const vol = e.target.closest('.vol');
+  if (!vol) return;
+  const k = vol.dataset.k;
+  let v = Math.round(state.vol[k] * 10);
+  if (e.target.dataset.d) v += +e.target.dataset.d;
+  else if (e.target.dataset.i) v = +e.target.dataset.i === v ? v - 1 : +e.target.dataset.i; // gleiches Kästchen nochmal = eins leiser
+  state.vol[k] = clamp(v, 0, 10) / 10;
+  saveState(state); applyVolumes(); renderPause();
+  audio.beep(660, 0.04, 0.06 * state.vol.fx, 'square');
 });
-$('b-garage').addEventListener('click', () => { if (game.wanted > 0) { toast('Erst die Polizei abhängen!', '#e74c3c'); return; } enterGarage(); });
+$('p-quality').addEventListener('click', () => {
+  const order = ['pixel', 'sharp', 'fast'];
+  state.quality = order[(order.indexOf(state.quality) + 1) % 3]; saveState(state); applyQuality(); renderPause();
+});
+$('p-cam').addEventListener('click', () => { state.cam = ((state.cam ?? 1) + 1) % CAM_LEVELS.length; saveState(state); renderPause(); });
+$('p-touch').addEventListener('click', () => { document.body.classList.toggle('desktop'); renderPause(); });
+$('p-next').addEventListener('click', () => { audio.start(); if (music.on) music.next(); });
+$('p-reset').addEventListener('click', () => { setPaused(false); if (game.foot) return; resetCar(); });
 window.addEventListener('pointerdown', () => audio.start(), { once: false, passive: true });
 window.addEventListener('keydown', (e) => {
   audio.start();
+  if (e.code === 'Escape' && mode === 'city') { if (game.scope) closeScope(); else setPaused(!game.paused); return; }
+  if (game.paused) return;
   if (e.code === 'KeyM' && music.on) music.next();
-  if (e.code === 'KeyN') skipDayNight();
-  if (e.code === 'KeyJ') skipSeason();
-  if (e.code === 'KeyR' && mode === 'city') { if (game.foot) startReload(); else $('b-reset').click(); }
-  if (e.code === 'KeyE' && mode === 'city' && !e.repeat) { if (game.foot && game.enterAction) $('b-enter').click(); else $('b-foot').click(); }
+  if (e.code === 'KeyQ' && mode === 'city' && game.foot && !e.repeat) { if (game.scope) closeScope(); else openScope(); }
+  if (e.code === 'KeyR' && mode === 'city') { if (game.foot) startReload(); else resetCar(); }
+  if (e.code === 'KeyE' && mode === 'city' && !e.repeat) { if (game.enterAction && game.enterAction.type !== 'marker') $('b-enter').click(); else if (game.foot) enterCar(); else exitCar(); }
   if (e.code === 'Enter' && mode === 'garage') leaveGarage();
 });
 
@@ -1831,6 +1939,7 @@ function frame(now) {
   const dt = Math.min(0.05, realDt);
   last = now; t += dt;
   if (!world) return;
+  if (game.paused && mode === 'city') { renderer.render(city, camera); return; }
   // Spieluhr läuft immer (auch in Garage und Läden)
   tod = clock.update(realDt);
   seasonSt = seasonState(tod, clock.daysPerSeason);
@@ -1838,7 +1947,7 @@ function frame(now) {
   if (saveTimeT <= 0) { saveTimeT = 5; state.time = clock.minutes; saveState(state); }
   // Jahreszeiten-Effekte nur draußen (Garage und Läden teilen sich die Materialien)
   SEASON.uSeasonOn.value = mode === 'city' ? 1 : 0;
-  if (mode === 'city') { applySeasonUniforms(seasonSt); applyDaylight(tod, seasonSt); updateClockHud(); }
+  if (mode === 'city') { applySeasonUniforms(seasonSt); applyDaylight(tod, seasonSt); }
   // Musik: Garage/Läden ruhig, Fahren je nach Tempo, Polizeijagd hart
   music.update(mode !== 'city' ? 'garage' : game.wanted > 0 ? 'chase' : 'drive',
     mode !== 'city' ? 0.1 : game.wanted > 0 ? 1 : game.foot ? 0.2 : clamp(player.speed / 30, 0, 1) * 0.85 + (player.driftMode ? 0.15 : 0));
