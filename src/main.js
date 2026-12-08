@@ -2079,18 +2079,20 @@ window.addEventListener('orientationchange', () => setTimeout(resize, 300));
 {
   const cv = $('game'), pts = new Map();
   let pinch = 0;
-  const on = () => mode === 'interior' && interior && interior.orbit;
+  // Ziel: Tuning-Shop-Bühne oder Garage (dort Kamera um das Auto drehen und zoomen)
+  const tgt = () => (mode === 'interior' && interior && interior.orbit) ? interior : (mode === 'garage' && (gv.state === 'idle' || gv.state === 'tune')) ? garage : null;
+  const on = () => !!tgt();
   cv.addEventListener('pointerdown', (e) => { if (!on()) return; pts.set(e.pointerId, [e.clientX, e.clientY]); try { cv.setPointerCapture(e.pointerId); } catch (_) {} if (pts.size === 2) { const [a, b] = [...pts.values()]; pinch = Math.hypot(a[0] - b[0], a[1] - b[1]); } });
   cv.addEventListener('pointermove', (e) => {
     if (!on() || !pts.has(e.pointerId)) return;
     const prev = pts.get(e.pointerId), cur = [e.clientX, e.clientY];
     pts.set(e.pointerId, cur);
-    if (pts.size === 1) interior.orbitBy(cur[0] - prev[0], cur[1] - prev[1]);
-    else if (pts.size === 2) { const [a, b] = [...pts.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]); if (pinch > 0) interior.zoomBy(pinch / d); pinch = d; }
+    if (pts.size === 1) tgt().orbitBy(cur[0] - prev[0], cur[1] - prev[1]);
+    else if (pts.size === 2) { const [a, b] = [...pts.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]); if (pinch > 0) tgt().zoomBy(pinch / d); pinch = d; }
   });
   const up = (e) => { pts.delete(e.pointerId); if (pts.size < 2) pinch = 0; };
   cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
-  cv.addEventListener('wheel', (e) => { if (!on()) return; e.preventDefault(); interior.zoomBy(e.deltaY > 0 ? 1.1 : 0.9); }, { passive: false });
+  cv.addEventListener('wheel', (e) => { if (!on()) return; e.preventDefault(); tgt().zoomBy(e.deltaY > 0 ? 1.1 : 0.9); }, { passive: false });
 }
 
 // ---------- Hauptschleife ----------

@@ -180,10 +180,10 @@ export class Audio {
     this.lfoDepth.gain.setTargetAtTime(cyl === 8 ? 0.45 : 0.18 + (1 - load) * 0.1, t, 0.1);
     this.g3.gain.setTargetAtTime(0.1 + load * 0.25, t, 0.05);
     this.exFilter.frequency.setTargetAtTime(f * 1.5 + 80, t, 0.03);
-    this.exGain.gain.setTargetAtTime((0.25 + load * 0.6) * (st.exLoud || 1), t, 0.05);
+    this.exGain.gain.setTargetAtTime(garage ? 0 : (0.25 + load * 0.6) * (st.exLoud || 1), t, 0.05);
     this.engFilter.frequency.setTargetAtTime(260 + load * 1800 + car.rpm * 0.18, t, 0.04);
     this.engPeak.frequency.setTargetAtTime(cyl === 8 ? 140 : 220 + car.rpm * 0.03, t, 0.1);
-    this.engGain.gain.setTargetAtTime(vol * (garage ? 0.05 : 0.08 + load * 0.11), t, 0.05);
+    this.engGain.gain.setTargetAtTime(vol * (garage ? 0 : 0.08 + load * 0.11), t, 0.05);
     const slip = Math.max(Math.abs(car.beta) > 0.2 ? Math.min(1, Math.abs(car.beta)) : 0, car.wheelspin ? 0.7 : 0);
     const tire = !garage && car.speed > 4 && !car.airborne ? slip : 0;
     this.tireGain.gain.setTargetAtTime(vol * tire * (car.driftMode ? 0.3 : 0.2), t, 0.05);
@@ -193,7 +193,7 @@ export class Audio {
     if (bank !== this.bankId) this.setBank(bank);
     const ready = this.layers.length && this.layers.every((l) => l.src);
     this.synthBus.gain.setTargetAtTime(ready ? 0.35 : 1, t, 0.2);
-    this.sampleGain.gain.setTargetAtTime(ready ? vol * (garage ? 0.35 : 0.5 + load * 0.4) : 0, t, 0.05);
+    this.sampleGain.gain.setTargetAtTime(ready && !garage ? vol * (0.5 + load * 0.4) : 0, t, 0.05);
     if (ready) {
       // Überblendung im Logarithmus der Drehzahl zwischen benachbarten Aufnahmen (siehe xfade)
       const lr = Math.log(Math.max(500, car.rpm));
@@ -226,11 +226,11 @@ export class Audio {
     const big = kind === 'big';
     const tLoud = kind === 'stock' ? (st.stockTurbos > 1 ? 0.07 : 0.06) : big ? 0.11 : 0.08;
     if (this.turboSrc) {
-      this.turboSGain.gain.setTargetAtTime(vol * this.spool * tLoud * (garage ? 0.4 : 1), t, 0.05);
+      this.turboSGain.gain.setTargetAtTime(garage ? 0 : vol * this.spool * tLoud, t, 0.05);
       this.turboSrc.playbackRate.setTargetAtTime((big ? 0.55 : 0.75) + this.spool * (big ? 0.9 : 0.8) + car.rpm / 20000, t, 0.08);
       this.turboGain.gain.setTargetAtTime(0, t, 0.05);
     } else {
-      this.turboGain.gain.setTargetAtTime(vol * this.spool * 0.025, t, 0.05);
+      this.turboGain.gain.setTargetAtTime(garage ? 0 : vol * this.spool * 0.025, t, 0.05);
       this.turbo.frequency.setTargetAtTime(2500 + this.spool * 3500, t, 0.1);
     }
     // Abblasventil bzw. Flattern, wenn bei Ladedruck das Gas zugeht
@@ -239,7 +239,7 @@ export class Audio {
     // Roots-Kompressor: Heulen proportional zur Drehzahl
     const wf = car.rpm / 60 * 7;
     this.whine.frequency.setTargetAtTime(wf, t, 0.02); this.whineBp.frequency.setTargetAtTime(wf * 2, t, 0.05);
-    this.whineGain.gain.setTargetAtTime(kind === 'roots' ? vol * (0.012 + load * 0.035) : 0, t, 0.05);
+    this.whineGain.gain.setTargetAtTime(kind === 'roots' && !garage ? vol * (0.012 + load * 0.035) : 0, t, 0.05);
     this.sirenGain.gain.setTargetAtTime(vol * siren * 0.05, t, 0.1);
     this.siren.frequency.setTargetAtTime((Math.floor(t * 1.6) % 2) ? 900 : 650, t, 0.02);
   }

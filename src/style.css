@@ -258,8 +258,8 @@ button.big:active { transform: translate(3px, 3px); box-shadow: inset 5px 5px 0 
 .sg .row span.dn { background: #e74c3c; box-shadow: inset 0 -3px 0 #a3271b; }
 #gv-info .act { margin-top: 8px; width: 100%; font-family: inherit; font-size: 9px; padding: 10px; color: #111; background: #f39c12; border: 4px solid #0b0c0e; box-shadow: inset -4px -4px 0 #b86f00, inset 4px 4px 0 #ffd27a; }
 #gv-info .act:disabled { background: #3a3f47; color: #9aa0a8; box-shadow: inset -4px -4px 0 #22262b, inset 4px 4px 0 #555b63; }
-#gv-holo { position: absolute; right: calc(10px + env(safe-area-inset-right)); width: min(300px, 34vw); bottom: 104px; pointer-events: none; background: repeating-linear-gradient(0deg, rgba(71,215,255,0.06) 0 2px, transparent 2px 5px); }
-#gv-lock { position: absolute; left: 50%; top: 42%; width: 64px; height: 64px; margin: -32px; image-rendering: pixelated; display: none; filter: drop-shadow(3px 3px 0 #000); }
+#gv-holo { position: absolute; right: calc(10px + env(safe-area-inset-right)); width: min(300px, 34vw); bottom: 104px; pointer-events: none; }
+#gv-lock { position: absolute; left: 6px; top: 6px; width: 40px; height: 40px; image-rendering: pixelated; display: none; filter: drop-shadow(3px 3px 0 #000); }
 #gv-holo.locked #gv-lock { display: block; }
 #gv-load { position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; padding-bottom: 22px; color: #fff; }
 #gv-load.hidden { display: none; }

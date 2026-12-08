@@ -80,25 +80,28 @@ export class Holo {
     this.spin = new THREE.Group(); this.scene.add(this.spin);
     // Projektor: leuchtender Ring + Lichtkegel
     const ring = new THREE.Mesh(new THREE.RingGeometry(0.42, 0.5, 40), new THREE.MeshBasicMaterial({ color: 0x47d7ff, transparent: true, opacity: 0.85, side: THREE.DoubleSide }));
-    ring.rotation.x = -Math.PI / 2; this.scene.add(ring);
+    ring.rotation.x = -Math.PI / 2; ring.visible = false; this.scene.add(ring);
     const cone = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.44, 1.2, 32, 1, true), new THREE.MeshBasicMaterial({ color: 0x47d7ff, transparent: true, opacity: 0.08, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending }));
-    cone.position.y = 0.6; this.scene.add(cone);
+    cone.position.y = 0.6; cone.visible = false; this.scene.add(cone);
     this.base = ring; this.obj = null; this.t = 0; this.fitR = 0.5;
   }
   set(obj) {
     this.spin.clear(); this.obj = obj;
     if (!obj) return;
-    const box = new THREE.Box3().setFromObject(obj), size = box.getSize(new THREE.Vector3());
-    const s = 0.75 / Math.max(size.x, size.y, size.z, 0.05);
-    obj.scale.multiplyScalar(s);
-    const b2 = new THREE.Box3().setFromObject(obj), c = b2.getCenter(new THREE.Vector3());
-    obj.position.x -= c.x; obj.position.z -= c.z; obj.position.y += 0.12 - b2.min.y;
+    // auf eine Kugel einpassen: beim Drehen ragt nie etwas aus dem Bild
+    const sph = new THREE.Box3().setFromObject(obj).getBoundingSphere(new THREE.Sphere());
+    obj.scale.multiplyScalar(0.5 / Math.max(sph.radius, 0.01));
+    const s2 = new THREE.Box3().setFromObject(obj).getBoundingSphere(new THREE.Sphere());
+    obj.position.sub(s2.center);
     this.spin.add(obj);
   }
-  update(dt) { this.t += dt; this.spin.rotation.y += dt * 0.7; this.spin.position.y = Math.sin(this.t * 1.6) * 0.03; }
+  update(dt) { this.t += dt; this.spin.rotation.y += dt * 0.7; this.spin.position.y = Math.sin(this.t * 1.6) * 0.04; }
   render(renderer, x, y, w, h) {
     this.camera.aspect = w / h; this.camera.updateProjectionMatrix();
-    this.camera.position.set(0, 0.9, 2.0); this.camera.lookAt(0, 0.48, 0);
+    // Abstand so, dass die Kugel (r = 0,5 + Schweben) in Breite und Höhe ganz reinpasst, mit Rand
+    const vf = this.camera.fov * Math.PI / 360, hf = Math.atan(Math.tan(vf) * this.camera.aspect), r = 0.58;
+    const dist = r / Math.sin(Math.min(vf, hf)) * 1.08;
+    this.camera.position.set(0, dist * 0.28, dist * 0.96); this.camera.lookAt(0, 0, 0);
     renderer.setScissorTest(true); renderer.setScissor(x, y, w, h); renderer.setViewport(x, y, w, h);
     renderer.autoClear = false; renderer.clearDepth();
     renderer.render(this.scene, this.camera);
