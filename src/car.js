@@ -127,8 +127,8 @@ export class Car {
     this.steerAngle += (steerTarget - this.steerAngle) * Math.min(1, dt * 22);
 
     // --- Drift-Zustand ---
-    // Driften startet NUR mit der Handbremse: einmal antippen (+ lenken) = Drift.
-    // Ohne Handbremse fährt das Auto normal mit Grip (Traktions-/Stabilitätshilfe).
+    // Driften startet NUR über inp.handbrake (= Bremspedal ganz oben, Drift-Zone): einmal antippen
+    // (+ lenken) = Drift. Sonst fährt das Auto normal mit Grip (Traktions-/Stabilitätshilfe).
     const absB = Math.abs(this.beta);
     if (inp.handbrake && !this.hbPrev) this.hbArm = 0.45; // Tipp merkt sich kurz, falls erst danach gelenkt wird
     this.hbPrev = !!inp.handbrake;

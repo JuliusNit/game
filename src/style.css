@@ -45,8 +45,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .tbtn.down { background: rgba(255,255,255,0.35); transform: scale(0.96); }
 .tbtn.gas { left: 0; bottom: 0; width: 18vh; height: 30vh; min-width: 80px; min-height: 120px; background: rgba(39,174,96,0.4); font-size: 20px; }
 .tbtn.gas.down { background: rgba(46,204,113,0.75); }
-.tbtn.hb { left: calc(max(18vh, 80px) + 14px); bottom: 0; width: 17vh; height: 22vh; min-width: 74px; min-height: 90px; background: rgba(192,57,43,0.45); }
-.tbtn.hb.down { background: rgba(231,76,60,0.8); }
+.tbtn.brake { left: calc(max(18vh, 80px) + 14px); bottom: 0; width: 19vh; height: 24vh; min-width: 84px; min-height: 106px; font-size: 12px; }
 /* Zu Fuß: Schuss-Knopf links, Lauf-Knopf im großen Kreis rechts; Pedale und Lenkrad weg */
 #btn-fire { display: none; left: calc(24px + env(safe-area-inset-left)); bottom: 6vh; width: 30vh; height: 30vh; min-width: 110px; min-height: 110px; font-size: 13px; background: #8a2a1acc; }
 #btn-fire.down { background: #e0442bdd; }
@@ -71,7 +70,6 @@ body.onfoot #stick-zone { display: block; }
 body.onfoot #left-pad, body.onfoot #wheel-zone, body.onfoot #speedo { display: none; }
 #weapon-hud { position: absolute; left: calc(24px + env(safe-area-inset-left)); bottom: calc(max(30vh, 110px) + 6vh + 12px); pointer-events: none; }
 body.desktop #weapon-hud { bottom: 20px; }
-.tbtn.small { left: 0; bottom: calc(max(30vh, 120px) + 12px); width: 18vh; height: 12vh; min-width: 80px; min-height: 48px; font-size: 11px; }
 #wheel-zone { position: absolute; right: 0; bottom: 0; width: 46vw; height: 72vh; pointer-events: auto; touch-action: none; }
 #wheel { position: absolute; right: calc(5vw + env(safe-area-inset-right)); bottom: 6vh; width: 44vh; height: 44vh; min-width: 160px; min-height: 160px; opacity: 0.85; filter: drop-shadow(0 4px 6px rgba(0,0,0,0.5)); pointer-events: none; }
 #wheel-hint { position: absolute; right: calc(5vw + env(safe-area-inset-right)); bottom: 2vh; width: 44vh; min-width: 160px; text-align: center; font-size: 11px; opacity: 0.6; }
@@ -153,13 +151,8 @@ html, body, button { font-family: 'Pixelify Sans', 'Courier New', monospace; }
 .tbtn.pedal canvas { position: absolute; inset: 0; width: 100%; height: 100%; image-rendering: pixelated; pointer-events: none; }
 .tbtn.pedal span { position: relative; z-index: 1; }
 .tbtn.gas.pedal span { margin-bottom: 12%; }
-.tbtn.small.pedal span { margin-top: 22%; }
-.tbtn.hb.pedal { align-items: flex-end; font-size: 11px; }
-.tbtn.hb.pedal span { margin-bottom: 9%; }
-.tbtn.small.pedal.down { transform: perspective(300px) rotateX(18deg); }
-.tbtn.hb { background: #b8382bcc; font-size: 15px; }
-.tbtn.hb.down { background: #ff5543; }
-.tbtn.small { background: #3a3f47cc; font-size: 13px; }
+.tbtn.brake.pedal { align-items: flex-end; }
+.tbtn.brake.pedal span { margin-bottom: 14%; }
 #wheel { image-rendering: pixelated; opacity: 0.92; filter: drop-shadow(4px 4px 0 rgba(0,0,0,0.45)); }
 #wheel-hint { font-size: 13px; text-shadow: 1px 1px 0 #000; }
 

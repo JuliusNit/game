@@ -21,7 +21,7 @@ Ein Handyspiel in einer Welt aus Voxeln (3D-Pixeln), in dem man in einer Stadt l
 - Die Garage bleibt bewusst klein und billig am Anfang (Julius findet sie so gut).
 
 ## Steuerung (Handy, quer)
-- Links: Gas, Handbremse, Bremse/Rückwärts. Gas, Bremse und Handbremse sind Pixel-Art wie das Lenkrad (Pedale und Hebel); das Gaspedal ist stufenlos (Finger weiter oben = mehr Gas).
+- Links: nur zwei Pedale, Gas und Bremse, beide Pixel-Art wie das Lenkrad und stufenlos (Finger weiter oben = stärker). Es gibt keine eigene Handbremse mehr: Ganz oben auf der Bremse (Drift-Zone, Warnstreifen) blockieren die Hinterräder, ein Tipp dort + lenken = Drift. Im Stand fährt die Bremse rückwärts.
 - Rechts: Lenkrad, das man mit dem Daumen im Kreis „kurbelt“. Loslassen = Rückstellung zur Mitte; im Drift lenken die Vorderräder automatisch gegen.
 - Zu Fuß (Aussteigen-Knopf erscheint, wenn das Auto steht; E): links ein Knopf im großen Kreis zum Laufen, rechts der runde Schussknopf (Fadenkreuz) mit Munitionsbalken darunter und kleinem Nachladeknopf. Geschossen wird in die Richtung, in die die Figur läuft (mit leichter Zielhilfe). Sturm- und Scharfschützengewehr haben ein Zielfernrohr (Knopf über dem Schussknopf, Ziehen zielt, außerhalb tippen schließt). Läden kann man zu Fuß direkt betreten. Wischen dreht und neigt die Kamera.
 - Bildschirm so leer wie möglich: keine Hilfetexte, keine Uhr. Oben mittig nur ein kleiner Pause-Knopf mit Pixel-Menü (Lautstärken je Bereich, Grafik, Kamera). Geld erscheint nur kurz beim Verdienen/Ausgeben und in Läden, der Ruf nur, wenn er sich ändert. Tag und Nacht laufen von selbst (ein Tag = 20 Minuten), man kann sie nicht umschalten. In die Garage kommt man nur durch Hinfahren.

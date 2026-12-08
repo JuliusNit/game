@@ -1,6 +1,8 @@
-// Steuerung: Touch (links Gas/Handbremse/Bremse, rechts Lenkrad zum Kurbeln) + Tastatur
+// Steuerung: Touch (links Gas + stufenlose Bremse mit Drift-Zone oben, rechts Lenkrad zum Kurbeln) + Tastatur
 const MAX_WHEEL = 300; // Grad Lenkradeinschlag bis Vollanschlag
 const MIN_GAS = 0.15;  // Gas, wenn das Pedal ganz unten angetippt wird
+const MIN_BRAKE = 0.2; // Bremskraft ganz unten auf dem Bremspedal
+const BRAKE_DRIFT = 0.8; // ab dieser Fingerhöhe (oberste 20 %) = Drift-Zone (Hinterräder blockieren)
 
 export class Controls {
   constructor() {
@@ -22,7 +24,6 @@ export class Controls {
       el.addEventListener('pointercancel', set(false));
       el.addEventListener('lostpointercapture', () => { this.btn[key] = false; el.classList.remove('down'); });
     };
-    bindBtn('btn-hb', 'hb');
     bindBtn('btn-fire', 'fire');
     drawFireButton(document.getElementById('fire-px'));
     drawReloadIcon(document.getElementById('reload-px'));
@@ -35,8 +36,7 @@ export class Controls {
     this.gasEl = document.getElementById('btn-gas');
     this.gasCv = document.getElementById('gas-px');
     this.brakeCv = document.getElementById('brake-px');
-    this.hbCv = document.getElementById('hb-px');
-    this.gasRows = -1; this.brakeDrawn = null; this.hbDrawn = null; // nur neu zeichnen, wenn sich etwas ändert
+    this.gasRows = -1; this.brakeDrawn = null; // nur neu zeichnen, wenn sich etwas ändert
     this.gasAmount = 0;
     let gasPid = null;
     const gasFromY = (e) => {
@@ -58,7 +58,32 @@ export class Controls {
     this.gasEl.addEventListener('pointerup', gasEnd);
     this.gasEl.addEventListener('pointercancel', gasEnd);
     this.gasEl.addEventListener('lostpointercapture', gasEnd);
-    bindBtn('btn-brake', 'brake');
+
+    // Bremspedal stufenlos wie das Gas: je weiter oben, desto stärker. Ganz oben (Drift-Zone)
+    // blockieren die Hinterräder → ein Tipp dort + lenken = Drift. Im Stillstand: rückwärts.
+    this.brakeEl = document.getElementById('btn-brake');
+    this.brakePos = 0; // 0 = nicht gedrückt, sonst Fingerhöhe 0..1 auf dem Pedal
+    let brakePid = null;
+    const brakeFromY = (e) => {
+      // gemessen über der Gummifläche des Pixel-Pedals, damit Anzeige und Wirkung übereinstimmen
+      const r = this.brakeEl.getBoundingClientRect();
+      const yPx = (e.clientY - r.top) / r.height * BRAKE_H;
+      return Math.max(0.001, Math.min(1, (BRAKE_BOT + 1 - yPx) / BRAKE_ROWS));
+    };
+    this.brakeEl.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      brakePid = e.pointerId; this.brakeEl.setPointerCapture?.(e.pointerId);
+      this.btn.brake = true; this.brakePos = brakeFromY(e); this.touchUsed = true;
+    });
+    this.brakeEl.addEventListener('pointermove', (e) => {
+      if (e.pointerId !== brakePid) return;
+      e.preventDefault();
+      this.brakePos = brakeFromY(e);
+    });
+    const brakeEnd = (e) => { if (e.pointerId !== brakePid) return; brakePid = null; this.btn.brake = false; this.brakePos = 0; };
+    this.brakeEl.addEventListener('pointerup', brakeEnd);
+    this.brakeEl.addEventListener('pointercancel', brakeEnd);
+    this.brakeEl.addEventListener('lostpointercapture', brakeEnd);
 
     // Lenkrad: Winkel des Daumens um die Radmitte wird aufsummiert ("kurbeln")
     const zone = document.getElementById('wheel-zone');
@@ -132,13 +157,17 @@ export class Controls {
     const k = this.keys;
     const kbGas = k.KeyW || k.ArrowUp, kbBrake = k.KeyS || k.ArrowDown;
     const kbL = k.KeyA || k.ArrowLeft, kbR = k.KeyD || k.ArrowRight;
-    // Tasten lassen die Bildschirm-Pedale mit aufleuchten
-    const brakeDown = !!(this.btn.brake || kbBrake);
-    document.getElementById('btn-brake').classList.toggle('down', brakeDown);
-    if (brakeDown !== this.brakeDrawn) { this.brakeDrawn = brakeDown; drawPixelBrake(this.brakeCv, brakeDown); }
-    const hbDown = !!(this.btn.hb || k.Space);
-    document.getElementById('btn-hb').classList.toggle('down', hbDown);
-    if (hbDown !== this.hbDrawn) { this.hbDrawn = hbDown; drawPixelHandbrake(this.hbCv, hbDown); }
+    // Bremse: Fingerhöhe auf dem Pedal; Tastatur S/↓ = kräftig bremsen, Leertaste = ganz oben (Drift)
+    const pos = Math.max(this.btn.brake ? this.brakePos : 0, k.Space ? 1 : kbBrake ? BRAKE_DRIFT * 0.9 : 0);
+    const driftZone = pos >= BRAKE_DRIFT;
+    // Drift-Zone wirkt nur in voller Vorwärtsfahrt; im Stand/rückwärts ist sie einfach volle Bremse (= rückwärts)
+    const rolling = !!car && car.vx > 3 && !car.reverse;
+    this.handbrake = driftZone && rolling;
+    this.brake = pos <= 0 || this.handbrake ? 0 : MIN_BRAKE + (1 - MIN_BRAKE) * Math.min(1, pos / BRAKE_DRIFT);
+    this.brakeEl.classList.toggle('down', pos > 0);
+    this.brakeEl.style.transform = pos > 0 ? `perspective(400px) rotateX(${(Math.min(1, pos) * 22).toFixed(1)}deg)` : '';
+    const bRows = pos <= 0 ? 0 : Math.max(1, Math.ceil(Math.min(1, pos) * BRAKE_ROWS));
+    if (bRows !== this.brakeDrawn) { this.brakeDrawn = bRows; drawPixelBrake(this.brakeCv, bRows); }
     // Tastatur: W/↑ = Vollgas, mit Shift nur halbes Gas
     const kbAmount = kbGas ? (k.ShiftLeft || k.ShiftRight ? 0.5 : 1) : 0;
     this.throttle = Math.max(this.btn.gas ? this.gasAmount : 0, kbAmount);
@@ -147,8 +176,6 @@ export class Controls {
     this.gasEl.style.transform = `perspective(400px) rotateX(${(this.throttle * 22).toFixed(1)}deg)`;
     const rows = Math.round(this.throttle * GAS_ROWS);
     if (rows !== this.gasRows) { this.gasRows = rows; drawPixelGas(this.gasCv, rows); }
-    this.brake = this.btn.brake || kbBrake ? 1 : 0;
-    this.handbrake = !!(this.btn.hb || k.Space);
     this.horn = !!(this.hornBtn || k.KeyH);
     this.fire = !!(this.btn.fire || k.KeyF);
 
@@ -206,15 +233,21 @@ function drawPixelGas(cv, rows) {
   }
 }
 
-// Bremspedal als Pixel-Art (30x20): Hebelarm oben, breite Platte mit senkrechten Rillen
-function drawPixelBrake(cv, down) {
+// Bremspedal als Pixel-Art (28x36): Mischung aus Gas und alter Bremse. Hängepedal mit Hebelarm
+// oben, breite Platte mit senkrechten Rillen, Füllstand von unten wie beim Gas (rot = Bremskraft).
+// Die obersten Gummizeilen sind die Drift-Zone (gelb-orange Warnstreifen).
+// rows = wie viele der BRAKE_ROWS Gummizeilen von unten leuchten
+const BRAKE_W = 28, BRAKE_H = 36, BRAKE_T = 6;        // Platte ab y = 6
+const BRAKE_TOP = BRAKE_T + 3, BRAKE_BOT = BRAKE_H - 4; // Gummifläche y 9..32
+const BRAKE_ROWS = BRAKE_BOT - BRAKE_TOP + 1;           // 24 Zeilen
+function drawPixelBrake(cv, rows) {
   const ctx = cv?.getContext?.('2d');
   if (!ctx) return;
-  const W = 30, H = 20, T = 5; // Platte ab y = 5
+  const W = BRAKE_W, H = BRAKE_H, T = BRAKE_T;
   ctx.clearRect(0, 0, W, H);
   const px = (x, y, col) => { ctx.fillStyle = col; ctx.fillRect(x, y, 1, 1); };
-  for (let y = 0; y < T; y++) for (let x = 12; x < 18; x++)
-    px(x, y, x === 12 || x === 17 ? '#0b0c0e' : x === 13 ? '#c3c9d1' : x === 16 ? '#5b6069' : '#8d949e');
+  for (let y = 0; y < T; y++) for (let x = 11; x < 17; x++)
+    px(x, y, x === 11 || x === 16 ? '#0b0c0e' : x === 12 ? '#c3c9d1' : x === 15 ? '#5b6069' : '#8d949e');
   for (let y = T; y < H; y++) {
     const yy = y - T, ph = H - T;
     const inset = yy < 3 ? 3 - yy : yy > ph - 3 ? yy - (ph - 3) : 0;
@@ -226,56 +259,20 @@ function drawPixelBrake(cv, down) {
       else if (d === 1) col = (dl === 1 || dt === 1) && dr > 1 && db > 1 ? '#c3c9d1' : '#5b6069';
       else if (d === 2) col = '#2a2d33';
       else {
-        const rib = (x % 3) === 0;
-        col = down ? (rib ? '#ff8a7a' : '#b8382b') : (rib ? '#3d424a' : '#1a1c20');
+        const r = BRAKE_BOT - y + 1;                   // Zeile von unten (1..24)
+        const lit = r <= rows, top = r === rows;
+        const drift = r > BRAKE_ROWS * BRAKE_DRIFT;     // oberste 20 % = Drift-Zone
+        if (drift) {
+          const stripe = ((x + y) % 6) < 3;
+          col = lit ? (top ? '#fff1b8' : stripe ? '#ffd34d' : '#ff7a1a') : (stripe ? '#5a4a1a' : '#2a2416');
+        } else {
+          const rib = (x % 3) === 0;
+          col = lit ? (top ? '#ffd0c8' : rib ? '#ff8a7a' : '#b8382b') : (rib ? '#3d424a' : '#1a1c20');
+        }
       }
       px(x, y, col);
     }
   }
-}
-
-// Handbremshebel als Pixel-Art (24x32): Gehäuse unten, Hebel mit Griff und rotem Knopf.
-// Gelöst liegt der Hebel flach, gezogen steht er steil nach oben
-function drawPixelHandbrake(cv, pulled) {
-  const ctx = cv?.getContext?.('2d');
-  if (!ctx) return;
-  const W = 24, H = 32, BT = 22; // Gehäuse ab y = 22
-  ctx.clearRect(0, 0, W, H);
-  const px = (x, y, col) => { ctx.fillStyle = col; ctx.fillRect(x, y, 1, 1); };
-  // Hebel: Strecke vom Drehpunkt zur Spitze, mit 1 px schwarzem Umriss
-  const ang = (pulled ? 62 : 32) * Math.PI / 180, len = 17;
-  const ax = 4.5, ay = BT + 1.5, dx = Math.cos(ang), dy = -Math.sin(ang);
-  const bx = ax + dx * len, by = ay + dy * len;
-  for (let y = 0; y < BT + 2; y++) for (let x = 0; x < W; x++) {
-    const cx = x + 0.5 - ax, cy = y + 0.5 - ay;
-    const t = Math.max(0, Math.min(1, (cx * dx + cy * dy) / len));
-    const dist = Math.hypot(cx - dx * len * t, cy - dy * len * t);
-    if (dist > 3.2) continue;
-    let col;
-    if (dist > 2.2) col = '#0b0c0e';
-    else if (t > 0.5) { // Griff mit Rillen, beim Ziehen rot
-      const rib = Math.floor(t * len) % 2 === 0;
-      col = pulled ? (rib ? '#ff5543' : '#b8382b') : (rib ? '#3d424a' : '#1a1c20');
-    } else col = (cx * -dy + cy * dx) < 0 ? '#c3c9d1' : '#8d949e'; // Metallstange, oben heller
-    px(x, y, col);
-  }
-  // roter Knopf an der Spitze
-  const kx = bx + dx * 1.5, ky = by + dy * 1.5;
-  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
-    const d = Math.hypot(x + 0.5 - kx, y + 0.5 - ky);
-    if (d <= 3) px(x, y, d > 2 ? '#0b0c0e' : (x + 0.5 < kx && y + 0.5 < ky ? '#ff8a7a' : '#e74c3c'));
-  }
-  // Gehäuse
-  for (let y = BT; y < H; y++) for (let x = 1; x < W - 1; x++) {
-    const inset = y === BT ? 2 : y === BT + 1 ? 1 : 0;
-    if (x < 1 + inset || x > W - 2 - inset) continue;
-    const edge = x === 1 + inset || x === W - 2 - inset || y === BT || y === H - 1;
-    let col = edge ? '#0b0c0e' : y === BT + 1 ? '#6e747d' : ((x + y) % 4 === 0 ? '#2a2d33' : '#23262b');
-    if (!edge && y === H - 2) col = '#16181b';
-    px(x, y, col);
-  }
-  // Drehpunkt
-  px(4, BT + 1, '#c3c9d1'); px(5, BT + 1, '#c3c9d1');
 }
 
 // Lauf-Kreis als Pixel-Art (64x64): schwarzer Rand, Metallring mit Licht von oben links,

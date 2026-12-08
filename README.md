@@ -14,10 +14,10 @@ npm run build:single # eine einzige HTML-Datei nach dist-single/
 
 ## Steuerung
 
-- **Handy:** links GAS, HANDBREMSE (zum Driften) und BREMSE/R (bremsen, im Stand rückwärts). Rechts das Lenkrad: Daumen im Kreis bewegen, um es zu drehen. Loslassen = Lenkrad dreht von selbst zurück (im Drift Richtung Gegenlenken).
+- **Handy:** links GAS und BREMSE, beide stufenlos (Finger weiter oben = stärker). Ganz oben auf der Bremse (gelb-orange Streifen) blockieren die Hinterräder: ein Tipp dort + lenken = Drift. Im Stand fährt die Bremse rückwärts. Rechts das Lenkrad: Daumen im Kreis bewegen, um es zu drehen. Loslassen = Lenkrad dreht von selbst zurück (im Drift Richtung Gegenlenken).
 - **Hupe:** Mitte des Lenkrads antippen (PC: H).
 - **Navi:** Minikarte antippen, dann auf der großen Karte ein Ziel antippen. Eine Pixel-Linie zeigt die kürzeste Route. Durch den Kreis fahren = angekommen bzw. Auftrag erledigt.
-- **PC:** W/S Gas/Bremse, A/D lenken, Leertaste Handbremse, H Hupe, R zurücksetzen, N zum Abend/Morgen vorspulen, J nächste Jahreszeit, M nächstes Musikstück, Enter losfahren.
+- **PC:** W/S Gas/Bremse, A/D lenken, Leertaste = Bremse ganz oben (Drift), H Hupe, R zurücksetzen, N zum Abend/Morgen vorspulen, J nächste Jahreszeit, M nächstes Musikstück, Enter losfahren.
 - **Musik:** 🎵-Knopf schaltet die Musik an/aus (wird gespeichert).
 - **Uhr:** oben links (Uhrzeit, Jahreszeit, Wetter). Antippen = nächste Jahreszeit (zum Testen).
 
@@ -60,6 +60,7 @@ Doku: [Kernidee](docs/kernidee.md) · [Sessions](docs/sessions/)
 
 ## Änderungen
 
+- 2026-12-08 – Handbremse und Bremse zu einem Pedal zusammengelegt: Der Handbremshebel ist weg, das Bremspedal sitzt jetzt an seiner Stelle und ist größer (19 × 24 vh, zwischen Gas und alter Bremse). Optik als Mischung aus Gas und alter Bremse: Hängepedal mit Hebelarm, senkrechte Rillen, roter Füllstand von unten wie beim Gas. Stufenlos: je weiter oben der Finger, desto stärker (unten 20 %, bis Vollbremsung). Die obersten 20 % (gelb-orange Warnstreifen) sind „zu stark“ = Hinterräder blockieren wie früher die Handbremse; ein einzelner Tipp dort + lenken startet den Drift. Im Stillstand fährt die Bremse rückwärts (auch ganz oben). PC: S = kräftig bremsen, Leertaste = Drift-Zone.
 - 2026-12-08 – Tuning-Shop wie die Garage bedient (Julius): Die Liste rechts ist weg. Teil im Laden antippen → Kamera fährt hin, unten die wischbare Leiste mit allen Teilen dieser Art (Schloss = noch nicht gekauft), rechts schwebt das Teil als Hologramm, darüber Werte-Balken und KAUFEN-Knopf. Zurück oben links: erst zurück zur Übersicht, dann raus aus dem Laden. Teile mehr verteilt: Lochwand vor dem Regal (Auspuff, Flügel, Fahrwerk, Licht), zwei Werkbänke (Motor, Getriebe / Lader, Lack, Neon), Räderregal (Reifen, Felgen), Podest mit Motorhaube.
 - 2026-12-08 – **Tuning-Shop als Teile-Laden** (nach Julius' Bild): Statt deines Autos auf der Hebebühne stehen im Laden eine Lochwand und ein Werkbank-Tisch mit allen Teilen, die es im Spiel gibt, als Voxel-Modelle (16 Voxel/m): Motor, Getriebe, Lader, Lackdose und Reifen auf dem Tisch, Auspuff, Heckflügel, Neon-Leiste, Fahrwerk, Felge, Scheinwerfer und Motorhaube an der Wand. Ein Teil antippen: Kamera fährt hin, Teil dreht sich leicht im Spot, rechts stehen nur noch diese Teile mit Werte-Vergleich; ein Teil in der Liste antippen zeigt genau dieses Teil an seinem Platz (z. B. andere Felge, andere Lackfarbe). Daneben tippen = wieder alles. Gekauft wird hier, eingebaut in der Garage.
 - 2026-12-08 – Neue feste Regel: Die Räder sind immer das Niedrigste am Auto. Der Unterboden (Ölwanne, Getriebe, Kardanwelle, Tank, Auspuff) hing beim tiefsten Fahrwerk bis 7,5 cm unter den Boden; jetzt bleibt er immer mindestens 3 cm über dem Boden und rückt bei tiefem Fahrwerk in den Wagenboden hoch. Nachgemessen: alle 11 Autos × alle Fahrwerke, Auspuffanlagen, Bodykits und Reifen, tiefster Punkt überall 3,0 cm oder höher. Regel 7 in CLAUDE.md.
