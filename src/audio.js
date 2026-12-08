@@ -1,5 +1,8 @@
 // Synthetische Sounds mit WebAudio: Motor (mehrere Obertöne, Zylinder-Pulsieren),
 // Schaltvorgänge (Klack, Zündunterbrechung, Abblasventil), Hupe, Zughorn, Reifen, Turbo, Sirene.
+// Werkstatt: echte Aufnahme (Halle, Hebebühnen-Pumpe, Metallschläge) + Schlagschrauber, Ratsche, Lackierpistole.
+import werkstattUrl from "./assets/sounds/werkstatt.mp3?url";
+
 export class Audio {
   constructor() { this.ctx = null; this.enabled = true; this.hornOn = false; }
 
@@ -74,6 +77,7 @@ export class Audio {
     const hs = ctx.createWaveShaper(); const hc = new Float32Array(256); for (let i = 0; i < 256; i++) { const x = i / 128 - 1; hc[i] = Math.tanh(x * 4); } hs.curve = hc;
     for (const f of [415, 520]) { const o = ctx.createOscillator(); o.type = 'square'; o.frequency.value = f; const g = ctx.createGain(); g.gain.value = 0.5; o.connect(g); g.connect(hs); o.start(); }
     hs.connect(hf); hf.connect(this.hornGain); this.hornGain.connect(this.master);
+    this.loadWorkshop();
   }
 
   update(car, { siren = 0, muted = false, garage = false } = {}) {
@@ -178,4 +182,135 @@ export class Audio {
     o.connect(g); g.connect(this.master); o.start(t); o.stop(t + dur + 0.02);
   }
   cash() { this.beep(1318, 0.1, 0.12); setTimeout(() => this.beep(1760, 0.18, 0.12), 90); }
+  // ---------- Werkstatt-Geräusche (echte Aufnahme src/assets/sounds/werkstatt.mp3 + passende Synth-Werkzeuge) ----------
+  // Aufbau der Aufnahme (per Spektrum bestimmt): 0–2,4 s und 14,4–17,9 s ruhige Halle,
+  // 2,7–8,3 s Pumpenmotor (Hebebühne fährt), ~13,3 s und ~14,2 s metallische Schläge (Rasten/Werkzeug).
+  loadWorkshop() {
+    if (!this.ctx || this.ws) return;
+    this.ws = { ready: false };
+    fetch(werkstattUrl).then((r) => r.arrayBuffer()).then((ab) => this.ctx.decodeAudioData(ab)).then((b) => {
+      const sr = b.sampleRate;
+      const ch = [...Array(b.numberOfChannels)].map((_, i) => b.getChannelData(i));
+      const peak = (a, e) => { let best = a * sr, m = 0; for (let i = Math.floor(a * sr); i < e * sr; i++) { const v = Math.abs(ch[0][i]); if (v > m) { m = v; best = i; } } return best / sr; };
+      // Halle: beide ruhigen Stücke aneinander, mit Überblendung, damit die Schleife nicht klickt
+      const A = [0.05, 2.4], B = [14.45, 17.9], X = 0.35;
+      const la = Math.floor((A[1] - A[0]) * sr), lb = Math.floor((B[1] - B[0]) * sr), lx = Math.floor(X * sr), len = la + lb - 2 * lx;
+      const amb = this.ctx.createBuffer(b.numberOfChannels, len, sr);
+      ch.forEach((src, c) => {
+        const o = amb.getChannelData(c), a0 = Math.floor(A[0] * sr), b0 = Math.floor(B[0] * sr);
+        for (let i = 0; i < len; i++) {
+          let v;
+          if (i < la - lx) v = src[a0 + i];
+          else if (i < la) { const k = (i - (la - lx)) / lx; v = src[a0 + i] * (1 - k) + src[b0 + i - (la - lx)] * k; }
+          else v = src[b0 + i - (la - lx)];
+          // Schleifenende in den Anfang überblenden
+          if (i >= len - lx) { const k = (i - (len - lx)) / lx; v = v * (1 - k) + src[a0 + (i - (len - lx))] * k; }
+          o[i] = v;
+        }
+      });
+      Object.assign(this.ws, { buf: b, amb, ready: true, clank1: peak(12.9, 13.6) - 0.01, clank2: peak(13.8, 14.4) - 0.01 });
+      if (this.ambVol) this.workshopAmbience(this.ambVol);
+    }).catch((e) => console.warn('Werkstatt-Sound nicht geladen', e));
+  }
+  // Ausschnitt der Aufnahme abspielen (mit kurzen Blenden gegen Knackser)
+  wsPlay(from, dur, vol = 0.5, when, rate = 1) {
+    if (!this.ws || !this.ws.ready) return null;
+    const ctx = this.ctx, t = when ?? ctx.currentTime;
+    const s = ctx.createBufferSource(); s.buffer = this.ws.buf; s.playbackRate.value = rate;
+    const g = ctx.createGain(); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + 0.03);
+    g.gain.setValueAtTime(vol, t + Math.max(0.04, dur - 0.25)); g.gain.linearRampToValueAtTime(0, t + dur);
+    s.connect(g); g.connect(this.master); s.start(t, from, dur + 0.05);
+    return { s, g };
+  }
+  // Hallen-Ambiente als Schleife: 0 = aus, sonst Lautstärke
+  workshopAmbience(vol) {
+    this.ambVol = vol;                     // gemerkt, falls der Ton erst später startet
+    if (!this.ctx) return;
+    this.loadWorkshop();
+    if (!this.ws.ready) return;
+    const t = this.ctx.currentTime;
+    if (vol > 0 && !this.ws.ambSrc) {
+      const s = this.ctx.createBufferSource(); s.buffer = this.ws.amb; s.loop = true;
+      const g = this.ctx.createGain(); g.gain.value = 0;
+      s.connect(g); g.connect(this.master); s.start();
+      this.ws.ambSrc = s; this.ws.ambGain = g;
+    }
+    if (this.ws.ambGain) this.ws.ambGain.gain.setTargetAtTime(vol, t, 0.4);
+  }
+  // Hebebühne fährt hoch: Pumpenmotor aus der Aufnahme, so lange wie die Fahrt dauert
+  liftPump(dur) {
+    if (!this.ws || !this.ws.ready) return;
+    this.wsPlay(2.65, Math.min(5.5, dur + 0.25), 0.55);
+  }
+  // Sicherungsrasten der Säulen: leises „Klack“ bei jeder Raste
+  liftLatch(vol = 0.12) {
+    if (!this.ctx) return;
+    const t = this.ctx.currentTime;
+    this.burst(0.03, 2600, vol, t); this.burst(0.05, 700, vol * 0.8, t + 0.005);
+  }
+  // oben eingerastet / Metall abgelegt: echter Schlag aus der Aufnahme
+  clank(which = 1, vol = 0.5, when) {
+    if (!this.ws || !this.ws.ready) { this.burst(0.25, 900, vol * 0.6, when); return; }
+    this.wsPlay(which === 1 ? this.ws.clank1 : this.ws.clank2, 0.45, vol, when);
+  }
+  // Druckluft-Schlagschrauber: Luftmotor + Hammerwerk (~24 Schläge/s), am Ende Luft-Zischen
+  impactWrench(dur = 0.5, when) {
+    if (!this.ctx) return;
+    const ctx = this.ctx, t = when ?? ctx.currentTime;
+    const src = ctx.createBufferSource(); src.buffer = this.noiseBuf;
+    const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.Q.value = 1.4;
+    bp.frequency.setValueAtTime(1500, t); bp.frequency.linearRampToValueAtTime(2300, t + dur);
+    const am = ctx.createGain(); am.gain.value = 0.55;
+    const ham = ctx.createOscillator(); ham.type = 'square';
+    ham.frequency.setValueAtTime(19, t); ham.frequency.linearRampToValueAtTime(26, t + dur);
+    const hd = ctx.createGain(); hd.gain.value = 0.45; ham.connect(hd); hd.connect(am.gain);
+    const whine = ctx.createOscillator(); whine.type = 'sawtooth';
+    whine.frequency.setValueAtTime(520, t); whine.frequency.linearRampToValueAtTime(760, t + dur);
+    const wg = ctx.createGain(); wg.gain.value = 0.05;
+    const g = ctx.createGain(); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.32, t + 0.02);
+    g.gain.setValueAtTime(0.32, t + dur - 0.04); g.gain.linearRampToValueAtTime(0, t + dur);
+    src.connect(bp); bp.connect(am); whine.connect(wg); wg.connect(am); am.connect(g); g.connect(this.master);
+    src.start(t, Math.random()); src.stop(t + dur + 0.05); ham.start(t); ham.stop(t + dur + 0.05); whine.start(t); whine.stop(t + dur + 0.05);
+    // Luft entweicht beim Loslassen
+    const air = ctx.createBufferSource(); air.buffer = this.noiseBuf;
+    const hp = ctx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 4500;
+    const ag = ctx.createGain(); ag.gain.setValueAtTime(0.0001, t + dur); ag.gain.exponentialRampToValueAtTime(0.06, t + dur + 0.03); ag.gain.exponentialRampToValueAtTime(0.001, t + dur + 0.3);
+    air.connect(hp); hp.connect(ag); ag.connect(this.master); air.start(t + dur, Math.random()); air.stop(t + dur + 0.35);
+  }
+  // Knarre/Ratsche: schnelle helle Klicks
+  ratchet(n = 10, when) {
+    if (!this.ctx) return;
+    const t = when ?? this.ctx.currentTime;
+    for (let i = 0; i < n; i++) { const k = t + i * 0.075 + (i % 5 === 4 ? 0.12 : 0) + Math.floor(i / 5) * 0.12; this.burst(0.018, 3800, 0.16, k); this.burst(0.03, 1200, 0.07, k); }
+    return n * 0.075 + Math.floor(n / 5) * 0.24;
+  }
+  // Lackierpistole: zwei Sprühstöße
+  spray(when) {
+    if (!this.ctx) return;
+    const ctx = this.ctx, t0 = when ?? ctx.currentTime;
+    for (const [o, d] of [[0, 0.7], [0.95, 0.9]]) {
+      const t = t0 + o, s = ctx.createBufferSource(); s.buffer = this.noiseBuf;
+      const hp = ctx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 3200;
+      const g = ctx.createGain(); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.13, t + 0.06); g.gain.setValueAtTime(0.13, t + d - 0.1); g.gain.linearRampToValueAtTime(0, t + d);
+      s.connect(hp); hp.connect(g); g.connect(this.master); s.start(t, Math.random()); s.stop(t + d + 0.05);
+    }
+  }
+  // Teil ein-/ausbauen: passendes Werkzeug je nach Teil
+  partSwap(k) {
+    if (!this.ctx) return;
+    const t = this.ctx.currentTime;
+    if (k === 'paint') { this.spray(t); return; }
+    if (k === 'neon') { this.ratchet(5, t); this.beep(120, 0.35, 0.05, 'sawtooth'); return; }
+    if (k === 'decor') { this.clank(2, 0.45, t); return; }
+    if (k === 'car') { this.clank(1, 0.4, t); this.impactWrench(0.35, t + 0.5); return; }
+    if (k === 'tires' || k === 'rims') {                      // vier Räder, je ein Stoß mit dem Schlagschrauber
+      for (let i = 0; i < 4; i++) this.impactWrench(0.42, t + i * 0.62);
+      this.clank(2, 0.3, t + 2.55); return;
+    }
+    if (k === 'lights' || k === 'hood' || k === 'bodykit') { const d = this.ratchet(8, t); this.clank(2, 0.3, t + d + 0.1); return; }
+    // Motor, Turbo, Auspuff, Getriebe, Fahrwerk: Ratsche lösen, Schlagschrauber anziehen, Teil ablegen
+    const d = this.ratchet(6, t);
+    this.impactWrench(0.55, t + d + 0.15); this.impactWrench(0.4, t + d + 0.9);
+    this.clank(1, 0.4, t + d + 1.45);
+  }
 }

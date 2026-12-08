@@ -1,6 +1,6 @@
 # Kernidee – Voxel Drift City (Arbeitstitel)
 
-_Stand: 2026-12-08 (Musik im 2000er-Rennspiel-Stil, Hupen nur bei Provokation) · wird nach jeder Session aktualisiert_
+_Stand: 2026-12-08 (Werkstatt-Geräusche, Musik im 2000er-Rennspiel-Stil, Hupen nur bei Provokation) · wird nach jeder Session aktualisiert_
 
 ## In einem Satz
 Ein Handyspiel in einer Welt aus Voxeln (3D-Pixeln), in dem man in einer Stadt lebt, Autos tunt und driftet, mit Jobs Geld verdient und damit Auto und Garage hochrüstet – legal oder kriminell.
@@ -27,7 +27,7 @@ Ein Handyspiel in einer Welt aus Voxeln (3D-Pixeln), in dem man in einer Stadt l
 - Leben: 100 Punkte. Angefahren werden, Explosionen, Stürze und harte Unfälle kosten Leben, man erholt sich langsam; bei 0 wacht man neben dem Auto wieder auf (kein Game Over).
 
 ## Technik (aktuell)
-- Web-Prototyp mit Three.js + Vite, läuft im Handy-Browser. Alles prozedural per Code (keine externen Modelle), Sounds per WebAudio synthetisch.
+- Web-Prototyp mit Three.js + Vite, läuft im Handy-Browser. Alles prozedural per Code (keine externen Modelle), Sounds per WebAudio synthetisch. Ausnahme: eine echte Werkstatt-Aufnahme für Garage und Tuning-Shop (Halle, Hebebühnen-Pumpe, Metallschläge); Werkzeuge wie Schlagschrauber, Ratsche und Lackierpistole sind dazu passend synthetisiert und hängen an den echten Aktionen (Hebebühne fährt, Teil wird getauscht).
 - Musik: eigene Stücke im Stil der 2000er-Rennspiele, ohne Gesang, live synthetisiert (src/music.js). Schwerpunkt Liquid Drum'n'Bass (Garage ruhig, beim Fahren energischer, wird mit dem Tempo intensiver), dazu instrumentaler Nu-Metal; harter DnB/Nu-Metal bei Polizeijagden; Big Beat selten; Hip-Hop und Electro-House bewusst nicht. Punk-Rock ist für spätere Rennen vorgesehen.
 - Verkehr verhält sich wie echte Fahrer: gehupt wird nur, wenn der Spieler provoziert (im Weg stehen, schneiden, rammen).
 - Spielstand im Browser (localStorage), noch keine Datenbank.
