@@ -44,3 +44,4 @@
 - voxel.js: neue Materialgruppe `glass` (transparent, Deckkraft 0,24). Glas zeichnet nur Flächen zur Luft, feste Voxel hinter Glas werden gezeichnet.
 - carModel.js: C.GLASS in Gruppe `glass`. Innenraum wird ausgehöhlt (`cabinIn`), dazu `interiorAt`: Sitze (C.SEAT), Mittelkonsole/Armaturenbrett (C.DASH), Lenkrad links (+x). Boden C.INTERIOR.
 - A-Säulen für Kuppel-Autos (dome): Frontscheiben-Rand (ax > 0,74·hwc) und Seitenfenster vor wsZ(y)−0,11 in Lackfarbe.
+- Gewölbtes Dach: `roofCrown` (Querwölbung 0,08 m) und Längsbogen im `roofProf` (Scheitel 1,18 m).
