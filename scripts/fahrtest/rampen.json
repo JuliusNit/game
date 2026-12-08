@@ -1,0 +1,150 @@
+[
+{
+"kind": "ramp",
+"name": "Rampe 0 fahren",
+"pts": [],
+"o": {
+"i": 0
+}
+},
+{
+"kind": "ramp",
+"name": "Rampe 1 fahren",
+"pts": [],
+"o": {
+"i": 1
+}
+},
+{
+"kind": "ramp",
+"name": "Rampe 2 fahren",
+"pts": [],
+"o": {
+"i": 2
+}
+},
+{
+"kind": "ramp",
+"name": "Rampe 3 fahren",
+"pts": [],
+"o": {
+"i": 3
+}
+},
+{
+"kind": "ramp",
+"name": "Rampe 4 fahren",
+"pts": [],
+"o": {
+"i": 4
+}
+},
+{
+"kind": "ramp",
+"name": "Rampe 5 fahren",
+"pts": [],
+"o": {
+"i": 5
+}
+},
+{
+"kind": "ramp",
+"name": "Rampe 6 fahren",
+"pts": [],
+"o": {
+"i": 6
+}
+},
+{
+"kind": "ramp",
+"name": "Rampe 7 fahren",
+"pts": [],
+"o": {
+"i": 7
+}
+},
+{
+"kind": "rampwalk",
+"name": "Rampe 0 laufen",
+"pts": [],
+"o": {
+"i": 0
+}
+},
+{
+"kind": "rampwalk",
+"name": "Rampe 1 laufen",
+"pts": [],
+"o": {
+"i": 1
+}
+},
+{
+"kind": "rampwalk",
+"name": "Rampe 2 laufen",
+"pts": [],
+"o": {
+"i": 2
+}
+},
+{
+"kind": "rampwalk",
+"name": "Rampe 3 laufen",
+"pts": [],
+"o": {
+"i": 3
+}
+},
+{
+"kind": "rampwalk",
+"name": "Rampe 4 laufen",
+"pts": [],
+"o": {
+"i": 4
+}
+},
+{
+"kind": "rampwalk",
+"name": "Rampe 5 laufen",
+"pts": [],
+"o": {
+"i": 5
+}
+},
+{
+"kind": "rampwalk",
+"name": "Rampe 6 laufen",
+"pts": [],
+"o": {
+"i": 6
+}
+},
+{
+"kind": "rampwalk",
+"name": "Rampe 7 laufen",
+"pts": [],
+"o": {
+"i": 7
+}
+},
+{
+"kind": "path",
+"name": "Schluchtbruecke fahren",
+"pts": [],
+"o": {
+"i": 28,
+"off": 2.2,
+"z0": 266,
+"z1": 330
+}
+},
+{
+"kind": "pathwalk",
+"name": "Schluchtbruecke laufen",
+"pts": [],
+"o": {
+"i": 28,
+"off": -3.5
+}
+}
+]

@@ -65,13 +65,17 @@ export class Interior {
     for (let i = -bz; i <= bz; i++) if (((i + bz) >> 3) % 2 === 0) { cx.fillRect(h - bx, h + i, 2, 1); cx.fillRect(h + bx - 1, h + i, 2, 1); }
     const tex = new THREE.CanvasTexture(cv); tex.magFilter = THREE.NearestFilter; tex.minFilter = THREE.NearestFilter; tex.colorSpace = THREE.SRGBColorSpace;
     const floor = new THREE.Mesh(new THREE.PlaneGeometry(M, M), new THREE.MeshLambertMaterial({ map: tex }));
-    floor.rotation.x = -Math.PI / 2; floor.position.set(0, 0.002, 0); floor.receiveShadow = true;
-    this.scene.add(floor);
+    const T = 1.75 + 0.45;              // Drehpunkt = Wagenmitte auf der Bühne
+    floor.rotation.x = -Math.PI / 2; floor.position.set(0, 0.002 - T, 0); floor.receiveShadow = true;
+    // Kamera steht fest, gedreht wird die Bühne: tilt kippt alles (Boden einseitig, von unten unsichtbar), spin dreht Auto + Hebebühne
+    this.tilt = new THREE.Group(); this.tilt.position.set(0, T, 0); this.scene.add(this.tilt);
+    this.tilt.add(floor);
+    this.spin = new THREE.Group(); this.spin.position.set(0, -T, 0); this.tilt.add(this.spin);
     // Licht von oben und schräg vorn, damit das Auto von allen Seiten gut aussieht
     const key = new THREE.DirectionalLight(0xffffff, 1.1); key.position.set(-4, 9, 6); this.scene.add(key);
     const rim = new THREE.DirectionalLight(0xcfe0ff, 0.8); rim.position.set(5, 6, -6); this.scene.add(rim);
-    const under = new THREE.PointLight(0xffffff, 6, 6, 1.5); under.position.set(0, 0.4, 0); this.scene.add(under);
-    this.lift = new THREE.Group(); this.scene.add(this.lift);
+    const under = new THREE.PointLight(0xffffff, 6, 6, 1.5); under.position.set(0, 0.4, 0); this.spin.add(under);
+    this.lift = new THREE.Group(); this.spin.add(this.lift);
     this.LIFT_H = 1.75;                 // Oberkante der Tragarme (Unterkante Schweller)
     this.orbit = { yaw: -0.65, pitch: 0.28, dist: 6.2, target: new THREE.Vector3(0, this.LIFT_H + 0.45, 0) };
     this.idleT = 0;
@@ -125,7 +129,6 @@ export class Interior {
     const y = this.liftY ?? this.LIFT_H;
     if (this.liftArms) this.liftArms.position.y = y - this.LIFT_H;
     if (this.showCar && this.rideH != null) this.showCar.position.y = Math.max(0, y - this.rideH);
-    if (this.orbit) this.orbit.target.y = y + 0.45;
   }
   updateLift(dt) {
     const r = this.liftRun; if (!r) return;
@@ -137,7 +140,7 @@ export class Interior {
     this.placeLift();
   }
 
-  // Finger/Maus: drehen (dx, dy in Pixeln), Zoom (Faktor)
+  // Finger/Maus: Auto drehen (dx, dy in Pixeln), Zoom (Faktor). Die Kamera bleibt stehen.
   orbitBy(dx, dy) {
     const o = this.orbit; if (!o) return;
     o.yaw -= dx * 0.008; o.pitch = Math.max(-1.2, Math.min(1.45, o.pitch + dy * 0.006));
@@ -148,10 +151,11 @@ export class Interior {
     const o = this.orbit;
     this.idleT += dt;
     if (this.idleT > 6) o.yaw += dt * 0.12;                              // nach einer Weile langsam weiterdrehen
-    // Kamera nie unter den Boden: von unten höchstens so steil, dass sie knapp über dem Boden bleibt (Abstand bleibt)
-    o.pitch = Math.max(o.pitch, -Math.asin(Math.min(1, (o.target.y - 0.25) / o.dist)));
-    const sp = Math.sin(o.pitch), cp = Math.cos(o.pitch), d = o.dist;
-    this.camera.position.set(o.target.x + Math.sin(o.yaw) * cp * d, o.target.y + sp * d, o.target.z + Math.cos(o.yaw) * cp * d);
+    // Auto + Hebebühne drehen sich, Bühne kippt nach oben/unten; Kamera fest, leicht von oben
+    const CAM = 0.28;
+    this.spin.rotation.y = -o.yaw;
+    this.tilt.rotation.x = o.pitch - CAM;
+    this.camera.position.set(o.target.x, o.target.y + Math.sin(CAM) * o.dist, o.target.z + Math.cos(CAM) * o.dist);
     this.camera.lookAt(o.target);
   }
 
@@ -218,7 +222,7 @@ export class Interior {
 
   // Auto im Laden zeigen (Tuning: dein Auto auf der Bühne, Autohaus: Vorschau auf dem Drehteller)
   setCar(model) {
-    if (this.showCar) this.scene.remove(this.showCar);
+    if (this.showCar) this.showCar.removeFromParent();
     this.showCar = model ? model.group : null;
     if (!model) return;
     model.headlight.visible = false;
@@ -229,8 +233,7 @@ export class Interior {
       this.rideH = rideH;
       model.group.position.set(0, this.LIFT_H - rideH, -(d.front + d.rear) / 2);
       if (this.liftW !== d.W) { this.liftW = d.W; this.buildLift(d.W, d.L); }
-      this.orbit.target.set(0, this.LIFT_H + 0.45, 0);
-      this.scene.add(model.group);
+      this.spin.add(model.group);
       this.placeLift();
       return;
     } else model.group.position.set(-2.0, 0, 1.0);
