@@ -14,8 +14,8 @@ export const WEAPONS = [
   { id: 'revolver', name: 'Revolver', price: 1500, dmg: 2, rate: 0.6, range: 110, spread: 0.012, pellets: 1, mag: 6, reload: 1.8, pack: 18, packPrice: 90, desc: 'Sechs Schuss, jeder zählt doppelt.' },
   { id: 'mp', name: 'Maschinenpistole', price: 3500, dmg: 1, rate: 0.07, range: 75, spread: 0.06, pellets: 1, mag: 30, reload: 1.6, pack: 60, packPrice: 150, desc: 'Sehr schnelles Dauerfeuer, streut stark.' },
   { id: 'schrot', name: 'Schrotflinte', price: 4500, dmg: 1, rate: 0.85, range: 40, spread: 0.13, pellets: 7, mag: 6, reload: 2.4, pack: 12, packPrice: 120, desc: 'Sieben Schrote pro Schuss. Nah verheerend, weit schwach.' },
-  { id: 'sturm', name: 'Sturmgewehr', price: 8000, dmg: 1, rate: 0.1, range: 160, spread: 0.018, pellets: 1, mag: 30, reload: 1.8, pack: 60, packPrice: 220, desc: 'Schnell und genau auch auf Entfernung.' },
-  { id: 'sniper', name: 'Scharfschützengewehr', price: 12000, dmg: 3, rate: 1.3, range: 320, spread: 0, pellets: 1, mag: 5, reload: 2.2, pack: 10, packPrice: 300, desc: 'Ein Schuss, ein Tanklaster. Reicht 320 m weit.' },
+  { id: 'sturm', name: 'Sturmgewehr', scope: 3, price: 8000, dmg: 1, rate: 0.1, range: 160, spread: 0.018, pellets: 1, mag: 30, reload: 1.8, pack: 60, packPrice: 220, desc: 'Schnell und genau auch auf Entfernung.' },
+  { id: 'sniper', name: 'Scharfschützengewehr', scope: 7, price: 12000, dmg: 3, rate: 1.3, range: 320, spread: 0, pellets: 1, mag: 5, reload: 2.2, pack: 10, packPrice: 300, desc: 'Ein Schuss, ein Tanklaster. Reicht 320 m weit.' },
   { id: 'rpg', name: 'Raketenwerfer', price: 25000, dmg: 3, rate: 1.8, range: 220, spread: 0.004, pellets: 1, blast: true, mag: 1, reload: 2.5, pack: 3, packPrice: 1500, desc: 'Rakete explodiert beim Einschlag und schleudert alles weg.' },
 ];
 export const weaponById = (id) => WEAPONS.find((w) => w.id === id) || WEAPONS[0];

@@ -24,7 +24,11 @@ export class Controls {
     };
     bindBtn('btn-hb', 'hb');
     bindBtn('btn-fire', 'fire');
-    drawPixelCrosshair(document.getElementById('fire-px'));
+    drawFireButton(document.getElementById('fire-px'));
+    drawReloadIcon(document.getElementById('reload-px'));
+    drawScopeButton(document.getElementById('scopebtn-px'));
+    drawScopeView(document.getElementById('scope-px'));
+    drawPauseIcon(document.getElementById('pause-px'));
 
     // Gaspedal stufenlos: je weiter oben der Finger auf dem Pedal, desto mehr Gas.
     // Ganz unten = MIN_GAS, ganz oben = Vollgas. Der Finger darf beim Halten rauf/runter rutschen.
@@ -322,16 +326,71 @@ function drawPixelKnob(cv) {
 }
 
 // Fadenkreuz für den Schuss-Knopf (32x32)
-function drawPixelCrosshair(cv) {
+// Runder Schussknopf (34x34): Fadenkreuz, der Knopf ist genau 1 Pixel breiter (schwarzer Rand)
+function drawFireButton(cv) {
+  const ctx = cv?.getContext?.('2d');
+  if (!ctx) return;
+  const S = cv.width, c = S / 2, R = c; // Rand-Pixel: R-1 .. R
+  const px = (x, y, col) => { ctx.fillStyle = col; ctx.fillRect(x, y, 1, 1); };
+  ctx.clearRect(0, 0, S, S);
+  for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
+    const dx = x + 0.5 - c, dy = y + 0.5 - c, r = Math.hypot(dx, dy);
+    if (r >= R) continue;
+    if (r >= R - 1) px(x, y, '#0b0c0e');                       // 1 Pixel Knopfrand
+    else if (r >= R - 2.6) px(x, y, '#ffffff');                // Fadenkreuz-Ring
+    else if ((Math.abs(dx) < 1 || Math.abs(dy) < 1) && r > 4) px(x, y, '#ffffff');
+    else if (r < 1.6) px(x, y, '#ffffff');
+    else px(x, y, dx + dy < -6 ? 'rgba(214,74,52,0.8)' : 'rgba(160,40,26,0.75)');
+  }
+}
+// Nachladen: Pixel-Pfeil im Kreis (16x16)
+function drawReloadIcon(cv) {
   const ctx = cv?.getContext?.('2d');
   if (!ctx) return;
   const px = (x, y, col) => { ctx.fillStyle = col; ctx.fillRect(x, y, 1, 1); };
-  for (let y = 0; y < 32; y++) for (let x = 0; x < 32; x++) {
-    const dx = x - 15.5, dy = y - 15.5, r = Math.hypot(dx, dy);
-    if (r > 11 && r < 13.2) px(x, y, '#fff');
-    else if ((Math.abs(dx) < 1 || Math.abs(dy) < 1) && r > 4 && r < 15.5) px(x, y, '#fff');
-    else if (r < 1.6) px(x, y, '#fff');
+  for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) {
+    const dx = x + 0.5 - 8, dy = y + 0.5 - 8, r = Math.hypot(dx, dy);
+    if (r >= 8) continue;
+    if (r >= 7) { px(x, y, '#0b0c0e'); continue; }
+    const a = Math.atan2(dy, dx);
+    if (r > 3 && r < 5.2 && !(a > -1.9 && a < -0.9)) px(x, y, '#ffffff'); else px(x, y, 'rgba(58,63,71,0.85)');
   }
+  for (const [x, y] of [[9, 2], [10, 2], [11, 2], [10, 3], [11, 3], [11, 4], [9, 3], [11, 1]]) px(x, y, '#ffffff'); // Pfeilspitze
+}
+// Zielfernrohr-Knopf (18x18): kleines Fernrohr-Fadenkreuz
+function drawScopeButton(cv) {
+  const ctx = cv?.getContext?.('2d');
+  if (!ctx) return;
+  const px = (x, y, col) => { ctx.fillStyle = col; ctx.fillRect(x, y, 1, 1); };
+  for (let y = 0; y < 18; y++) for (let x = 0; x < 18; x++) {
+    const dx = x + 0.5 - 9, dy = y + 0.5 - 9, r = Math.hypot(dx, dy);
+    if (r >= 9) continue;
+    if (r >= 8) px(x, y, '#0b0c0e');
+    else if (r >= 6.4) px(x, y, '#ffd34d');
+    else if ((Math.abs(dx) < 0.6 || Math.abs(dy) < 0.6)) px(x, y, '#ffd34d');
+    else px(x, y, 'rgba(30,45,60,0.85)');
+  }
+}
+// Blick durchs Zielfernrohr (96x96): Fadenkreuz mit Strichen, außerhalb des Kreises schwarz
+function drawScopeView(cv) {
+  const ctx = cv?.getContext?.('2d');
+  if (!ctx) return;
+  const px = (x, y, col) => { ctx.fillStyle = col; ctx.fillRect(x, y, 1, 1); };
+  for (let y = 0; y < 96; y++) for (let x = 0; x < 96; x++) {
+    const dx = x + 0.5 - 48, dy = y + 0.5 - 48, r = Math.hypot(dx, dy), ax = Math.abs(dx), ay = Math.abs(dy);
+    if (r >= 47) px(x, y, '#000');
+    else if (r >= 45.5) px(x, y, '#111');
+    else if ((ax < 0.6 && r > 3) || (ay < 0.6 && r > 3)) px(x, y, r > 30 ? '#000' : '#111');
+    else if ((ax < 1.6 && r > 30) || (ay < 1.6 && r > 30)) px(x, y, '#000'); // dicke Balken außen
+    else if ((ax < 0.6 || ay < 0.6) === false && ((ay < 2 && Math.round(ax) % 8 === 0 && ax > 4 && ax < 30) || (ax < 2 && Math.round(ay) % 8 === 0 && ay > 4 && ay < 30))) px(x, y, '#111');
+  }
+  px(47, 47, '#e33'); px(48, 47, '#e33'); px(47, 48, '#e33'); px(48, 48, '#e33'); // roter Punkt
+}
+// Pause-Symbol (12x12)
+function drawPauseIcon(cv) {
+  const ctx = cv?.getContext?.('2d');
+  if (!ctx) return;
+  ctx.fillStyle = '#fff'; ctx.fillRect(3, 2, 2, 8); ctx.fillRect(7, 2, 2, 8);
 }
 
 // Lenkrad als Pixel-Art (48x48), wird per CSS skaliert

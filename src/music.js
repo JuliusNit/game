@@ -97,7 +97,7 @@ function bassRoot(key, deg) { let r = key + deg; while (r < 28) r += 12; while (
 export class Music {
   constructor(audio) {
     this.audio = audio;
-    this.on = true;
+    this.on = true; this.vol = 1;
     this.scene = 'garage';
     this.target = 0.1; this.inten = 0.1;
     this.song = null;
@@ -109,7 +109,7 @@ export class Music {
   init(ctx = this.audio.ctx, dest = this.audio.master) {
     if (this.ctx || !ctx) return;
     this.ctx = ctx;
-    this.out = ctx.createGain(); this.out.gain.value = this.on ? 0.42 : 0;
+    this.out = ctx.createGain(); this.out.gain.value = this.on ? 0.42 * this.vol : 0;
     this.tone = ctx.createBiquadFilter(); this.tone.type = 'lowpass'; this.tone.frequency.value = 18000; this.tone.Q.value = 0.5;
     const comp = ctx.createDynamicsCompressor(); comp.threshold.value = -16; comp.ratio.value = 3; comp.attack.value = 0.01; comp.release.value = 0.2;
     this.bus = ctx.createGain();
@@ -150,9 +150,16 @@ export class Music {
   setOn(on) {
     this.on = on;
     if (!this.ctx) return;
-    this.out.gain.setTargetAtTime(on ? 0.42 : 0, this.ctx.currentTime, 0.3);
+    this.out.gain.setTargetAtTime(on ? 0.42 * this.vol : 0, this.ctx.currentTime, 0.3);
     if (!on && this.timer) { clearInterval(this.timer); this.timer = null; }
     if (on) { this.nextT = this.ctx.currentTime + 0.1; this.step = 0; this.song = null; }
+  }
+  // Lautstärke 0..1; 0 = Musik aus
+  setVolume(v) {
+    this.vol = v;
+    if (v <= 0) { if (this.on) this.setOn(false); return; }
+    if (!this.on) this.setOn(true);
+    else if (this.ctx) this.out.gain.setTargetAtTime(0.42 * v, this.ctx.currentTime, 0.1);
   }
   next() { this.forceNext = true; }
 
