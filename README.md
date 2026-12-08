@@ -98,6 +98,11 @@ Doku: [Kernidee](docs/kernidee.md) · [Sessions](docs/sessions/)
 
 Neueste oben. Jede Session trägt hier ein, was sich geändert hat (Details in [docs/sessions/](docs/sessions/)).
 
+### 2026-12-08 – Kleeblatt-Schleife, 90°-Abfahrt, kein Sand auf den Fahrbahnen
+- **Süd:** Die Ausfahrt der Ostrichtung ist jetzt eine Kleeblatt-Schleife (270° nach rechts), die unter dem Highway hindurch in den Zubringer Süd führt (ersetzt die Auffahrt auf der Außenseite).
+- **Ost:** Die Ausfahrt Richtung Süden fährt neben dem Highway hinunter und biegt in einer 90°-Kurve direkt auf den Ring gegenüber der E335 ab (statt über den Zubringer Ost).
+- Kein Sand mehr auf den Rampen: Gelände neben tiefen Rampenteilen wird weiter abgesenkt, und der Zwickel zwischen zwei Rampenfüßen (Trompete) ist asphaltiert.
+
 ### 2026-12-08 – Echte Autobahn-Anschlüsse: Trompete, Raute, Verzögerungsstreifen
 - Alle Rampen sind jetzt einspurig und je Fahrtrichtung getrennt, liegen rechts der Fahrtrichtung und haben Verzögerungs- bzw. Beschleunigungsstreifen (Keil, Parallelstreifen, Trenninsel, Breitstrich auf dem Highway).
 - **Trompete Südwest:** Der Zubringer unterquert den Highway; auf der Wüstenseite eine Schleife (270°) zur Auffahrt Richtung Osten und eine Bogenrampe außen herum für die Ausfahrt; auf der Stadtseite eine Auffahrt Richtung Westen.
