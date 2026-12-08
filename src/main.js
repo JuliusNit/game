@@ -737,6 +737,7 @@ function enterGarage(first = false) {
   $('hud').classList.add('hidden');
   $('garage-ui').classList.remove('hidden');
   $('g-title').textContent = 'Deine Garage';
+  audio.workshopAmbience(0.16); // leise Werkstatt-Halle
   $('b-drive').textContent = '🚗 Losfahren';
   if (!first) uiTab = 'car';
   renderUI();
@@ -757,6 +758,7 @@ function leaveGarage(first = false) {
   $('garage-ui').classList.add('hidden');
   camState.init = false;
   audio.start();
+  audio.workshopAmbience(0);
   resize();
   if (!first) startWalk('in', gp);
 }
@@ -773,12 +775,23 @@ function openShop(kind) {
   $('garage-ui').classList.remove('hidden');
   $('g-title').textContent = SHOPS[kind];
   preview = null; showPreview();
+  // Tuning-Shop: Werkstatt-Halle, und die Hebebühne fährt mit deinem Auto hoch (Pumpe, Rasten, Einrasten)
+  audio.workshopAmbience(kind === 'tuning' ? 0.3 : 0);
+  if (kind === 'tuning') {
+    interior.onLift = (ev, dur) => {
+      if (ev === 'start') audio.liftPump(dur);
+      else if (ev === 'latch') audio.liftLatch();
+      else if (ev === 'top') audio.clank(1, 0.5);
+    };
+    interior.startLift();
+  }
   $('b-drive').textContent = game.foot ? '⬅ Raus auf die Straße' : '⬅ Zurück zum Auto';
   renderUI();
   resize();
 }
 function closeShop() {
   game.overlay = null;
+  audio.workshopAmbience(0);
   mode = 'city';
   $('garage-ui').classList.add('hidden');
   $('hud').classList.remove('hidden');
@@ -990,6 +1003,7 @@ function renderUI() {
 
 $('tabs').addEventListener('click', (e) => { const t = e.target.closest('[data-tab]'); if (t) { uiTab = t.dataset.tab; renderUI(); } });
 $('tab-body').addEventListener('click', (e) => {
+  audio.start(); // Klick = Nutzergeste, Ton darf starten
   const btn = e.target.closest('button[data-act]');
   if (!btn) {
     // Zeile antippen = Vorschau im Laden
@@ -1026,7 +1040,7 @@ $('tab-body').addEventListener('click', (e) => {
     saveState(state); rebuildPlayerModel(); uiTab = 'car'; audio.cash();
     toast(`${carById(id).name} ist jetzt dein Auto!`, '#f39c12'); renderUI(); return;
   }
-  if (act === 'drive') { switchCar(state, row.dataset.id); saveState(state); rebuildPlayerModel(); renderUI(); return; }
+  if (act === 'drive') { if (row.dataset.id !== state.car) audio.partSwap('car'); switchCar(state, row.dataset.id); saveState(state); rebuildPlayerModel(); renderUI(); return; }
   if (act === 'ammo') {
     const W = weaponById(row.dataset.id);
     if (!spend(W.packPrice)) return;
@@ -1048,17 +1062,21 @@ $('tab-body').addEventListener('click', (e) => {
   if (kind === 'part') {
     const it = PARTS[k].items[i];
     if (act === 'buy') { if (!spend(partPrice(state, k, i))) return; state.owned[k].push(i); audio.cash(); }
+    if (state.installed[k] !== i) audio.partSwap(k); // Werkzeug passend zum Teil
     state.installed[k] = i;
     rebuildPlayerModel();
   } else if (kind === 'paint') {
     const p = PAINTS[i];
     if (act === 'buy') { if (!spend(p.price)) return; state.paintsOwned.push(i); audio.cash(); }
+    if (state.paint !== i) audio.partSwap('paint');
     state.paint = i; rebuildPlayerModel();
   } else if (kind === 'neon') {
+    if (state.neon !== i) audio.partSwap('neon');
     state.neon = i; rebuildPlayerModel(); garage.build(state);
   } else if (kind === 'decor') {
     const it = DECOR[k].items[i];
     if (act === 'buy') { if (!spend(it.price)) return; state.decorOwned[k].push(i); audio.cash(); }
+    if (state.decor[k] !== i) audio.partSwap('decor');
     state.decor[k] = i;
     garage.build(state);
   }
@@ -1955,4 +1973,4 @@ setTimeout(() => {
 }, 50);
 
 // Debug-Zugriff für Tests
-window.__game = { renderer, city, get clouds() { return clouds; }, get sky() { return sky; }, get player() { return player; }, get state() { return state; }, get mode() { return mode; }, leaveGarage, enterGarage, setNight, skipDayNight, skipSeason, clock, get tod() { return tod; }, get season() { return seasonSt; }, openShop, closeShop, rebuildPlayerModel, switchCar, get playerModel() { return playerModel; }, camera, world: () => world, game, police, get traffic() { return traffic; }, controls, fx, exitCar, enterCar, get interior() { return interior; }, step: (n = 1, dt = 1 / 60) => { for (let i = 0; i < n; i++) { t += dt; updateCity(dt, t); } } };
+window.__game = { renderer, audio, city, get clouds() { return clouds; }, get sky() { return sky; }, get player() { return player; }, get state() { return state; }, get mode() { return mode; }, leaveGarage, enterGarage, setNight, skipDayNight, skipSeason, clock, get tod() { return tod; }, get season() { return seasonSt; }, openShop, closeShop, rebuildPlayerModel, switchCar, get playerModel() { return playerModel; }, camera, world: () => world, game, police, get traffic() { return traffic; }, controls, fx, exitCar, enterCar, get interior() { return interior; }, step: (n = 1, dt = 1 / 60) => { for (let i = 0; i < n; i++) { t += dt; updateCity(dt, t); } } };
