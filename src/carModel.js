@@ -257,9 +257,9 @@ export function buildCarModel(st, { police = false, traffic = false, res, hoodOp
     //   Zeile 1:  H L L L H L L H
     //   Zeile 2:  . . . . . . . H   (innen eine Reihe tiefer)
     const V = 0.0625, xo = W2r - 0.13, yb = b.headY ?? hlr - 0.09;   // Außenkante, Unterkante Zeile 1
-    const GRID = ['.HLLHLLH', 'HLLLHLLH', '.......H'];
+    const GRID = ['.GGGGGG.', '.HLLHLL.', 'HLLLHLL.'];
     const recess = (ax, y) => {
-      const col = Math.floor((xo - ax) / V), row = Math.floor((yb + 2 * V - y) / V);
+      const col = Math.floor((xo - ax) / V), row = Math.floor((yb + 3 * V - y) / V);
       if (col >= 0 && col < 8 && row >= 0 && row < 3 && GRID[row][col] !== '.') return GRID[row][col] === 'L' ? { d: 0.0625, glass: true, back: C.LENSG, lens: false } : { d: 0.125, glass: true, back: C.HOUSING, lens: false };
       if (ax < xo - 6 * V && y > 0.125 && y < 0.25) return { d: 0.19, back: C.INTAKE };          // breiter Einlass
       if (ax < xo - 3 * V && ax > xo - 4 * V && y > 0.125 && y < 0.25) return { d: 0.19, back: C.INTAKE }; // kleine Öffnung außen
