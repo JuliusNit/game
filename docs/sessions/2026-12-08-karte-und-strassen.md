@@ -27,6 +27,9 @@
   - `roadmarks.js`: Highway-Randlinie wird an Rampen zum unterbrochenen Breitstrich; Rampen mit Randlinien statt Mittellinie. `landmarks.js`: Schilderbrücken nur vor Ausfahrten.
   - Steigungen 9–12 % (mehr Platz gibt die Stadt nicht her; echte Rampen hätten ~6 %).
 
+- **Kleeblatt und 90°-Abfahrt** (Wunsch: „cloverleaf-artige Kreise als Abfahrt und 90-Grad-Kurven als Abfahrt, wo Platz ist“): Süd-Außenseite = Schleife (`arc(388, 581, 16, -90, 180)`) statt Parallel-Auffahrt; Ost = 90°-Bogen (`arc(490, 315, 20, 0, 90)`) auf den Ring bei z = 335 statt Parallelrampe zum Zubringer. Zubringer Süd jetzt gerade bis z = 588, Zubringer Ost nur noch südlich des Hafenboulevards.
+- **Sand auf Fahrbahnen** (Julius: „nur auf den Straßen weg“): `deckLim` = Deckhöhe − 2,2 m mit Böschung 0,3; Zwickel zwischen zwei tiefen Rampen (< 1,6 m) werden asphaltiert (`gore`). Prüfung: keine Zelle mit Gelände über der Deckhöhe (außer Tunnel am Weltrand).
+
 ## Geprüft
 - Rampen-Simulation im Browser (Pure-Pursuit-Autopilot mit `player.update`): alle 8 Rampen ohne Aufprall durchfahren, Endhöhen stimmen.
 - Node-Renderer der Karte (PNG) und Überschneidungs-Skript; Init-Zeiten (RoadMarks 46 ms).

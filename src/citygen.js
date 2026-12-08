@@ -44,8 +44,8 @@ function vertPieces(x, z0, z1, side, stops) {
 
 // Highway-Zubringer: Rampenfuß → kurze Straße, die als normale Einmündung auf die Stadtstraße trifft
 export const FEEDERS = [
-  { name: 'Zubringer Ost', pts: [[514, 368], [514, 418]] },          // kreuzt den Hafenboulevard
-  { name: 'Zubringer Süd', pts: [[372, CMAX], [372, 548], [374, 562], [382, 569], [402, 569]], curve: true }, // unterquert den Highway
+  { name: 'Zubringer Ost', pts: [[514, 395], [514, 418]] },          // vom Hafenboulevard zur Auffahrt Ost
+  { name: 'Zubringer Süd', pts: [[372, CMAX], [372, 588]] },         // unterquert den Highway bis zur Kleeblatt-Schleife
   { name: 'Anschluss Süd', pts: [[398, 528], [372, 528]] },
   { name: 'Zubringer Südwest', pts: [[248, CMAX], [248, 588]] },     // unterquert den Highway bis zur Trompete
   { name: 'Anschluss Südwest', pts: [[248, 528], [232, 528]] },
@@ -274,6 +274,8 @@ export function highwayLayout() {
   };
   const pt = (x, z) => ({ x, z });
   // Trompete Südwest: Schleife (Stamm → Ost) und Bogenrampe (Ost-Richtung → Stamm) südlich des Highways
+  // Kreisbogen um (cx, cz) von a0 bis a1 Grad (Winkel wie Math.cos/sin in x/z)
+  const arc = (cx, cz, r, a0, a1, step) => { const out = []; for (let a = a0; step > 0 ? a <= a1 + 1e-6 : a >= a1 - 1e-6; a += step) out.push(pt(cx + r * Math.cos(a * Math.PI / 180), cz + r * Math.sin(a * Math.PI / 180))); return out; };
   const LC = { x: 230, z: 580.3, r: 16 };
   const loopPts = [];
   for (let a = 0; a <= 270; a += 45) loopPts.push(pt(LC.x + LC.r * Math.cos(a * Math.PI / 180), LC.z + LC.r * Math.sin(a * Math.PI / 180)));
@@ -281,12 +283,14 @@ export function highwayLayout() {
   const sSwE = S(150, 541), sWestA = S(100, 541);
   const ramps = [
     // Ost (Halbanschluss am Hafenboulevard): Ausfahrt Richtung Süden …
-    exitRamp(S(529, 266), 1, [A(S(529, 282), 17.5), pt(514, 330), pt(514, 372), pt(514, 384)], 2),
+    // 90°-Kurve: Ausfahrt Richtung Süden biegt rechtwinklig ab und mündet am Ring gegenüber der E335 in die Stadt
+    exitRamp(S(523, 248), 1, [A(S(523, 248) + 14, 18.5), pt(511, 290), pt(510, 312), ...arc(490, 315, 20, 0, 90, 45), pt(484, 335)], 5),
     // … und Auffahrt Richtung Süden; ihr Beschleunigungsstreifen läuft als Verflechtungsstreifen bis zur Ausfahrt Süd
     entryRamp(sOstE, 1, [pt(514, 403), pt(514, 410), pt(512, 440), A(S(522, 475), 17.5)], 1, sSuedA - sOstE - 14, 0),
     // Süd: Ausfahrt (Stadtseite) und Auffahrt (Außenseite, Stamm unterquert den Highway)
     exitRamp(sSuedA, 1, [A(sSuedA + 16, 18.5), A(S(420, 546), 20), pt(382, 528), pt(377, 528)], 2, 30, 0),
-    entryRamp(S(492, 524), -1, [pt(388, 569), pt(400, 569), A(S(430, 546), -19.5), A(S(465, 541), -18.5)], 1, 45, 20),
+    // Kleeblatt-Schleife: Ausfahrt der Ostrichtung dreht 270° nach rechts und unterquert dann den Highway Richtung Stadt
+    exitRamp(S(375, 548), -1, [...arc(388, 581, 16, -90, 180, 45), pt(372, 572)], 6),
     // Südwest: Auffahrt Richtung Westen, Streifen läuft weiter bis zur Ausfahrt West
     entryRamp(sSwE, 1, [pt(244, 528), pt(236, 528), A(S(205, 546), 19)], 1, sWestA - sSwE - 14, 0),
     // Südwest Trompete: Schleife (Stamm → Ostrichtung)

@@ -225,8 +225,23 @@ export class World {
     this.deckF = deckF; this.deckRail = deckRail;
     // Gelände unter und neben Highway/Rampen absenken (Dünen dürfen nicht durch die Fahrbahn ragen)
     const deckLim = new Float32Array(NN).fill(999);
-    for (let c = 0; c < NN; c++) if (deckF[c] >= 0) deckLim[c] = deckF[c] - 1.5;
-    relaxMin(deckLim, 0.6);
+    for (let c = 0; c < NN; c++) if (deckF[c] >= 0) deckLim[c] = deckF[c] - 2.2;
+    relaxMin(deckLim, 0.3);
+    // Zwickel zwischen zwei Rampenfüßen asphaltieren statt Sand
+    const gore = new Uint8Array(NN);
+    const lowSrc = (c) => (deckF[c] >= 0 && deckF[c] < GROUND + 1.6 ? deckPid[c] : 0);
+    for (let z = 3; z < N - 3; z++) for (let x = 3; x < N - 3; x++) {
+      const c = x + N * z;
+      if (deckF[c] >= 0 || kind[c]) continue;
+      let a = 0, b = 0;
+      for (let dz = -3; dz <= 3; dz++) for (let dx = -3; dx <= 3; dx++) {
+        if (dx * dx + dz * dz > 9) continue;
+        const v = lowSrc(c + dx + N * dz);
+        if (!v) continue;
+        if (!a) a = v; else if (v !== a) b = v;
+      }
+      if (a && b && !inFlat(x, z)) gore[c] = 1;
+    }
 
     // Abstand zu Straßen/Highway (keine Tafelberge auf der Fahrbahn)
     const keep = new Float32Array(NN).fill(60);
@@ -313,6 +328,7 @@ export class World {
           else if (slope > 3.2 || h > GROUND + 12) top = (h + Math.floor(x / 7)) % 5 === 0 ? B.DARKROCK : B.REDROCK;
           else if (vnoise(x / 9, z / 9, 4) > 0.86 && hash3(x, 7, z) < 0.6) top = B.DRYGRASS;
           else top = B.SAND;
+          if (gore[c] && h <= GROUND + 2) { h = GROUND; top = B.ASPHALT; }
         }
         const sub = top === B.SAND ? B.SAND : top === B.REDROCK || top === B.DARKROCK ? B.REDROCK : B.DIRT;
         this.column(x, z, h, top, sub);
