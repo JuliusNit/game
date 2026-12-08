@@ -11,16 +11,15 @@
 // topAt(x, z, y) liefert die Fahrbahn unter einem Auto in Höhe y (oben oder unten).
 import * as THREE from 'three';
 import { hash3, meshVoxels, geometriesToGroup } from './voxel.js';
-import { N, H, GROUND, WATER_Y, BED_Y, HWY, CMIN, CMAX, CX, EDGE, CLS, vnoise, fbm, smooth, lerp, riverX, riverHalf, railZ, buildPath, pathAt, slicePath, finishPath } from './geo.js';
+import { N, H, GROUND, WATER_Y, BED_Y, HWY, CMIN, CMAX, CX, EDGE, CLS, vnoise, fbm, smooth, lerp, riverX, riverHalf, railZ, buildPath, pathAt, slicePath, finishPath, inFlat, flatDist, railLayout, RAIL_EL } from './geo.js';
+import { buildDragStrip, buildBaumarkt } from './dragstrip.js';
 import { B, PALETTE } from './blocks.js';
-import { cityLayout, ROUNDABOUTS, countryRoads, PADS, buildGraph, highwayLayout, SUMMIT } from './citygen.js';
+import { cityLayout, ROUNDABOUTS, countryRoads, PADS, buildGraph, highwayLayout } from './citygen.js';
 import { placeCity, buildRoofMesh } from './buildings.js';
 
 export { N, H, GROUND, WATER_Y, HWY, CMIN, CMAX, CX, B, PALETTE, buildPath, riverX, railZ, pathAt };
 export const HW_Y = HWY;
 
-const FLAT0 = CMIN - 12, FLAT1 = CMAX + 12; // flach bebaute Fläche inkl. Rand
-const inFlat = (x, z) => x >= FLAT0 && x < FLAT1 && z >= FLAT0 && z < FLAT1;
 const edgeDist = (x, z) => Math.min(x, z, N - 1 - x, N - 1 - z);
 
 export class World {
@@ -47,17 +46,15 @@ export class World {
     for (let y = 0; y < h; y++) this.set(x, y, z, y === h - 1 ? topId : y > h - 4 ? subId : B.STONE);
   }
 
-  // Gelände ohne Straßen: Wüste mit Dünen und Tafelbergen, Felsberg im Osten
+  // Gelände ohne Straßen: Wüste mit Dünen und Tafelbergen (der Felsberg im Osten ist dem
+  // Ostviertel mit der Drag-Strecke gewichen)
   baseHeight(x, z, keep) {
-    const dx = Math.max(FLAT0 - x, 0, x - FLAT1), dz = Math.max(FLAT0 - z, 0, z - FLAT1);
-    const dCity = Math.hypot(dx, dz);
+    const dCity = flatDist(x, z);
     const f = fbm(x, z);
     const dune = Math.abs(Math.sin(x * 0.07 + z * 0.028 + vnoise(x / 30, z / 30, 8) * 4)) * vnoise(x / 26, z / 26, 9) * 4.5 + f * 2;
     const mesaN = vnoise(x / 44, z / 44, 11) * 0.8 + vnoise(x / 13, z / 13, 12) * 0.2;
     const mesa = 17 * smooth(0.66, 0.69, mesaN) * smooth(26, 44, keep) * smooth(40, 70, dCity);
-    const g = Math.exp(-(((x - 596) ** 2) + ((z - 360) ** 2)) / (2 * 58 * 58));
-    const mount = 2 + 34 * g + (f * 8 + vnoise(x / 16, z / 16, 14) * 5) * smooth(0.15, 0.5, g);
-    const desert = GROUND + Math.max(dune + mesa, mount * smooth(540, 572, x));
+    const desert = GROUND + dune + mesa;
     return lerp(GROUND, desert, smooth(2, 30, dCity));
   }
 
@@ -73,6 +70,7 @@ export class World {
     const pid = new Uint16Array(NN);
     const blendT = new Float32Array(NN).fill(9), blendY = new Float32Array(NN);
     const edgeY = new Int16Array(NN).fill(-1), edgeG = new Uint8Array(NN), edgeA = new Float32Array(NN);
+    const railSide = new Uint8Array(NN);  // Böschung des Bahndamms
     const paths = []; this.paths = paths;
     const stamp = (path, o) => {
       const id = paths.length + 1;
@@ -96,6 +94,7 @@ export class World {
             blendT[c] = 0; blendY[c] = p.y;
           } else {
             const t = (a - half) / blend;
+            if (k === 5) railSide[c] = 1;
             if (a <= half + 1.25 && guard) { const yy = Math.round(p.y); if (yy > edgeY[c]) { edgeY[c] = yy; edgeG[c] = guard; const sg = off > 0 ? -1 : 1; edgeA[c] = Math.atan2(sg * p.nx, sg * p.nz); } }
             if (t < blendT[c]) { blendT[c] = t; blendY[c] = p.y; }
           }
@@ -104,10 +103,11 @@ export class World {
       return P;
     };
 
-    // Bahn zuerst (Straßen überschreiben den Schotter an Bahnübergängen)
-    const railCtrl = [];
-    for (let x = -30; x <= N + 30; x += 20) railCtrl.push({ x, z: railZ(x), y: GROUND + 1 });
-    this.railPath = stamp(buildPath(railCtrl), { half: 2.5, blend: 8, k: 5 }).path;
+    // Bahn zuerst (Straßen überschreiben den Schotter an Bahnübergängen). Gestempelt wird nur
+    // der Teil am Boden bzw. auf dem Damm; das Viadukt wird später als Bauwerk gesetzt.
+    const rail = railLayout();
+    this.railPath = rail;
+    stamp({ pts: rail.pts.filter((p) => p.s < rail.sV0) }, { half: 2.5, blend: 14, k: 5 });
 
     // Stadtstraßen + Landstraßen → Graph
     const roads = [...cityLayout(), ...countryRoads().map((r) => ({ ...r, half: CLS[r.cls].half }))];
@@ -133,6 +133,7 @@ export class World {
     const pad = (P) => {
       const { x0, z0, x1, z1, y, circle } = P;
       pads.push(P);
+      if (P.lot) (this.parkings = this.parkings || []).push({ x0: P.x0, z0: P.z0, x1: P.x1, z1: P.z1 });
       const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2;
       for (let z = Math.floor(z0) - 12; z < z1 + 12; z++) for (let x = Math.floor(x0) - 12; x < x1 + 12; x++) {
         if (x < 0 || z < 0 || x >= N || z >= N) continue;
@@ -147,7 +148,7 @@ export class World {
     PADS.forEach(pad);
     this.pads = pads;
     this.driftPad = { x: 71, z: 300 };
-    this.summit = { x: 600, z: 260, y: SUMMIT };
+    this.summit = null;
 
     // Graph (für Verkehr, Ampeln, Markierungen)
     const graph = buildGraph(roads, ROUNDABOUTS);
@@ -383,6 +384,7 @@ export class World {
           else if (vnoise(x / 9, z / 9, 4) > 0.86 && hash3(x, 7, z) < 0.6) top = B.DRYGRASS;
           else top = B.SAND;
           if (gore[c] && h <= GROUND + 2) { h = GROUND; top = B.ASPHALT; }
+          if (railSide[c] && e >= EDGE + 3 && blendY[c] > GROUND + 2.5 && h > GROUND + 1.5) top = hash3(x, 19, z) < 0.35 ? B.DRYGRASS : B.DIRT; // Dammböschung: Erde statt Fels
         }
         const sub = top === B.SAND ? B.SAND : top === B.REDROCK || top === B.DARKROCK ? B.REDROCK : B.DIRT;
         this.column(x, z, h, top, sub);
@@ -404,9 +406,9 @@ export class World {
     for (let c = 0; c < NN; c++) if (this.road[c] && kind[c] === 1) rd[c] = 0;
     chamfer(rd, 9);
     this.sidewalk = new Uint8Array(NN);
-    for (let z = FLAT0; z < FLAT1; z++) for (let x = FLAT0; x < FLAT1; x++) {
+    for (let z = 0; z < N; z++) for (let x = 0; x < N; x++) {
       const c = x + N * z;
-      if (this.road[c] || this.water[c] || island[c] || kind[c] === 5) continue;
+      if (!inFlat(x, z) || this.road[c] || this.water[c] || island[c] || kind[c] === 5) continue;
       if (this.get(x, GROUND - 1, z) === B.QUAY) { this.sidewalk[c] = 2; continue; }
       if (rd[c] <= 3.2 || wDist[c] <= 6) { this.set(x, GROUND - 1, z, wDist[c] <= 6 && rd[c] > 2.2 ? B.PLAZA : B.SIDEWALK); this.sidewalk[c] = 1; }
     }
@@ -521,6 +523,52 @@ export class World {
       else if (kind[c] === 5) { for (let y = roadY[c]; y < roadY[c] + 6; y++) this.set(x, y, z, 0); }
     }
 
+    // ---------- Bahn-Viadukt: auf Stelzen durch die Stadt, über den Highway, in die Felswand ----------
+    // Platte 6 m breit (Beton, Schotterbett, 1 m Brüstung), Pfeiler 2 × 2 m nur neben Straßen.
+    // Darunter bleibt ein 9 m breiter Streifen frei (Pflaster), der die Häuserblocks teilt.
+    this.viaduct = new Uint8Array(NN); // 1 = Platte darüber, 2 = Pfeiler
+    const ry = Math.round(RAIL_EL), VH = 3;
+    const latOf = (p, x, z) => (x + 0.5 - p.x) * p.nx + (z + 0.5 - p.z) * p.nz;
+    for (const p of rail.pts) {
+      if (p.s < rail.sV0 - 0.6) continue;
+      for (let off = -5; off <= 5; off += 0.5) {
+        const x = Math.floor(p.x + p.nx * off), z = Math.floor(p.z + p.nz * off);
+        if (x < 0 || z < 0 || x >= N || z >= N) continue;
+        const c = x + N * z, d = Math.abs(latOf(p, x, z));
+        if (d <= 4.5 && inFlat(x, z) && !this.road[c] && !this.water[c] && kind[c] !== 5 && !island[c]) {
+          if (!this.get(x, GROUND, z)) this.set(x, GROUND - 1, z, B.PLAZA);
+          this.sidewalk[c] = 4;
+        }
+        if (d > VH) continue;
+        const edge = d > VH - 0.8;
+        this.viaduct[c] = 1;
+        this.set(x, ry - 3, z, B.CONCRETE); this.set(x, ry - 2, z, B.CONCRETE); this.set(x, ry - 1, z, edge ? B.CONCRETE : B.GRAVEL);
+        if (edge) this.set(x, ry, z, B.CONCRETE);
+        if (edgeDist(x, z) < EDGE + 10) for (let y = ry + (edge ? 1 : 0); y < ry + 7; y++) this.set(x, y, z, 0); // Tunnel
+      }
+    }
+    const pierFree = (x, z) => { const c = x + N * z; return !this.road[c] && !this.water[c] && kind[c] !== 5 && kind[c] !== 4 && deckF[c] < 0 && !this.deckFill[c] && !isRoadAt(x, z) && !this.get(x, GROUND, z); };
+    for (let s = rail.sV0 + 6; s < rail.len; s += 15) {
+      for (const ds of [0, 3, -3, 6, -6, 9, -9]) {
+        const p = pathAt(rail, s + ds), cx = Math.floor(p.x), cz = Math.floor(p.z);
+        if (edgeDist(cx, cz) < EDGE + 2) break;
+        const cells = [[cx - 1, cz - 1], [cx, cz - 1], [cx - 1, cz], [cx, cz]];
+        let ok = true;
+        for (const [qx, qz] of cells) for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) if (!pierFree(qx + dx, qz + dz)) ok = false;
+        if (!ok) continue;
+        for (const [qx, qz] of cells) {
+          const q = qx + N * qz;
+          for (let y = Math.min(this.top[q], GROUND) - 1; y < ry - 3; y++) this.set(qx, y, qz, B.CONCRETE);
+          this.top[q] = ry - 3; this.viaduct[q] = 2;
+        }
+        break;
+      }
+    }
+
+    // ---------- Drag-Strecke (Tribünen, Eingangshalle, Startampel) und Baumarkt ----------
+    buildDragStrip(this);
+    buildBaumarkt(this);
+
     // ---------- Häuser, Parks, Läden ----------
     const res = placeCity(this, { kind, junction, median, island, deckF, wDist, rd, isRiver, rank });
     this.places = res.places;
@@ -595,7 +643,8 @@ export class World {
     for (let z = 0; z < N; z++) for (let x = 0; x < N; x++) {
       const c = x + N * z;
       if (this.water[c]) continue;
-      const yStart = this.road[c] ? Math.min(H - 1, this.top[c] + 2) : H - 1;
+      // unter dem Bahn-Viadukt zählt die Platte nicht als Boden
+      const yStart = this.road[c] ? Math.min(H - 1, this.top[c] + 2) : this.viaduct[c] === 1 ? Math.round(RAIL_EL) - 5 : H - 1;
       for (let y = yStart; y >= 0; y--) {
         const b = this.get(x, y, z);
         if (b && b !== B.WATER) { this.top[x + N * z] = y + 1; break; }
@@ -615,7 +664,7 @@ export class World {
     }
     this.farPoints = [];
     for (let s = 60; s < hw.len - 60; s += 90) { const p = pathAt(hw, s); if (edgeDist(p.x, p.z) > EDGE + 10) this.farPoints.push({ x: p.x + p.nx * 3.5, z: p.z + p.nz * 3.5, y: p.y }); }
-    this.farPoints.push({ x: 71, z: 300, y: GROUND }, { x: 600, z: 260, y: SUMMIT }, { x: 205, z: 76, y: GROUND });
+    this.farPoints.push({ x: 71, z: 300, y: GROUND }, { x: 555, z: 320, y: GROUND }, { x: 205, z: 76, y: GROUND });
     this.railCrossing = { x: 205, z: railZ(205.5) };
     this.buildRoadSlopes();
     this.buildDeckCorners();
@@ -632,7 +681,7 @@ export class World {
         const x = i + dx, z = j + dz;
         if (x < 0 || z < 0 || x >= N || z >= N) continue;
         const c = x + N * z;
-        if (this.road[c]) { sum += this.roadF[c]; n++; }
+        if (this.road[c] || this.kind[c] === 5) { sum += this.roadF[c]; n++; }
       }
       cH[i + N1 * j] = n ? sum / n : -1;
     }
@@ -642,12 +691,13 @@ export class World {
     this.slopeInfo = [];
     for (let z = 0; z < N; z++) for (let x = 0; x < N; x++) {
       const c = x + N * z;
-      if (!this.road[c]) continue;
+      const railC = this.kind[c] === 5 && !this.road[c];
+      if (!this.road[c] && !railC) continue;
       const t = this.top[c];
       const h = [cH[x + N1 * z], cH[x + 1 + N1 * z], cH[x + N1 * (z + 1)], cH[x + 1 + N1 * (z + 1)]];
       if (h.every((v) => Math.abs(v - t) < 0.02)) continue;
       const topId = this.get(x, t - 1, z);
-      if (topId !== B.ASPHALT && topId !== B.LINE && topId !== B.LINE_W) continue;
+      if (railC ? topId !== B.GRAVEL && topId !== B.BRIDGE : topId !== B.ASPHALT && topId !== B.LINE && topId !== B.LINE_W) continue;
       const fl = Math.floor(Math.min(...h) - 0.001);
       for (let y = fl; y < t; y++) this.set(x, y, z, 0);
       const subId = this.get(x, fl - 1, z) || B.CONCRETE;
@@ -863,7 +913,7 @@ export class World {
       let maxY = 0, minY = H;
       for (let z = Math.max(0, cz - 1); z < Math.min(N, cz + CH + 1); z++) for (let x = Math.max(0, cx - 1); x < Math.min(N, cx + CH + 1); x++) {
         const t = this.top[x + N * z];
-        if (z >= cz && z < cz + CH && x >= cx && x < cx + CH) maxY = Math.max(maxY, t + 1);
+        if (z >= cz && z < cz + CH && x >= cx && x < cx + CH) maxY = Math.max(maxY, t + 1, this.viaduct[x + N * z] ? Math.round(RAIL_EL) + 7 : 0);
         minY = Math.min(minY, t);
       }
       const geos = meshVoxels({ x0: cx, y0: Math.max(0, Math.min(minY, WATER_Y) - 3), z0: cz, x1: cx + CH, y1: Math.min(H, maxY + 1), z1: cz + CH,

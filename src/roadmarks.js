@@ -2,7 +2,7 @@
 // Spurlinien, doppelte Mittellinie, Zebrastreifen, Haltelinien, Bordsteinkanten, Gullydeckel,
 // Asphaltflicken, Parkplatzlinien und die Driftkreise. Alles in einem Mesh, knapp über der Fahrbahn.
 import * as THREE from 'three';
-import { N, CLS, GROUND, pathAt } from './geo.js';
+import { N, CLS, GROUND, DRAG, pathAt } from './geo.js';
 import { hash3 } from './voxel.js';
 
 const WHITE = 0xe9ebe6, YELLOW = 0xe8c64a, CURB = 0xc4c0b6, GUTTER = 0x2e3033, DARK = 0x26282b, PATCH = 0x37393d, RED = 0xc0392b;
@@ -177,12 +177,19 @@ export class RoadMarks {
         this.quad(p(a0, r - w / 2), p(a0, r + w / 2), p(a1, r + w / 2), p(a1, r - w / 2), color, y); // Umlaufsinn nach oben (sonst Rückseite = dunkel)
       }
     };
+    // Drag-Strecke: Rand- und Mittellinie, Start- und Ziellinie, Abstandsmarken alle 50 m
+    const D = DRAG;
+    for (const x of [D.x0 + 0.8, D.x1 - 0.8]) this.box(x, (D.z0 + D.z1) / 2, 0, 1, D.z1 - D.z0 - 4, 0.2, WHITE);
+    this.box(D.cx, (D.startZ + D.z1) / 2, 0, 1, D.z1 - D.startZ - 6, 0.25, YELLOW);
+    for (const [z, w] of [[D.startZ, 0.6], [D.finishZ, 0.6]]) this.box(D.cx, z, 1, 0, D.x1 - D.x0 - 1.6, w, WHITE);
+    for (let z = D.startZ + 50; z < D.finishZ; z += 50) for (const x of D.lanes) this.box(x, z, 1, 0, 1.2, 0.3, WHITE);
+    for (let z = D.finishZ + 4; z < D.z1 - 6; z += 4) this.box(D.cx, z, 1, 0, D.x1 - D.x0 - 3, 0.15, z % 8 ? WHITE : RED);
     const dp = this.world.driftPad;
     circle(dp.x - 20, dp.z, 12, 0.25, WHITE, false, GROUND + 0.4);
     circle(dp.x + 20, dp.z, 12, 0.25, WHITE, false, GROUND + 0.4);
     circle(dp.x, dp.z, 31, 0.5, RED, true, GROUND + 0.4);
     const sm = this.world.summit;
-    circle(sm.x, sm.z, 10, 0.25, WHITE, false, sm.y + 0.4);
+    if (sm) circle(sm.x, sm.z, 10, 0.25, WHITE, false, sm.y + 0.4);
   }
   parking(L) {
     const alongX = L.x1 - L.x0 >= L.z1 - L.z0;

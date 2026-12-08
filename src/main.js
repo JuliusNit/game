@@ -10,6 +10,8 @@ import { Railway, Train, TrafficLights, Cacti, Pedestrians } from './worldfx.js'
 import { Nav } from './nav.js';
 import './textures.js';
 import { Props } from './props.js';
+import { DragProps } from './dragprops.js';
+import { ParkProps } from './parkprops.js';
 import { Barriers } from './barriers.js';
 import { RoadMarks } from './roadmarks.js';
 import { Landmarks } from './landmarks.js';
@@ -672,6 +674,8 @@ function init() {
   traffic.onExplode = onTankerExplode;
   traffic.onHonk = (c) => audio.otherHorn(0.12 * Math.max(0, 1 - Math.hypot(c.x - player.x, c.z - player.z) / 40));
   props = new Props(city, world);
+  new DragProps(city, world);
+  new ParkProps(city, world);
   new Barriers(city, world);
   new RoadMarks(city, world);
   new Landmarks(city, world);

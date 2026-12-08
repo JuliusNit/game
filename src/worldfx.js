@@ -88,7 +88,9 @@ export class Railway {
     for (let s = 1; s < path.len; s += 2) {
       const p = pathAt(path, s);
       if (p.x < 1 || p.x > 639) continue;
-      mats.push(mtx(p.x, world.topAt(p.x, p.z, -100) - (world.isRoad(p.x, p.z, -100) ? 0.12 : 0), p.z, Math.atan2(p.tx, p.tz)));
+      // auf Damm und Viadukt liegt das Gleis auf der Trassenhöhe, am Boden auf dem Gelände
+      const y = world.isRoad(p.x, p.z, -100) && p.y < GROUND + 2 ? world.topAt(p.x, p.z, -100) - 0.12 : p.y;
+      mats.push(mtx(p.x, y, p.z, Math.atan2(p.tx, p.tz)));
     }
     const ms = instanced(scene, trackModel(), mats.length, false);
     for (const m of ms) { mats.forEach((mt, i) => m.setMatrixAt(i, mt)); m.instanceMatrix.needsUpdate = true; }
@@ -237,7 +239,7 @@ export class Train {
   collide(car, onHit) {
     let hit = false;
     for (const b of this.boxes || []) {
-      if (car.y > b.y + 4 || Math.abs(car.x - b.x) > b.len / 2 + 5 || Math.abs(car.z - b.z) > b.len / 2 + 5) continue;
+      if (car.y > b.y + 4 || car.y < b.y - 3 || Math.abs(car.x - b.x) > b.len / 2 + 5 || Math.abs(car.z - b.z) > b.len / 2 + 5) continue;
       const T = { x: b.x, z: b.z, h: b.h, hw: 1.5, hl: b.len / 2, m: Infinity, I: Infinity,
         vx: Math.sin(b.h) * this.speed, vz: Math.cos(b.h) * this.speed, w: 0 };
       const A = carBody(car);

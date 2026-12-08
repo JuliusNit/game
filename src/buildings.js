@@ -5,16 +5,16 @@
 // Dazu Parks, Innenhöfe, Läden (Garage, Bank …), Denkmäler, Aussichtsturm, Hängebrücke, Bahnhof.
 import * as THREE from 'three';
 import { hash3 } from './voxel.js';
-import { N, GROUND, WATER_Y, BED_Y, CMIN, CMAX, riverX } from './geo.js';
+import { N, GROUND, WATER_Y, BED_Y, CMIN, CMAX, riverX, inFlat } from './geo.js';
 import { B, PALETTE, WALLS, facadeId } from './blocks.js';
 
-const FLAT0 = CMIN - 12, FLAT1 = CMAX + 12;
 const SIDES = { N: [0, -1], S: [0, 1], W: [-1, 0], E: [1, 0] };
 const ANG = { N: Math.PI, S: 0, W: -Math.PI / 2, E: Math.PI / 2 };
 
 export function placeCity(W, ctx) {
   const NN = N * N;
-  const det = W.details = { cornice: [], balcony: [], awning: [], canopy: [], tank: [], antenna: [], sign: [], storefront: [] };
+  // Schaufenster/Schilder, die schon vorher gebaut wurden (Drag-Strecke, Baumarkt), bleiben erhalten
+  const det = W.details = { cornice: [], balcony: [], awning: [], canopy: [], tank: [], antenna: [], sign: [], storefront: (W.details && W.details.storefront) || [] };
   // ---------- freie Flächen ----------
   const nearDeck = new Uint8Array(NN);
   for (let c = 0; c < NN; c++) if (ctx.deckF[c] >= 0) {
@@ -22,8 +22,9 @@ export function placeCity(W, ctx) {
     for (let dz = -2; dz <= 2; dz++) for (let dx = -2; dx <= 2; dx++) { const xx = x + dx, zz = z + dz; if (xx >= 0 && zz >= 0 && xx < N && zz < N) nearDeck[xx + N * zz] = 1; }
   }
   const free = new Uint8Array(NN);
-  for (let z = FLAT0; z < FLAT1; z++) for (let x = FLAT0; x < FLAT1; x++) {
+  for (let z = 0; z < N; z++) for (let x = 0; x < N; x++) {
     const c = x + N * z;
+    if (!inFlat(x, z)) continue;
     if (W.road[c] || W.water[c] || W.sidewalk[c] || ctx.island[c] || ctx.kind[c] === 5 || ctx.median[c]) continue;
     if (W.top[c] !== GROUND || W.get(x, GROUND, z)) continue;
     if (nearDeck[c]) { W.set(x, GROUND - 1, z, B.PARKING); continue; }
@@ -317,7 +318,7 @@ function facePoint(r, S, a) {
   if (S === 'N') return { x: r.x0 + a, z: r.z0 }; if (S === 'S') return { x: r.x0 + a, z: r.z1 };
   if (S === 'W') return { x: r.x0, z: r.z0 + a }; return { x: r.x1, z: r.z0 + a };
 }
-function writeBox(W, r, Hh, wall, E, occ) {
+export function writeBox(W, r, Hh, wall, E, occ) {
   const w = r.x1 - r.x0, d = r.z1 - r.z0;
   const wid = facadeId(wall, 'wall');
   for (let x = r.x0; x < r.x1; x++) for (let z = r.z0; z < r.z1; z++) {
@@ -376,12 +377,53 @@ function parking(W, L) {
   W.parkings.push({ ...L });
 }
 // Hof: Rasen, ab und zu ein Baum
+// Grünfläche beleben: je nach Größe Springbrunnen mit Café und Kiosk, kleiner Brunnen mit
+// Tischen oder Spielplatz. Nur auf freiem Rasen; Wasserbecken und Kiosk sind feste Hindernisse.
+function furnish(W, cx, cz, n, ok, seed, big = true) {
+  const free = (x0, z0, r) => {
+    for (let z = Math.floor(z0 - r); z <= z0 + r; z++) for (let x = Math.floor(x0 - r); x <= x0 + r; x++) {
+      if (!ok(x, z) || W.get(x, GROUND, z) || W.road[x + N * z]) return false;
+    }
+    return true;
+  };
+  const pave = (x0, z0, r) => { for (let z = Math.floor(z0 - r); z <= z0 + r; z++) for (let x = Math.floor(x0 - r); x <= x0 + r; x++) if (Math.hypot(x + 0.5 - x0, z + 0.5 - z0) <= r) W.set(x, GROUND - 1, z, B.PLAZA); };
+  const block = (x0, z0, r) => { for (let z = Math.floor(z0 - r); z <= z0 + r; z++) for (let x = Math.floor(x0 - r); x <= x0 + r; x++) if (Math.hypot(x + 0.5 - x0, z + 0.5 - z0) <= r) W.set(x, GROUND, z, B.INVIS); };
+  const spot = (x, z, kind, rot = 0, k = 0) => W.parkSpots.push({ x, z, kind, rot, k });
+  const h = (a) => hash3(seed, a, 77);
+  const x0 = Math.floor(cx) + 0.5, z0 = Math.floor(cz) + 0.5;
+  // Abstand zu anderen belebten Plätzen (keine Reihen gleicher Spielplätze), Arten abwechseln
+  const near = (W.furnished = W.furnished || []).filter((f) => Math.hypot(f.x - x0, f.z - z0) < (big ? 40 : 32));
+  if (near.length) return;
+  if (big && n >= 260 && free(x0, z0, 7.5)) {
+    W.furnished.push({ x: x0, z: z0 });
+    pave(x0, z0, 7.5); spot(x0, z0, 'fountain'); block(x0, z0, 2.4);
+    const k = Math.floor(h(1) * 4);
+    for (const [dx, dz] of [[5, 5], [-5, 5], [5, -5], [-5, -5]]) spot(x0 + dx, z0 + dz, 'cafe', 0, k);
+    if (free(x0 + 9.5, z0, 1.6)) { pave(x0 + 8.5, z0, 2.5); spot(x0 + 9.5, z0, 'kiosk', -Math.PI / 2); W.set(Math.floor(x0 + 9.5), GROUND, Math.floor(z0), B.INVIS); }
+    return;
+  }
+  if (n >= 90 && free(x0, z0, 4)) {
+    W.furnished.push({ x: x0, z: z0 });
+    const kind = (W.furnished.length + Math.floor(h(2) * 2)) % 3;
+    if (kind === 0) { pave(x0, z0, 4); spot(x0, z0, 'fountainS'); block(x0, z0, 1.1); spot(x0 + 2.8, z0 + 2.8, 'cafe', 0, Math.floor(h(3) * 4)); spot(x0 - 2.8, z0 - 2.8, 'cafe', 0, Math.floor(h(4) * 4)); }
+    else if (kind === 1) { for (let z = z0 - 4; z <= z0 + 4; z++) for (let x = x0 - 4; x <= x0 + 4; x++) W.set(Math.floor(x), GROUND - 1, Math.floor(z), B.SAND); spot(x0, z0 - 2, 'swing'); spot(x0 + 1, z0 + 2, 'slide', Math.PI / 2); }
+    else { pave(x0, z0, 3); spot(x0 + 1.5, z0, 'cafe', 0, Math.floor(h(5) * 4)); spot(x0 - 1.5, z0 + 1.5, 'cafe', 0, Math.floor(h(6) * 4)); }
+  }
+}
 function courtyard(W, L, ctx, rest = false) {
   let n = 0;
   for (let x = L.x0; x < L.x1; x++) for (let z = L.z0; z < L.z1; z++) {
     if (W.get(x, GROUND, z)) continue;
     W.set(x, GROUND - 1, z, B.GRASS);
     n++;
+  }
+  // größere Höfe beleben (Mitte des freien Teils)
+  if (n >= 90) {
+    let sx = 0, sz = 0;
+    for (let x = L.x0; x < L.x1; x++) for (let z = L.z0; z < L.z1; z++) if (!W.get(x, GROUND, z)) { sx += x + 0.5; sz += z + 0.5; }
+    const inL = (x, z) => x >= L.x0 && x < L.x1 && z >= L.z0 && z < L.z1;
+    furnish(W, sx / n, sz / n, n, inL, L.x0 * 13 + L.z0, hash3(L.x0, 71, L.z0) < 0.35);
+    if (W.get(Math.floor(sx / n), GROUND - 1, Math.floor(sz / n)) !== B.GRASS) return;
   }
   if (n > 30) {
     const x = Math.floor((L.x0 + L.x1) / 2), z = Math.floor((L.z0 + L.z1) / 2);
@@ -397,6 +439,8 @@ function park(W, k, ok, id) {
     const path = Math.abs(x + 0.5 - cx) < 1.1 || Math.abs(z + 0.5 - cz) < 1.1 || Math.abs(Math.hypot((x - cx) / (k.x1 - k.x0), (z - cz) / (k.z1 - k.z0)) - 0.32) < 0.025;
     W.set(x, GROUND - 1, z, path && k.cells.length > 120 ? B.GRAVELPATH : B.GRASS);
   }
+  // Platz in der Mitte großer Parks: Springbrunnen, Café-Tische, Kiosk; mittlere Parks: Spielplatz
+  furnish(W, cx, cz, k.cells.length, ok, id);
   const rnd = mkRnd(id * 97 + 5);
   const n = Math.min(40, Math.floor(k.cells.length / 45));
   for (let i = 0; i < n; i++) {
