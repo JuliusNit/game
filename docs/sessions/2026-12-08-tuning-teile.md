@@ -27,3 +27,4 @@ Julius wollte (per Sprache, teils unverständlich, Nachricht brach bei „Und“
 - Felgen: 6 neue Formen + Felgenfarbe (`RIM_COLORS`, je Auto gespeichert). Muster werden aus dem Winkel ab oben berechnet → links/rechts spiegelgleich.
 - **Offen (Entscheidung Julius):** Bei 16 Voxel/m ist die Felgenfläche nur ca. 6×6 Voxel, feine Speichen sind dort nicht darstellbar. Prüfansicht kann Räder testweise feiner rastern (`window.rimRes = 0.0625/3` in `tools/carview.html`, Zoom `'wheel'`); im Spiel bleibt es bei 16 Voxel/m (Regel 5), bis Julius eine Ausnahme für Felgen erlaubt.
 - Prüfansicht: `showPart(kind, index)` zeigt ein Einzelteil aus 6 Winkeln.
+- **Entschieden:** Julius erlaubt feinere Felgen. Räder der Spielerautos haben jetzt 48 Voxel/m (`rW = r / 3` in `carModel.js`), die Felgenfront bleibt 1 Auto-Voxel tief, der Reifen-Profilring ebenso. Regel 5 in `CLAUDE.md` und `docs/objekte-aufloesung.md` nennen die Ausnahme.

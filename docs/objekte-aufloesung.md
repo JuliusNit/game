@@ -7,6 +7,7 @@ Stand: 2026-12-08 (Läden und Welt angeglichen).
 - **Alle Gegenstände haben die Auflösung des Spielerautos: 16 Voxel pro Meter (0,0625 m).**
 - **Große Flächen** (Wände, Boden, Straßen, Fassaden) bekommen **Pixel-Texturen in genau dieser Auflösung**: 1 Pixel = 0,0625 m, also 16 Pixel pro Meter.
 - **Gröber nur als Detailstufe (LOD) in der Ferne**, nie in Kameranähe.
+- **Ausnahme (von Julius erlaubt, 2026-12-08):** Räder/Felgen der Spielerautos haben 48 Voxel/m (0,0208 m), weil eine Felge bei 16 Voxel/m nur etwa 6×6 Voxel groß ist und keine Speichen zeigen kann. Verkehr und Polizei bleiben bei ihrer Auflösung.
 - Was noch abweicht, steht unten unter „Abweichungen“ und wird beim Angleichen abgehakt.
 
 ## Abweichungen (noch nicht nach Regel)

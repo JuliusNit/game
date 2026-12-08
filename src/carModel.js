@@ -981,7 +981,9 @@ export function buildCarModel(st, opts = {}) {
     split: (dd, a, R, lip) => dd > lip - 0.02 ? [C.CHROME, null] : dd > lip - 0.06 ? [Math.cos(16 * a) > 0.55 ? C.CHROME : C.TRIM, null] : [0, dd < 0.06 ? C.CHROME : sp(a, dd, 8, 0.05) ? C.RIM : null],
   };
   const rimFn = RIM[rimStyle] || RIM.steel;
-  const rW = opts.rimRes || r; // nur Prüfansicht: Rad testweise feiner rastern
+  // Ausnahme von der 16-Voxel-Regel (Julius, 2026-12-08): Räder der Spielerautos 3× feiner (48 Voxel/m), damit Felgen
+  // feine, symmetrische Speichen haben können. Verkehr/Polizei bleiben grob. Tiefe der Felgenfront bleibt 1 Auto-Voxel.
+  const rOuter = r, rW = opts.rimRes || (fine && !police && !traffic ? r / 3 : r);
   const wheelGeo = (outerSide) => {
     const r = rW;
     const n = Math.ceil(WR * 2 / r), w = Math.max(2, Math.round(tireW / r));
@@ -994,11 +996,11 @@ export function buildCarModel(st, opts = {}) {
       if (d > WR) continue;
       const ang = Math.atan2(dy, dz);
       for (let ix = 0; ix < w; ix++) {
-        const outer = outerSide ? ix === w - 1 : ix === 0;
-        const second = outerSide ? ix === w - 2 : ix === 1;
+        const dep = (outerSide ? w - 1 - ix : ix) * r;                 // Abstand von der Außenseite
+        const outer = dep < rOuter - 1e-6, second = !outer && dep < 2 * rOuter - 1e-6;
         let id = C.TIRE;
         const dd = d * q;
-        if (d > WR - r * 1.05) id = Math.floor((ang + Math.PI) * 18 / Math.PI) % 2 ? C.TIRE : C.TIRE2;
+        if (d > WR - rOuter * 1.05) id = Math.floor((ang + Math.PI) * 18 / Math.PI) % 2 ? C.TIRE : C.TIRE2;
         else if (dd < rimR) {
           const [face, deep] = rimFn(dd, Math.atan2(dz, dy), rimR, lip);
           if (outer) {
