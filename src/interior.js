@@ -201,7 +201,7 @@ export class Interior {
       // Werkbank Mitte: Lader, Lack, Neon-Leiste
       ['turbo', [-2.05, TOP, -1.3], -0.3, 0.5], ['paint', [-1.4, TOP, -1.25], 0.3, 0.42], ['neon', [-0.85, TOP, -1.3], -0.5, 0.6],
       // Lochwand: Auspuff und Flügel oben, Fahrwerk und Licht unten
-      ['exhaust', [-4.45, 2.2, -3.56], 0, 1.3, { wall: 1, ry: Math.PI / 2 }], ['bodykit', [-3.0, 2.25, -3.56], 0, 1.1, { wall: 1 }],
+      ['exhaust', [-4.45, 2.2, -3.56], 0, 1.3, { wall: 1, ry: Math.PI / 2 }], ['wing', [-3.0, 2.25, -3.56], 0, 1.1, { wall: 1 }],
       ['suspension', [-4.5, 1.05, -3.56], 0, 0.8, { wall: 1 }], ['lights', [-3.1, 1.2, -3.56], 0, 0.45, { wall: 1 }],
       // Räderregal: Reifen unten, Felge Mitte
       ['tires', [1.1, R(1), -2.95], 0, 0.62, { ry: Math.PI }], ['rims', [1.1, R(12), -2.95], 0, 0.62, { ry: Math.PI }],
@@ -250,7 +250,12 @@ export class Interior {
     let pos = this.camHome.pos, look = this.camHome.look;
     if (f) { const d = 1.1 + Math.max(f.W, f.H) * 1.6; look = f.home.clone().add(new THREE.Vector3(d * 0.32, f.H / 2, 0)); pos = look.clone().add(new THREE.Vector3(0.15, 0.3 + f.H * 0.3, d)); }
     this.camera.position.lerp(pos, k); this.camLook.lerp(look, k); this.camera.lookAt(this.camLook);
-    for (const p of this.parts) if (p.model) p.model.rotation.y += ((p === f ? Math.sin(this.time * 1.1) * 0.6 : 0) - p.model.rotation.y) * k;
+    // Angetipptes Teil wird nur nach vorn (zur Kamera) gezogen, es dreht sich nicht – drehen tut nur das Hologramm
+    for (const p of this.parts) {
+      if (p.model) p.model.rotation.y += (0 - p.model.rotation.y) * k;
+      const want = p === f ? p.home.clone().add(new THREE.Vector3(0, 0.04, 0.32)) : p.home;
+      p.holder.position.lerp(want, k);
+    }
     this.partSpot.intensity += ((f ? 6 : 0) - this.partSpot.intensity) * k;
     if (f) { this.partSpot.position.copy(f.home).add(new THREE.Vector3(0.3, 1.8, 1.4)); this.partSpot.target.position.copy(f.home); }
   }

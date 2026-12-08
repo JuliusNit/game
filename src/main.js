@@ -24,7 +24,7 @@ import { Controls } from './controls.js';
 import { Garage } from './garage.js';
 import { Audio } from './audio.js';
 import { Music } from './music.js';
-import { PARTS, PAINTS, NEONS, DECOR, CARS, ENGINES, carById, switchCar, loadState, saveState, computeStats, toolLevel, repTitle, defaultState, partPrice, carPrice, carRating, engineOf } from './tuning.js';
+import { PARTS, RIM_COLORS, FINISHES, LIVERIES, tuneRanges, PAINTS, NEONS, DECOR, CARS, ENGINES, carById, switchCar, loadState, saveState, computeStats, toolLevel, repTitle, defaultState, partPrice, carPrice, carRating, engineOf } from './tuning.js';
 import { measure, BAR_SCALE } from './perf.js';
 import { buildPartModel } from './partsModel.js';
 import { Holo, buildHoloPart } from './holo.js';
@@ -708,7 +708,7 @@ function rebuildPlayerModel() {
   stats = computeStats(state);
   player.setStats(stats);
   if (playerModel) playerModel.group.parent?.remove(playerModel.group);
-  playerModel = buildCarModel(stats, { hinge: mode === 'garage' });
+  playerModel = buildCarModel(stats, { hinge: mode === 'garage', showcase: mode === 'garage' });
   if (mode === 'garage') for (const w of playerModel.wheels) if (w.front) w.pivot.rotation.y = 0.35;
   playerModel.headlight.visible = night;
   playerModel.beam.visible = night && mode === 'city';
@@ -775,11 +775,14 @@ function leaveGarage(first = false) {
 // ---------- Garage-Ansicht: Zurück-Knopf, drei Knöpfe, Tuning mit wischbarer Icon-Leiste ----------
 // Unterkategorie: [Teil-Schlüssel, Name, Icon, Kamera-Ansicht]
 const TUNE = [
-  { id: 'perf', name: 'Leistung', icon: 'perf', subs: [['engine', 'Motor', 'engine', 'engine'], ['turbo', 'Lader', 'turbo', 'engine'], ['exhaust', 'Auspuff', 'exhaust', 'rear'], ['gearbox', 'Getriebe', 'gearbox', 'under']] },
-  { id: 'chassis', name: 'Fahrwerk', icon: 'chassis', subs: [['suspension', 'Federung', 'suspension', 'side'], ['tires', 'Reifen', 'tires', 'wheel'], ['rims', 'Felgen', 'rims', 'wheel']] },
-  { id: 'look', name: 'Optik', icon: 'look', subs: [['paint', 'Lack', 'paint', 'over'], ['bodykit', 'Bodykit', 'bodykit', 'over'], ['hood', 'Motorhaube', 'hood', 'front'], ['lights', 'Licht', 'lights', 'front'], ['neon', 'Neon-Farbe', 'neon', 'under']] },
+  { id: 'perf', name: 'Leistung', icon: 'perf', subs: [['engine', 'Motor', 'engine', 'engine'], ['intake', 'Luftfilter', 'engine', 'engine'], ['turbo', 'Turbo', 'turbo', 'engine'], ['compressor', 'Kompressor', 'turbo', 'engine'], ['nitro', 'Nitro', 'turbo', 'rear'], ['exhaust', 'Auspuff', 'exhaust', 'rear'], ['gearbox', 'Getriebe', 'gearbox', 'under']] },
+  { id: 'chassis', name: 'Fahrwerk', icon: 'chassis', subs: [['suspension', 'Federung', 'suspension', 'side'], ['arms', 'Achse', 'suspension', 'wheel'], ['setup', 'Einstellungen', 'chassis', 'side'], ['tires', 'Reifen', 'tires', 'wheel'], ['rims', 'Felgen', 'rims', 'wheel'], ['rimColor', 'Felgenfarbe', 'rims', 'wheel']] },
+  { id: 'look', name: 'Optik', icon: 'look', subs: [['paint', 'Lack', 'paint', 'over'], ['finish', 'Lackart', 'paint', 'over'], ['livery', 'Folie', 'paint', 'over'], ['accent', 'Akzentfarbe', 'paint', 'over'], ['front', 'Front', 'bodykit', 'front'], ['side', 'Schweller', 'bodykit', 'side'], ['rear', 'Heck', 'bodykit', 'rear'], ['fender', 'Kotflügel', 'bodykit', 'wheel'], ['wing', 'Flügel', 'bodykit', 'rear'], ['hood', 'Motorhaube', 'hood', 'front'], ['lights', 'Licht', 'lights', 'front'], ['neon', 'Neon-Farbe', 'neon', 'under']] },
 ];
 const gv = { state: 'off', cat: null, sub: null, sel: null };
+const COSMETIC = ['finish', 'livery', 'accent', 'rimColor']; // Lack-Einträge, die direkt im Spielstand stehen (nicht in installed)
+// Was das Hologramm zeigt: Lack-Sachen als Sprühdose in Lack- bzw. Akzentfarbe
+const holoOf = (k, i) => k === 'paint' || k === 'neon' ? [k, i] : k === 'accent' ? ['paint', i] : k === 'rimColor' ? ['rims', PARTS.rims.items[state.installed.rims]] : COSMETIC.includes(k) ? ['paint', state.paint] : [k, PARTS[k].items[i]];
 const holo = new Holo();
 $('gv-back').innerHTML = icon('back');
 $('gv-lock').style.background = `url(${iconURL('lock')}) center / contain no-repeat`;
@@ -806,6 +809,9 @@ function gvItems(k) {
   const tl = toolLevel(state), car = carById(state.car);
   if (k === 'paint') return PAINTS.map((p, i) => ({ i, name: p.name, owned: state.paintsOwned.includes(i), inst: state.paint === i, price: p.price, swatch: p.color }));
   if (k === 'neon') return NEONS.map((c, i) => ({ i, name: 'Neon ' + (i + 1), owned: true, inst: state.neon === i, price: 0, swatch: c }));
+  if (k === 'rimColor') return RIM_COLORS.map((c, i) => ({ i, name: c.name, owned: true, inst: (state.rimColor || 0) === i, price: 0, swatch: c.color ?? undefined, desc: 'Farbe für die eingebaute Felge. Kostet nichts, wird in der Garage gewechselt.' }));
+  if (k === 'accent') return PAINTS.map((p, i) => ({ i, name: p.name, owned: true, inst: state.accent === i, price: 0, swatch: p.color, desc: 'Zweite Farbe für Folien (Streifen, Flammen, zweifarbig, Tarnung).' }));
+  if (k === 'finish' || k === 'livery') { const list = k === 'finish' ? FINISHES : LIVERIES, own = state[k === 'finish' ? 'finishesOwned' : 'liveriesOwned']; return list.map((f, i) => ({ i, name: f.name, desc: f.desc, owned: own.includes(i), inst: state[k] === i, price: f.price })); }
   return PARTS[k].items.map((it, i) => ({ i, it, name: i === 0 && k === 'engine' ? `Serie (${ENGINES[car.engine].name})` : it.name, desc: it.desc, owned: state.owned[k].includes(i), inst: state.installed[k] === i, price: partPrice(state, k, i), tool: it.tool > tl ? it.tool : 0 }))
     .filter((x) => !(x.it.swap && x.it.swap === car.engine));
 }
@@ -814,6 +820,7 @@ function gvPreviewState() {
   if (gv.sub && gv.sel != null) {
     if (gv.sub === 'paint') s2.paint = gv.sel;
     else if (gv.sub === 'neon') { s2.neon = gv.sel; if (!PARTS.lights.items[s2.installed.lights].underglow) s2.installed.lights = 2; }
+    else if (COSMETIC.includes(gv.sub)) s2[gv.sub] = gv.sel;
     else s2.installed[gv.sub] = gv.sel;
   }
   return s2;
@@ -854,7 +861,7 @@ function renderGv() {
   const sub = inShop ? (gv.sub && TUNE.flatMap((c) => c.subs).find((s) => s[0] === gv.sub)) : cat && cat.subs.find((s) => s[0] === gv.sub);
   $('gv-title').textContent = inShop ? (sub ? sub[1] : 'Tuning-Shop') : !inTune ? 'Deine Garage' : sub ? sub[1] : cat ? cat.name : 'Tuning';
   let h = '';
-  if (inShop && !sub) h = '';
+  if (inShop && !sub) h = TUNE.flatMap((c) => c.subs).filter(([k]) => k !== 'setup' && k !== 'neon').map(([k, n, ic]) => `<button class="pxbtn tile" data-sub="${k}">${icon(ic)}${n}</button>`).join('');
   else if (inTune && !cat && !inShop) h = TUNE.map((c) => `<button class="pxbtn tile" data-cat="${c.id}">${icon(c.icon)}${c.name}</button>`).join('');
   else if (inTune && !sub && !inShop) h = cat.subs.map(([k, n, ic]) => `<button class="pxbtn tile" data-sub="${k}">${icon(ic)}${n}</button>`).join('');
   else if (inTune) {
@@ -891,18 +898,19 @@ function gvSelect(i) {
   gv.sel = i;
   if (gv.state === 'shop') {
     const st2 = computeStats(gvPreviewState());
-    const m = ['rims', 'tires', 'hood'].includes(gv.sub) ? buildCarModel(st2, { hinge: true }) : null;
-    const item = gv.sub === 'paint' || gv.sub === 'neon' ? i : PARTS[gv.sub].items[i];
-    try { holo.set(buildHoloPart(gv.sub, item, { ...st2, neonIdx: state.neon }, m)); } catch (e) { console.error(e); holo.set(null); }
+    const m = ['rims', 'tires', 'hood', 'rimColor'].includes(gv.sub) ? buildCarModel(st2, { hinge: true }) : null;
+    const [hk, item] = holoOf(gv.sub, i);
+    try { holo.set(buildHoloPart(hk, item, { ...st2, neonIdx: state.neon }, m)); } catch (e) { console.error(e); holo.set(null); }
     preview = gv.sub === 'neon' ? null : { k: gv.sub, i }; showPreview();
     renderGv(); return;
   }
   const { st2, m } = gvShowCar();
-  const item = gv.sub === 'paint' || gv.sub === 'neon' ? i : PARTS[gv.sub].items[i];
-  try { holo.set(buildHoloPart(gv.sub, item, { ...st2, neonIdx: state.neon }, m)); } catch (e) { console.error(e); holo.set(null); }
+  const [hk, item] = holoOf(gv.sub, i);
+  try { holo.set(buildHoloPart(hk, item, { ...st2, neonIdx: state.neon }, m)); } catch (e) { console.error(e); holo.set(null); }
   renderGv();
 }
 function gvOpenSub(k) {
+  if (k === 'setup') { uiTab = 'setup'; setGv('panel'); return; }
   gv.sub = k;
   const sub = TUNE.find((c) => c.id === gv.cat).subs.find((s) => s[0] === k);
   garage.setView(sub[3]);
@@ -942,7 +950,7 @@ $('gv-bar').addEventListener('click', (e) => {
   if (gvDrag.moved) return;
   const t = e.target.closest('button'); if (!t) return;
   if (t.dataset.cat) { gv.cat = t.dataset.cat; renderGv(); }
-  else if (t.dataset.sub) gvOpenSub(t.dataset.sub);
+  else if (t.dataset.sub) { if (gv.state === 'shop') gvShopOpen(t.dataset.sub); else gvOpenSub(t.dataset.sub); }
   else if (t.dataset.item != null) gvSelect(+t.dataset.item);
 });
 // Leiste mit der Maus ziehen (am Handy wischt man sie nativ)
@@ -954,13 +962,14 @@ $('gv-info').addEventListener('click', (e) => {
   if (e.target.closest('[data-buy]')) {
     const k = gv.sub, i = gv.sel;
     if (k === 'paint') { if (!spend(PAINTS[i].price)) return; state.paintsOwned.push(i); }
+    else if (k === 'finish' || k === 'livery') { if (!spend((k === 'finish' ? FINISHES : LIVERIES)[i].price)) return; state[k === 'finish' ? 'finishesOwned' : 'liveriesOwned'].push(i); }
     else { if (!spend(partPrice(state, k, i))) return; state.owned[k].push(i); }
     saveState(state); audio.cash(); toast('Gekauft! Einbauen in der Garage → Tuning', '#39d353');
     renderGv(); return;
   }
   if (!e.target.closest('[data-install]')) return;
   const k = gv.sub, i = gv.sel;
-  if (k === 'paint') state.paint = i; else if (k === 'neon') state.neon = i; else state.installed[k] = i;
+  if (k === 'paint') state.paint = i; else if (k === 'neon') state.neon = i; else if (COSMETIC.includes(k)) state[k] = i; else state.installed[k] = i;
   saveState(state); if (audio.partSwap) audio.partSwap(k); else audio.wrench();
   stats = computeStats(state); player.setStats(stats);
   if (k === 'neon') garage.build(state);
@@ -1064,7 +1073,7 @@ $('b-drive').addEventListener('click', () => {
 });
 
 function tabsFor(ctx) {
-  if (ctx === 'garage') return state.starterPending ? [['starter', 'Startauto']] : [['decor', 'Garage'], ['car', 'Autos'], ['stats', 'Werte']];
+  if (ctx === 'garage') return state.starterPending ? [['starter', 'Startauto']] : [['decor', 'Garage'], ['car', 'Autos'], ['setup', 'Einstellungen'], ['stats', 'Werte']];
   if (ctx === 'tuning') return [['tuning', 'Teile'], ['paint', 'Lack & Neon'], ['stats', 'Werte']];
   if (ctx === 'autohaus') return [['cars', 'Modelle'], ['stats', 'Dein Auto']];
   if (ctx === 'moebel') return [['decor', 'Einrichtung']];
@@ -1114,6 +1123,18 @@ function renderUI() {
       h += `<div class="item ${cur ? 'inst' : ''}" data-kind="car" data-id="${c.id}"><div class="nm">${c.name}<div class="ds">${c.desc}</div></div>${cur ? '<button class="cur" disabled>Fährt</button>' : '<button class="own" data-act="drive">Nehmen</button>'}</div>`;
     }
     h += `<div class="note">Tunen: unten rechts auf <b>Tuning</b>. Neue Teile kaufst du im <b style="color:#e74c3c">Tuning-Shop</b>, eingebaut wird hier in der Garage. Neue Autos gibt es im <b style="color:#b06bff">Autohaus</b>.</div>`;
+  } else if (uiTab === 'setup') {
+    // Regler für Fahrwerk/Achse (je nach eingebautem Teil)
+    const rng = tuneRanges(state);
+    if (Object.keys(rng).length) {
+      const cur = computeStats(state);
+      const val = { height: cur.rideHeight - (carById(state.car).ride ?? 0.14), stiff: state.tune.stiff, camberF: state.tune.camberF, camberR: state.tune.camberR, track: state.tune.track, wb: state.tune.wb };
+      h += `<div class="note">Regler loslassen = Auto wird umgebaut. Sturz bis etwa −3° vorn / −1,5° hinten gibt mehr Grip, mehr sieht nur gut aus.</div>`;
+      for (const [k, d] of Object.entries(rng)) {
+        const v = Math.max(d.min, Math.min(d.max, val[k] ?? 0));
+        h += `<div class="tunerow"><span class="tl">${d.name}</span><input type="range" data-tune="${k}" min="${d.min}" max="${d.max}" step="${d.step}" value="${v}"><span class="tv" id="tv-${k}">${d.show(v)}</span></div>`;
+      }
+    } else h += `<div class="note">Regler für Höhe, Härte, Sturz, Spur und Radstand gibt es mit Gewinde-/Luftfahrwerk und Sturzstreben bzw. Drift-Achse aus dem Tuning-Shop.</div>`;
   } else if (uiTab === 'starter') {
     h += `<div class="note"><b>Wähle dein Startauto.</b> Beide sind gleich gut, nur anders: Der Pickup ist stark, robust und verdient mehr bei Lieferungen, der Roadster ist leicht, schnell und driftet besser. Antippen = in der Garage ansehen.</div>`;
     for (const c of CARS.filter((c) => c.starter)) {
@@ -1150,14 +1171,26 @@ function renderUI() {
       });
     }
   } else if (uiTab === 'paint') {
-    h += `<div class="cat">Lackierung</div>`;
+    const sw = (c) => `<div class="swatch" style="background:#${c.toString(16).padStart(6, '0')}"></div>`;
+    h += `<div class="cat">Lackfarbe</div>`;
     PAINTS.forEach((p, i) => {
       const owned = state.paintsOwned.includes(i), inst = state.paint === i;
-      h += `<div class="item ${inst ? 'inst' : ''}" data-kind="paint" data-i="${i}"><div class="swatch" style="background:#${p.color.toString(16).padStart(6, '0')}"></div><div class="nm">${p.name}</div>${itemButton(owned, inst, p.price, false)}</div>`;
+      h += `<div class="item ${inst ? 'inst' : ''}" data-kind="paint" data-i="${i}">${sw(p.color)}<div class="nm">${p.name}</div>${itemButton(owned, inst, p.price, false)}</div>`;
     });
+    h += `<div class="cat">Lackart</div>`;
+    FINISHES.forEach((f, i) => {
+      const owned = state.finishesOwned.includes(i), inst = state.finish === i;
+      h += `<div class="item ${inst ? 'inst' : ''}${sel('finish', i)}" data-kind="finish" data-i="${i}"><div class="nm">${f.name}<div class="ds">${f.desc}</div></div>${itemButton(owned, inst, f.price, false)}</div>`;
+    });
+    h += `<div class="cat">Folie / Design</div>`;
+    LIVERIES.forEach((f, i) => {
+      const owned = state.liveriesOwned.includes(i), inst = state.livery === i;
+      h += `<div class="item ${inst ? 'inst' : ''}${sel('livery', i)}" data-kind="livery" data-i="${i}"><div class="nm">${f.name}<div class="ds">${f.desc || 'Nur Lack.'}</div></div>${itemButton(owned, inst, f.price, false)}</div>`;
+    });
+    h += `<div class="cat">Akzentfarbe (für Folien, kostenlos)</div><div class="chips">${PAINTS.map((p, i) => `<button class="chip sw ${state.accent === i ? 'on' : ''}" data-act="accent" data-i="${i}" title="${p.name}" style="background:#${p.color.toString(16).padStart(6, '0')}"></button>`).join('')}</div>`;
     h += `<div class="cat">Neon-Farbe (braucht LED + Unterboden-Neon)</div>`;
     NEONS.forEach((c, i) => {
-      h += `<div class="item ${state.neon === i ? 'inst' : ''}" data-kind="neon" data-i="${i}"><div class="swatch" style="background:#${c.toString(16).padStart(6, '0')}"></div><div class="nm">Neon ${i + 1}</div>${state.neon === i ? '<button class="cur" disabled>Aktiv</button>' : '<button class="own" data-act="install">Wählen</button>'}</div>`;
+      h += `<div class="item ${state.neon === i ? 'inst' : ''}" data-kind="neon" data-i="${i}">${sw(c)}<div class="nm">Neon ${i + 1}</div>${state.neon === i ? '<button class="cur" disabled>Aktiv</button>' : '<button class="own" data-act="install">Wählen</button>'}</div>`;
     });
   } else if (uiTab === 'decor') {
     if (uiContext === 'garage') h += `<div class="note">Deine Garage fängt billig an. Werkzeug-Upgrades schalten bessere Tuningteile frei.</div>`;
@@ -1213,13 +1246,14 @@ $('tab-body').addEventListener('click', (e) => {
     if (row && row.dataset.kind === 'starter' && state.starterPending) { state.car = row.dataset.id; state.paint = carById(state.car).paint; rebuildPlayerModel(); renderUI(); return; }
     if (!row || mode !== 'interior') return;
     if (row.dataset.kind === 'part') { preview = { k: row.dataset.k, i: +row.dataset.i }; showPreview(); }
-    else if (row.dataset.kind === 'paint') { preview = { k: 'paint', i: +row.dataset.i }; showPreview(); }
+    else if (row.dataset.kind === 'paint' || row.dataset.kind === 'finish' || row.dataset.kind === 'livery') { preview = { k: row.dataset.kind, i: +row.dataset.i }; showPreview(); }
     else if (row.dataset.kind === 'carshop') { preview = { k: 'car', i: row.dataset.id }; showPreview(); }
     else if (row.dataset.kind === 'gun') { preview = preview && preview.k === 'gun' && preview.i === row.dataset.id ? null : { k: 'gun', i: row.dataset.id }; showPreview(); }
     renderUI();
     return;
   }
   const act = btn.dataset.act;
+  if (act === 'accent') { state.accent = +btn.dataset.i; saveState(state); audio.partSwap('paint'); rebuildPlayerModel(); if (mode === 'interior') showPreview(); renderUI(); return; }
   const row = btn.closest('.item');
   if (act === 'reset') {
     if (btn.dataset.confirm) { Object.assign(state, defaultState()); state.quality = 'pixel'; saveState(state); rebuildPlayerModel(); garage.build(state); renderUI(); return; }
@@ -1269,6 +1303,11 @@ $('tab-body').addEventListener('click', (e) => {
     const p = PAINTS[i];
     if (act === 'buy') { if (!spend(p.price)) return; state.paintsOwned.push(i); audio.cash(); toast('Lack gekauft! Lackieren in der Garage → Tuning', '#39d353'); }
     else if (mode === 'garage') { state.paint = i; rebuildPlayerModel(); }
+  } else if (kind === 'finish' || kind === 'livery') {
+    const list = kind === 'finish' ? FINISHES : LIVERIES, ownK = kind === 'finish' ? 'finishesOwned' : 'liveriesOwned';
+    if (act === 'buy') { if (!spend(list[i].price)) return; state[ownK].push(i); audio.cash(); }
+    if (state[kind] !== i) audio.partSwap('paint');
+    state[kind] = i; rebuildPlayerModel();
   } else if (kind === 'neon') {
     if (state.neon !== i) audio.partSwap('neon');
     state.neon = i; rebuildPlayerModel(); garage.build(state);
@@ -1285,6 +1324,26 @@ $('tab-body').addEventListener('click', (e) => {
   renderUI();
 });
 
+// Regler in der Garage: beim Ziehen nur die Anzeige, beim Loslassen Auto umbauen
+$('tab-body').addEventListener('input', (e) => { const el = e.target.closest('input[data-tune]'); if (!el) return; const d = tuneRanges(state)[el.dataset.tune]; if (d) $('tv-' + el.dataset.tune).textContent = d.show(+el.value); });
+$('tab-body').addEventListener('change', (e) => {
+  const el = e.target.closest('input[data-tune]'); if (!el) return;
+  state.tune[el.dataset.tune] = +el.value; saveState(state); audio.partSwap('suspension'); rebuildPlayerModel();
+  if (mode === 'garage') for (const w of playerModel.wheels) if (w.front) w.pivot.rotation.y = 0.35;
+});
+// Nitro: Balken unter dem Ladedruck + runder NOS-Knopf (Touch), Taste N
+const nosHud = (() => { const wrap = document.createElement('div'); wrap.className = 'bar'; wrap.style.cssText = 'display:none'; const fill = document.createElement('div'); fill.style.cssText = 'height:100%;width:100%;background:linear-gradient(90deg,#2b6cff,#8fd0ff)'; wrap.appendChild(fill); $('speedo').appendChild(wrap); return { wrap, fill }; })();
+const nosBtn = (() => {
+  const el = document.createElement('div'); el.textContent = 'NOS'; el.title = 'Nitro (N)';
+  el.style.cssText = 'display:none;position:fixed;right:calc(24px + env(safe-area-inset-right));top:42%;width:64px;height:64px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#6fa8ff,#1d4fb8);color:#fff;font:bold 15px monospace;display:none;align-items:center;justify-content:center;box-shadow:0 3px 0 #0b2a6a;user-select:none;touch-action:none;z-index:20';
+  const o = { el, held: false };
+  const set = (v) => (ev) => { ev.preventDefault(); o.held = v; el.style.transform = v ? 'translateY(3px)' : ''; };
+  el.addEventListener('pointerdown', (ev) => { el.setPointerCapture?.(ev.pointerId); set(true)(ev); });
+  for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) el.addEventListener(t, set(false));
+  document.body.appendChild(el);
+  return o;
+})();
+
 // Vorschau-Auto im Laden (Tuning: dein Auto mit dem angetippten Teil, Autohaus: das Modell)
 let preview = null;
 // Tuning-Shop: welche Teil-Gruppe gerade angetippt ist (Liste zeigt nur die), null = alles
@@ -1294,7 +1353,7 @@ const SHOP_ICON_ITEM = { paint: 3, neon: 1 };
 function shopMake(k, i) {
   if (k === 'paint' || k === 'neon') return buildHoloPart(k, i ?? SHOP_ICON_ITEM[k], computeStats(state));
   const items = PARTS[k]?.items; if (!items) return null;
-  if (i == null) i = k === 'hood' ? 0 : k === 'bodykit' ? Math.max(0, items.findIndex((it) => it.wing)) : items.length - 1;
+  if (i == null) i = k === 'hood' ? 0 : items.length - 1;
   const s2 = JSON.parse(JSON.stringify(state)); s2.installed[k] = i;
   const st2 = computeStats(s2);
   const model = (k === 'rims' || k === 'tires' || k === 'hood') ? buildCarModel(st2, { hinge: true }) : null;
@@ -1851,6 +1910,7 @@ function updateCity(dt, t) {
   controls.update(dt, player);
   // beim Aus-/Einsteigen steht das Auto mit angezogener Handbremse (kein Rückwärtsrollen mehr)
   const inp = game.walk || game.foot ? { throttle: 0, brake: 0, handbrake: true, steer: 0 } : controls.input();
+  inp.nitro = !!(controls.keys.KeyN || nosBtn.held) && !game.walk && !game.foot;
   if (game.walk) updateWalk(dt, t);
   if (game.foot) updateFoot(dt, t);
   const focus = game.foot ? footProxy() : player; // um wen herum Verkehr, Bäume, Wetter laufen
@@ -1909,10 +1969,14 @@ function updateCity(dt, t) {
       }
     }
     // Fehlzündung: Flamme aus dem Auspuff
-    if (player.backfire > 0) {
-      flame.visible = Math.random() < 0.8;
+    // Nitro: blaue Flamme durchgehend; Spülventil bläst vorn eine weiße Wolke
+    const exSide = { center: 0.075, cannon: 0.45, quad: 0.48 }[stats.exhaust] ?? 0.5;
+    flame.material.color.set(player.nitroOn ? 0x3f7bff : 0xffa21f); flameCore.material.color.set(player.nitroOn ? 0xd6e6ff : 0xfff3a0);
+    if (player.purge > 0) { const fr = playerModel.dims.front; for (let i = 0; i < 3; i++) emitSmoke(player.x + s * fr + c * (Math.random() - 0.5), player.y + 0.9, player.z + c * fr - s * (Math.random() - 0.5), v.x + s * 3, v.z + c * 3); }
+    if (player.backfire > 0 || player.nitroOn) {
+      flame.visible = Math.random() < (player.nitroOn ? 0.95 : 0.8);
       const back = -playerModel.dims.rear + 0.12;
-      flame.position.set(player.x - s * back + c * 0.5, player.y + player.st.rideHeight + 0.13, player.z - c * back - s * 0.5);
+      flame.position.set(player.x - s * back + c * exSide, player.y + player.st.rideHeight + 0.13, player.z - c * back - s * exSide);
       flame.rotation.set(0, player.heading, 0);
       flame.scale.setScalar(0.7 + Math.random() * 0.8);
       if (!game.popT || game.popT <= 0) { audio.pop(0.5); game.popT = 0.07 + Math.random() * 0.06; }
@@ -1997,8 +2061,12 @@ function updateCity(dt, t) {
   $('spd').textContent = Math.round(player.kmh);
   $('gear').textContent = player.gearLabel;
   $('rpm').style.width = (player.rpm / stats.maxRpm * 100).toFixed(1) + '%';
-  $('boostbar').style.display = stats.boost > 0 ? '' : 'none';
-  $('boost').style.width = (player.boost / Math.max(0.01, stats.boost) * 100).toFixed(0) + '%';
+  $('boostbar').style.display = stats.boost > 0 || stats.cBoost > 0 ? '' : 'none';
+  $('boost').style.width = ((player.boost + (player.cboostNow || 0)) / Math.max(0.01, stats.boost + (stats.cBoost || 0)) * 100).toFixed(0) + '%';
+  nosHud.wrap.style.display = stats.nitroCap > 0 ? '' : 'none';
+  nosBtn.el.style.display = stats.nitroCap > 0 && mode === 'city' && !game.foot && !game.walk ? 'flex' : 'none';
+  nosHud.fill.style.width = (player.nitroLeft / Math.max(0.01, stats.nitroCap) * 100).toFixed(0) + '%';
+  nosBtn.el.style.opacity = player.nitroLeft > 0.2 ? '1' : '0.45';
   updateFlashHud(dt);
   $('wanted').textContent = '★'.repeat(game.wanted);
   if (game.toastT > 0) { game.toastT -= dt; if (game.toastT <= 0) $('toast').style.opacity = 0; }

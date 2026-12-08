@@ -62,9 +62,10 @@ function wing(item) {
 export function buildHoloPart(k, item, st, model) {
   if (k === 'paint') return sprayCan(PAINTS[item].color);
   if (k === 'neon') return neonStrip(NEONS[item]);
-  if (k === 'suspension') return coilover(item);
+  if (k === 'suspension') return buildPartModel(k, item, st) || coilover(item); // Federn in ihrer Farbe
   if (k === 'lights') return item.underglow ? (() => { const gg = new THREE.Group(); const a = lamp(item); a.position.y = 0.25; gg.add(a); const b = neonStrip(NEONS[st.neonIdx ?? 0] ?? 0x00e5ff); gg.add(b); return gg; })() : lamp(item);
-  if (k === 'bodykit') return wing(item);
+  if (k === 'wing') return wing(item);
+  if (k === 'front') return item.front ? wing({ lip: true }) : null;
   if ((k === 'rims' || k === 'tires') && model) { const w = model.wheels.find((w) => w.front) || model.wheels[0]; const s = w.spin.clone(); const g = new THREE.Group(); s.rotation.set(0, Math.PI / 2, 0); s.position.y = 0.45; g.add(s); return g; }
   if (k === 'hood') { if (item.off || !model?.hood) return null; const h = model.hood.pivot.children[0].clone(); const g = new THREE.Group(); const box = new THREE.Box3().setFromObject(h); const c = box.getCenter(new THREE.Vector3()); h.position.sub(c); h.position.y += (box.max.y - box.min.y) / 2; g.add(h); return g; }
   return buildPartModel(k, item, st);

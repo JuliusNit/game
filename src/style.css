@@ -339,3 +339,13 @@ body.scoped #touch { z-index: 2; }
 #btn-reload { left: auto; right: calc(24px + env(safe-area-inset-right) + max(30vh, 110px) + 8px); }
 #btn-scope { left: auto; right: calc(24px + env(safe-area-inset-right) + max(30vh, 110px) / 2 - max(11vh, 48px) / 2); }
 body.desktop #ammo { right: auto; left: calc(50% - max(15vh, 55px)); }
+
+/* Tuning-Shop: Reiter-Chips (Motor/Fahrwerk/Karosserie/Licht), Akzentfarben, Regler in der Garage */
+.chips { display: flex; flex-wrap: wrap; gap: 5px; margin: 4px 0 8px; }
+.chip { font: inherit; font-size: 12px; padding: 6px 10px; background: #22252b; color: #cfd6df; border: 3px solid #0b0c0e; box-shadow: inset 2px 2px 0 #2f333a; cursor: pointer; }
+.chip.on { background: #e74c3c; color: #fff; box-shadow: inset 2px 2px 0 #ff7a6b; }
+.chip.sw { width: 30px; height: 30px; padding: 0; }
+.chip.sw.on { outline: 3px solid #fff; outline-offset: -6px; }
+.tunerow { display: grid; grid-template-columns: 7.5em 1fr 6.5em; align-items: center; gap: 6px; background: #22252b; border: 3px solid #0b0c0e; padding: 6px 8px; margin-bottom: 5px; font-size: 12px; }
+.tunerow input[type=range] { width: 100%; accent-color: #e74c3c; }
+.tunerow .tv { text-align: right; color: #ffd166; font-weight: bold; }

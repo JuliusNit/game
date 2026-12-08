@@ -53,6 +53,8 @@ function xfade(lo, hi) {
   return [Math.log(a), Math.log(b)];
 }
 
+// Tuning-Turbos auf die Klänge abbilden: große Lader flattern, kleine pfeifen
+const TURBO_SOUND = { t25: 'small', t28: 'small', twin: 'small', t35: 'big', t42: 'big' };
 export class Audio {
   constructor() { this.ctx = null; this.enabled = true; this.hornOn = false; this.vol = { all: 1, motor: 1, fx: 1 }; this.paused = false; }
 
@@ -218,7 +220,7 @@ export class Audio {
     this.lastLoad = load;
 
     // --- Lader ---
-    const kind = st.turboKind || (st.stockTurbos ? 'stock' : null);
+    const kind = TURBO_SOUND[st.turboKind] || st.turboKind || (st.stockTurbos ? 'stock' : null);
     let spoolT = 0;
     if (kind === 'roots') spoolT = 0;
     else if (kind) spoolT = st.boost > 0 ? car.boost / st.boost : (load > 0.5 && car.rpm > st.maxRpm * 0.4 ? 1 : 0);
@@ -239,7 +241,7 @@ export class Audio {
     // Roots-Kompressor: Heulen proportional zur Drehzahl
     const wf = car.rpm / 60 * 7;
     this.whine.frequency.setTargetAtTime(wf, t, 0.02); this.whineBp.frequency.setTargetAtTime(wf * 2, t, 0.05);
-    this.whineGain.gain.setTargetAtTime(kind === 'roots' && !garage ? vol * (0.012 + load * 0.035) : 0, t, 0.05);
+    this.whineGain.gain.setTargetAtTime((kind === 'roots' || st.compKind) && !garage ? vol * (0.012 + load * 0.035) : 0, t, 0.05);
     this.sirenGain.gain.setTargetAtTime(vol * siren * 0.05, t, 0.1);
     this.siren.frequency.setTargetAtTime((Math.floor(t * 1.6) % 2) ? 900 : 650, t, 0.02);
   }
@@ -291,7 +293,7 @@ export class Audio {
       this.shiftDuck.gain.setValueAtTime(0.25, t + dur * 0.8);
       this.shiftDuck.gain.linearRampToValueAtTime(1, t + dur + 0.06);
       if (st.shiftTime < 0.12) { for (let i = 0; i < 3; i++) this.burst(0.035, 700 + i * 90, 0.22, t + i * 0.03); }
-      const kind = st.turboKind || (st.stockTurbos ? 'stock' : null);
+      const kind = TURBO_SOUND[st.turboKind] || st.turboKind || (st.stockTurbos ? 'stock' : null);
       if (kind && kind !== 'roots' && this.spool > 0.3) this.blowOff(0.6, kind);
     } else this.burst(0.05, 900, 0.12, t + 0.02); // Zwischengas beim Runterschalten
     // Klack
@@ -511,7 +513,7 @@ export class Audio {
   partSwap(k) {
     if (!this.ctx) return;
     const t = this.ctx.currentTime;
-    if (k === 'paint') { this.spray(t); return; }
+    if (k === 'paint' || k === 'finish' || k === 'livery' || k === 'accent' || k === 'rimColor') { this.spray(t); return; }
     if (k === 'neon') { this.ratchet(5, t); this.beep(120, 0.35, 0.05, 'sawtooth'); return; }
     if (k === 'decor') { this.clank(2, 0.45, t); return; }
     if (k === 'car') { this.clank(1, 0.4, t); this.impactWrench(0.35, t + 0.5); return; }
@@ -519,7 +521,7 @@ export class Audio {
       for (let i = 0; i < 4; i++) this.impactWrench(0.42, t + i * 0.62);
       this.clank(2, 0.3, t + 2.55); return;
     }
-    if (k === 'lights' || k === 'hood' || k === 'bodykit') { const d = this.ratchet(8, t); this.clank(2, 0.3, t + d + 0.1); return; }
+    if (k === 'lights' || k === 'hood' || k === 'bodykit' || k === 'front' || k === 'side' || k === 'rear' || k === 'fender' || k === 'wing') { const d = this.ratchet(8, t); this.clank(2, 0.3, t + d + 0.1); return; }
     // Motor, Turbo, Auspuff, Getriebe, Fahrwerk: Ratsche lösen, Schlagschrauber anziehen, Teil ablegen
     const d = this.ratchet(6, t);
     this.impactWrench(0.55, t + d + 0.15); this.impactWrench(0.4, t + d + 0.9);

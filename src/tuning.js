@@ -4,13 +4,17 @@ import { ENGINES, CARS, CAL, carById, redline, peakPS } from './cars.js';
 export { CARS, carById, ENGINES };
 
 // Teile. Leistungsteile wirken je nach Auto unterschiedlich (Preis richtet sich nach dem
-// PS-Gewinn, siehe partPrice). model = welches Voxel-Modell im Laden/Motorraum gezeigt wird.
+// PS-Gewinn, siehe partPrice). group = Reiter im Tuning-Shop. Maße der Optikteile nach echten
+// Vorbildern (Nitro-Flaschen 5/10/15 lb, Roots-Lader 4-71/6-71/8-71, Overfender 3–11 cm).
+export const GROUPS = [['motor', 'Motor'], ['fahrwerk', 'Fahrwerk'], ['karosserie', 'Karosserie'], ['licht', 'Licht']];
 export const PARTS = {
   engine: {
-    name: 'Motor', items: [
+    name: 'Motor', group: 'motor', items: [
       { name: 'Serienmotor', price: 0, tool: 1, stage: 0, desc: 'Der Originalmotor des Autos.' },
-      { name: 'Stage 1: Ansaugung + Chip', price: 0, tool: 1, stage: 1, tq: 1.1, rpm: 200, desc: 'Offener Sportluftfilter, Steuergerät neu abgestimmt.' },
-      { name: 'Stage 2: Nockenwellen + Fächerkrümmer', price: 0, tool: 2, stage: 2, tq: 1.22, rpm: 600, desc: 'Scharfe Nockenwellen, Edelstahl-Krümmer, polierte Ventildeckel.' },
+      { name: 'Stage 1: Chip-Tuning', price: 0, tool: 1, stage: 1, tq: 1.06, rpm: 150, desc: 'Steuergerät neu abgestimmt: mehr Zündung, mehr Drehzahl.' },
+      { name: 'Stage 2: Nockenwellen + Fächerkrümmer', price: 0, tool: 2, stage: 2, tq: 1.13, rpm: 450, desc: 'Scharfe Nockenwellen, Edelstahl-Fächerkrümmer, polierte Ventildeckel.' },
+      { name: 'Stage 3: Kopf bearbeitet + große Ventile', price: 0, tool: 2, stage: 3, tq: 1.2, rpm: 750, desc: 'Kanäle poliert, größere Ventile, verstärkte Ventilfedern.' },
+      { name: 'Stage 4: Schmiedekolben + H-Schaft-Pleuel', price: 0, tool: 3, stage: 4, tq: 1.3, rpm: 1100, desc: 'Komplett geschmiedeter Rennmotor. Dreht sehr hoch, verträgt viel Ladedruck.' },
       { name: 'Swap: Toyota 2JZ-GTE', price: 0, tool: 3, swap: 'jz2', desc: '3.0 R6 Biturbo aus der Supra. Hält fast alles aus.' },
       { name: 'Swap: Nissan RB26DETT', price: 0, tool: 3, swap: 'rb26', desc: '2.6 R6 Biturbo aus dem GT-R, rote Ventildeckel.' },
       { name: 'Swap: GM LS3 V8', price: 0, tool: 3, swap: 'ls3', desc: '6.2 V8 aus der Corvette. Drehmoment-Hammer.' },
@@ -18,74 +22,200 @@ export const PARTS = {
       { name: 'Swap: BMW S70/2 V12', price: 0, tool: 3, swap: 'v12', desc: '6.1 V12 aus dem McLaren F1, Goldfolie im Motorraum.' },
     ],
   },
+  intake: {
+    name: 'Luftfilter', group: 'motor', items: [
+      { name: 'Serien-Luftkasten', price: 0, tool: 1, intake: 'box', tq: 1.0, desc: 'Geschlossener Kasten mit Papierfilter.' },
+      { name: 'Sport-Tauschfilter', price: 0, tool: 1, intake: 'panel', tq: 1.01, desc: 'Baumwollfilter im Serienkasten. Roter Rand, etwas mehr Luft.' },
+      { name: 'Offener Pilzfilter', price: 0, tool: 1, intake: 'cone', tq: 1.025, rpm: 100, desc: 'Roter Konusfilter direkt am Ansaugrohr. Faucht beim Gasgeben.' },
+      { name: 'Kaltluft-Ansaugung', price: 0, tool: 2, intake: 'cold', tq: 1.04, rpm: 150, desc: 'Blaues Rohr bis in die Stoßstange: kalte Luft von vorn, Filter sitzt hinterm Scheinwerfer.' },
+      { name: 'Ansaugtrompeten (Einzeldrosseln)', price: 0, tool: 3, intake: 'itb', tq: 1.06, rpm: 400, desc: 'Eine Chrom-Trompete pro Zylinder, keine Box. Klingt wie ein Rennwagen.' },
+    ],
+  },
   turbo: {
-    name: 'Lader', items: [
+    name: 'Turbolader', group: 'motor', items: [
       { name: 'Serie', price: 0, tool: 1, boost: 0, lag: 0, desc: 'Wie ab Werk (Saugmotor oder Serien-Turbo).' },
-      { name: 'Garrett GT28 (kleiner Turbo)', price: 0, tool: 2, boost: 0.25, lag: 0.45, turbo: 'small', desc: 'Spricht schnell an, mit Ladeluftkühler.' },
-      { name: 'Garrett GT35 (großer Turbo)', price: 0, tool: 3, boost: 0.55, lag: 1.2, turbo: 'big', desc: 'Turboloch, dann Tritt ins Kreuz.' },
-      { name: 'Roots-Kompressor', price: 0, tool: 3, boost: 0.3, lag: 0.08, turbo: 'roots', desc: 'Sofort Druck. Der Lader schaut aus der Motorhaube.' },
+      { name: 'Kleiner Turbo (T25)', price: 0, tool: 2, boost: 0.2, lag: 0.35, turbo: 't25', desc: 'Spricht sofort an. Mit Ladeluftkühler hinter der Stoßstange.' },
+      { name: 'Mittlerer Turbo (T28, Kugellager)', price: 0, tool: 2, boost: 0.34, lag: 0.6, turbo: 't28', desc: 'Kugelgelagert, Blow-off-Ventil, großer Ladeluftkühler.' },
+      { name: 'Großer Turbo (T35)', price: 0, tool: 3, boost: 0.52, lag: 1.05, turbo: 't35', desc: 'Turboloch, dann Tritt ins Kreuz. Externes Wastegate.' },
+      { name: 'Riesen-Turbo (T42) durch die Haube', price: 0, tool: 3, boost: 0.78, lag: 1.6, turbo: 't42', desc: 'So groß, dass er durch ein Loch in der Haube schaut. Langes Loch, dann brutal.' },
+      { name: 'Biturbo-Kit (2× T28)', price: 0, tool: 3, boost: 0.5, lag: 0.7, turbo: 'twin', desc: 'Zwei mittlere Lader nebeneinander: viel Druck, wenig Loch.' },
+    ],
+  },
+  compressor: {
+    name: 'Kompressor', group: 'motor', items: [
+      { name: 'Kein Kompressor', price: 0, tool: 1, cboost: 0, desc: 'Kein mechanischer Lader.' },
+      { name: 'Zentrifugal-Lader', price: 0, tool: 2, cboost: 0.24, ckind: 'centri', comp: 'centri', desc: 'Riemengetrieben, sieht aus wie ein Turbo. Druck steigt mit der Drehzahl, pfeift hell.' },
+      { name: 'Schraubenlader (Twin-Screw)', price: 0, tool: 2, cboost: 0.3, ckind: 'pd', comp: 'screw', desc: 'Sitzt flach auf dem Motor. Sofort Druck ab Standgas.' },
+      { name: 'Roots 4-71 mit Hutze', price: 0, tool: 3, cboost: 0.34, ckind: 'pd', comp: 'r471', desc: 'Kleiner Roots-Lader (Rotoren 30 cm), schaut mit Hutze aus der Haube.' },
+      { name: 'Roots 6-71 mit Hutze', price: 0, tool: 3, cboost: 0.46, ckind: 'pd', comp: 'r671', desc: 'Klassischer Blower (Rotoren 38 cm), große Ansaughutze über der Haube.' },
+      { name: 'Roots 8-71 mit Doppelvergaser', price: 0, tool: 3, cboost: 0.6, ckind: 'pd', comp: 'r871', desc: 'Rotoren 41 cm, zwei Vergaser und Bugcatcher-Hutze. Der Motor wackelt im Stand.' },
+    ],
+  },
+  nitro: {
+    name: 'Nitro', group: 'motor', items: [
+      { name: 'Kein Nitro', price: 0, tool: 1, shot: 0, cap: 0, desc: 'Keine Lachgasanlage.' },
+      { name: '5-lb-Flasche (Kofferraum)', price: 1800, tool: 1, shot: 0.25, cap: 6, bottles: [[5, 1]], desc: 'Kleine Flasche (13 × 42 cm). 6 s Nitro, füllt sich langsam wieder auf. Taste N.' },
+      { name: '10-lb-Flasche', price: 3200, tool: 2, shot: 0.35, cap: 9, bottles: [[10, 1]], desc: 'Standardflasche (18 × 53 cm) mit Halteschellen. 9 s Nitro.' },
+      { name: '15-lb-Flasche + Heizmanschette', price: 5200, tool: 2, shot: 0.45, cap: 12, bottles: [[15, 1]], heater: true, desc: 'Große Flasche (18 × 68 cm), Heizmanschette hält den Druck. 12 s Nitro.' },
+      { name: 'Doppelflasche 2 × 10 lb', price: 7500, tool: 3, shot: 0.5, cap: 16, bottles: [[10, 2]], desc: 'Zwei Flaschen nebeneinander, Verteilerblock. 16 s Nitro.' },
+      { name: 'Rennanlage 2 × 15 lb + Spülventil', price: 11000, tool: 3, shot: 0.62, cap: 20, bottles: [[15, 2]], heater: true, purge: true, desc: 'Zwei große Flaschen, Spülventil bläst eine weiße Wolke vorn raus. 20 s Nitro.' },
     ],
   },
   exhaust: {
-    name: 'Auspuff', items: [
+    name: 'Auspuff', group: 'motor', items: [
       { name: 'Serienauspuff', price: 0, tool: 1, tq: 1.0, loud: 1.0, kg: 0, desc: 'Leise und brav.' },
-      { name: 'Edelstahl-Sportauspuff', price: 0, tool: 1, tq: 1.03, loud: 1.3, kg: -5, pipe: 'dual', desc: 'Zwei Endrohre, satter Klang.' },
-      { name: 'Titan-Anlage', price: 0, tool: 2, tq: 1.05, loud: 1.45, kg: -12, pipe: 'titan', desc: 'Blau angelaufenes Titan, ein dickes Endrohr, sehr leicht.' },
-      { name: 'Straight Pipe (Seitenausgang)', price: 0, tool: 3, tq: 1.06, loud: 1.8, kg: -15, pipe: 'side', desc: 'Kein Topf, Rohr vor dem Hinterrad raus. Extrem laut.' },
+      { name: 'Sport-Doppelrohr', price: 0, tool: 1, tq: 1.02, loud: 1.25, kg: -4, pipe: 'dual', desc: 'Links und rechts je ein Chrom-Endrohr.' },
+      { name: 'Vierrohr-Anlage', price: 0, tool: 1, tq: 1.03, loud: 1.35, kg: -6, pipe: 'quad', desc: 'Vier Endrohre, je zwei pro Seite.' },
+      { name: 'Titan-Kanone', price: 0, tool: 2, tq: 1.05, loud: 1.5, kg: -12, pipe: 'cannon', desc: 'Ein dickes Endrohr (15 cm), ragt 15 cm raus, blau-gold angelaufen.' },
+      { name: 'Mittelauspuff', price: 0, tool: 2, tq: 1.04, loud: 1.45, kg: -9, pipe: 'center', desc: 'Zwei Rohre mittig unter dem Nummernschild, wie bei Rennwagen.' },
+      { name: 'Straight Pipe (Seitenausgang)', price: 0, tool: 3, tq: 1.06, loud: 1.8, kg: -15, pipe: 'side', desc: 'Kein Topf, Rohr kommt vor dem Hinterrad raus. Extrem laut.' },
+      { name: 'Hochrohre am Heck', price: 0, tool: 3, tq: 1.05, loud: 1.7, kg: -8, pipe: 'stack', desc: 'Zwei Rohre steigen hinter der Stoßstange schräg nach oben und schauen übers Heck.' },
+      { name: 'Zoomies aus der Haube', price: 0, tool: 3, tq: 1.07, loud: 2.0, kg: -16, pipe: 'zoomies', desc: 'Kurze Rohre direkt vom Krümmer schräg nach oben durch die Haube. Flammen inklusive.' },
     ],
   },
   gearbox: {
-    name: 'Getriebe', items: [
+    name: 'Getriebe', group: 'motor', items: [
       { name: 'Seriengetriebe', price: 0, tool: 1, final: 1.0, shift: 0.32, desc: 'Wie ab Werk.' },
-      { name: 'Kurze Übersetzung + Sperre', price: 1500, tool: 1, final: 1.12, shift: 0.22, desc: 'Zieht besser durch, weniger Spitze.' },
-      { name: '6-Gang Sequenziell', price: 5000, tool: 2, n: 6, final: 1.05, shift: 0.07, desc: 'Blitzschnelle Gangwechsel.' },
+      { name: 'Sportkupplung + kürzere Achse', price: 900, tool: 1, final: 1.06, shift: 0.26, desc: 'Greift härter, zieht etwas besser.' },
+      { name: 'Kurze Übersetzung + Sperre', price: 1500, tool: 1, final: 1.12, shift: 0.22, lsd: 1, desc: 'Zieht besser durch, Sperrdifferenzial hilft beim Driften.' },
+      { name: 'Close-Ratio 6-Gang', price: 3200, tool: 2, n: 6, final: 1.08, shift: 0.16, lsd: 1, desc: 'Eng gestufte Gänge, Drehzahl fällt beim Schalten kaum.' },
+      { name: '6-Gang Sequenziell', price: 5000, tool: 2, n: 6, final: 1.05, shift: 0.07, lsd: 1, desc: 'Blitzschnelle Gangwechsel.' },
+      { name: 'Dog-Box + Renn-Sperre', price: 8500, tool: 3, n: 6, final: 1.1, shift: 0.04, lsd: 2, desc: 'Klauengetriebe ohne Synchronringe, 2-Wege-Sperre. Für Profis.' },
     ],
   },
   suspension: {
-    name: 'Federung', items: [
-      { name: 'Serienfahrwerk', price: 0, tool: 1, height: 0, roll: 1.0, grip: 1.0, desc: 'Weich, viel Wanken.' },
-      { name: 'Sportfahrwerk', price: 1000, tool: 1, height: -0.05, roll: 0.55, grip: 1.05, desc: 'Tiefer und straffer.' },
-      { name: 'Gewindefahrwerk', price: 3000, tool: 2, height: -0.09, roll: 0.28, grip: 1.1, desc: 'Ganz tief, kaum Wanken.' },
+    name: 'Federung', group: 'fahrwerk', items: [
+      { name: 'Serienfahrwerk', price: 0, tool: 1, height: 0, roll: 1.0, grip: 1.0, spring: 0x6e7378, desc: 'Weich, viel Wanken. Graue Federn.' },
+      { name: 'Tieferlegungsfedern −30 mm', price: 450, tool: 1, height: -0.03, roll: 0.85, grip: 1.0, spring: 0xf1c40f, desc: 'Gelbe Federn, Seriendämpfer. Etwas tiefer.' },
+      { name: 'Sportfedern −50 mm', price: 650, tool: 1, height: -0.05, roll: 0.72, grip: 1.02, spring: 0xd32f2f, desc: 'Rote Federn, deutlich tiefer und straffer.' },
+      { name: 'Sportfahrwerk (Federn + Dämpfer)', price: 1200, tool: 1, height: -0.045, roll: 0.55, grip: 1.05, spring: 0x1e6bff, desc: 'Blaue Federn mit passenden Dämpfern.' },
+      { name: 'Gewindefahrwerk Street', price: 2400, tool: 2, height: -0.05, adj: [-0.02, -0.07], stiff: true, roll: 0.4, grip: 1.08, spring: 0x8e44ad, desc: 'Lila Federn. Höhe und Härte per Regler in der Garage.' },
+      { name: 'Gewindefahrwerk Pro', price: 4200, tool: 3, height: -0.07, adj: [0, -0.09], stiff: true, roll: 0.28, grip: 1.1, spring: 0xd4af37, desc: 'Goldene Federn, Dämpfer 32-fach verstellbar. Größter Regelbereich.' },
+      { name: 'Luftfahrwerk', price: 5000, tool: 3, height: -0.06, adj: [0.03, -0.09], roll: 0.7, grip: 1.03, air: true, desc: 'Schwarze Luftbälge statt Federn. Höhe per Regler – bis ganz auf den Boden.' },
+    ],
+  },
+  arms: {
+    name: 'Achse & Lenkung', group: 'fahrwerk', items: [
+      { name: 'Serienachse', price: 0, tool: 1, lock: 1.0, desc: 'Nichts verstellbar.' },
+      { name: 'Einstellbare Sturzstreben', price: 700, tool: 1, lock: 1.0, camber: true, desc: 'Radsturz vorn und hinten per Regler (0° bis −6°).' },
+      { name: 'Spurplatten + Sturzstreben', price: 1100, tool: 1, lock: 1.0, camber: true, track: true, desc: 'Räder bis 30 mm weiter raus, Sturz verstellbar.' },
+      { name: 'Drift-Lenkwinkel-Kit', price: 2600, tool: 2, lock: 1.35, camber: true, track: true, desc: 'Viel mehr Lenkeinschlag für große Driftwinkel. Sturz + Spur verstellbar.' },
+      { name: 'Pro-Drift-Achse', price: 5200, tool: 3, lock: 1.55, camber: true, track: true, wb: true, desc: 'Maximaler Einschlag, alles verstellbar – auch der Radstand (±6 cm).' },
     ],
   },
   tires: {
-    name: 'Reifen', items: [
+    name: 'Reifen', group: 'fahrwerk', items: [
       { name: 'Serienreifen', price: 0, tool: 1, front: 0.95, rear: 0.95, desc: 'Ausgewogen.' },
       { name: 'Sportreifen', price: 800, tool: 1, front: 1.12, rear: 1.12, desc: 'Mehr Grip überall.' },
       { name: 'Drift-Reifen', price: 900, tool: 1, front: 1.12, rear: 0.86, desc: 'Vorne Grip, hinten rutschig.' },
       { name: 'Semislicks', price: 4000, tool: 3, front: 1.3, rear: 1.28, desc: 'Kleben am Asphalt.' },
     ],
   },
+  rims: {
+    name: 'Felgen', group: 'fahrwerk', items: [
+      { name: 'Serienfelgen', price: 0, tool: 1, rim: null, desc: 'Wie ab Werk.' },
+      { name: 'Stahlfelgen', price: 300, tool: 1, rim: 'steel', desc: 'Mit Radkappe. Erfüllt ihren Zweck.' },
+      { name: '5-Speichen Sport', price: 700, tool: 1, rim: 'five', desc: 'Klassisch, zeigt die Bremse.' },
+      { name: 'Kreuzspeichen (Mesh)', price: 1600, tool: 2, rim: 'mesh', desc: 'Filigranes Netz-Design.' },
+      { name: 'Deep Dish', price: 2200, tool: 2, rim: 'deep', color: 0x1e1f22, desc: 'Breites Chrom-Horn, die Speichen liegen tief innen.' },
+      { name: '6-Speichen Rennfelge', price: 1400, tool: 1, rim: 'six', color: 0xa8743a, desc: 'Sechs kräftige Speichen, leicht und steif. Ab Werk bronze.' },
+      { name: 'Y-Speichen (10 fein)', price: 1300, tool: 1, rim: 'y10', desc: 'Fünf Speichen, die sich außen zu zehn feinen teilen.' },
+      { name: 'Vielspeichen (12 fein)', price: 1800, tool: 2, rim: 'multi', color: 0x4a4f57, desc: 'Zwölf dünne Speichen, große Chrom-Nabe. Ab Werk gunmetal.' },
+      { name: 'Turbofan-Scheibe', price: 1500, tool: 2, rim: 'dish', color: 0xeeeeee, desc: 'Geschlossene Scheibe mit zwölf Lüftungsschlitzen, wie im Rennsport der 80er.' },
+      { name: 'Moon-Disc (Chrom-Vollscheibe)', price: 900, tool: 1, rim: 'aero', desc: 'Glatte, spiegelnde Radscheibe ohne Speichen. Old-School.' },
+      { name: 'Dreiteilig mit Nieten', price: 3200, tool: 3, rim: 'split', color: 0xd4af37, desc: 'Polierter Außenring, Nietenkranz, tief liegender 8-Speichen-Stern. Ab Werk gold.' },
+    ],
+  },
+  front: {
+    name: 'Frontschürze', group: 'karosserie', items: [
+      { name: 'Serie', price: 0, tool: 1, desc: 'Original-Stoßstange.' },
+      { name: 'Gummi-Frontlippe', price: 250, tool: 1, front: 'rubber', drag: 0.99, desc: 'Schwarze Lippe unter der Stoßstange.' },
+      { name: 'Carbon-Splitter', price: 900, tool: 1, front: 'splitter', grip: 1.01, drag: 0.98, desc: 'Flache Carbon-Platte, steht 7 cm vor.' },
+      { name: 'Drift-Frontschürze', price: 1600, tool: 2, front: 'drift', grip: 1.01, desc: 'Große offene Lufteinlässe, roter Abschlepphaken.' },
+      { name: 'Time-Attack-Splitter + Canards', price: 2800, tool: 3, front: 'attack', grip: 1.04, drag: 1.02, desc: 'Splitter steht 15 cm vor, je zwei Flügelchen an den Ecken.' },
+    ],
+  },
+  side: {
+    name: 'Seitenschweller', group: 'karosserie', items: [
+      { name: 'Serie', price: 0, tool: 1, desc: 'Original-Schweller.' },
+      { name: 'Schweller lackiert', price: 600, tool: 1, side: 'paint', drag: 0.99, desc: 'Tiefer Schweller in Wagenfarbe.' },
+      { name: 'Carbon-Schweller mit Winglets', price: 1400, tool: 2, side: 'carbon', grip: 1.01, desc: 'Carbon, hinten kleine Leitbleche vor dem Rad.' },
+    ],
+  },
+  rear: {
+    name: 'Heckschürze', group: 'karosserie', items: [
+      { name: 'Serie', price: 0, tool: 1, desc: 'Original-Stoßstange.' },
+      { name: 'Heckdiffusor', price: 700, tool: 1, rear: 'diff', drag: 0.99, desc: 'Carbon-Diffusor mit vier Finnen.' },
+      { name: 'Renn-Diffusor', price: 1500, tool: 2, rear: 'race', grip: 1.02, desc: 'Großer Diffusor, Finnen stehen 20 cm raus.' },
+    ],
+  },
+  fender: {
+    name: 'Kotflügel', group: 'karosserie', items: [
+      { name: 'Serie', price: 0, tool: 1, flare: 0, desc: 'Original-Radläufe.' },
+      { name: 'Gebördelt (+3 cm)', price: 800, tool: 1, flare: 0.03, tire: 0.25, grip: 1.01, desc: 'Radläufe aufgebogen und lackiert. Etwas breitere Reifen passen.' },
+      { name: 'Verschraubte Overfender (+5 cm)', price: 1800, tool: 2, flare: 0.05, tire: 0.26, grip: 1.03, bolt: true, desc: 'Schwarze Kunststoff-Verbreiterung mit Nieten.' },
+      { name: 'Widebody-Kit (+8 cm)', price: 4200, tool: 2, flare: 0.08, tire: 0.28, grip: 1.06, desc: 'Breite Backen in Wagenfarbe, dicke Reifen.' },
+      { name: 'Extrem-Overfender (+11 cm)', price: 6500, tool: 3, flare: 0.11, tire: 0.3, grip: 1.08, bolt: true, desc: 'Riesige genietete Backen, Reifen wie ein Rennwagen.' },
+    ],
+  },
+  wing: {
+    name: 'Heckflügel', group: 'karosserie', items: [
+      { name: 'Serie', price: 0, tool: 1, desc: 'Was das Auto ab Werk hat.' },
+      { name: 'Entenbürzel', price: 500, tool: 1, wing: 'duck', drag: 0.99, desc: 'Hochgezogene Kofferraumkante in Wagenfarbe.' },
+      { name: 'GT-Flügel', price: 1500, tool: 1, wing: 'gt', grip: 1.02, drag: 1.02, desc: 'Carbon-Blatt auf zwei Stützen.' },
+      { name: 'Schwanenhals-Flügel', price: 3000, tool: 2, wing: 'swan', grip: 1.04, drag: 1.03, desc: 'Blatt hängt von oben an gebogenen Stützen – wie im Motorsport.' },
+      { name: 'Hoher Doppeldecker-Flügel', price: 3600, tool: 3, wing: 'drift', grip: 1.05, drag: 1.05, desc: 'Zwei Blätter übereinander auf hohen Stützen. Nicht zu übersehen.' },
+    ],
+  },
+  hood: {
+    name: 'Motorhaube', group: 'karosserie', items: [
+      { name: 'Serienhaube', price: 0, tool: 1, desc: 'Die Originalhaube, geschlossen.' },
+      { name: 'Ohne Motorhaube', price: 350, tool: 1, off: true, kg: -14, drag: 1.03, desc: 'Haube komplett ab: Motor offen sichtbar, 14 kg leichter, etwas mehr Luftwiderstand.' },
+      { name: 'Carbon-Haube', price: 1400, tool: 2, hood: 'carbon', kg: -9, desc: 'Sichtcarbon, 9 kg leichter.' },
+      { name: 'Haube mit Kiemen', price: 1100, tool: 2, hood: 'vents', kg: -3, desc: 'Zwei Reihen Lüftungsschlitze, die Hitze kann raus.' },
+      { name: 'Haube mit Ram-Air-Hutze', price: 1300, tool: 2, hood: 'scoop', tq: 1.01, drag: 1.01, desc: 'Offene Hutze in der Mitte drückt Luft in die Ansaugung.' },
+    ],
+  },
   lights: {
-    name: 'Beleuchtung', items: [
+    name: 'Beleuchtung', group: 'licht', items: [
       { name: 'Halogen', price: 0, tool: 1, color: 0xffd9a0, intensity: 40, range: 45, underglow: false, desc: 'Gelbliches Funzellicht.' },
       { name: 'Xenon', price: 600, tool: 1, color: 0xdfeaff, intensity: 90, range: 80, underglow: false, desc: 'Hell und kalt.' },
       { name: 'LED + Unterboden-Neon', price: 1500, tool: 2, color: 0xf4f8ff, intensity: 120, range: 95, underglow: true, desc: 'Neon unterm Auto (Farbe unter Lack wählbar).' },
     ],
   },
-  rims: {
-    name: 'Felgen', items: [
-      { name: 'Serienfelgen', price: 0, tool: 1, rim: null, desc: 'Wie ab Werk.' },
-      { name: 'Stahlfelgen', price: 300, tool: 1, rim: 'steel', desc: 'Mit Radkappe. Erfüllt ihren Zweck.' },
-      { name: '5-Speichen Sport', price: 700, tool: 1, rim: 'five', desc: 'Klassisch, zeigt die Bremse.' },
-      { name: 'Kreuzspeichen (Mesh)', price: 1600, tool: 2, rim: 'mesh', desc: 'Filigranes Netz-Design.' },
-      { name: 'Deep Dish', price: 2200, tool: 2, rim: 'deep', desc: 'Breites Chrom-Horn, schwarze Speichen.' },
-    ],
-  },
-  bodykit: {
-    name: 'Bodykit', items: [
-      { name: 'Serie', price: 0, tool: 1, grip: 1.0, drag: 1.0, desc: 'Original-Karosserie.' },
-      { name: 'Street-Kit', price: 1800, tool: 1, grip: 1.03, drag: 0.93, lip: true, skirts: true, desc: 'Frontlippe + Seitenschweller.' },
-      { name: 'Drift-Widebody', price: 6000, tool: 2, grip: 1.1, drag: 0.97, lip: true, skirts: true, wide: true, wing: true, desc: 'Breite Backen + Heckflügel.' },
-    ],
-  },
-  hood: {
-    name: 'Motorhaube', items: [
-      { name: 'Serienhaube', price: 0, tool: 1, desc: 'Die Originalhaube, geschlossen.' },
-      { name: 'Ohne Motorhaube', price: 350, tool: 1, off: true, kg: -14, drag: 1.03, desc: 'Haube komplett ab: Motor offen sichtbar, 14 kg leichter, etwas mehr Luftwiderstand.' },
-    ],
-  },
 };
+// Alte Spielstände (v2): Index der Teile von früher → neu
+const MIGRATE = {
+  engine: [0, 1, 2, 5, 6, 7, 8, 9], turbo: [0, 2, 3, 0], exhaust: [0, 1, 3, 5], gearbox: [0, 2, 4], suspension: [0, 3, 5],
+};
+// Lackarten (Material) und Folien/Designs (zweite Farbe = Akzentfarbe)
+export const FINISHES = [
+  { name: 'Uni', price: 0, mat: 'solid', desc: 'Normaler Decklack.' },
+  { name: 'Metallic', price: 800, mat: 'shiny', desc: 'Glänzt in der Sonne, feiner Glimmer.' },
+  { name: 'Perleffekt', price: 1500, mat: 'pearl', desc: 'Schimmert je nach Winkel leicht bläulich.' },
+  { name: 'Candy', price: 2000, mat: 'candy', desc: 'Tiefer, satter Glanz wie Bonbonpapier.' },
+  { name: 'Matt', price: 1200, mat: 'matte', desc: 'Stumpf, ohne Glanz. Wirkt dunkler.' },
+  { name: 'Chrom-Folie', price: 4000, mat: 'chrome', desc: 'Spiegelnde Folie in der Lackfarbe.' },
+];
+export const LIVERIES = [
+  { name: 'Keine Folie', price: 0, id: null },
+  { name: 'Rennstreifen', price: 600, id: 'stripes', desc: 'Zwei Streifen über Haube, Dach und Heck.' },
+  { name: 'Seitenstreifen', price: 500, id: 'side', desc: 'Breiter Streifen an beiden Seiten.' },
+  { name: 'Flammen', price: 1500, id: 'flames', desc: 'Flammen von der Front über Haube und Kotflügel.' },
+  { name: 'Startnummer', price: 700, id: 'number', desc: 'Weißer Kreis mit Nummer auf beiden Türen.' },
+  { name: 'Zweifarbig', price: 900, id: 'twotone', desc: 'Untere Hälfte in der Akzentfarbe.' },
+  { name: 'Tarnfolie', price: 1200, id: 'camo', desc: 'Blockiges Tarnmuster aus Lack- und Akzentfarbe.' },
+  { name: 'Karo-Haube', price: 1000, id: 'checker', desc: 'Zielflaggen-Muster auf der Haube.' },
+  { name: 'Carbon-Dach', price: 800, id: 'carbonroof', desc: 'Dach in Sichtcarbon-Folie.' },
+];
+// Regler (Garage). Werte je Auto; nur verfügbar, wenn das passende Teil eingebaut ist
+// Felgenfarbe (0 = Farbe, die die Felge ab Werk hat)
+export const RIM_COLORS = [
+  { name: 'Wie ab Werk', color: null }, { name: 'Silber', color: 0xc2c7cf }, { name: 'Gunmetal', color: 0x4a4f57 }, { name: 'Mattschwarz', color: 0x1e1f22 },
+  { name: 'Weiß', color: 0xeeeeee }, { name: 'Gold', color: 0xd4af37 }, { name: 'Bronze', color: 0xa8743a }, { name: 'Chrom', color: 0xe1e5ea, chrome: true },
+  { name: 'Rot', color: 0xc0392b }, { name: 'Blau', color: 0x2e6fd8 }, { name: 'Neongrün', color: 0x7cff3a }, { name: 'Orange', color: 0xff8a1f }, { name: 'Pink', color: 0xff4fb0 },
+];
+export const TUNE_DEFAULT = { height: null, stiff: 0.5, camberF: 0, camberR: 0, track: 0, wb: 0 };
 
 export const PAINTS = [
   { name: 'Rot', color: 0xc0392b, price: 0 },
@@ -140,7 +270,26 @@ export function defaultState() {
   for (const k of Object.keys(PARTS)) { owned[k] = [0]; installed[k] = 0; }
   const decor = {}, decorOwned = {};
   for (const k of Object.keys(DECOR)) { decor[k] = 0; decorOwned[k] = [0]; }
-  return { money: 2000, bank: 0, rep: 0, owned, installed, paint: 0, paintsOwned: [0], neon: 0, decor, decorOwned, night: false, quality: 'auto', car: 'mx5', cars: [], setups: {}, starterPending: true, v: 2, weapons: ['pistole'], weapon: 'pistole', mag: {}, ammo: {} };
+  return { money: 2000, bank: 0, rep: 0, owned, installed, paint: 0, paintsOwned: [0], neon: 0, decor, decorOwned, night: false, quality: 'auto', car: 'mx5', cars: [], setups: {}, starterPending: true, v: 3, weapons: ['pistole'], weapon: 'pistole', mag: {}, ammo: {},
+    tune: { ...TUNE_DEFAULT }, finish: 0, finishesOwned: [0], livery: 0, liveriesOwned: [0], accent: 1, rimColor: 0 };
+}
+
+// Teile-Stand v2 → v3: Indizes umrechnen, altes Bodykit auf die neuen Einzelteile verteilen
+function migrateParts(installed, owned) {
+  const mapI = (k, i) => (MIGRATE[k] ? MIGRATE[k][i] ?? 0 : i);
+  const ni = {}, no = {};
+  for (const k of Object.keys(PARTS)) { ni[k] = 0; no[k] = [0]; }
+  for (const [k, i] of Object.entries(installed || {})) if (PARTS[k]) ni[k] = mapI(k, i);
+  for (const [k, list] of Object.entries(owned || {})) if (PARTS[k]) no[k] = [...new Set([0, ...list.map((i) => mapI(k, i))])];
+  if (installed?.turbo === 3) ni.compressor = 4; // alter Roots-Kompressor
+  if (owned?.turbo?.includes(3)) no.compressor.push(4);
+  const kit = (i, own) => { const set = (k, v) => (own ? no[k].includes(v) || no[k].push(v) : (ni[k] = v));
+    if (i >= 1) { set('front', 2); set('side', 1); }
+    if (i >= 2) { set('side', 2); set('fender', 3); set('wing', 2); } };
+  if (installed?.bodykit) kit(installed.bodykit, false);
+  for (const i of owned?.bodykit || []) kit(i, true);
+  if (installed?.engine >= 1 && installed.engine <= 2) { ni.intake = 2; if (!no.intake.includes(2)) no.intake.push(2); } // alter Stage 1 hatte den Pilzfilter
+  return [ni, no];
 }
 
 let memoryStore = null;
@@ -156,21 +305,31 @@ export function loadState() {
     const keep = { money: (s.money || 0) + refund, bank: s.bank || 0, rep: s.rep || 0, decor: s.decor, decorOwned: s.decorOwned, quality: s.quality, infinite: s.infinite, paintsOwned: s.paintsOwned };
     s = { ...d, ...Object.fromEntries(Object.entries(keep).filter(([, v]) => v !== undefined)) };
   }
+  if (s.v < 3) {
+    // Besitz gilt für alle Autos gemeinsam, Einbau je Auto
+    const [ni, no] = migrateParts(s.installed, s.owned);
+    s.installed = ni; s.owned = no;
+    for (const su of Object.values(s.setups || {})) su.installed = migrateParts(su.installed, {})[0];
+    s.v = 3;
+  }
   for (const k of Object.keys(d)) if (s[k] === undefined) s[k] = d[k];
   for (const k of Object.keys(d.owned)) { if (!s.owned[k]) s.owned[k] = [0]; if (s.installed[k] === undefined) s.installed[k] = 0; }
   for (const k of Object.keys(d.decor)) { if (s.decor[k] === undefined) s.decor[k] = 0; if (!s.decorOwned[k]) s.decorOwned[k] = [0]; }
+  s.tune = { ...TUNE_DEFAULT, ...(s.tune || {}) };
   if (s.cars.length && !s.cars.includes(s.car)) s.car = s.cars[0];
   if (!s.cars.length) s.starterPending = true;
   return s;
 }
-// Auto wechseln: Einbau/Lack des aktuellen Autos merken, den des neuen laden
+// Auto wechseln: Einbau, Lack, Folie und Regler des aktuellen Autos merken, die des neuen laden
+const PER_CAR = ['paint', 'neon', 'finish', 'livery', 'accent', 'rimColor'];
 export function switchCar(s, id) {
-  if (s.cars.includes(s.car)) s.setups[s.car] = { installed: { ...s.installed }, paint: s.paint, neon: s.neon };
+  if (s.cars.includes(s.car)) s.setups[s.car] = { installed: { ...s.installed }, tune: { ...s.tune }, ...Object.fromEntries(PER_CAR.map((k) => [k, s[k]])) };
   const su = s.setups[id];
   s.car = id;
-  if (su) { s.installed = { ...su.installed }; s.paint = su.paint; s.neon = su.neon; }
+  if (su) { s.installed = { ...su.installed }; s.tune = { ...TUNE_DEFAULT, ...(su.tune || {}) }; for (const k of PER_CAR) if (su[k] !== undefined) s[k] = su[k]; }
   else {
     for (const k of Object.keys(s.installed)) s.installed[k] = 0;
+    s.tune = { ...TUNE_DEFAULT }; s.finish = 0; s.livery = 0; s.rimColor = 0;
     s.paint = carById(id).paint ?? 0;
     if (!s.paintsOwned.includes(s.paint)) s.paintsOwned.push(s.paint);
   }
@@ -193,45 +352,85 @@ function gearSet(n) {
   return Array.from({ length: n }, (_, i) => +(r1 * Math.pow(rn / r1, i / (n - 1))).toFixed(3));
 }
 
-// Aus Auto + installierten Teilen Fahrwerte berechnen
+// Regler, die das eingebaute Fahrwerk/die Achse freigibt: [min, max, Schritt, Einheit, Faktor fürs Anzeigen]
+export function tuneRanges(s) {
+  const su = PARTS.suspension.items[s.installed.suspension] || PARTS.suspension.items[0];
+  const ar = PARTS.arms.items[s.installed.arms] || PARTS.arms.items[0];
+  const r = {};
+  if (su.adj) r.height = { name: 'Höhe', min: su.adj[1], max: su.adj[0], step: 0.005, show: (v) => `${v > 0 ? '+' : ''}${Math.round(v * 1000)} mm` };
+  if (su.stiff) r.stiff = { name: 'Härte (Dämpfer)', min: 0, max: 1, step: 0.05, show: (v) => (v < 0.34 ? 'weich' : v < 0.67 ? 'mittel' : 'hart') + ` ${Math.round(v * 100)} %` };
+  if (ar.camber) { r.camberF = { name: 'Sturz vorne', min: -6, max: 0, step: 0.25, show: (v) => v.toFixed(2).replace('.', ',') + '°' }; r.camberR = { name: 'Sturz hinten', min: -6, max: 0, step: 0.25, show: (v) => v.toFixed(2).replace('.', ',') + '°' }; }
+  if (ar.track) r.track = { name: 'Spurplatten', min: 0, max: 0.03, step: 0.005, show: (v) => `${Math.round(v * 1000)} mm je Seite` };
+  if (ar.wb) r.wb = { name: 'Radstand', min: -0.06, max: 0.06, step: 0.01, show: (v) => `${v > 0 ? '+' : ''}${Math.round(v * 100)} cm` };
+  return r;
+}
+const clampT = (v, a, b) => Math.max(a, Math.min(b, v));
+// Sturz-Grip: bis zum Optimum mehr Seitenhalt (Reifen liegt in der Kurve flach auf), danach weniger
+const camberGrip = (deg, opt) => clampT(1 + 0.06 * (1 - ((deg - opt) / opt) ** 2), 0.9, 1.06);
+
+// Aus Auto + installierten Teilen + Reglern Fahrwerte berechnen
 export function computeStats(s) {
   const I = (k) => PARTS[k].items[s.installed[k]] || PARTS[k].items[0];
   const car = carById(s.car);
-  const e = I('engine'), g = I('gearbox'), t = I('turbo'), ex = I('exhaust'), su = I('suspension'), ti = I('tires'), l = I('lights'), bk = I('bodykit'), rm = I('rims'), hd = I('hood');
+  const e = I('engine'), g = I('gearbox'), t = I('turbo'), ex = I('exhaust'), su = I('suspension'), ti = I('tires'), l = I('lights'), rm = I('rims'), hd = I('hood');
+  const ik = I('intake'), cp = I('compressor'), nx = I('nitro'), ar = I('arms'), fr = I('front'), sd = I('side'), rr = I('rear'), fe = I('fender'), wg = I('wing');
+  const tune = { ...TUNE_DEFAULT, ...(s.tune || {}) }, rng = tuneRanges(s);
+  const tv = (k, def) => (rng[k] ? clampT(tune[k] ?? def, rng[k].min, rng[k].max) : def);
   const stock = ENGINES[car.engine];
   const eng = ENGINES[e.swap || car.engine];
   const cal = { eff: 0.9, cd: 0.42, ...(CAL[car.id] || {}), wr: car.wr };
-  const nm = eng.nm * (e.tq || 1) * ex.tq;
-  const maxRpm = redline(eng.ps, eng.nm) + (e.rpm || 0) + (car.rpmAdd || 0);
-  const mass = car.real.kg + (eng.mass - stock.mass) + ex.kg + (bk.wide ? 25 : 0) + (t.turbo ? 12 : 0) + (hd.kg || 0);
+  const nm = eng.nm * (e.tq || 1) * ex.tq * (ik.tq || 1) * (hd.tq || 1);
+  const maxRpm = redline(eng.ps, eng.nm) + (e.rpm || 0) + (ik.rpm || 0) + (car.rpmAdd || 0);
+  const flare = fe.flare || 0;
+  const nitroKg = (nx.bottles || []).reduce((a, [lb, n]) => a + n * (lb * 0.45 + lb * 0.9), 0); // Flasche + Füllung
+  const mass = car.real.kg + (eng.mass - stock.mass) + ex.kg + flare * 300 + (t.turbo ? (t.turbo === 'twin' ? 22 : 12) : 0) + (cp.comp ? 18 : 0) + (hd.kg || 0) + nitroKg + (sd.side ? 4 : 0) + (wg.wing && wg.wing !== 'duck' ? 7 : 0);
   // Gesamtübersetzung: bei Höchstdrehzahl im letzten Gang knapp über der Spitze, die die
   // Leistung hergibt (Serie = echte Spitze, mehr PS = mehr Spitze, Luftwiderstand ~ v³)
   const n = g.n || car.gears;
   const ratios = gearSet(n);
-  const psNow = peakPS(nm, maxRpm, t.boost), psStock = stock.ps;
+  const cBoost = cp.cboost || 0;
+  const psNow = peakPS(nm, maxRpm, t.boost + cBoost), psStock = stock.ps;
   const vTop = car.real.top / 3.6 * Math.cbrt(psNow / psStock) * 1.03;
   const finalStock = (maxRpm * 2 * Math.PI / 60) * cal.wr / (ratios[n - 1] * vTop);
+  // Fahrwerk: Höhe (Regler oder fest), Härte, Sturz, Spur, Radstand
+  const susH = tv('height', su.height);
+  const stiff = tv('stiff', 0.5);
+  const camberF = tv('camberF', 0), camberR = tv('camberR', 0);
+  const track = tv('track', 0), wbAdd = tv('wb', 0);
+  const roll = su.roll * (su.stiff ? 1.45 - 0.9 * stiff : 1);
+  const minH = Math.min(...PARTS.suspension.items.map((x) => (x.adj ? x.adj[1] : x.height)));
+  const aero = (fr.grip || 1) * (sd.grip || 1) * (rr.grip || 1) * (fe.grip || 1) * (wg.grip || 1);
+  const susGrip = su.grip * (su.stiff ? 1 + 0.03 * (1 - Math.abs(stiff - 0.6) * 2) : 1);
+  const trackGrip = 1 + track * 1.2;
+  const base = susGrip * aero * car.grip * trackGrip;
   return {
     mass, body: car.body, carName: car.name, carId: car.id, engineId: e.swap || car.engine, engineStage: e.stage || 0,
-    rim: rm.rim, caliper: s.installed.tires > 0 ? 0xd32f2f : 0x5e6266,
+    rim: rm.rim, rimColor: (RIM_COLORS[s.rimColor || 0] || RIM_COLORS[0]).color ?? rm.color, rimChrome: !!(RIM_COLORS[s.rimColor || 0] || {}).chrome, caliper: s.installed.tires > 0 ? 0xd32f2f : 0x5e6266,
     torque: Math.round(nm), maxRpm, cyl: eng.cyl, layout: eng.layout,
-    ratios, final: finalStock * g.final, shiftTime: g.shift, eff: cal.eff,
+    ratios, final: finalStock * g.final, shiftTime: g.shift, eff: cal.eff, lsd: g.lsd || 0,
     boost: t.boost, lag: t.lag, turbo: t.boost > 0 || eng.turbos > 0, turboKind: t.turbo || null, stockTurbos: eng.turbos,
-    scoop: t.turbo === 'roots', exhaust: ex.pipe || null, exLoud: ex.loud,
-    rideHeight: Math.max(0.05, (car.ride ?? 0.14) + su.height), roll: su.roll,
-    rideBase: Math.max(0.05, (car.ride ?? 0.14) + Math.min(...PARTS.suspension.items.map((x) => x.height))), // Karosserie-Bezug: tiefstes Fahrwerk
-    muF: ti.front * su.grip * bk.grip * car.grip, muR: ti.rear * su.grip * bk.grip * car.grip,
-    drag: cal.cd * bk.drag * (hd.drag || 1), noHood: !!hd.off, wheelR: cal.wr, wb: car.wb, engineAt: car.engineAt || 'front',
+    cBoost, cKind: cp.ckind || null, compKind: cp.comp || null, intake: ik.intake || 'box',
+    nitroShot: nx.shot || 0, nitroCap: nx.cap || 0, nitroBottles: nx.bottles || null, nitroHeater: !!nx.heater, nitroPurge: !!nx.purge,
+    exhaust: ex.pipe || null, exLoud: ex.loud,
+    rideHeight: Math.max(0.05, (car.ride ?? 0.14) + susH), roll,
+    rideBase: Math.max(0.05, (car.ride ?? 0.14) + minH), // Karosserie-Bezug: tiefstes Fahrwerk
+    springColor: su.spring ?? 0x6e7378, airRide: !!su.air,
+    camberF: camberF * Math.PI / 180, camberR: camberR * Math.PI / 180, track,
+    steerLock: ar.lock || 1,
+    muF: ti.front * base * camberGrip(camberF, -3), muR: ti.rear * base * camberGrip(camberR, -1.5),
+    drag: cal.cd * (fr.drag || 1) * (sd.drag || 1) * (rr.drag || 1) * (wg.drag || 1) * (hd.drag || 1), noHood: !!hd.off, hoodStyle: hd.hood || null,
+    wheelR: cal.wr, wb: car.wb + wbAdd, wbAdd, engineAt: car.engineAt || 'front',
     light: l, underglow: l.underglow,
-    lip: !!bk.lip, skirts: !!bk.skirts, wide: !!bk.wide, wing: !!bk.wing,
-    frontBias: (car.bias ?? 0.53) + (eng.mass - stock.mass) / 2000 * (car.engineAt === 'rear' ? -1 : 1),
+    front: fr.front || null, side: sd.side || null, rear: rr.rear || null, flare, boltOn: !!fe.bolt, tireW: fe.tire || null, wingStyle: wg.wing || null,
+    frontBias: (car.bias ?? 0.53) + (eng.mass - stock.mass) / 2000 * (car.engineAt === 'rear' ? -1 : 1) - nitroKg / 4000,
     paint: PAINTS[s.paint].color, neon: NEONS[s.neon],
+    finish: (FINISHES[s.finish] || FINISHES[0]).mat, livery: (LIVERIES[s.livery] || LIVERIES[0]).id, accent: (PAINTS[s.accent] || PAINTS[1]).color,
     cargo: car.cargo || 1, tough: car.tough || 1,
   };
 }
 
-// Spitzenleistung (PS) aus der Drehmomentkurve
-export function statPS(st) { return Math.round(peakPS(st.torque, st.maxRpm, st.boost)); }
+// Spitzenleistung (PS) aus der Drehmomentkurve (mit vollem Lade- und Kompressordruck, ohne Nitro)
+export function statPS(st) { return Math.round(peakPS(st.torque, st.maxRpm, st.boost + (st.cBoost || 0))); }
 export function repTitle(rep) {
   if (rep <= -60) return 'Pate der Unterwelt';
   if (rep <= -30) return 'Gangster';
@@ -254,10 +453,10 @@ export function carPrice(id) {
 export function partPrice(s, k, i) {
   const it = PARTS[k].items[i];
   if (i === 0) return 0;
-  if (!['engine', 'turbo', 'exhaust'].includes(k)) return it.price;
+  if (!['engine', 'turbo', 'exhaust', 'intake', 'compressor'].includes(k)) return it.price;
   const s0 = { ...s, installed: { ...s.installed, [k]: 0 } }, s1 = { ...s, installed: { ...s.installed, [k]: i } };
   const gain = Math.max(0, statPS(computeStats(s1)) - statPS(computeStats(s0)));
-  const base = k === 'engine' ? (it.swap ? 6000 : 400) : k === 'turbo' ? 1200 : 300;
-  const per = k === 'exhaust' ? 70 : 45;
+  const base = { engine: it.swap ? 6000 : 400 + (it.stage || 0) * 300, turbo: 1200, compressor: 1500, intake: 150, exhaust: 300 }[k];
+  const per = k === 'exhaust' || k === 'intake' ? 70 : 45;
   return Math.round((base + gain * per + (it.kg ? -it.kg * 40 : 0)) / 50) * 50;
 }
