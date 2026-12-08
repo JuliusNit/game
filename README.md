@@ -58,6 +58,8 @@ Doku: [Kernidee](docs/kernidee.md) · [Sessions](docs/sessions/)
 
 ## Änderungen
 
+- 2026-12-08 – Tuning-Shop: Die Kamera steht jetzt fest, gedreht wird das Auto mit der Hebebühne (Finger waagrecht = drehen, senkrecht = kippen, um auch drunter zu schauen). Der Boden bleibt stehen.
+
 - 2026-12-08 – **Tuning-Shop mit Hebebühne.** Das Auto steht frei (ohne Raum) auf einer hochgefahrenen Zwei-Säulen-Hebebühne (16 Voxel/m) über einem Pixel-Boden mit Markierungen. Mit Finger oder Maus in alle Richtungen drehen (auch von unten), mit zwei Fingern bzw. Mausrad zoomen; nach 6 s ohne Berühren dreht es sich langsam. Reifen kommen auch mit ganz tiefem Fahrwerk nicht mehr durch die Kotflügel: Radhaus-Oberkante bleibt immer mindestens 1 Voxel stark, Kotflügel decken die Reifen seitlich ganz ab, Kotflügel sitzen höher (Rad + 10 cm), sichtbares Wanken/Nicken begrenzt auf max. 2,5 cm Radweg. Für alle 11 Autos per Strahltest von oben geprüft (0 Treffer).
 
 - 2026-12-08 – Licht wie in echt: zwei Scheinwerfer (links und rechts an den Leuchten, leicht nach außen) statt einem in der Mitte, dazu ein schwacher Lichtkegel je Seite auf der Straße. Hinten rotes Licht: roter Schein am Boden hinter beiden Rückleuchten und beim eigenen Auto ein rotes Licht, das beim Bremsen heller wird. Verkehrsautos und LKW haben nachts ebenfalls zwei Lichtkegel vorn und Rotlicht hinten (Wracks ohne Licht).
