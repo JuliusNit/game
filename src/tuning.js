@@ -109,7 +109,7 @@ export const DECOR = {
   tool: { name: 'Werkstatt-Werkzeug', items: [
     { name: 'Alte Werkbank', price: 0, desc: 'Werkzeugstufe 1' },
     { name: 'Werkzeugwagen + Wand', price: 2500, desc: 'Werkzeugstufe 2 – schaltet bessere Teile frei' },
-    { name: 'Hebebühne + Kompressor', price: 8000, desc: 'Werkzeugstufe 3 – alle Teile' },
+    { name: 'Profi-Werkzeug + Kompressor', price: 8000, desc: 'Werkzeugstufe 3 – alle Teile' },
   ] },
   walls: { name: 'Wände', items: [
     { name: 'Roher Backstein', price: 0 }, { name: 'Verputzt', price: 600 }, { name: 'Weiß + Rennstreifen', price: 1500 },

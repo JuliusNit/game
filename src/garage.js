@@ -5,12 +5,14 @@
 import * as THREE from 'three';
 import { VoxGrid, meshVoxels, geometriesToGroup, hash3 } from './voxel.js';
 import { NEONS } from './tuning.js';
+import { buildLift } from './lift.js';
 
 const F = 0.0625;                              // = VS des Spielerautos
 const GX = 104, GY = 44, GZ = 88;               // 13 × 5,5 × 11 m
 const OFF = [-GX * F, -8 * F, -GZ * F + 1];    // Bodenoberkante bei y = 0 (Gitter ist 2× so groß)
 // Innenraum: x 4..99, y ab 4, z ab 4 (Rückwand bei z < 4)
 const X0 = 4, X1 = GX - 5, Y0 = 4, Y1 = GY - 5, Z0 = 4;
+const CAR_Z = 0.3, LIFT_H = 1.35;               // Stellplatz (Mitte Radstand) und Höhe der hochgefahrenen Bühne
 
 export class Garage {
   constructor() {
@@ -24,9 +26,13 @@ export class Garage {
     this.scene.add(this.lights);
     this.scene.add(new THREE.AmbientLight(0xffffff, 0.35));
     this.carSlot = new THREE.Group();
-    this.carSlot.rotation.y = -0.6;
     this.scene.add(this.carSlot);
     this.time = 0;
+    this.model = null; this.lift = null; this.anim = null;
+    this.carZ = CAR_Z; this.liftE = 0; this.liftT = 0; this.swingE = 1; this.hoodE = 0; this.hoodT = 0; this.gateE = 0; this.shiftE = 0; this.shiftT = 0;
+    this.view = 'home';
+    const p0 = this.viewPose('home'); this.camPos = p0.pos.clone(); this.camLook = p0.look.clone();
+    this.buildGate();
   }
 
   build(state) {
@@ -137,19 +143,17 @@ export class Garage {
     }
 
     // --- Rolltor in der Rückwand ---
-    box(32, Y0, Z0 - 1, 71, 31, Z0 - 1, 25);
-    for (let y = Y0 * 2; y <= 63; y += 3) fb(64, y, IZ0, 143, y, IZ0, 17); // Lamellen (fein)
+    fb(64, Y0 * 2, IZ0 - 2, 143, 63, IZ0 + 1, 0);                        // Toröffnung (Rolltor ist ein eigenes, bewegliches Teil)
     box(30, Y0, Z0, 31, 33, Z0 + 1, 39); box(72, Y0, Z0, 73, 33, Z0 + 1, 39); // Führungsschienen
     box(30, 32, Z0, 73, 35, Z0 + 2, 39);                                // Wickelkasten
-    fb(100, 13, IZ0 + 1, 107, 13, IZ0 + 2, 42); fb(100, 12, IZ0 + 1, 100, 12, IZ0 + 1, 42); fb(107, 12, IZ0 + 1, 107, 12, IZ0 + 1, 42); // Griff
-    fb(102, 9, IZ0 + 1, 105, 10, IZ0 + 1, 17); fs(103, 9, IZ0 + 2, 45);  // Schloss
 
     // --- Licht ---
     if (d.light === 0) {
-      fb(105, 60, 89, 105, Y1 * 2 + 1, 89, 45);                         // Kabel
-      box(51, 28, 43, 53, 29, 45, 39);                                  // Fassung
-      box(51, 26, 43, 53, 27, 45, 14);                                  // Glühbirne
-      const p = new THREE.PointLight(0xffd59a, 14, 18, 1.4); p.position.set(0, 4.0, 1.5); this.lights.add(p);
+      fb(65, 68, 89, 65, Y1 * 2 + 1, 89, 45);                           // Kabel (seitlich, damit die offene Haube frei ist)
+      box(31, 34, 43, 33, 35, 45, 39);                                  // Fassung
+      box(31, 32, 43, 33, 33, 45, 14);                                  // Glühbirne
+      const p = new THREE.PointLight(0xffd59a, 14, 18, 1.4); p.position.set(-2.4, 3.9, 1.0); this.lights.add(p);
+      const p2 = new THREE.PointLight(0xffd59a, 6, 12, 1.4); p2.position.set(1.5, 3.6, 3.5); this.lights.add(p2);
     } else if (d.light === 1) {
       for (const z of [20, 44, 68]) {
         box(24, Y1 - 1, z - 1, 79, Y1 - 1, z + 1, 17);                  // Gehäuse
@@ -225,16 +229,6 @@ export class Garage {
       for (const x of [17, 24]) for (const z of [5, 10]) box(x, Y0, z, x, 5, z, 21);
     }
     if (d.tool >= 2) {
-      // 2-Säulen-Hebebühne links und rechts vom Auto
-      for (const x of [22, 78]) {
-        box(x, Y0, 38, x + 4, Y0, 46, 39);                              // Fußplatte
-        box(x + 1, Y0 + 1, 40, x + 3, 36, 43, 42);                      // Säule
-        box(x + 1, 37, 39, x + 3, 37, 44, 39);                          // Kappe
-        box(x + 2, 10, 44, x + 2, 10, 54, 39); box(x + 2, 10, 30, x + 2, 10, 39, 39); // Tragarme
-        box(x + 1, 11, 54, x + 3, 11, 54, 21); box(x + 1, 11, 30, x + 3, 11, 30, 21); // Gummiteller
-      }
-      box(26, 12, 41, 26, 16, 42, 39);                                  // Hydraulik
-      box(24, 35, 41, 80, 35, 42, 45);                                  // Synchronseil oben
       // Kompressor: liegender Kessel, Motor, Manometer, Räder
       cylX(10, 9, 3.5, 86, 98, 18);
       box(88, 14, 7, 92, 17, 11, 39); box(93, 15, 8, 95, 16, 10, 17);
@@ -293,14 +287,121 @@ export class Garage {
     this.scene.add(this.room);
   }
 
-  setCar(model) {
-    this.carSlot.clear();
-    if (model) { this.carSlot.add(model.group); model.group.position.set(0, 0, 0.4); }
+  // ---------- Rolltor, Hebebühne, Auto, Kamera ----------
+  buildGate() {
+    // Rolltor in der Rückwand: Lamellen in 16 Voxeln/m, rollt nach oben in den Wickelkasten
+    const g = new VoxGrid(GX * 2, GY * 2, 12), IZ0 = Z0 * 2;
+    const pal = [, { color: 0x4a4d52, jitter: 0.03 }, { color: 0x9da3a8, jitter: 0.05 }, { color: 0xe8a33a, jitter: 0.03 }, { color: 0x1a1a1a, jitter: 0.02 }];
+    for (let y = Y0 * 2; y <= 63; y++) for (let x = 64; x <= 143; x++) { g.set(x, y, IZ0 - 2, 1); if ((y - Y0 * 2) % 3 === 0) g.set(x, y, IZ0 - 1, 2); }
+    for (let x = 100; x <= 107; x++) g.set(x, 13, IZ0, 3); g.set(100, 12, IZ0, 3); g.set(107, 12, IZ0, 3); // Griff
+    for (let x = 102; x <= 105; x++) for (let y = 9; y <= 10; y++) g.set(x, y, IZ0 - 1, 2); g.set(103, 9, IZ0, 4); // Schloss
+    const top = 64 * F + OFF[1];
+    this.gate = new THREE.Group(); this.gate.position.y = top;
+    const m = geometriesToGroup(g.mesh(pal, F, OFF), { castShadow: false }); m.position.y = -top;
+    this.gate.add(m); this.scene.add(this.gate);
+    // Draußen: Hof mit Asphalt (Pixel-Textur 16 px/m) und Abendlicht, sichtbar wenn das Tor offen ist
+    const M = 20, cv = document.createElement('canvas'); cv.width = cv.height = M * 16;
+    const cx = cv.getContext('2d');
+    for (let y = 0; y < M * 16; y++) for (let x = 0; x < M * 16; x++) { const n = ((x * 73856093) ^ (y * 19349663)) >>> 0, v = 74 + (n % 12); cx.fillStyle = `rgb(${v},${v + 1},${v + 3})`; cx.fillRect(x, y, 1, 1); }
+    const tex = new THREE.CanvasTexture(cv); tex.magFilter = tex.minFilter = THREE.NearestFilter; tex.colorSpace = THREE.SRGBColorSpace;
+    const yard = new THREE.Mesh(new THREE.PlaneGeometry(M, M), new THREE.MeshLambertMaterial({ map: tex }));
+    yard.rotation.x = -Math.PI / 2; yard.position.set(0, 0.0, Z0 * 2 * F + OFF[2] - M / 2 - 0.15);
+    this.scene.add(yard);
+    const sky = new THREE.PointLight(0xffd6a0, 70, 18, 1.2); sky.position.set(0, 3.4, -9); this.scene.add(sky);
   }
+
+  setCar(model) {
+    if (this.model) this.model.group.removeFromParent();
+    this.model = model;
+    if (!model) return;
+    this.carSlot.add(model.group);
+    if (!this.lift || Math.abs(this.lift.W - model.dims.W) > 0.01) {
+      if (this.lift) this.lift.group.removeFromParent();
+      this.lift = buildLift(model.dims.W);
+      this.lift.group.position.z = CAR_Z;
+      this.scene.add(this.lift.group);
+    }
+    if (model.hood) model.hood.set(this.hoodE);
+    this.place();
+  }
+
+  // Auto auf die Bühne setzen: Teller heben die Karosserie an der Unterkante an
+  place() {
+    const m = this.model; if (!m) return;
+    const rideH = m.body.position.y, low = Math.min(0.12, rideH - 0.02), h = low + (LIFT_H - low) * this.liftE;
+    this.lift.setHeight(h); this.lift.setSwing(this.swingE);
+    m.group.position.set(0, Math.max(0, h - rideH), this.carZ - (m.dims.front + m.dims.rear) / 2);
+  }
+
+  // Kamera-Ansichten relativ zum Auto
+  setView(name) { this.view = name; }
+  viewPose(name) {
+    const m = this.model, H = Math.max(0, (LIFT_H - (m ? m.body.position.y : 0.2)) * this.liftE);
+    const d = m ? m.dims : { L: 4.4, W: 1.8, front: 2.2, rear: -2.2 }, fz = CAR_Z + (d.front - d.rear) / 2, rz = CAR_Z - (d.front - d.rear) / 2;
+    const rearEngine = m && m.hood && m.hood.dir > 0;
+    const V3 = (x, y, z) => new THREE.Vector3(x, y, z);
+    switch (name) {
+      case 'home': return { pos: V3(3.4, 2.6, 7.2), look: V3(-0.2, 0.8, CAR_Z) };
+      case 'over': return { pos: V3(3.7, H + 1.8, CAR_Z + 4.5), look: V3(0, H + 0.5, CAR_Z) };
+      case 'engine': return rearEngine
+        ? { pos: V3(0.9, H + 2.5, rz - 2.3), look: V3(0, H + 0.5, rz + 0.9) }
+        : { pos: V3(0.9, H + 2.5, fz + 2.3), look: V3(0, H + 0.5, fz - 0.9) };
+      case 'front': return { pos: V3(1.7, H + 1.3, fz + 3.4), look: V3(0, H + 0.5, fz - 0.3) };
+      case 'wheel': return { pos: V3(d.W / 2 + 1.7, H + 0.55, fz + 0.55), look: V3(d.W / 2 - 0.1, H + 0.36, fz - 1.05) };
+      case 'side': return { pos: V3(5.2, H + 0.7, CAR_Z), look: V3(0, H + 0.4, CAR_Z) };
+      case 'under': return { pos: V3(3.1, 0.45, CAR_Z + 4.0), look: V3(0, H + 0.1, CAR_Z) };
+      case 'rear': return { pos: V3(2.3, Math.max(0.5, H - 0.25), rz - 1.45), look: V3(0, H + 0.15, rz + 0.7) };
+      default: return this.viewPose('home');
+    }
+  }
+
+  // Einfahren (Ladebild): Tor auf, Auto fährt vorwärts auf die Bühne, Tor zu
+  playEnter(done) { this.anim = { kind: 'enter', t: 0, done }; this.carZ = -9; this.liftE = 0; this.swingE = 0; this.gateE = 1; this.view = 'home'; }
+  // Rausfahren: Arme weg, Tor auf, Auto rollt rückwärts raus
+  playLeave(done) { this.anim = { kind: 'leave', t: 0, done }; this.liftT = 0; this.hoodT = 0; this.view = 'home'; }
+  skipAnim() { if (!this.anim) return; this.anim.t = 99; }
 
   update(dt) {
     this.time += dt;
-    // Auto dreht sich langsam hin und her (wie auf einer Präsentation)
-    this.carSlot.rotation.y = -0.6 + Math.sin(this.time * 0.25) * 0.35;
+    const k = 1 - Math.exp(-dt * 3.2), ease = (x) => x * x * (3 - 2 * x), cl = (x) => Math.max(0, Math.min(1, x));
+    const a = this.anim;
+    if (a) {
+      a.t += dt;
+      let roll = 0;
+      if (a.kind === 'enter') {
+        const T = a.t;
+        this.gateE = T < 2.9 ? 1 : 1 - ease(cl((T - 2.9) / 1.1));
+        const u = ease(cl((T - 0.3) / 2.6)), z = -9 + (CAR_Z + 9) * u;
+        roll = z - this.carZ; this.carZ = z;
+        this.swingE = ease(cl((T - 3.3) / 0.8));
+        if (T > 4.3) { this.carZ = CAR_Z; this.anim = null; this.swingE = 1; this.gateE = 0; a.done && a.done(); }
+      } else {
+        const T = a.t;
+        const down = this.liftE > 0.01;
+        if (down) { this.liftE = Math.max(0, this.liftE - dt * 0.9); a.t = 0; }
+        else {
+          this.swingE = 1 - ease(cl(T / 0.7));
+          this.gateE = ease(cl((T - 0.5) / 1.1));
+          const u = ease(cl((T - 1.4) / 2.4)), z = CAR_Z + (-9 - CAR_Z) * u;
+          roll = z - this.carZ; this.carZ = z;
+          if (T > 3.9) { this.anim = null; a.done && a.done(); }
+        }
+      }
+      if (this.model && roll) for (const w of this.model.wheels) w.spin.rotation.x += roll / 0.33;
+    } else {
+      this.liftE += (this.liftT - this.liftE) * Math.min(1, dt * 0.9) + Math.sign(this.liftT - this.liftE) * Math.min(Math.abs(this.liftT - this.liftE), dt * 0.25);
+    }
+    this.hoodE += (this.hoodT - this.hoodE) * Math.min(1, dt * 2.5);
+    if (this.model?.hood) this.model.hood.set(ease(cl(this.hoodE)));
+    if (this.gate) this.gate.scale.y = Math.max(0.02, 1 - this.gateE * 0.98);
+    this.place();
+    // Kamera gleitet weich zur gewünschten Ansicht, nie Sprünge
+    const p = this.viewPose(this.view);
+    this.camPos.lerp(p.pos, k); this.camLook.lerp(p.look, k);
+    this.camera.position.copy(this.camPos); this.camera.lookAt(this.camLook);
+    // Bild nach rechts versetzen, damit das Auto links steht und rechts Platz fürs Hologramm ist
+    this.shiftE += (this.shiftT - this.shiftE) * k;
+    const W = this.vw || 1280, Hh = this.vh || 720;
+    if (this.shiftE > 0.002) this.camera.setViewOffset(W, Hh, W * 0.17 * this.shiftE, 0, W, Hh); else this.camera.clearViewOffset();
   }
 }

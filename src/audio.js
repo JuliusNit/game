@@ -383,6 +383,16 @@ export class Audio {
     const g = ctx.createGain(); g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
     o.connect(g); g.connect(this.fx); o.start(t); o.stop(t + dur + 0.02);
   }
+  // Mechaniker: Schlagschrauber „brrrt-brrrt“, dann metallisches Klacken (Teil sitzt)
+  wrench() {
+    if (!this.ctx) return;
+    const ctx = this.ctx, t0 = ctx.currentTime;
+    for (const [s, n] of [[0, 14], [0.42, 10], [0.78, 16]]) for (let i = 0; i < n; i++) this.burst(0.035, 1800 + (i % 3) * 300, 0.32, t0 + s + i * 0.022);
+    const o = ctx.createOscillator(); o.type = 'sawtooth'; o.frequency.setValueAtTime(95, t0); o.frequency.linearRampToValueAtTime(70, t0 + 1.2);
+    const g = ctx.createGain(); g.gain.setValueAtTime(0.0001, t0); g.gain.linearRampToValueAtTime(0.06, t0 + 0.05); g.gain.setValueAtTime(0.06, t0 + 1.1); g.gain.exponentialRampToValueAtTime(0.0001, t0 + 1.25);
+    o.connect(g); g.connect(this.master); o.start(t0); o.stop(t0 + 1.3);
+    setTimeout(() => { this.beep(2600, 0.09, 0.1, 'triangle'); this.burst(0.12, 900, 0.5); }, 1250);
+  }
   cash() { this.beep(1318, 0.1, 0.12); setTimeout(() => this.beep(1760, 0.18, 0.12), 90); }
   // ---------- Werkstatt-Geräusche (echte Aufnahme src/assets/sounds/werkstatt.mp3 + passende Synth-Werkzeuge) ----------
   // Aufbau der Aufnahme (per Spektrum bestimmt): 0–2,4 s und 14,4–17,9 s ruhige Halle,
