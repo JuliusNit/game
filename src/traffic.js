@@ -196,9 +196,6 @@ export class Traffic {
   blockedAhead(c, player) {
     const fx = Math.sin(c.heading), fz = Math.cos(c.heading);
     let gap = Infinity;
-    // vom Spieler blockiert -> nach einer Weile hupen
-    { const rx = player.x - c.x, rz = player.z - c.z, al = rx * fx + rz * fz, sd = Math.abs(rx * fz - rz * fx);
-      if (Math.abs(player.y - c.y) < 3 && al > 0 && al < 9 && sd < 2) { c.honkT = (c.honkT || 0) + this.dt; if (c.honkT > 2.5) { c.honkT = -5; this.onHonk && this.onHonk(c); } } else if (c.honkT > 0) c.honkT = 0; }
     const look = c.mode === 'hw' ? 18 : 11;
     const check = (o) => {
       if (Math.abs(o.y - c.y) > 3) return;
@@ -208,8 +205,31 @@ export class Traffic {
       if (along > -2 && along < look && side < 1.9 + ((o.hl ?? 2.3) > 3 || (c.hl ?? 2.3) > 3 ? 0.4 : 0)) gap = Math.min(gap, Math.max(0, along));
     };
     check(player);
+    c.gapP = gap; gap = Infinity; // Abstand zum Spieler getrennt merken (fürs Hupen)
     for (const o of this.cars) if (o !== c && !o.hidden && Math.abs(o.x - c.x) < 30 && Math.abs(o.z - c.z) < 30) check(o);
-    return gap;
+    c.gapO = gap;
+    return Math.min(gap, c.gapP);
+  }
+
+  // Hupen wie im echten Leben, nur wenn der Spieler das Auto provoziert:
+  // 1) er steht vor ihm im Weg, obwohl es fahren könnte (grün, frei, kein Stau), länger als 2,5 s;
+  // 2) er schneidet es: taucht dicht davor auf und das Auto muss scharf bremsen;
+  // 3) er rammt es (siehe collide). Rote Ampel, Stau oder normales Hinterherfahren lösen nichts aus.
+  // free = Tempo, das das Auto ohne den Spieler fahren würde.
+  honkCheck(c, player, free) {
+    c.honkCd = Math.max(0, (c.honkCd || 0) - this.dt);
+    const inWay = c.gapP < Infinity && c.gapP <= c.gapO;
+    if (inWay && c.gapP < 8 && free > 4 && Math.abs(player.vx) < 1.5) {
+      c.honkT = (c.honkT || 0) + this.dt;
+      if (c.honkT > 2.5) { c.honkT = 0; this.honk(c, 6); }
+    } else c.honkT = 0;
+    const along = player.vx * Math.cos(player.heading - c.heading);
+    if (inWay && c.gapP < 5 && c.speed > 6 && c.speed - along > 3) this.honk(c, 8);
+  }
+  honk(c, cd) {
+    if (c.honkCd > 0 || c.dead) return;
+    c.honkCd = cd;
+    this.onHonk && this.onHonk(c);
   }
 
   // Detailstufe: die nächsten Autos (bis 40 m) bekommen das Modell in 16 Voxel/m wie das Spielerauto,
@@ -229,16 +249,16 @@ export class Traffic {
   }
 
   update(dt, player, night) {
-    this.dt = dt;
+    this.dt = dt; this.player = player;
     this.updateLod(dt, player);
     for (const c of this.cars) {
       if (c.fuse > 0) { c.fuse -= dt; if (c.fuse <= 0) this.explode(c); }
       if (c.dead) { c.deadT -= dt; c.speed = 0; if (c.deadT <= 0) this.respawn(c, player); this.place(c, dt, night); continue; }
       if (this.knocked(c, dt)) { this.place(c, dt, night); continue; }
       if (c.mode === 'hw') { this.updateHw(c, dt, player, night); continue; }
-      const gap = this.blockedAhead(c, player);
+      this.blockedAhead(c, player);
       let target = c.max;
-      if (gap < Infinity) target = Math.min(target, Math.max(0, (gap - 5.5) * 1.2));
+      if (c.gapO < Infinity) target = Math.min(target, Math.max(0, (c.gapO - 5.5) * 1.2));
       if (c.wait > 0) { c.wait -= dt; target = 0; }
       if (!c.onEdge) target = Math.min(target, 7); // im Knoten langsam abbiegen
       else if (c.P.len - c.u < 14) target = Math.min(target, 7 + (c.P.len - c.u) * 0.4);
@@ -248,6 +268,8 @@ export class Traffic {
         const ds = c.stop.u - c.u;
         if (ds > -0.5 && st !== 'g' && !(st === 'y' && ds < 5)) target = Math.min(target, Math.max(0, ds * 0.9));
       }
+      this.honkCheck(c, player, target);
+      if (c.gapP < Infinity) target = Math.min(target, Math.max(0, (c.gapP - 5.5) * 1.2));
       c.speed += Math.max(-12 * dt, Math.min(4 * dt, target - c.speed));
       c.u += c.speed * dt;
       if (c.u >= c.P.len) {
@@ -267,6 +289,7 @@ export class Traffic {
   updateHw(c, dt, player, night) {
     const hw = this.world.hwPath;
     const gap = this.blockedAhead(c, player);
+    this.honkCheck(c, player, c.gapO < Infinity ? Math.max(0, (c.gapO - 8) * 1.5) : c.max);
     const target = gap < Infinity ? Math.max(0, (gap - 8) * 1.5) : c.max;
     c.speed += Math.max(-14 * dt, Math.min(3 * dt, target - c.speed));
     c.s += c.dir * c.speed * dt;
@@ -416,6 +439,7 @@ export class Traffic {
         knock(car, dv);
         c.knock = { vx: B.vx, vz: B.vz, w: B.w };
         onHit && onHit(dv);
+        if (car === this.player && dv > 1) this.honk(c, 8); // gerammt -> hupt
         // Aufprallgeschwindigkeit (Annäherung am Kontakt) aus dem Stoßimpuls: v = j / ((1+e)·m_red)
         const vClose = j / (1.3 * (A.m * B.m) / (A.m + B.m));
         if (c.kind === 'tanker' && vClose > TANKER_CRASH) { c.hitBy = car; this.explode(c); }

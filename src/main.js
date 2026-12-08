@@ -21,6 +21,7 @@ import { Explosions } from './explosion.js';
 import { Controls } from './controls.js';
 import { Garage } from './garage.js';
 import { Audio } from './audio.js';
+import { Music } from './music.js';
 import { PARTS, PAINTS, NEONS, DECOR, CARS, ENGINES, carById, switchCar, loadState, saveState, computeStats, toolLevel, repTitle, defaultState, partPrice, carPrice, carRating, engineOf } from './tuning.js';
 import { measure, BAR_SCALE } from './perf.js';
 import { buildPartModel } from './partsModel.js';
@@ -47,6 +48,7 @@ renderer.shadowMap.type = THREE.PCFShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.15;
 const audio = new Audio();
+const music = new Music(audio); // 2000er-Rennspiel-Musik (src/music.js)
 const controls = new Controls();
 let muted = false;
 
@@ -1376,16 +1378,16 @@ function updateRoute(dt, force = false) {
 
 // ---------- Kartensymbole: weiße Pixel-Art auf farbigem Schild ----------
 const ICON_ART = {
-  waffen: ['............', '............', '..#########.', '.##########.', '.####.#.....', '.###..##....', '.###........', '.###........', '.###........', '.###........', '............', '............'],
-  garage: ['....####....', '..########..', '############', '#..........#', '#.########.#', '#..........#', '#.########.#', '#..........#', '#.########.#', '#..........#', '#.########.#', '############'],
-  autohaus: ['............', '............', '...######...', '..#..#...#..', '.#...#....#.', '############', '############', '############', '.##......##.', '#..#....#..#', '.##......##.', '............'],
-  bank: ['.....##.....', '...######...', '.##########.', '############', '............', '.##..##..##.', '.##..##..##.', '.##..##..##.', '.##..##..##.', '............', '############', '............'],
-  tuning: ['.........##.', '........#..#', '.........#.#', '........##.#', '.......####.', '......###...', '.....###....', '....###.....', '...###......', '.####.......', '#..#........', '.##.........'],
-  moebel: ['............', '............', '..########..', '.#........#.', '.#........#.', '##........##', '#.########.#', '#..........#', '############', '.#........#.', '............', '............'],
-  legal: ['............', '..########..', '.#...##...#.', '############', '#....##....#', '#....##....#', '#....##....#', '#....##....#', '#....##....#', '#....##....#', '############', '............'],
-  crime: ['............', '............', '............', '....####....', '...######...', '...######...', '...#....#...', '...######...', '############', '.##########.', '............', '............'],
-  target: ['.#..........', '.#######....', '.########...', '.#######....', '.######.....', '.#..........', '.#..........', '.#..........', '.#..........', '.#..........', '###.........', '............'],
-  waypoint: ['....####....', '...######...', '..###..###..', '..##....##..', '..###..###..', '...######...', '...######...', '....####....', '.....##.....', '.....##.....', '.....##.....', '............'],
+  waffen: ['................', '................', '................', '..#..........#..', '.##############.', '.##############.', '.#############..', '.####.##........', '.####.#.#.......', '.####..##.......', '.####...........', '.#####..........', '.#####..........', '.#####..........', '................', '................'],
+  garage: ['.......##.......', '.....######.....', '...##########...', '.##############.', '################', '#..............#', '#.############.#', '#..............#', '#.############.#', '#..............#', '#.############.#', '#..............#', '#.############.#', '#..............#', '################', '................'],
+  autohaus: ['................', '................', '.....######.....', '....#..#...#....', '...#...#....#...', '..#....#.....#..', '.##############.', '################', '################', '##....####....##', '..####....####..', '.##..##..##..##.', '.##..##..##..##.', '..####....####..', '................', '................'],
+  bank: ['.......##.......', '.....######.....', '...##########...', '.##############.', '################', '................', '.##..##..##..##.', '.##..##..##..##.', '.##..##..##..##.', '.##..##..##..##.', '.##..##..##..##.', '................', '.##############.', '################', '................', '................'],
+  tuning: ['...........#..#.', '..........##..##', '..........######', '...........####.', '..........####..', '.........####...', '........####....', '.......####.....', '......####......', '.....####.......', '....####........', '.####...........', '##..##..........', '##..##..........', '.####...........', '................'],
+  moebel: ['................', '................', '................', '..############..', '.#............#.', '.#............#.', '.#............#.', '###..........###', '#.############.#', '#..............#', '#..............#', '################', '.##..........##.', '................', '................', '................'],
+  legal: ['................', '.....######.....', '.....#....#.....', '################', '#..............#', '#..............#', '#......##......#', '################', '#......##......#', '#..............#', '#..............#', '#..............#', '################', '................', '................', '................'],
+  crime: ['................', '................', '....########....', '..############..', '.##############.', '.##############.', '.###...##...###.', '.###...##...###.', '.##############.', '.##############.', '..############..', '....###..###....', '.....######.....', '................', '................', '................'],
+  target: ['................', '.#..............', '.##########.....', '.###########....', '.############...', '.###########....', '.##########.....', '.#..............', '.#..............', '.#..............', '.#..............', '.#..............', '.#..............', '.#..............', '###.............', '................'],
+  waypoint: ['................', '.....######.....', '....########....', '...###....###...', '...##......##...', '...##......##...', '...###....###...', '....########....', '.....######.....', '......####......', '......####......', '.......##.......', '.......##.......', '................', '................', '................'],
 };
 const iconCache = {};
 // Weißes Pixel-Symbol ohne Hintergrund: jedes Kunst-Pixel wird p×p groß und um p−1 nach rechts/unten
@@ -1394,7 +1396,7 @@ function iconSprite(kind, p) {
   const key = kind + ':' + p;
   if (iconCache[key]) return iconCache[key];
   const art = ICON_ART[kind] || ICON_ART.waypoint;
-  const t = p - 1, o = p >= 3 ? 2 : 1, W = 12 * p + t + 2 * o;
+  const n = art.length, t = p - 1, o = p >= 3 ? 2 : 1, W = n * p + t + 2 * o;
   const m = new Uint8Array(W * W);
   art.forEach((row, y) => [...row].forEach((ch, x) => {
     if (ch !== '#') return;
@@ -1421,8 +1423,15 @@ function drawIcon(ctx, kind, x, y, p) {
 
 // ---------- Minikarte ----------
 const mm = $('minimap').getContext('2d');
+// Minikarte in echter Bildschirmauflösung (CSS-Größe × Pixeldichte), damit Symbole 1:1 scharf sind
+function sizeMinimap() {
+  const cv = $('minimap'), w = Math.round(cv.clientWidth * (window.devicePixelRatio || 1));
+  if (w > 0 && cv.width !== w) { cv.width = w; cv.height = w; }
+}
 function drawMinimap() {
-  const S = 220, R = 70; // zeigt 140 m
+  sizeMinimap();
+  const S = $('minimap').width, R = 70; // zeigt 140 m
+  const u = S / 150; // Maßstab für Pfeil und Symbole
   const k = S / (2 * R), rot = player.heading + Math.PI, cs = Math.cos(rot), sn = Math.sin(rot);
   mm.save();
   mm.clearRect(0, 0, S, S);
@@ -1442,16 +1451,17 @@ function drawMinimap() {
   mm.fillStyle = '#3b7bff';
   for (const p of police) { mm.beginPath(); mm.arc(p.car.x - player.x, p.car.z - player.z, 4, 0, Math.PI * 2); mm.fill(); }
   mm.restore();
-  // Symbole aufrecht (nicht mitgedreht); entfernte am Rand
+  // Symbole aufrecht (nicht mitgedreht), nur was wirklich im Kartenausschnitt liegt
+  const ip = Math.max(1, Math.round(u));
   for (const m of markers) {
-    let x = m.x - player.x, z = m.z - player.z;
-    const d = Math.hypot(x, z);
-    if (d > R * 0.88) { x *= R * 0.88 / d; z *= R * 0.88 / d; }
-    drawIcon(mm, m.kind, S / 2 + k * (cs * x - sn * z), S / 2 + k * (sn * x + cs * z), 2);
+    const x = m.x - player.x, z = m.z - player.z;
+    const sx = S / 2 + k * (cs * x - sn * z), sy = S / 2 + k * (sn * x + cs * z);
+    if (sx < 0 || sy < 0 || sx > S || sy > S) continue;
+    drawIcon(mm, m.kind, sx, sy, ip);
   }
   // Spielerpfeil
-  mm.fillStyle = '#fff';
-  mm.beginPath(); mm.moveTo(S / 2, S / 2 - 10); mm.lineTo(S / 2 + 7, S / 2 + 8); mm.lineTo(S / 2, S / 2 + 4); mm.lineTo(S / 2 - 7, S / 2 + 8); mm.closePath(); mm.fill();
+  mm.fillStyle = '#fff'; mm.strokeStyle = '#000'; mm.lineWidth = Math.max(1, u);
+  mm.beginPath(); mm.moveTo(S / 2, S / 2 - 7 * u); mm.lineTo(S / 2 + 5 * u, S / 2 + 6 * u); mm.lineTo(S / 2, S / 2 + 3 * u); mm.lineTo(S / 2 - 5 * u, S / 2 + 6 * u); mm.closePath(); mm.stroke(); mm.fill();
 }
 
 // ---------- Große Karte: zoomen (Mausrad, zwei Finger, +/−), verschieben (ziehen), Ziel antippen ----------
@@ -1737,6 +1747,14 @@ $('b-touch').addEventListener('click', () => {
   $('b-touch').classList.toggle('off', document.body.classList.contains('desktop'));
 });
 $('b-sound').addEventListener('click', () => { muted = !muted; $('b-sound').textContent = muted ? '🔇' : '🔊'; audio.start(); });
+music.onSong = (name, style) => { if (music.on) toast('♪ ' + name + ' – ' + style, '#7fd3ff'); };
+music.setOn(state.music !== false);
+$('b-music').classList.toggle('off', !music.on);
+$('b-music').addEventListener('click', () => {
+  audio.start(); music.setOn(!music.on); state.music = music.on; saveState(state);
+  $('b-music').classList.toggle('off', !music.on);
+  if (!music.on) toast('Musik aus');
+});
 $('b-quality').addEventListener('click', () => {
   const order = ['pixel', 'sharp', 'fast'];
   state.quality = order[(order.indexOf(state.quality) + 1) % 3]; saveState(state); applyQuality();
@@ -1753,6 +1771,7 @@ $('b-garage').addEventListener('click', () => { if (game.wanted > 0) { toast('Er
 window.addEventListener('pointerdown', () => audio.start(), { once: false, passive: true });
 window.addEventListener('keydown', (e) => {
   audio.start();
+  if (e.code === 'KeyM' && music.on) music.next();
   if (e.code === 'KeyN') skipDayNight();
   if (e.code === 'KeyJ') skipSeason();
   if (e.code === 'KeyR' && mode === 'city') { if (game.foot) startReload(); else $('b-reset').click(); }
@@ -1820,6 +1839,9 @@ function frame(now) {
   // Jahreszeiten-Effekte nur draußen (Garage und Läden teilen sich die Materialien)
   SEASON.uSeasonOn.value = mode === 'city' ? 1 : 0;
   if (mode === 'city') { applySeasonUniforms(seasonSt); applyDaylight(tod, seasonSt); updateClockHud(); }
+  // Musik: Garage/Läden ruhig, Fahren je nach Tempo, Polizeijagd hart
+  music.update(mode !== 'city' ? 'garage' : game.wanted > 0 ? 'chase' : 'drive',
+    mode !== 'city' ? 0.1 : game.wanted > 0 ? 1 : game.foot ? 0.2 : clamp(player.speed / 30, 0, 1) * 0.85 + (player.driftMode ? 0.15 : 0));
   if (mode === 'garage') {
     garage.update(dt);
     player.rpm += ((900 + Math.max(0, Math.sin(t * 0.7)) * 0) - player.rpm) * dt * 3;
