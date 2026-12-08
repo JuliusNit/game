@@ -31,7 +31,7 @@ export const BODY = {
   p964: { name: 'Porsche 964', L: 4.25, W: 1.652, rOH: 1.0, belt: 0.68, deck: 0.7, deckR: 0.5, hoodF: 0.5, cab: [0.72, 1.18, 2.2, 2.88], roof: 1.19, rc: 0.3, head: 'frog', tail: 'bar', grille: 'none', rim: 'five', tips: 'dual1', bay: 'rear' },
   nsx: { name: 'Honda NSX', L: 4.43, W: 1.81, rOH: 1.12, belt: 0.6, deck: 0.72, hoodF: 0.42, cab: [1.0, 1.6, 2.3, 2.92], roof: 1.05, rc: 0.3, head: 'popup', tail: 'bar', grille: 'none', intakes: 'side', rim: 'mesh', tips: 'dual1', bay: 'mid' },
   r34: { name: 'Nissan Skyline R34', L: 4.6, W: 1.785, rOH: 1.05, belt: 0.72, deck: 0.76, hoodF: 0.62, cab: [0.95, 1.4, 2.5, 3.15], roof: 1.22, rc: 0.14, head: 'r34', tail: 'round', grille: 'mesh', rim: 'five', tips: 'single', spoiler: 'pedestal', bay: 'front' },
-  supra: { name: 'Toyota Supra', L: 4.52, W: 1.81, rOH: 0.97, belt: 0.74, deck: 0.96, hoodF: 0.5, cab: [0.8, 1.42, 2.37, 3.1], roof: 1.18, rc: 0.42, head: 'none', frontRecess: true, tail: 'supra', grille: 'mouth', rim: 'five', tips: 'single', spoiler: 'hoop', bay: 'front', darkLens: true, glass: 0x4c555d, rimColor: 0xcfc3ad, archTrim: 0, tumble: 0.5, sill: 0.11, round: 0.2, crown: 0.07, endR: 0.05, endRr: 0.14, headY: 0.41, cornerBoost: 0.15, dome: 0.28, rcF: 0.5, sideLine: true,
+  supra: { name: 'Toyota Supra', L: 4.52, W: 1.81, rOH: 0.97, belt: 0.74, deck: 0.96, hoodF: 0.5, cab: [0.8, 1.42, 2.37, 3.1], roof: 1.18, rc: 0.42, head: 'none', frontRecess: true, tail: 'supra', grille: 'mouth', rim: 'five', tips: 'single', spoiler: 'hoop', bay: 'front', darkLens: true, glass: 0x4c555d, rimColor: 0xcfc3ad, archTrim: 0, tumble: 0.5, sill: 0.11, round: 0.2, crown: 0.07, endR: 0.1, endPow: 1.6, endRr: 0.14, headY: 0.41, cornerBoost: 0.2, dome: 0.28, rcF: 0.56, sideLine: true,
     topProf: [[0, 0.42], [0.05, 0.66], [0.2, 0.88], [0.5, 0.95], [0.8, 0.96], [1.05, 0.86], [1.35, 0.75], [3.1, 0.75], [3.6, 0.71], [4.05, 0.68], [4.35, 0.66], [4.47, 0.645], [4.52, 0.625]],
     roofProf: [[0.8, 0.96], [1.0, 1.05], [1.2, 1.11], [1.42, 1.15], [1.65, 1.17], [1.9, 1.18], [2.15, 1.17], [2.37, 1.145], [2.6, 1.1], [2.85, 0.98], [3.1, 0.76]], roofCrown: 0.08 },
 };
@@ -159,7 +159,7 @@ export function buildCarModel(st, { police = false, traffic = false, res, hoodOp
       // Rundung in allen Achsen: Stoßfänger oben/unten eingezogen, Ecken oben/unten runder
       const ym = 0.3, sy = clamp(y > ym ? (y - ym) / Math.max(0.1, top - ym) : (ym - y) / ym, 0, 1);
       const eR = z > b.L / 2 ? (b.endR ?? 0.1) : (b.endRr ?? b.endR ?? 0.1);
-      const inset = eR * (1 - Math.sqrt(1 - sy * sy));
+      const inset = z > b.L / 2 && b.endPow ? eR * sy ** b.endPow : eR * (1 - Math.sqrt(1 - sy * sy)); // endPow: gleichmäßig gewölbte Front statt Wulst
       const endCut = z < inset || z > b.L - inset;
       const hwY = planHW(b, z, (b.cornerBoost ?? 0.22) * sy * sy);
       for (let ix = 0; ix < GX; ix++) {

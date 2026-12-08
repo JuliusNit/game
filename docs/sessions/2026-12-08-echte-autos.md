@@ -57,3 +57,4 @@
 - Scheinwerfer nach Vorlage gezählt (9×3, Linsen 3×2), headY 0,3, rcF 0,5, cornerBoost 0,15, endR 0,07. Vertiefungs-Innenwände je Tiefe dunkler (GAP/INTAKE), Auto-AO-Kurve [0,38 0,6 0,8 1].
 - Scheinwerfer-Feinschliff: Rückwand je Spalte (zMin über alle Zeilen), sonst standen auf der gewölbten Front einzelne Lackvoxel frei im Gehäuse. Gehäuserahmen H 2 Voxel tief (HOUSING), Linsen L 1 Voxel tief (LENSG), Glastönung 0x4a5058. Vergleich: prototyp/screens/supra-scheinwerfer-vergleich.png.
 - Julius: „zu breit und eckig, aber sonst richtig“ → GRID ['.HLLHLLH','HLLLHLLH','.......H'] (8 breit, Außenecke oben weg). Einlass/Öffnung unverändert.
+- Julius: „oben Karosserie zurück, Front minimal runder“ → supra endR 0,1 mit endPow 1,6 (Einzug ∝ sy^1,6 statt Kreisbogen, sonst Wulst in der Mitte), cornerBoost 0,2, rcF 0,56.
