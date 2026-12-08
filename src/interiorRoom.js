@@ -520,7 +520,7 @@ export function buildRoom(kind) {
 // ======================================================================
 // Spielfigur in 16 Voxel/m: 1,81 m groß. Gesicht mit Nase, Augen, Ohren; Hemd, Gürtel, Schuhe.
 // Teile legL/legR/armL/armR drehen um Hüfte/Schulter (rotation.x), Blickrichtung +z.
-export function buildPerson({ shirt = 0x2e6fd8, pants = 0x2b2f36, hair = 0x3b2a1a, skin = 0xe0ac7e, shoes = 0x1b1b1d, tie = null, overall = false } = {}) {
+export function buildPerson({ shirt = 0x2e6fd8, pants = 0x2b2f36, hair = 0x3b2a1a, skin = 0xe0ac7e, shoes = 0x1b1b1d, tie = null, overall = false, beard = null, cap = null } = {}) {
   const pal = [null];
   const P = (color, jitter = 0.03) => (pal.push({ color, jitter }), pal.length - 1);
   const SK = P(skin, 0.02), SKD = P(new THREE.Color(skin).multiplyScalar(0.82).getHex(), 0.02), SH = P(shirt, 0.04), SHD = P(new THREE.Color(shirt).multiplyScalar(0.8).getHex(), 0.03);
@@ -549,6 +549,8 @@ export function buildPerson({ shirt = 0x2e6fd8, pants = 0x2b2f36, hair = 0x3b2a1
   // Haare: Oberkopf, Hinterkopf, Schläfen, Pony, Augenbrauen
   box(1, 28, 0, 5, 28, 4, HA); box(1, 23, -1, 5, 27, -1, HA); box(1, 26, 0, 1, 27, 3, HA); box(5, 26, 0, 5, 27, 3, HA);
   box(1, 27, 4, 5, 27, 4, HA); set(2, 26, 5, HA); set(4, 26, 5, HA);
+  if (beard != null) { const BD = P(beard, 0.07); box(1, 23, 4, 1, 25, 4, BD); box(5, 23, 4, 5, 25, 4, BD); box(1, 22, 3, 5, 22, 4, BD); set(2, 23, 5, BD); set(4, 23, 5, BD); set(3, 22, 5, BD); } // Vollbart, Mund bleibt frei
+  if (cap != null) { const CP = P(cap, 0.04), CD = P(new THREE.Color(cap).multiplyScalar(0.7).getHex(), 0.04); box(1, 28, -1, 5, 29, 4, CP); box(0, 28, 0, 0, 28, 3, CP); box(6, 28, 0, 6, 28, 3, CP); box(1, 28, 5, 5, 28, 5, CD); } // Mütze mit Schirm
   const g = new THREE.Group();
   g.add(geometriesToGroup(b.mesh(pal, F, [-4.5 * F, 0, -3 * F])));
   // Bein: 3 breit, 3 tief, 12 hoch; Schuh 2 hoch und 1 Voxel länger nach vorn

@@ -45,7 +45,7 @@ export class Interior {
 
   // ---------- Waffenladen: Verkäufer, Waffen an der Wand und im Tresen ----------
   buildGunShop() {
-    this.seller = buildPerson({ shirt: 0x4a5530, pants: 0x2b2f36, hair: 0x1a1410, skin: 0xc68a5e });
+    this.seller = buildPerson({ shirt: 0x4a5530, pants: 0x2b2f36, hair: 0x1a1410, skin: 0xc68a5e, beard: 0x2a1d14, cap: 0x2b2f26 });
     this.seller.position.set(0.4, 0, -1.3);
     this.scene.add(this.seller);
     // Ständer für die Kurzwaffen im Tresen (1/16 m)

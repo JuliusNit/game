@@ -138,7 +138,7 @@ export function defaultState() {
   for (const k of Object.keys(PARTS)) { owned[k] = [0]; installed[k] = 0; }
   const decor = {}, decorOwned = {};
   for (const k of Object.keys(DECOR)) { decor[k] = 0; decorOwned[k] = [0]; }
-  return { money: 2000, bank: 0, rep: 0, owned, installed, paint: 0, paintsOwned: [0], neon: 0, decor, decorOwned, night: false, quality: 'auto', car: 'mx5', cars: [], setups: {}, starterPending: true, v: 2, weapons: ['pistole'], weapon: 'pistole' };
+  return { money: 2000, bank: 0, rep: 0, owned, installed, paint: 0, paintsOwned: [0], neon: 0, decor, decorOwned, night: false, quality: 'auto', car: 'mx5', cars: [], setups: {}, starterPending: true, v: 2, weapons: ['pistole'], weapon: 'pistole', mag: {}, ammo: {} };
 }
 
 let memoryStore = null;
