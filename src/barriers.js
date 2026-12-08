@@ -105,7 +105,7 @@ function quayRail() {
 const tmpQ = new THREE.Quaternion(), UP = new THREE.Vector3(0, 1, 0);
 function segMatrix(b) {
   const c = Math.cos(b.ang), s = Math.sin(b.ang);
-  const len = Math.min(1.42, 1 / Math.max(Math.abs(c), Math.abs(s)));
+  const len = b.len || Math.min(1.42, 1 / Math.max(Math.abs(c), Math.abs(s)));
   return new THREE.Matrix4().compose(new THREE.Vector3(b.x, b.y, b.z), tmpQ.setFromAxisAngle(UP, b.ang).clone(), new THREE.Vector3(len, 1, 1));
 }
 
@@ -146,7 +146,9 @@ export class Barriers {
   constructor(scene, world) {
     const all = (world.barriers || []).map((b) => ({ ...b }));
     // Fahrbahndeck und Boden getrennt ausrichten (Leitwände liegen über Bodengeländern)
-    alignToRun(all.filter((b) => b.deck));
+    alignToRun(all.filter((b) => b.deck && !b.len));
+    // Highway-Wandglieder entlang der Kante: Höhe genau auf die Fahrbahnplatte
+    for (const b of all) if (b.surf) b.y = world.deckSurface(b.x, b.z);
     alignToRun(all.filter((b) => !b.deck));
     const bridges = all.filter((b) => b.type === 'bridge');
     const groups = clusterBridges(bridges);

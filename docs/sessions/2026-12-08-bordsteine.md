@@ -23,5 +23,5 @@ Der Gehweg liegt auf gleicher Höhe wie die Fahrbahn. Die Zacken sind die Grenze
 - Keine Konsolenfehler.
 
 ## Offen
-- Die Leitplanken und Kanten des Stelzen-Highways sind an schrägen Stellen noch treppig (Fahrbahnplatte je 1-m-Zelle).
+- ~~Leitplanken des Stelzen-Highways treppig~~ – erledigt, siehe 2026-12-08-highway-leitwand.md
 - Die Kai-Promenade am Hafenbecken hat noch Stufen (keine Straßenkante).
