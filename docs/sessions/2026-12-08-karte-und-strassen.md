@@ -30,6 +30,8 @@
 - **Kleeblatt und 90°-Abfahrt** (Wunsch: „cloverleaf-artige Kreise als Abfahrt und 90-Grad-Kurven als Abfahrt, wo Platz ist“): Süd-Außenseite = Schleife (`arc(388, 581, 16, -90, 180)`) statt Parallel-Auffahrt; Ost = 90°-Bogen (`arc(490, 315, 20, 0, 90)`) auf den Ring bei z = 335 statt Parallelrampe zum Zubringer. Zubringer Süd jetzt gerade bis z = 588, Zubringer Ost nur noch südlich des Hafenboulevards.
 - **Sand auf Fahrbahnen** (Julius: „nur auf den Straßen weg“): `deckLim` = Deckhöhe − 2,2 m mit Böschung 0,3; Zwickel zwischen zwei tiefen Rampen (< 1,6 m) werden asphaltiert (`gore`). Prüfung: keine Zelle mit Gelände über der Deckhöhe (außer Tunnel am Weltrand).
 
+- **Karten-Symbole** (Wunsch: „die weißen Sachen dicker, aber keinen Hintergrund, keinen orangenen Kasten, und genau“): `iconSprite(kind, p)` in `main.js` baut aus `ICON_ART` (12×12) ein Sprite: jedes Kunst-Pixel p×p, um p−1 verdickt, weiß, mit 1–2 px schwarzer Kontur; Cache pro Größe. Große Karte zeichnet mit p = 2,2–2,8 × DPR, Leinwand wird beim Öffnen auf Geräte-Pixel gesetzt. Bank und Paket neu gezeichnet.
+
 ## Geprüft
 - Rampen-Simulation im Browser (Pure-Pursuit-Autopilot mit `player.update`): alle 8 Rampen ohne Aufprall durchfahren, Endhöhen stimmen.
 - Node-Renderer der Karte (PNG) und Überschneidungs-Skript; Init-Zeiten (RoadMarks 46 ms).

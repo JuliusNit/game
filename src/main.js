@@ -994,32 +994,44 @@ function updateRoute(dt, force = false) {
 const ICON_ART = {
   garage: ['....####....', '..########..', '############', '#..........#', '#.########.#', '#..........#', '#.########.#', '#..........#', '#.########.#', '#..........#', '#.########.#', '############'],
   autohaus: ['............', '............', '...######...', '..#..#...#..', '.#...#....#.', '############', '############', '############', '.##......##.', '#..#....#..#', '.##......##.', '............'],
-  bank: ['............', '############', '#..........#', '#.##....##.#', '#....##....#', '#...#..#...#', '#...#..#...#', '#....##....#', '#.##....##.#', '#..........#', '############', '............'],
+  bank: ['.....##.....', '...######...', '.##########.', '############', '............', '.##..##..##.', '.##..##..##.', '.##..##..##.', '.##..##..##.', '............', '############', '............'],
   tuning: ['.........##.', '........#..#', '.........#.#', '........##.#', '.......####.', '......###...', '.....###....', '....###.....', '...###......', '.####.......', '#..#........', '.##.........'],
   moebel: ['............', '............', '..########..', '.#........#.', '.#........#.', '##........##', '#.########.#', '#..........#', '############', '.#........#.', '............', '............'],
-  legal: ['............', '.##########.', '.#...##...#.', '.#...##...#.', '.##########.', '.#...##...#.', '.#...##...#.', '.#...##...#.', '.#...##...#.', '.#...##...#.', '.##########.', '............'],
+  legal: ['............', '..########..', '.#...##...#.', '############', '#....##....#', '#....##....#', '#....##....#', '#....##....#', '#....##....#', '#....##....#', '############', '............'],
   crime: ['............', '............', '............', '....####....', '...######...', '...######...', '...#....#...', '...######...', '############', '.##########.', '............', '............'],
   target: ['.#..........', '.#######....', '.########...', '.#######....', '.######.....', '.#..........', '.#..........', '.#..........', '.#..........', '.#..........', '###.........', '............'],
   waypoint: ['....####....', '...######...', '..###..###..', '..##....##..', '..###..###..', '...######...', '...######...', '....####....', '.....##.....', '.....##.....', '.....##.....', '............'],
 };
 const iconCache = {};
-function iconSprite(kind) {
-  if (iconCache[kind]) return iconCache[kind];
+// Weißes Pixel-Symbol ohne Hintergrund: jedes Kunst-Pixel wird p×p groß und um p−1 nach rechts/unten
+// verdickt (dicke Striche, Lücken bleiben 1 px); dazu eine schmale schwarze Kontur direkt am Symbol.
+function iconSprite(kind, p) {
+  const key = kind + ':' + p;
+  if (iconCache[key]) return iconCache[key];
   const art = ICON_ART[kind] || ICON_ART.waypoint;
-  const c = document.createElement('canvas'); c.width = 12; c.height = 12;
-  const g = c.getContext('2d'); g.fillStyle = '#fff';
-  art.forEach((row, y) => [...row].forEach((ch, x) => { if (ch === '#') g.fillRect(x, y, 1, 1); }));
-  return (iconCache[kind] = c);
+  const t = p - 1, o = p >= 3 ? 2 : 1, W = 12 * p + t + 2 * o;
+  const m = new Uint8Array(W * W);
+  art.forEach((row, y) => [...row].forEach((ch, x) => {
+    if (ch !== '#') return;
+    for (let dy = 0; dy < p + t; dy++) for (let dx = 0; dx < p + t; dx++) m[(o + y * p + dy) * W + o + x * p + dx] = 1;
+  }));
+  const c = document.createElement('canvas'); c.width = W; c.height = W;
+  const g = c.getContext('2d'), img = g.createImageData(W, W);
+  for (let y = 0; y < W; y++) for (let x = 0; x < W; x++) {
+    const i = (y * W + x) * 4;
+    if (m[y * W + x]) { img.data[i] = img.data[i + 1] = img.data[i + 2] = 255; img.data[i + 3] = 255; continue; }
+    let near = false;
+    for (let dy = -o; dy <= o && !near; dy++) for (let dx = -o; dx <= o; dx++) { const xx = x + dx, yy = y + dy; if (xx >= 0 && yy >= 0 && xx < W && yy < W && m[yy * W + xx]) { near = true; break; } }
+    if (near) img.data[i + 3] = 230; // schwarz
+  }
+  g.putImageData(img, 0, 0);
+  return (iconCache[key] = c);
 }
-// Schild mit Symbol, Mitte (x, y) in Canvas-Pixeln, Kantenlänge size
-function drawIcon(ctx, kind, color, x, y, size) {
-  const b = Math.round(size * 0.28), w = size + 2 * b;
-  x = Math.round(x - w / 2); y = Math.round(y - w / 2);
-  ctx.fillStyle = '#000'; ctx.fillRect(x - 2, y - 2, w + 4, w + 4);
-  ctx.fillStyle = '#' + color.toString(16).padStart(6, '0'); ctx.fillRect(x, y, w, w);
-  ctx.fillStyle = 'rgba(0,0,0,0.28)'; ctx.fillRect(x, y + w - Math.max(2, b / 2), w, Math.max(2, b / 2));
+// Symbol mittig auf (x, y) in Canvas-Pixeln, p = Pixel je Kunst-Pixel
+function drawIcon(ctx, kind, x, y, p) {
+  const sp = iconSprite(kind, p);
   ctx.imageSmoothingEnabled = false;
-  ctx.drawImage(iconSprite(kind), x + b, y + b, size, size);
+  ctx.drawImage(sp, Math.round(x - sp.width / 2), Math.round(y - sp.height / 2));
 }
 
 // ---------- Minikarte ----------
@@ -1050,7 +1062,7 @@ function drawMinimap() {
     let x = m.x - player.x, z = m.z - player.z;
     const d = Math.hypot(x, z);
     if (d > R * 0.88) { x *= R * 0.88 / d; z *= R * 0.88 / d; }
-    drawIcon(mm, m.kind, m.color, S / 2 + k * (cs * x - sn * z), S / 2 + k * (sn * x + cs * z), m.kind === 'target' || m.kind === 'waypoint' ? 14 : 12);
+    drawIcon(mm, m.kind, S / 2 + k * (cs * x - sn * z), S / 2 + k * (sn * x + cs * z), 2);
   }
   // Spielerpfeil
   mm.fillStyle = '#fff';
@@ -1092,8 +1104,10 @@ function drawBigMap() {
   ctx.fillStyle = '#e74c3c';
   for (const b of train.boxes || []) { const [x, y] = toScreen(b.x, b.z); ctx.fillRect(x - 4, y - 4, 8, 8); }
   for (const p of police) { const [x, y] = toScreen(p.car.x, p.car.z); ctx.fillStyle = '#000'; ctx.fillRect(x - 7, y - 7, 14, 14); ctx.fillStyle = '#3b7bff'; ctx.fillRect(x - 5, y - 5, 10, 10); }
-  const big = Math.round(26 + Math.min(12, mapView.zoom * 2));
-  for (const m of markers) { const [x, y] = toScreen(m.x, m.z); if (x < -30 || y < -30 || x > S + 30 || y > S + 30) continue; drawIcon(ctx, m.kind, m.color, x, y, m.kind === 'target' || m.kind === 'waypoint' ? big + 4 : big); }
+  // ganze Gerätepixel je Kunst-Pixel, damit die Symbole scharf bleiben
+  const dpr = S / (cv.clientWidth || S);
+  const ip = Math.max(2, Math.round((mapView.zoom >= 2 ? 2.8 : 2.2) * dpr));
+  for (const m of markers) { const [x, y] = toScreen(m.x, m.z); if (x < -30 || y < -30 || x > S + 30 || y > S + 30) continue; drawIcon(ctx, m.kind, x, y, ip); }
   // Spieler-Pfeil
   const [ppx, ppy] = toScreen(player.x, player.z);
   ctx.save(); ctx.translate(ppx, ppy); ctx.rotate(-player.heading + Math.PI);
@@ -1104,6 +1118,9 @@ function drawBigMap() {
 function openBigMap() {
   mapView.cx = player.x; mapView.cz = player.z; mapView.zoom = 2.5; clampView();
   $('bigmap-wrap').classList.remove('hidden');
+  // Zeichenfläche = echte Gerätepixel (kein Skalieren beim Anzeigen)
+  const cv = $('bigmap'), d = Math.round(cv.clientWidth * (window.devicePixelRatio || 1));
+  if (d > 100 && cv.width !== d) { cv.width = d; cv.height = d; }
   drawBigMap();
 }
 function closeBigMap() { $('bigmap-wrap').classList.add('hidden'); }

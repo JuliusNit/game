@@ -95,6 +95,10 @@ Doku: [Kernidee](docs/kernidee.md) · [Sessions](docs/sessions/)
 - 2026-12-08 – Supra runder nach Fenrate-Vorbild: Kotflügel-Buckel, runde Schultern, rundere Nase, eine Seitenlinie statt schwarzer Radläufe, flacherer Heckflügel, helle Felgen.
 
 Neueste oben. Jede Session trägt hier ein, was sich geändert hat (Details in [docs/sessions/](docs/sessions/)).
+### 2026-12-08 – Karten-Symbole weiß und dick, ohne Kasten
+- Symbole auf großer Karte und Minikarte: nur noch weiße, dicke Pixel-Symbole mit schmaler schwarzer Kontur, kein farbiger Kasten mehr dahinter.
+- Pixelgenau: Symbole werden als Sprite in Geräte-Pixeln gezeichnet (Kartenleinwand in echter Auflösung, keine Glättung).
+- Bank ist jetzt ein Säulengebäude, Auftrag ein Paket mit Deckel (sahen vorher wie weiße Kästen aus).
 
 ### 2026-12-08 – Kleeblatt-Schleife, 90°-Abfahrt, kein Sand auf den Fahrbahnen
 - **Süd:** Die Ausfahrt der Ostrichtung ist jetzt eine Kleeblatt-Schleife (270° nach rechts), die unter dem Highway hindurch in den Zubringer Süd führt (ersetzt die Auffahrt auf der Außenseite).
