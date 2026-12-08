@@ -53,6 +53,8 @@ Doku: [Kernidee](docs/kernidee.md) · [Sessions](docs/sessions/)
 
 ## Änderungen
 
+- 2026-12-08 – Scheinwerfer unter Glas (Supra, Klappscheinwerfer-Blinker u. a.): durchsichtiges Glas, dahinter Hohlraum, Chrom-Reflektor und runde Leuchtmittel. Offene Scheinwerfer bleiben Lichtquelle direkt vorne.
+
 - 2026-12-08 – Motorraum wie in echt (ohne Haube sichtbar): runde Radhausschalen, Federbeindome, Federbein-Bleche, Boden; vorne Kühler mit Lüfterzarge und Schlossträger, Spritzwand mit Dämmung, Bremskraftverstärker und Hauptbremszylinder, Batterie, Kühlwasser- und Scheibenwasserbehälter. Mittel-/Heckmotor: Trennwand zum Innenraum.
 
 - 2026-12-08 – Autohaus und Tuningshop zeigen die Autos mit Haube (Motor nur noch auf dem Ständer bzw. mit „Ohne Motorhaube“ sichtbar).

@@ -96,7 +96,7 @@ export function buildCarModel(st, { police = false, traffic = false, res, hoodOp
   pal[C.INTERIOR] = { color: 0x3b332d, jitter: 0.1 };
   pal[C.HEAD] = { color: police || traffic ? 0xfff3d6 : st.light.color, group: 'glow', jitter: 0 };
   pal[C.LED] = { color: 0xf4f8ff, group: 'glow', jitter: 0 };
-  pal[C.LENS] = { color: b.darkLens ? 0x3a3f46 : 0xb9c2cc, jitter: 0.03 };
+  pal[C.LENS] = { color: b.darkLens ? 0xb4bec8 : 0xd6dee6, jitter: 0.02, group: 'glass' }; // Scheinwerferglas, durchsichtig
   pal[C.TAIL] = { color: 0xd8141a, group: 'glow', jitter: 0 };
   pal[C.TAIL2] = { color: 0x7a0f12, jitter: 0.05 };
   pal[C.REVERSE] = { color: 0xe8e8e8, jitter: 0.02 };
@@ -475,6 +475,25 @@ export function buildCarModel(st, { police = false, traffic = false, res, hoodOp
   group.add(body);
   const zc = zR + WB / 2;
   const offset = [-GX / 2 * r, 0, -PAD - zc];
+  // Hinter Scheinwerferglas: Hohlraum, dahinter Chrom-Reflektor mit runden Leuchtmitteln
+  {
+    const lensList = [];
+    for (let iz = 0; iz < GZ; iz++) for (let iy = 0; iy < GY; iy++) for (let ix = 0; ix < GX; ix++) if (g.get(ix, iy, iz) === C.LENS) lensList.push([ix, iy, iz]);
+    const isLens = (x, y, z) => inG(x, y, z) && g.get(x, y, z) === C.LENS;
+    const lamp = (a, c) => Math.hypot(((a % 0.12) + 0.12) % 0.12 - 0.06, ((c % 0.12) + 0.12) % 0.12 - 0.06) < 0.042;
+    for (const [ix, iy, iz] of lensList) {
+      const front = iz > GZ / 2;
+      const d = !R(ix, iy + 1, iz) ? [0, -1, 0] : !R(ix, iy, iz + (front ? 1 : -1)) ? [0, 0, front ? -1 : 1] : [X(ix) > 0 ? -1 : 1, 0, 0];
+      for (let k = 1; k <= 2; k++) {
+        const jx = ix + d[0] * k, jy = iy + d[1] * k, jz = iz + d[2] * k;
+        if (!inG(jx, jy, jz) || isLens(jx, jy, jz)) continue;
+        const n = g.get(jx, jy, jz);
+        if (n !== C.TRIM && n !== upper && n !== C.INTERIOR && n !== C.LENS) break;
+        const ax = Math.abs(X(jx)), on = d[1] ? lamp(ax, Zp(jz)) : d[2] ? lamp(ax, Y(jy)) : lamp(Zp(jz), Y(jy));
+        g.set(jx, jy, jz, k === 1 ? (on ? C.HEAD : 0) : (on ? C.HEAD : C.CHROME));
+      }
+    }
+  }
   body.add(geometriesToGroup(g.mesh(pal, r, offset), { receiveShadow: false }));
   if (bay) {
     const front = bayKind === 'front';
