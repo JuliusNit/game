@@ -53,3 +53,4 @@
 - Motorraum-Details (Julius: „nicht so eckig, wie in echt“): Radhausschale, Dom, Apron, Boden im Fill-Loop; Kühler/Spritzwand/Bremskraftverstärker/Batterie/Behälter per boxM. Keine Fotos verfügbar (Bildseiten gesperrt), nach typischem Aufbau gebaut.
 - Scheinwerferglas: C.LENS ist jetzt Gruppe `glass` (durchsichtig). Nachlauf vor dem Meshen: hinter jedem Glasvoxel 1 Voxel Hohlraum, dann Chrom-Reflektor, runde Leuchtmittel (C.HEAD) im 12-cm-Raster.
 - Supra-Front: head 'supraF' (Gehäuse + 2 Linsen), `sideVent` (Einlass + kleine Außenöffnung), `hoodLens` statt darkLens für Haubenlinsen (jetzt aus). Nase im topProf höher.
+- Regel von Julius: Was im Vorbild 3D aussieht, wird geometrisch 3D gebaut (Vertiefungen/Kanten), nicht als schwarze Voxel aufgemalt. Umsetzung: `frontRecess` (Höhlen in der Front je (x,y)-Säule ab Frontfläche ausgehöhlt). Andere Autos (Grills/Einlässe) noch aufgemalt, als Nächstes umstellen.
