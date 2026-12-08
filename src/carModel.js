@@ -3,7 +3,7 @@
 // Verkehr/Polizei 0,125 m. Mehrere Karosserien (Autohaus), Tuning ändert die Optik.
 import * as THREE from 'three';
 import { VoxGrid, geometriesToGroup } from './voxel.js';
-import { beamTexture } from './effects.js';
+import { vehicleLightPlanes } from './effects.js';
 import { buildEngineModel } from './partsModel.js';
 
 export const VS = 0.0625;
@@ -173,7 +173,7 @@ export function buildCarModel(st, { police = false, traffic = false, res, hoodOp
         { // Kotflügel decken die Räder immer ab
           const dzW = Math.min(Math.abs(z - zF), Math.abs(z - zR));
           const fz = clamp((WR + 0.22 - dzW) / 0.14, 0, 1), sx = clamp((ax - (W2b - 0.58)) / 0.14, 0, 1);
-          const need = yc + WR + 0.08;
+          const need = yc + WR + 0.1;
           if (topX < need) topX += (need - topX) * fz * sx;
         }
         if (b.fenders) {
@@ -187,6 +187,10 @@ export function buildCarModel(st, { police = false, traffic = false, res, hoodOp
           if (y > topX - rr) hw -= rr - Math.sqrt(Math.max(0, rr * rr - (y - (topX - rr)) ** 2));
         } else if (y > top - 0.1) hw -= (y - (top - 0.1)) * 0.9;
         { const rb = 0.17; if (y < rb) hw -= rb - Math.sqrt(Math.max(0, rb * rb - (rb - y) ** 2)); } // runde Unterkante
+        { // Kotflügel decken die Reifen auch seitlich ab: über dem Rad nie schmaler als Reifen-Außenkante + 2 cm
+          const dzW = Math.min(Math.abs(z - zF), Math.abs(z - zR)), tOut = W2b + flare - 0.03 + 0.06;
+          if (dzW < WR + 0.08 && y > yc - 0.05 && y <= topX) hw = Math.max(hw, tOut);
+        }
         if (y >= bottom && y <= topX && ax <= hw && !endCut) v = 1;
         else if (b.dome && roof > 0 && y > topX) {
           const m = (z1 + z2) / 2, k = b.dome * (ax / 0.75) ** 2;
@@ -199,8 +203,8 @@ export function buildCarModel(st, { police = false, traffic = false, res, hoodOp
           const hwc = hw0 - 0.1 - (y - top) * (b.tumble ?? 0.3) - (z > z2 ? (z - z2) * 0.05 : 0);
           if (ax <= hwc) v = 2;
         }
-        if (v && ad < WR + 0.07 && ax > 0.5) v = 0;  // Radhäuser
-        if (v === 1 && b.bed && z > b.bed[0] && z < b.bed[1] && y > 0.5 && ax < hw0 - 0.07) v = 0; // Ladefläche
+        if (v && ad < WR + 0.09 && ax > 0.5 && !(y > yc && (v === 2 || y + r > topX))) v = 0;  // Radhäuser (9 cm Luft, Federweg 2,5 cm); oberste Lage über dem Rad bleibt als Kotflügel
+        if (v === 1 && b.bed && z > b.bed[0] && z < b.bed[1] && y > 0.5 && ax < hw0 - 0.07 && !(ad < WR + 0.16 && ax > 0.4)) v = 0; // Ladefläche (Radkästen bleiben stehen)
         // Haube ab: Motorraum folgt der Karosserieform (Wand 1-2 Voxel), Radhäuser bleiben geschlossen, Bug/Heck bleiben ganz
         if (v === 1 && bay && z > bay[0] && z < bay[1] && ax < hw - 0.09
           && (bayKind !== 'front' || z < b.L - inset - 0.17) && (bayKind !== 'rear' || z > inset + 0.17)) {
@@ -474,7 +478,7 @@ export function buildCarModel(st, { police = false, traffic = false, res, hoodOp
       id = y > 0.42 || !police ? upper : C.PAINT;
       if (police && eS && y < top - 0.05 && z > doorR - 0.05 && z < doorF + 0.02) id = C.WHITE;
       const ad = archD(z, y);
-      if (ad < WR + 0.07 + r * (b.archTrim ?? 1.6) && ax > 0.5 && !eT) id = C.TRIM;
+      if (ad < WR + 0.09 + r * (b.archTrim ?? 1.6) && ax > 0.5 && !eT) id = C.TRIM;
       if (y < (b.archTrim === 0 ? 0.04 : 0.1) && eS) id = C.TRIM;
       // Front
       if (z > b.L - 0.24 && (eF || eT)) {
@@ -634,12 +638,24 @@ export function buildCarModel(st, { police = false, traffic = false, res, hoodOp
     wheels.push({ pivot, spin, front });
   }
 
+  // Licht: zwei Scheinwerfer an den Leuchten (leicht nach außen), hinten rotes Licht
+  const hx = b.W / 2 - 0.34, front = b.L - zc, rear = -zc;
   let headlight;
   if (!traffic) {
-    headlight = new THREE.SpotLight(police ? 0xfff3d6 : st.light.color, police ? 60 : st.light.intensity, police ? 60 : st.light.range, 0.55, 0.6, 1.2);
-    headlight.position.set(0, 0.6, b.L - zc - 0.1);
-    headlight.target.position.set(0, -0.6, b.L - zc + 12);
-    body.add(headlight, headlight.target);
+    headlight = new THREE.Group();
+    const col = police ? 0xfff3d6 : st.light.color, inten = (police ? 60 : st.light.intensity) * 1.3, range = police ? 60 : st.light.range;
+    for (const s of [-1, 1]) {
+      const sp = new THREE.SpotLight(col, inten, range, 0.3, 0.4, 1.2);
+      sp.position.set(s * hx, 0.6, front - 0.1);
+      sp.target.position.set(s * (hx + 1.1), -0.6, front + 10);
+      headlight.add(sp); body.add(sp.target);
+    }
+    if (!police) { // Spieler: rotes Rücklicht färbt Boden und Wand hinter dem Auto
+      const tl = new THREE.PointLight(0xff2a1a, 2.2, 6, 1.8);
+      tl.position.set(0, 0.55, rear - 0.35);
+      headlight.add(tl); headlight.userData.tail = tl;
+    }
+    body.add(headlight);
   } else headlight = new THREE.Object3D();
 
   // Unterbodenbeleuchtung: weicher Lichtschein auf dem Boden + LED-Leisten + echtes Licht
@@ -672,13 +688,12 @@ export function buildCarModel(st, { police = false, traffic = false, res, hoodOp
     lightbar = { blue, red };
   }
 
-  const beamMat = new THREE.MeshBasicMaterial({ map: beamTexture(), color: police || traffic ? 0xfff3d6 : st.light.color, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false });
-  const beam = new THREE.Mesh(new THREE.PlaneGeometry(5, 14), beamMat);
-  beam.rotation.set(-Math.PI / 2, 0, Math.PI); beam.position.set(0, 0.05, b.L - zc + 7);
+  // Lichtkegel am Boden nur beim Verkehr (Spieler und Polizei haben echte Scheinwerfer), Rücklicht-Schein bei allen
+  const beam = vehicleLightPlanes({ hx, front, rear, color: police || traffic ? 0xfff3d6 : st.light.color, beamOpacity: traffic ? 0.3 : 0.16 });
   beam.visible = false;
   group.add(beam);
 
-  return { group, body, wheels, headlight, underglow, lightbar, beam, dims: { L: b.L, W: b.W, rear: -zc, front: b.L - zc } };
+  return { group, body, wheels, headlight, underglow, lightbar, beam, tailMat: beam.userData.tailMat, tailLight: headlight.userData?.tail, dims: { L: b.L, W: b.W, rear: -zc, front: b.L - zc } };
 }
 
 let ugTex = null;

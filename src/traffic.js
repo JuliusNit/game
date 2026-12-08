@@ -322,7 +322,7 @@ export class Traffic {
       m.group.position.set(c.x, c.y, c.z);
       m.group.rotation.set(0, c.heading, 0);
       for (const w of m.wheels) w.spin.rotation.x = c.wheel;
-      m.beam.visible = night;
+      m.beam.visible = night && !c.dead; // Wrack: Licht aus
       if (m.headlight) m.headlight.visible = false;
     }
   }

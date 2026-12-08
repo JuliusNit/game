@@ -1602,6 +1602,10 @@ function updateCity(dt, t) {
   lampGlow.update(dt, focus.x, focus.z, night);
   props.update(dt, focus.x, focus.z);
   player.syncModel(playerModel);
+  // Bremslicht: Rücklicht-Schein hinten heller, solange man bremst
+  const braking = !game.foot && controls.brake > 0 && player.speed > 0.5;
+  if (playerModel.tailMat) playerModel.tailMat.opacity = braking ? 1 : 0.55;
+  if (playerModel.tailLight) playerModel.tailLight.intensity = braking ? 5 : 2.2;
   // Unterboden-Neon flackert leicht
   if (playerModel.underglow) { playerModel.underglow.light.intensity = night ? 10 : 3; playerModel.underglow.plane.material.opacity = (night ? 0.95 : 0.55) * (0.9 + Math.sin(t * 3) * 0.1); }
 
@@ -1793,6 +1797,23 @@ $('game').addEventListener('click', (e) => {
   if (id) audio.beep(990, 0.04, 0.06, 'triangle');
 });
 window.addEventListener('orientationchange', () => setTimeout(resize, 300));
+// Tuning-Shop: Auto auf der Hebebühne mit Finger/Maus in alle Richtungen drehen, zwei Finger/Mausrad = Zoom
+{
+  const cv = $('game'), pts = new Map();
+  let pinch = 0;
+  const on = () => mode === 'interior' && interior && interior.orbit;
+  cv.addEventListener('pointerdown', (e) => { if (!on()) return; pts.set(e.pointerId, [e.clientX, e.clientY]); try { cv.setPointerCapture(e.pointerId); } catch (_) {} if (pts.size === 2) { const [a, b] = [...pts.values()]; pinch = Math.hypot(a[0] - b[0], a[1] - b[1]); } });
+  cv.addEventListener('pointermove', (e) => {
+    if (!on() || !pts.has(e.pointerId)) return;
+    const prev = pts.get(e.pointerId), cur = [e.clientX, e.clientY];
+    pts.set(e.pointerId, cur);
+    if (pts.size === 1) interior.orbitBy(cur[0] - prev[0], cur[1] - prev[1]);
+    else if (pts.size === 2) { const [a, b] = [...pts.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]); if (pinch > 0) interior.zoomBy(pinch / d); pinch = d; }
+  });
+  const up = (e) => { pts.delete(e.pointerId); if (pts.size < 2) pinch = 0; };
+  cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
+  cv.addEventListener('wheel', (e) => { if (!on()) return; e.preventDefault(); interior.zoomBy(e.deltaY > 0 ? 1.1 : 0.9); }, { passive: false });
+}
 
 // ---------- Hauptschleife ----------
 let last = performance.now(), t = 0;

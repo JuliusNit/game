@@ -16,6 +16,40 @@ export function radialTexture() {
 }
 // Lichtkegel nach vorne (für Scheinwerfer auf der Straße)
 let beamTex = null;
+// weicher runder Lichtfleck (weiß, Farbe kommt vom Material), z. B. Rücklicht-Schein am Boden
+let glowTex = null;
+export function glowTexture() {
+  if (glowTex) return glowTex;
+  const c = document.createElement('canvas'); c.width = c.height = 64;
+  const ctx = c.getContext('2d'), img = ctx.createImageData(64, 64);
+  for (let y = 0; y < 64; y++) for (let x = 0; x < 64; x++) {
+    const d = Math.hypot(x - 31.5, y - 31.5) / 32, i = (x + y * 64) * 4;
+    img.data[i] = img.data[i + 1] = img.data[i + 2] = 255; img.data[i + 3] = Math.max(0, 1 - d) ** 1.8 * 255;
+  }
+  ctx.putImageData(img, 0, 0);
+  glowTex = new THREE.CanvasTexture(c);
+  return glowTex;
+}
+// Lichter eines Fahrzeugs als Gruppe (nachts sichtbar): zwei Lichtkegel vorn am Boden, rötlicher
+// Schein hinter den zwei Rückleuchten. hx = Abstand der Leuchten von der Mitte
+export function vehicleLightPlanes({ hx, front, rear, color = 0xfff3d6, beamOpacity = 0.3, beamLen = 11 }) {
+  const g = new THREE.Group();
+  const fm = new THREE.MeshBasicMaterial({ map: beamTexture(), color, transparent: true, opacity: beamOpacity, blending: THREE.AdditiveBlending, depthWrite: false });
+  const rm = new THREE.MeshBasicMaterial({ map: glowTexture(), color: 0xff2414, transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending, depthWrite: false });
+  for (const s of [-1, 1]) {
+    if (beamOpacity > 0) {
+      const b = new THREE.Mesh(new THREE.PlaneGeometry(2.4, beamLen), fm);
+      b.rotation.set(-Math.PI / 2, 0, Math.PI + s * 0.04); b.position.set(s * hx * 1.25, 0.05, front + beamLen / 2 - 0.3);
+      g.add(b);
+    }
+    const r = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 1.3), rm);
+    r.rotation.x = -Math.PI / 2; r.position.set(s * hx, 0.04, rear - 0.5);
+    g.add(r);
+  }
+  g.userData.tailMat = rm;
+  return g;
+}
+
 export function beamTexture() {
   if (beamTex) return beamTex;
   const c = document.createElement('canvas'); c.width = 64; c.height = 128;
