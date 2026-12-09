@@ -193,6 +193,8 @@ export class DragRace {
     bar.style.transition = 'none'; bar.style.width = '0%';
     requestAnimationFrame(() => { bar.style.transition = 'width 1.6s linear'; bar.style.width = '100%'; });
     audio.beep(440, 0.08);
+    // Startpunkt bei der Crew merken: nach dem Rennen (Sieg, Niederlage, Frühstart) geht es dorthin zurück
+    this.home = { x: player.x, z: player.z, y: player.y, h: player.heading };
     setTimeout(() => {
       // Spieler links, Gegner rechts an die Startlinie
       const lp = DRAG.lanes[0], lo = DRAG.lanes[1], z0 = DRAG.startZ - 2.4;
@@ -284,7 +286,7 @@ export class DragRace {
     }
     if (R.phase === 'done') {
       R.doneT -= dt;
-      if (R.doneT <= 0) this.cleanup();
+      if (R.doneT <= 0) this.cleanup(true);
     }
   }
   finish(why) {
@@ -307,13 +309,21 @@ export class DragRace {
       <tr><td>Endtempo</td><td>${R.my != null ? Math.round(R.myTrap) + ' km/h' : '–'}</td><td>${R.their != null ? Math.round(R.theirTrap) + ' km/h' : '–'}</td></tr></table>
       <div class="drag-sub">${win ? '+' : '−'}${fmt(bet)}${state.infinite ? ' (Testmodus: Geld bleibt gleich)' : ''}</div>
       <button class="big" id="drag-ok">Weiter</button></div>`);
-    this.el.querySelector('#drag-ok').addEventListener('click', () => { this.hide(); this.cleanup(); });
+    this.el.querySelector('#drag-ok').addEventListener('click', () => { this.hide(); this.cleanup(true); });
     if (win) { audio.beep(880, 0.12); setTimeout(() => audio.beep(1320, 0.2), 140); } else audio.beep(220, 0.3, 0.12, 'square');
   }
-  // Gegner fährt zurück auf seinen Platz, Lichter aus
-  cleanup() {
+  // Gegner fährt zurück auf seinen Platz, Lichter aus; mit back = true steht der Spieler wieder
+  // dort, wo er das Rennen bei der Crew angefangen hat
+  cleanup(back = false) {
     const R = this.race;
     if (!R) return;
+    if (back && this.home) {
+      const h = this.home, { player, world } = this.c;
+      player.reset(h.x, h.z, h.h, world.topAt(h.x, h.z, h.y + 0.5));
+      this.c.resetCamera();
+      this.c.backAtCrew && this.c.backAtCrew();
+    }
+    this.home = null;
     const t = R.t;
     t.model.group.position.set(t.home.x, t.home.y, t.home.z);
     t.model.group.rotation.set(0, Math.PI, 0);
@@ -325,6 +335,14 @@ export class DragRace {
     this.race = null;
   }
   get active() { return !!this.race; }
+  // Kamera: vor dem Start tief hinter dem Auto (Ampel ganz im Bild), schwenkt mit dem Tempo nach oben.
+  // 1 = ganz tief, 0 = normale Verfolgerkamera
+  get camLow() {
+    const R = this.race;
+    if (!R || R.phase === 'done') return 0;
+    if (R.phase !== 'go') return 1;
+    return Math.max(0, 1 - this.c.player.speed / 45);
+  }
 }
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));

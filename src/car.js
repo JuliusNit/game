@@ -166,9 +166,17 @@ export class Car {
     const s = Math.sin(this.heading), c = Math.cos(this.heading);
     const w = this.world;
     const lim = this.y + 1.1;
-    const sample = (f) => { const t = w.topAt(this.x + f * s, this.z + f * c, this.y); return t <= lim ? t : -1; };
+    // surf: befahrbare Fahrzeuge (Autotransporter-Rampe), liefert Höhe oder -Infinity
+    let surfTop = -Infinity;
+    const sample = (f) => {
+      const px = this.x + f * s, pz = this.z + f * c;
+      let t = w.topAt(px, pz, this.y);
+      if (this.surf) { const e = this.surf(px, pz, this.y); if (e > t) { t = e; surfTop = Math.max(surfTop, e); } }
+      return t <= lim ? t : -1;
+    };
     const tF = sample(1.4), tR = sample(-1.4), tC = sample(0);
     const groundY = Math.max(tF, tR, tC, -50);
+    this.onSurf = surfTop > -Infinity && surfTop >= groundY - 0.01 && this.y <= groundY + 0.35;
     if (groundY >= this.y - 0.05) {
       this.y += (groundY - this.y) * Math.min(1, dt * 14);
       this.vY = 0;

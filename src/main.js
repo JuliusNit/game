@@ -31,6 +31,7 @@ import { Holo, buildHoloPart } from './holo.js';
 import { icon, iconURL } from './icons.js';
 import { WEAPONS, weaponById, buildWeaponModel } from './weapons.js';
 import { DragRace } from './dragrace.js';
+import { CARRIER_KICK } from './trucks.js';
 import { StreetRaces } from './streetrace.js';
 import { buildMarkerIcon } from './markericon.js';
 import { buildTankModel, buildArmyTruckModel, buildHeliModel, TANK, ARMY, LOOKS } from './military.js';
@@ -712,7 +713,8 @@ function init() {
   new DragProps(city, world);
   new ParkProps(city, world);
   drag = new DragRace({ city, world, get player() { return player; }, Car, buildCarModel, buildPerson, animatePerson, computeStats, defaultState, PARTS, PAINTS, audio, toast, fmt, state, saveState,
-    setDialog: (v) => { game.dialog = v; }, playerStats: () => stats, wanted: () => game.wanted, resetCamera: () => { camState.init = false; } });
+    setDialog: (v) => { game.dialog = v; }, playerStats: () => stats, wanted: () => game.wanted, resetCamera: () => { camState.init = false; },
+    backAtCrew: () => { game.ignoreMarker = markers.find((m) => m.kind === 'drag'); endDrift(); endJump(true); } });
   addMarker({ kind: 'drag', x: drag.spot.x, z: drag.spot.z, color: 0xb06bff });
   nav = new Nav(world);
   races = new StreetRaces({ city, world, nav, traffic, get player() { return player; }, Car, buildCarModel, computeStats, defaultState, PARTS, PAINTS, audio, toast, fmt, state, saveState,
@@ -1945,6 +1947,73 @@ function carCollisions() {
   }
 }
 
+// ---------- Autotransporter: Rampe hoch, vorn abspringen, Sprungpunkte ----------
+// Auf dem Deck zählt die Fahrt relativ zum LKW (Auto wird mitgenommen). Beim Auffahren wird
+// die LKW-Geschwindigkeit abgezogen, beim Verlassen wieder dazugegeben (Impuls bleibt).
+// Vorn verlässt man die Schanze schräg nach oben. Punkte je nach Weite und Flugzeit.
+const rideSurf = (x, z, y) => (traffic ? traffic.surfaceAt(x, z, y) : -Infinity);
+function addWorldVel(c, wx, wz) {
+  const s = Math.sin(c.heading), co = Math.cos(c.heading);
+  c.vx += wx * s + wz * co; c.vy += wx * co - wz * s;
+}
+function updateRide(dt) {
+  const T = !game.foot && player.onSurf ? traffic.surfHit : null;
+  const was = game.onTruck;
+  if (T === was) { if (game.jump && T) endJump(); return; }
+  if (was && Math.hypot(player.x - was.x, player.z - was.z) > 12) { game.onTruck = player.onTruck = null; return; } // weggesetzt (Garage, Rennen)
+  if (was) {
+    const v = traffic.velOf(was);
+    // Absprung vorn über die Schanze: Tempo entlang des LKW mal Steigung nach oben
+    const { f } = traffic.local(was, player.x, player.z);
+    const w = worldVel(player);
+    const along = w.x * Math.sin(was.heading) + w.z * Math.cos(was.heading);
+    if (f > 6.5 && along > 2) player.vY = Math.max(player.vY, along * CARRIER_KICK);
+    addWorldVel(player, v.x, v.z);
+    game.jump = { x: player.x, z: player.z, y: player.y, t: 0, ground: 0, maxH: 0, from: was };
+  }
+  if (T) {
+    const v = traffic.velOf(T);
+    addWorldVel(player, -v.x, -v.z);
+    if (game.jump) endJump();
+  }
+  game.onTruck = T; player.onTruck = T;
+}
+function updateJump(dt) {
+  const J = game.jump;
+  if (!J) return;
+  if (player.airborne) {
+    J.t += dt; J.ground = 0;
+    J.maxH = Math.max(J.maxH, player.y - world.topAt(player.x, player.z, player.y));
+    if (J.t > 0.3 && !game.driftActive) {
+      const d = Math.hypot(player.x - J.x, player.z - J.z);
+      $('drift').classList.remove('hidden');
+      $('drift').style.transform = '';
+      $('drift').innerHTML = `${Math.round(d)} m<small>SPRUNG · ${J.t.toFixed(1).replace('.', ',')} s</small>`;
+    }
+  } else {
+    J.ground += dt;
+    if (J.t === 0 && J.ground > 0.4) { game.jump = null; return; } // nur runtergerollt
+    if (J.t > 0 && J.ground > 0.12) endJump();
+  }
+}
+function endJump(cancel = false) {
+  const J = game.jump;
+  game.jump = null;
+  if (!J) return;
+  if (!game.driftActive) $('drift').classList.add('hidden');
+  if (cancel || J.t < 0.5) return;
+  const dist = Math.hypot(player.x - J.x, player.z - J.z);
+  if (player.impact > 14) { toast('Bruchlandung! Keine Sprungpunkte', '#e67e22'); return; }
+  const pts = Math.round(dist * 10 + J.t * 120 + J.maxH * 15);
+  const pay = Math.floor(pts / 5);
+  if (!state.infinite) state.money += pay;
+  state.bestJump = Math.max(state.bestJump || 0, Math.round(dist));
+  saveState(state);
+  const rating = pts > 1500 ? 'MONSTER-SPRUNG!' : pts > 900 ? 'RIESENSPRUNG!' : pts > 500 ? 'STARKER SPRUNG!' : 'SPRUNG!';
+  toast(`${rating} ${Math.round(dist)} m · ${J.t.toFixed(1).replace('.', ',')} s  +${pts} Punkte → +${fmt(pay)}`, '#ffb627');
+  if (pts > 500) audio.cash();
+}
+
 // ---------- Drift-Punkte ----------
 function endDrift(lost = false) {
   if (game.drift < 50) { game.drift = 0; game.driftActive = false; $('drift').classList.add('hidden'); return; }
@@ -2058,8 +2127,11 @@ function updateCamera(dt) {
   // höhere, etwas versetzte Verfolgerkamera (Blick schräg von oben)
   const z = CAM_LEVELS[state.cam ?? 1];
   camState.drift = (camState.drift || 0) + ((player.driftMode ? Math.min(1, Math.abs(player.beta) * 2) : 0) - (camState.drift || 0)) * Math.min(1, dt * 3);
-  const dist = z.d + Math.min(4, sp * 0.07) + camState.drift * 1.0;
-  const height = z.h + Math.min(2.5, sp * 0.04);
+  // Drag-Rennen: tief hinter dem Auto, Startampel ganz im Bild; mit dem Tempo schwenkt sie hoch
+  camState.low = (camState.low ?? 0) + ((drag ? drag.camLow : 0) - (camState.low ?? 0)) * Math.min(1, dt * (camState.init ? 2.5 : 100));
+  const lo = camState.low;
+  const dist = (z.d + Math.min(4, sp * 0.07) + camState.drift * 1.0) * (1 - lo) + 7.2 * lo;
+  const height = (z.h + Math.min(2.5, sp * 0.04)) * (1 - lo) + 1.5 * lo;
   const target = new THREE.Vector3(player.x - Math.sin(camState.yaw) * dist, player.y + height, player.z - Math.cos(camState.yaw) * dist);
   // Kamera nicht in Gebäude schieben: Sichtlinie prüfen und ggf. näher ran
   const base = new THREE.Vector3(player.x, player.y + 1.5, player.z);
@@ -2084,8 +2156,9 @@ function updateCamera(dt) {
     camera.position.x += (Math.random() - 0.5) * camState.shake * 0.6;
     camera.position.y += (Math.random() - 0.5) * camState.shake * 0.6;
   }
-  camera.lookAt(player.x + Math.sin(camState.yaw) * 3.5, player.y + 0.6, player.z + Math.cos(camState.yaw) * 3.5);
-  const fov = 58 + Math.min(14, sp * 0.25);
+  const ahead = 3.5 - 3 * lo;
+  camera.lookAt(player.x + Math.sin(camState.yaw) * ahead, player.y + 0.6 + 0.9 * lo, player.z + Math.cos(camState.yaw) * ahead);
+  const fov = (58 + Math.min(14, sp * 0.25)) * (1 - lo) + 56 * lo;
   if (Math.abs(camera.fov - fov) > 0.1) { camera.fov += (fov - camera.fov) * Math.min(1, dt * 3); camera.updateProjectionMatrix(); }
   // Sonne folgt dem Spieler (Schattenbereich)
   sun.position.set(player.x + SUN_DIR.x * 90, player.y + SUN_DIR.y * 90, player.z + SUN_DIR.z * 90);
@@ -2343,7 +2416,9 @@ function updateCity(dt, t) {
   if (game.walk) updateWalk(dt, t);
   if (game.foot) updateFoot(dt, t);
   const focus = game.foot ? footProxy() : player; // um wen herum Verkehr, Bäume, Wetter laufen
+  player.surf = rideSurf; traffic.surfHit = null;
   player.update(dt, inp);
+  updateRide(dt);
   if (player.impact > 6) { camState.shake = Math.min(1, player.impact * 0.07); audio.burst(0.3, 150, Math.min(0.5, player.impact * 0.03)); }
   if (player.impact > 12 && !game.foot) hurt(Math.round((player.impact - 12) * 2.5), 'Unfall');
   updateHealth(dt);
@@ -2366,7 +2441,15 @@ function updateCity(dt, t) {
   for (const p of police) train.collide(p.car);
   peds.update(dt, player, player.x > CMIN - 20 && player.x < CMAX + 20 && player.z > CMIN - 20 && player.z < CMAX + 20);
   updateRoute(dt);
+  const rideT = game.onTruck, ride0 = rideT && { x: rideT.x, z: rideT.z, y: rideT.y, h: rideT.heading };
   traffic.update(dt, focus, night);
+  if (rideT && game.onTruck === rideT && !game.foot) {
+    // auf dem Autotransporter: der LKW nimmt das Auto mit (Verschiebung + Drehung um seine Mitte)
+    const dh = wrapAngle(rideT.heading - ride0.h), rx = player.x - ride0.x, rz = player.z - ride0.z;
+    const cs = Math.cos(dh), sn = Math.sin(dh);
+    player.x = rideT.x + rx * cs + rz * sn; player.z = rideT.z - rx * sn + rz * cs;
+    player.y += rideT.y - ride0.y; player.heading += dh;
+  }
   traffic.collide(player, (imp) => {
     endDrift(true);
     if (imp > 3) { audio.burst(0.3, 160, Math.min(0.5, imp * 0.04)); camState.shake = Math.min(1, imp * 0.07); }
@@ -2428,6 +2511,7 @@ function updateCity(dt, t) {
   }
 
   updateDrift(dt);
+  updateJump(dt);
 
   // Marker
   game.nearMarker = null;

@@ -6,11 +6,11 @@ import { N, CLS, pathAt } from './geo.js';
 import { buildCarModel } from './carModel.js';
 import { computeStats, defaultState } from './tuning.js';
 import { boxContact, resolve, carBody, writeCar, knock, rayBox } from './physics.js';
-import { buildTruckModel, setBurnt } from './trucks.js';
+import { buildTruckModel, setBurnt, carrierDeck } from './trucks.js';
 
 const TMASS = 1300; // kg, typisches Stadtauto
 // LKW: Koffer-LKW 12 t, Tanklaster beladen 24 t (3-Achser, ~16 000 l)
-const TRUCK_MASS = { truck: 12000, tanker: 24000 };
+const TRUCK_MASS = { truck: 12000, tanker: 24000, carrier: 16000 };
 export const TANKER_CRASH = 50 / 3.6; // ab 50 km/h Aufprallgeschwindigkeit explodiert der Tank
 export const TANKER_HP = 3;           // Treffer, bis der Tank zündet
 const TRUCK_COLORS = [[0xd8d8d0, 0x2d5a8a, 0xf0f0ea], [0x8a2b2b, 0xc9a24a, 0xe8e4da], [0x2b2f36, 0xd83a2a, 0xf2f2f2], [0x2d5a8a, 0xf0b020, 0xdcdcd4], [0xe0e0e0, 0x3d6b46, 0xf4f4ee]];
@@ -84,9 +84,10 @@ export class Traffic {
       c.x = p.x + p.nx * lane * dir; c.z = p.z + p.nz * lane * dir; c.y = p.y; c.heading = Math.atan2(p.tx * dir, p.tz * dir);
       this.cars.push(c);
     }
-    // LKW: vor allem auf dem Highway (rechte, langsame Spur), jeder dritte ein Tanklaster
+    // LKW: vor allem auf dem Highway (rechte, langsame Spur), je ein Drittel Koffer-LKW,
+    // Tanklaster und Autotransporter (Rampe hinten unten: Sprungschanze für den Spieler)
     const mkTruck = (i) => {
-      const kind = i % 3 === 1 ? 'tanker' : 'truck';
+      const kind = i % 3 === 1 ? 'tanker' : i % 3 === 2 ? 'carrier' : 'truck';
       const [paint, accent, box] = TRUCK_COLORS[i % TRUCK_COLORS.length];
       const model = buildTruckModel(kind, { paint, accent, box });
       scene.add(model.group);
@@ -198,7 +199,7 @@ export class Traffic {
     let gap = Infinity;
     const look = c.mode === 'hw' ? 18 : 11;
     const check = (o) => {
-      if (Math.abs(o.y - c.y) > 3) return;
+      if (Math.abs(o.y - c.y) > 3 || o.onTruck === c) return; // Spieler auf der eigenen Rampe
       const rx = o.x - c.x, rz = o.z - c.z;
       // Abstand auf Pkw-Länge umrechnen: lange LKW (eigener oder vorausfahrender) brauchen mehr Platz
       const along = rx * fx + rz * fz - ((o.hl ?? 2.3) - 2.3) - ((c.hl ?? 2.3) - 2.3), side = Math.abs(rx * fz - rz * fx);
@@ -408,6 +409,42 @@ export class Traffic {
       const p = polyAt(c.P, c.u); c.x = p.x; c.z = p.z; c.y = p.y;
     }
   }
+  // ---------- Autotransporter: befahrbare Rampe + Oberdeck ----------
+  // Ortskoordinaten eines Punkts zum LKW: f vorwärts ab Mitte, q quer
+  local(c, x, z) {
+    const s = Math.sin(c.heading), co = Math.cos(c.heading), dx = x - c.x, dz = z - c.z;
+    return { f: dx * s + dz * co, q: dx * co - dz * s };
+  }
+  // Höhe der Fahrfläche unter (x, z), wenn höchstens 1,1 m über y – sonst -Infinity
+  surfaceAt(x, z, y) {
+    let best = -Infinity;
+    for (const c of this.cars) {
+      if (c.kind !== 'carrier' || c.hidden || c.dead || Math.abs(x - c.x) > 9 || Math.abs(z - c.z) > 9) continue;
+      const { f, q } = this.local(c, x, z);
+      if (Math.abs(q) > 1.25) continue;
+      const h = carrierDeck(f);
+      if (h < 0) continue;
+      const top = c.y + h;
+      if (top <= y + 1.1 && top > best) { best = top; this.surfHit = c; }
+    }
+    return best;
+  }
+  // Auto fährt (oder steht) auf der Rampe bzw. dem Deck: dann keine Kasten-Kollision.
+  // Maßgeblich ist die Deckhöhe unter der Wagennase – so rollt man von hinten auf die
+  // flache Rampenspitze, prallt aber seitlich an den hohen Teilen ab.
+  overDeck(c, car) {
+    const { f, q } = this.local(c, car.x, car.z);
+    if (Math.abs(q) > 1.25 + 0.6) return false;
+    const fn = f + Math.cos(car.heading - c.heading) * 2.3;
+    const h = carrierDeck(Math.max(-8.25, Math.min(8.25, fn)));
+    return car.y + 0.6 >= c.y + h;
+  }
+  // Geschwindigkeit des LKW in Weltkoordinaten
+  velOf(c) {
+    const k = c.knock;
+    return k ? { x: k.vx, z: k.vz } : { x: Math.sin(c.heading) * c.speed, z: Math.cos(c.heading) * c.speed };
+  }
+
   // Strahl (Schuss) gegen alle Fahrzeuge: nächster Treffer { c, t } oder null.
   // Fahrzeug als Kasten (Grundriss + Höhe), Strahl horizontal in Höhe y.
   raycast(x, y, z, dx, dz, maxT) {
@@ -426,6 +463,7 @@ export class Traffic {
   // Kontaktpunkt und Drehimpuls (Physik in src/physics.js)
   collide(car, onHit, massScale = 1) {
     for (const c of this.cars) {
+      if (c.kind === 'carrier' && this.overDeck(c, car)) continue; // fährt auf Rampe/Deck
       const reach = (c.hl ?? 2.3) + 3.7; // halbe Länge + halbe Spielerlänge + Rand (LKW sind lang)
       if (c.hidden || Math.abs(car.x - c.x) > reach || Math.abs(car.z - c.z) > reach || Math.abs(car.y - c.y) > 2) continue;
       const A = carBody(car);
