@@ -771,7 +771,7 @@ function rebuildPlayerModel() {
   player.setStats(stats);
   if (playerModel) playerModel.group.parent?.remove(playerModel.group);
   playerModel = buildCarModel(stats, { hinge: mode === 'garage', showcase: mode === 'garage' });
-  if (mode === 'garage') for (const w of playerModel.wheels) if (w.front) w.pivot.rotation.y = 0.35;
+  if (mode === 'garage') for (const w of playerModel.wheels) if (w.front) w.pivot.rotation.y = Math.min(0.35, playerModel.steerVis ?? 0.35);
   playerModel.headlight.visible = night;
   playerModel.beam.visible = night && mode === 'city';
   if (mode === 'garage') garage.setCar(playerModel);
@@ -892,7 +892,7 @@ function gvPreviewState() {
 function gvShowCar() {
   const st2 = computeStats(gvPreviewState());
   const m = buildCarModel(st2, { hinge: true });
-  for (const w of m.wheels) if (w.front) w.pivot.rotation.y = 0.35;
+  for (const w of m.wheels) if (w.front) w.pivot.rotation.y = Math.min(0.35, m.steerVis ?? 0.35);
   m.headlight.visible = true; m.beam.visible = false;
   garage.setCar(m);
   return { st2, m };
@@ -1387,7 +1387,7 @@ $('tab-body').addEventListener('click', (e) => {
     garage.build(state);
   }
   saveState(state);
-  if (mode === 'garage') for (const w of playerModel.wheels) if (w.front) w.pivot.rotation.y = 0.35;
+  if (mode === 'garage') for (const w of playerModel.wheels) if (w.front) w.pivot.rotation.y = Math.min(0.35, playerModel.steerVis ?? 0.35);
   if (mode === 'interior') { preview = null; showPreview(); }
   renderUI();
 });
@@ -1397,7 +1397,7 @@ $('tab-body').addEventListener('input', (e) => { const el = e.target.closest('in
 $('tab-body').addEventListener('change', (e) => {
   const el = e.target.closest('input[data-tune]'); if (!el) return;
   state.tune[el.dataset.tune] = +el.value; saveState(state); audio.partSwap('suspension'); rebuildPlayerModel();
-  if (mode === 'garage') for (const w of playerModel.wheels) if (w.front) w.pivot.rotation.y = 0.35;
+  if (mode === 'garage') for (const w of playerModel.wheels) if (w.front) w.pivot.rotation.y = Math.min(0.35, playerModel.steerVis ?? 0.35);
 });
 // Nitro: Balken unter dem Ladedruck + runder NOS-Knopf (Touch), Taste N
 const nosHud = (() => { const wrap = document.createElement('div'); wrap.className = 'bar'; wrap.style.cssText = 'display:none'; const fill = document.createElement('div'); fill.style.cssText = 'height:100%;width:100%;background:linear-gradient(90deg,#2b6cff,#8fd0ff)'; wrap.appendChild(fill); $('speedo').appendChild(wrap); return { wrap, fill }; })();
