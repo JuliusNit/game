@@ -63,6 +63,12 @@ export function buildHoloPart(k, item, st, model) {
   return buildPartModel(k, item, st);
 }
 
+// Startwinkel je Teil (Kamera schaut von +z): Felgen/Reifen frontal auf die Felgenseite,
+// Auspuff von hinten auf die Endrohre, sonst leicht schräg von vorne. LEAD: Start 20° davor, damit
+// die Direktansicht erst kurz nach dem Start kommt (Drehung läuft mit +y)
+const LEAD = 20 * Math.PI / 180;
+const HOLO_START = { default: 0.5, rims: Math.PI - LEAD, tires: Math.PI - LEAD, exhaust: Math.PI - LEAD };
+
 export class Holo {
   constructor() {
     this.scene = new THREE.Scene();
@@ -78,8 +84,10 @@ export class Holo {
     cone.position.y = 0.6; cone.visible = false; this.scene.add(cone);
     this.base = ring; this.obj = null; this.t = 0; this.fitR = 0.5;
   }
-  set(obj) {
+  // k = Teil-Art: Drehung startet bei jedem neuen Teil neu, in der Ansicht, in der man es am besten sieht
+  set(obj, k) {
     this.spin.clear(); this.obj = obj;
+    this.spin.rotation.y = HOLO_START[k] ?? HOLO_START.default; this.t = 0;
     if (!obj) return;
     // auf eine Kugel einpassen: beim Drehen ragt nie etwas aus dem Bild
     const sph = new THREE.Box3().setFromObject(obj).getBoundingSphere(new THREE.Sphere());
