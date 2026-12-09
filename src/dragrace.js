@@ -5,6 +5,8 @@
 // Rot, verloren. Gewinner ist, wer zuerst über die Ziellinie fährt (Zeit ab Grün).
 import * as THREE from 'three';
 import { DRAG } from './geo.js';
+import { VoxGrid } from './voxel.js';
+import { TREE_LAMPS, TREE_GRID } from './dragprops.js';
 
 const V = 1 / 16;
 const NAMES = ['Kenji', 'Mo', 'Lena', 'Dario', 'Jule', 'Sami', 'Ayla', 'Toni'];
@@ -96,31 +98,34 @@ export class DragRace {
     return 40;
   }
 
-  // ---------------------------------------------------------------- Startampel-Lichter (über dem Modell aus dragprops)
+  // ---------------------------------------------------------------- Startampel-Lichter
+  // Leuchtende Linsen genau über den Linsen des Modells (dragprops.js, TREE_LAMPS); col 0/1 = linke/rechte Lampenreihe
   buildTreeLights() {
-    const tz = DRAG.startZ + 6, X = 13;
-    const mk = (color, cx, y, h) => {
-      const m = new THREE.Mesh(new THREE.BoxGeometry(4 * V, h * V, V * 0.6), new THREE.MeshBasicMaterial({ color }));
-      // Baum ist um π gedreht: lokales x → −x, Front zeigt nach −z
-      m.position.set(DRAG.cx - (cx - X) * V, 14 + (y + h / 2) * V, tz - 3 * V - 0.02);
+    const { X, LENS_Z } = TREE_GRID;
+    const holder = new THREE.Group();
+    holder.position.set(DRAG.cx, 14, DRAG.startZ + 6);
+    holder.rotation.y = Math.PI;                       // wie das Modell: Lampen zeigen zu den Fahrern
+    this.c.city.add(holder);
+    this.lampMeshes = TREE_LAMPS.map((L) => {
+      const g = new VoxGrid(X * 2, 90, 1);
+      for (const [x, y] of L.cells) g.set(x, y, 0, 1);
+      const geos = g.mesh([null, { color: 0xffffff, jitter: 0 }], V, [-X * V, 0, (LENS_Z - 4) * V + 0.004], false);
+      const m = new THREE.Mesh(Object.values(geos)[0], new THREE.MeshBasicMaterial({ color: L.lit }));
       m.visible = false;
-      this.c.city.add(m);
-      return m;
-    };
-    this.lamps = [];
-    for (const cx of [X - 6, X + 5]) {
-      this.lamps.push({
-        pre: mk(0xfff4c2, cx, 58, 2), stage: mk(0xfff4c2, cx, 55, 2),
-        amber: [mk(0xffb11a, cx, 49, 4), mk(0xffb11a, cx, 44, 4), mk(0xffb11a, cx, 39, 4)],
-        green: mk(0x3dff5a, cx, 34, 4), red: mk(0xff2a1a, cx, 31, 2),
-      });
-    }
+      holder.add(m);
+      return { ...L, m };
+    });
   }
+  // st: { pre, stage, amber (-1 oder 0..2), green, red, redCol (nur diese Reihe rot) }
   setLamps(st) {
-    for (const L of this.lamps) {
-      L.pre.visible = st.pre; L.stage.visible = st.stage;
-      L.amber.forEach((a, i) => (a.visible = st.amber === i));
-      L.green.visible = st.green; L.red.visible = st.red;
+    for (const L of this.lampMeshes) {
+      let on = false;
+      if (L.key === 'pre') on = st.pre;
+      else if (L.key === 'stage') on = st.stage;
+      else if (L.key.startsWith('amber')) on = st.amber === +L.key[5];
+      else if (L.key === 'green') on = st.green;
+      else if (L.key === 'red') on = st.red && (st.redCol == null || st.redCol === L.col);
+      L.m.visible = on;
     }
   }
 
@@ -221,7 +226,7 @@ export class DragRace {
   falseStart() {
     const R = this.race;
     R.jump = true;
-    this.setLamps({ pre: true, stage: true, amber: -1, green: false, red: true });
+    this.setLamps({ pre: true, stage: true, amber: -1, green: false, red: true, redCol: 1 });
     this.c.audio.beep(180, 0.4, 0.2, 'square');
     this.finish('Frühstart! Rotlicht – verloren.');
   }

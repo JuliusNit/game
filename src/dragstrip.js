@@ -8,22 +8,27 @@ import { B, facadeId } from './blocks.js';
 import { hash3 } from './voxel.js';
 import { writeBox } from './buildings.js';
 
-// Tribüne: 7 Sitzreihen à 2 m, jede 1 m höher, Rückwand, Dach auf Stützen
-const ROWS = 7, ROOF_Y = 12;
+// Tribüne: 7 Sitzreihen à 2 m, jede 1 m höher, Rückwand (ohne Dach, Julius 2026-12-09)
+const ROWS = 7;
 export const STANDS = { z0: 108, z1: 292 };
 
 export function buildDragStrip(W) {
   const D = DRAG;
-  const det = W.dragDetails = { seats: [], tree: null, speakers: [], floods: [], gantries: [], tires: [], pallets: [] };
+  const det = W.dragDetails = { seats: [], tree: null, speakers: [], floods: [], gantries: [], tires: [], pallets: [], tireWall: [], divider: [], rail: [] };
   W.details.storefront = W.details.storefront || [];
   // gepflastert und als belegt markiert (dort entstehen keine Häuser)
   const plaza = (x, z) => { const c = x + N * z; if (W.road[c] || W.get(x, GROUND, z)) return; W.set(x, GROUND - 1, z, B.PLAZA); W.sidewalk[c] = 5; };
-  // ---- Leitwände entlang der Bahn (1 m Beton), Lücke zum Fahrerlager im Norden ----
+  // ---- Reifenwände entlang der Bahn (feine Reifenstapel, darunter unsichtbare Kollision), Lücke zum Fahrerlager ----
   for (let z = D.z0; z < D.z1; z++) for (const x of [D.x0 - 1, D.x1]) {
     if (x === D.x0 - 1 && z < 108) continue; // Einfahrt vom Fahrerlager
     if (W.road[x + N * z]) continue;
-    W.set(x, GROUND - 1, z, B.CONCRETE); W.set(x, GROUND, z, B.CONCRETE);
+    W.set(x, GROUND - 1, z, B.CONCRETE); W.set(x, GROUND, z, B.INVIS);
+    if ((z - D.z0) % 2 === 0) det.tireWall.push({ x: x + 0.5, z: z + 1 });
   }
+  // ---- Trennung in der Mitte: hinter der Startampel erst Leitplanke, dann Betonschutzwand bis vor die Reifen am Ende ----
+  const sepZ0 = D.startZ + 8, railEnd = D.startZ + 20;
+  for (let z = sepZ0; z < D.z1 - 4; z++) for (const x of [D.cx - 1, D.cx]) W.set(x, GROUND, z, B.INVIS);
+  for (let z = sepZ0; z < D.z1 - 4; z += 2) (z < railEnd ? det.rail : det.divider).push({ x: D.cx, z: z + 1 });
   // Reifenstapel am Ende des Auslaufs
   for (let x = D.x0; x < D.x1; x++) for (const z of [D.z1 - 2, D.z1 - 1]) { W.set(x, GROUND, z, B.INVIS); det.tires.push({ x: x + 0.5, z: z + 0.5 }); }
 
@@ -43,8 +48,6 @@ export function buildDragStrip(W) {
       // Rückwand + Dachstützen
       const xb = front + side * (2 * ROWS + 1);
       for (let y = GROUND - 1; y < GROUND + ROWS + 2; y++) W.set(xb, y, z, B.CONCRETE);
-      if ((z - STANDS.z0) % 12 === 0) for (let y = GROUND + ROWS + 2; y < GROUND + ROOF_Y; y++) W.set(xb, y, z, B.STEEL);
-      for (let k = 0; k <= 2 * ROWS + 1; k++) W.set(front + side * k, GROUND + ROOF_Y, z, B.STEEL);
     }
     for (let r = 0; r < ROWS; r++) {
       const xr = front + side * (2 * r + 2) + 0.5 - side * 0.15; // hintere Hälfte der Reihe
@@ -66,7 +69,7 @@ export function buildDragStrip(W) {
     W.details.storefront.push({ x0: D.x0 + 4, w: D.x1 - D.x0 - 8, z: z + 1, dir: 1, y: GROUND + 7, cells: [], door: [0, 0], type: 'garage',
       sign: { a0: 0, a1: D.x1 - D.x0 - 8, y: GROUND + 7, text, color } });
   }
-  // Startampel („Christmas Tree“) zwischen den Spuren, kurz hinter der Startlinie, Blick nach Norden
+  // Startampel („Christmas Tree“) zwischen den Spuren, kurz hinter der Startlinie, Lampen zu den Fahrern (Richtung Start)
   det.tree = { x: D.cx, z: D.startZ + 6, ang: Math.PI };
 
   // ---- Eingangshalle (J2): Klubhaus mit großem Tor zum Fahrerlager ----

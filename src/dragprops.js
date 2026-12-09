@@ -19,7 +19,9 @@ pal(11, 0xfff1b8, { group: 'lit', jitter: 0 }); // Flutlicht
 pal(12, 0x8a6a42, { jitter: 0.1 }); pal(13, 0xa07a4a, { jitter: 0.1 }); // Holz
 pal(14, 0x9a9890, { jitter: 0.06 }); // Zementsack
 pal(15, 0xa9573f, { jitter: 0.08 }); // Ziegel
-pal(16, 0x7d8086); // Felgenring
+pal(16, 0x3a3c40); // Reifen-Lauffläche
+pal(17, 0x1d2b4a); pal(18, 0xf2f2f2, { jitter: 0 }); // Schild, Schrift
+pal(60, 0xa9a69c, { jitter: 0.05 }); pal(61, 0x8e8b82, { jitter: 0.05 }); // Beton, Fuge
 // Menschen: Haut, Haare, Oberteile, Hosen
 const SKIN = [0xe0ac7e, 0xc68a5e, 0x8d5a3b, 0xf0c8a0, 0xa8714a, 0xd9a072];
 const HAIR = [0x2a1d14, 0x6b4a2b, 0x111111, 0xc9a46a, 0x3b2a1a, 0x8a8a8a];
@@ -54,20 +56,74 @@ function seatModel(k) {
   return g.mesh(PAL, V, [-X * V, 0, -Z * V]);
 }
 
-// Startampel: Mast, Gehäuse, je Spur Vorstufe/Stufe (weiß), 3 × Gelb, Grün, Rot. Blick +z.
+// Startampel („Christmas Tree“) 1,9 × 5,6 m: Mast, je Spur eine Lampenreihe mit runden Linsen und Blenden,
+// darüber Vorstufen- und Stufen-Birnchen und die Schilder „PRE STAGE“ / „STAGE“. Front = +z.
+// TREE_LAMPS: Lage jeder Linse (Voxel-Zellen), damit dragrace.js die leuchtenden Linsen genau darüberlegt.
+const TX = 15, TNX = 30, TNZ = 8;
+const GLYPH = {
+  P: ['###', '#.#', '###', '#..', '#..'], R: ['###', '#.#', '##.', '#.#', '#.#'], E: ['###', '#..', '##.', '#..', '###'],
+  S: ['###', '#..', '###', '..#', '###'], T: ['###', '.#.', '.#.', '.#.', '.#.'], A: ['.#.', '#.#', '###', '#.#', '#.#'], G: ['###', '#..', '#.#', '#.#', '###'],
+};
+export const TREE_LAMPS = [];
+(() => {
+  const disc = (cx, cy) => { const c = []; for (let dx = -2; dx <= 2; dx++) for (let dy = -2; dy <= 2; dy++) if (dx * dx + dy * dy <= 5) c.push([cx + dx, cy + dy]); return c; };
+  const bulbs = (cx, y) => [[cx - 2, y], [cx - 1, y], [cx - 2, y + 1], [cx - 1, y + 1], [cx + 1, y], [cx + 2, y], [cx + 1, y + 1], [cx + 2, y + 1]];
+  [TX - 7, TX + 6].forEach((cx, col) => {
+    TREE_LAMPS.push({ key: 'red', col, cells: disc(cx, 24), lit: 0xff2a1a, dim: 9 });
+    TREE_LAMPS.push({ key: 'green', col, cells: disc(cx, 31), lit: 0x3dff5a, dim: 8 });
+    [52, 45, 38].forEach((y, i) => TREE_LAMPS.push({ key: 'amber' + i, col, cells: disc(cx, y), lit: 0xffb11a, dim: 7 }));
+    TREE_LAMPS.push({ key: 'stage', col, cells: bulbs(cx, 60), lit: 0xfff4c2, dim: 10 });
+    TREE_LAMPS.push({ key: 'pre', col, cells: bulbs(cx, 73), lit: 0xfff4c2, dim: 10 });
+  });
+})();
+export const TREE_GRID = { X: TX, NX: TNX, NZ: TNZ, LENS_Z: 5 };
 function treeModel() {
-  const g = new VoxGrid(26, 64, 8), X = 13;
-  g.box(X - 4, 0, 2, X + 3, 1, 5, 6);                  // Fußplatte
-  g.box(X - 1, 2, 3, X, 30, 4, 4);                     // Mast
-  g.box(X - 11, 30, 2, X + 10, 62, 5, 6);              // Gehäuse
-  for (const cx of [X - 6, X + 5]) {
-    const lamp = (y, h, v) => { g.box(cx - 2, y, 6, cx + 1, y + h - 1, 6, v); g.box(cx - 3, y + h, 6, cx + 2, y + h, 7, 2); };
-    lamp(58, 2, 10); lamp(55, 2, 10);                  // Vorstufe, Stufe
-    lamp(49, 4, 7); lamp(44, 4, 7); lamp(39, 4, 7);    // Gelb
-    lamp(34, 4, 8);                                    // Grün
-    g.box(cx - 2, 31, 6, cx + 1, 32, 6, 9);            // Rot (Frühstart)
+  const g = new VoxGrid(TNX, 90, TNZ), X = TX;
+  g.box(X - 5, 0, 1, X + 4, 1, 6, 6);                    // Fußplatte
+  g.box(X - 1, 2, 3, X, 88, 4, 4);                       // Mast 2 × 2
+  for (const cx of [X - 7, X + 6]) {
+    g.box(cx - 3, 20, 3, cx + 3, 56, 4, 6);              // Lampengehäuse
+    g.box(Math.min(cx + 3, X - 1), 22, 3, Math.max(cx - 3, X), 23, 4, 4); // Arme zum Mast
+    g.box(Math.min(cx + 3, X - 1), 54, 3, Math.max(cx - 3, X), 55, 4, 4);
+    g.box(cx - 3, 59, 3, cx + 3, 62, 4, 6);              // Stufen-Birnchen-Platte
+    g.box(cx - 3, 72, 3, cx + 3, 75, 4, 6);              // Vorstufen-Birnchen-Platte
   }
+  for (const L of TREE_LAMPS) {
+    for (const [x, y] of L.cells) g.set(x, y, 5, L.dim);
+    if (L.key !== 'pre' && L.key !== 'stage') { const cx = L.cells[0][0] + 2, cy = L.cells[0][1] + 1; g.box(cx - 2, cy + 3, 5, cx + 2, cy + 3, 6, 6); g.box(cx - 3, cy - 3, 4, cx + 3, cy + 3, 4, 6); } // Blende oben, Ring
+  }
+  // Schilder: dunkelblau mit weißer Schrift, Schrift steht 1 Voxel vor (von vorn lesbar)
+  const board = (y0, h) => g.box(X - 11, y0, 4, X + 10, y0 + h - 1, 5, 17);
+  const text = (str, y0) => {
+    const w = str.length * 4 - 1, left = X - Math.floor(w / 2); // nach der Drehung um π liest man von vorn in +x-Richtung
+    [...str].forEach((ch, i) => GLYPH[ch].forEach((row, r) => [...row].forEach((c, k) => { if (c === '#') g.set(left + i * 4 + k, y0 + 4 - r, 6, 18); })));
+  };
+  board(64, 7); text('STAGE', 65);
+  board(77, 13); text('PRE', 84); text('STAGE', 78);
   return g.mesh(PAL, V, [-X * V, 0, -4 * V]);
+}
+// Reifenwand-Abschnitt 2 m: drei Stapel à 5 liegenden Reifen (Ø 0,62 m), Blick egal
+function tireWallModel() {
+  const g = new VoxGrid(11, 15, 32);
+  for (const cz of [5.5, 16, 26.5]) for (let t = 0; t < 5; t++) for (let x = 0; x < 11; x++) for (let z = 0; z < 32; z++) {
+    const d = Math.hypot(x + 0.5 - 5.5, z + 0.5 - cz);
+    if (d < 5.3 && d > 2.2) for (let y = t * 3; y < t * 3 + 3; y++) g.set(x, y, z, y === t * 3 + 1 && d > 4.4 ? 16 : 2);
+  }
+  return g.greedy(PAL, V, [-5.5 * V, 0, -16 * V]);
+}
+// Mittel-Trennwand 2 m: Betonschutzwand (unten 0,62 m breit, oben 0,25 m, 0,81 m hoch)
+function dividerModel() {
+  const g = new VoxGrid(10, 13, 32);
+  for (let y = 0; y < 13; y++) { const half = y < 3 ? 5 : y < 6 ? 5 - (y - 2) * 0.8 : 2; for (let x = 0; x < 10; x++) if (Math.abs(x + 0.5 - 5) <= half) for (let z = 0; z < 32; z++) g.set(x, y, z, z === 0 || z === 31 ? 61 : 60); }
+  return g.greedy(PAL, V, [-5 * V, 0, -16 * V]);
+}
+// Leitplanke 2 m: Pfosten + gewelltes Band (Schutzplanke)
+function guardrailModel() {
+  const g = new VoxGrid(6, 13, 32);
+  g.box(2, 0, 15, 3, 11, 16, 4);                         // Pfosten
+  for (const x of [0, 5]) for (let y = 6; y < 11; y++) for (let z = 0; z < 32; z++) g.set(x, y, z, y === 8 ? 4 : 5);
+  g.box(1, 7, 15, 4, 9, 16, 4);                          // Abstandhalter
+  return g.greedy(PAL, V, [-3 * V, 0, -16 * V]);
 }
 // Musikbox 1 × 1,6 m: Gehäuse, zwei runde Lautsprecher, Hochtöner. Blick +z.
 function speakerModel() {
@@ -116,6 +172,9 @@ export class DragProps {
     put(speakerModel(), D.speakers.map((s) => mtx(s.x, 14, s.z, s.ang)));
     put(floodModel(), D.floods.map((s) => mtx(s.x, 14, s.z, s.ang)));
     put(tiresModel(), D.tires.map((s) => mtx(s.x, 14, s.z, 0)));
+    put(tireWallModel(), (D.tireWall || []).map((s) => mtx(s.x, 14, s.z, 0)));
+    put(dividerModel(), (D.divider || []).map((s) => mtx(s.x, 14, s.z, 0)));
+    put(guardrailModel(), (D.rail || []).map((s) => mtx(s.x, 14, s.z, 0)));
     for (let k = 0; k < 3; k++) put(palletModel(k), (D.pallets || []).filter((p) => p.k === k).map((p) => mtx(p.x, 14, p.z, 0)));
   }
 }

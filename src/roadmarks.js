@@ -180,6 +180,8 @@ export class RoadMarks {
     // Drag-Strecke: Rand- und Mittellinie, Start- und Ziellinie, Abstandsmarken alle 50 m
     const D = DRAG;
     for (const x of [D.x0 + 0.8, D.x1 - 0.8]) this.box(x, (D.z0 + D.z1) / 2, 0, 1, D.z1 - D.z0 - 4, 0.2, WHITE);
+    // rot-weiße Randstreifen vor den Reifenwänden (je 1 m)
+    for (let z = D.z0; z < D.z1 - 2; z++) for (const x of [D.x0 + 0.3, D.x1 - 0.3]) this.box(x, z + 0.5, 0, 1, 1, 0.5, z % 2 ? RED : WHITE);
     this.box(D.cx, (D.startZ + D.z1) / 2, 0, 1, D.z1 - D.startZ - 6, 0.25, YELLOW);
     for (const [z, w] of [[D.startZ, 0.6], [D.finishZ, 0.6]]) this.box(D.cx, z, 1, 0, D.x1 - D.x0 - 1.6, w, WHITE);
     for (let z = D.startZ + 50; z < D.finishZ; z += 50) for (const x of D.lanes) this.box(x, z, 1, 0, 1.2, 0.3, WHITE);

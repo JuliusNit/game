@@ -14,3 +14,11 @@ Am Drag Course chillen Tuner mit getunten Autos, hören Musik aus Musikboxen. Ma
 - Nitro-Knopf im Rennen, Rückfahrt ins Fahrerlager per Knopf, mehr Tuner-Abwechslung (wechseln nach Siegen).
 - Die Musik am Treff ist nur ein synthetischer Beat; echte Stücke (Liquid-DnB/Nu-Metal) siehe Musik-Wunsch.
 - Weitere Gameplay-Teile: Baustellen-Aufträge mit Baumarkt, Menschen in Verkehrsautos, Drift-Flaggen (lila), Straßenrennen (grün).
+
+## Nachtrag: Strecke wie im Vorbild (Julius' Bild)
+- Startampel neu in 16 Voxel/m (src/dragprops.js, TREE_LAMPS): Linsen rund mit Blende, Schilder PRE STAGE/STAGE lesbar von vorn, Lampen zu den Fahrern. Leuchtende Linsen in dragrace.js liegen exakt auf den Modell-Linsen.
+- Seiten: Reifenwände (3 Stapel à 5 Reifen pro 2 m) mit unsichtbarer Kollision, rot-weiße Randstreifen.
+- Mitte: ab 8 m hinter der Startlinie Leitplanke, ab 20 m Betonschutzwand bis vor die Reifen am Ende (unsichtbare Kollision darunter).
+- Tribünen ohne Dach.
+- Streckenlänge: 201 m vom Start bis zum Ziel (1/8 Meile), danach 63 m Auslauf bis zu den Reifen; die ganze Bahn ist 306 m lang.
+- Geprüft: vorne, schräg, Seite, hinten, oben; Ampel bei Gelb und Grün; keine Konsolenfehler.
