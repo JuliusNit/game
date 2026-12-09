@@ -70,6 +70,7 @@ Doku: [Kernidee](docs/kernidee.md) · [Sessions](docs/sessions/)
 
 ## Änderungen
 
+- 2026-12-09 – Einstellungen (Fahrwerk-Feineinstellung) haben im Tuning einen eigenen Knopf „Einstellen“ neben Leistung / Fahrwerk / Optik. Im Garage-Menü und unter Fahrwerk sind sie raus. Zurück führt aus den Einstellungen wieder ins Tuning.
 - 2026-12-09 – **Motoren fein nachgebaut, Turbo + Kompressor = „Aufladung“, Bodykit in Einzelteilen, Hologramme wie am Auto:**
   - Alle Motoren in 32 Voxel/m neu: Ölwanne mit Rippen, Block mit Schürze und Verstärkungsrippen, Kopfdichtung, Nockenwellendeckel mit zwei Buckeln und Zündspulen (DOHC) bzw. rundem Deckel mit Querrippen, gebogene Ansaugrohre in den Sammler mit Drosselklappe, Einspritzleiste, Einzelrohr-Krümmer (ab Stage 2 angelaufen), Steuerdeckel mit Nockenwellen-Buckeln, Riemenantrieb mit Lichtmaschine, Servopumpe, Klima, Ölfilter, Peilstab, Motorlager, Getriebeflansch. V-Motoren mit schrägen Bänken, Boxer mit feinen Kühlrippen und Gebläse, Wankel mit Scheibenstapel.
   - Turbos: Druckdose mit Stellstange, Ölleitungen, Schelle; Pilzfilter fein mit 16 Falten.
