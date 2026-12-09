@@ -630,7 +630,7 @@ city.add(flame);
 
 // ---------- Marker (Läden, Jobs) ----------
 const markers = [];
-const FLOAT_ICON = { street: 1, drift: 1, drag: 1, finish: 1 };
+const FLOAT_ICON = { street: 1, drift: 1, drag: 1, finish: 1, checkpoint: 1 };
 function makeBeacon(color, kind) {
   const g = new THREE.Group();
   const beam = new THREE.Mesh(new THREE.CylinderGeometry(2.6, 2.6, 40, 8, 1, true), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.18, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
@@ -638,11 +638,12 @@ function makeBeacon(color, kind) {
   const ring = new THREE.Mesh(new THREE.TorusGeometry(2.8, 0.25, 4, 8), new THREE.MeshBasicMaterial({ color }));
   ring.rotation.x = Math.PI / 2; ring.position.y = 0.3;
   g.add(beam, ring);
-  if (FLOAT_ICON[kind]) { const ic = buildMarkerIcon(ICON_ART[kind === 'finish' ? 'street' : kind], color); ic.position.y = 3.6; g.add(ic); g.userData.icon = ic; }
+  if (FLOAT_ICON[kind]) { const ic = buildMarkerIcon(ICON_ART[kind === 'finish' || kind === 'checkpoint' ? 'street' : kind], color); ic.position.y = 3.6; g.add(ic); g.userData.icon = ic; }
   return g;
 }
 function addMarker(m) {
   m.mesh = makeBeacon(m.color, m.kind);
+  if (m.flagOnly) { m.mesh.children[0].visible = false; m.mesh.children[1].visible = false; }
   if (m.y === undefined) m.y = world.topAt(m.x, m.z, -100);
   m.mesh.position.set(m.x, m.y, m.z);
   city.add(m.mesh);
@@ -2097,19 +2098,27 @@ const routeDots = new THREE.InstancedMesh(new THREE.BoxGeometry(0.75, 0.06, 0.75
 routeDots.frustumCulled = false; routeDots.count = 0;
 city.add(routeDots);
 function updateRoute(dt, force = false) {
-  const rt = races && races.navTarget();
-  const tgt = rt || game.waypoint || (game.job && game.job.marker);
-  if (!tgt) { game.route = null; routeDots.count = 0; return; }
-  game.routeColor = rt ? '#2ecc71' : game.waypoint ? '#b06bff' : game.job.crime ? '#ff4d4d' : '#2ecc71';
+  const ml = races && races.mapLine();
+  const tgt = game.waypoint || (game.job && game.job.marker);
+  if (!tgt && !ml) { game.route = null; routeDots.count = 0; return; }
+  game.routeColor = ml ? ml.color : game.waypoint ? '#b06bff' : game.job.crime ? '#ff4d4d' : '#2ecc71';
   game.routeT = (game.routeT || 0) - dt;
-  // Abstand zur Route prüfen
+  if (ml) {
+    // Rennen: feste Strecke (grün) bzw. Rand der Drift-Zone (lila); keine Punkte auf der Straße bei der Zone
+    game.route = ml.pts; game.routeI = ml.from; game.routeFor = null;
+    if (ml.zone) { routeDots.count = 0; return; }
+  }
   let off = 1e9, bi = 0;
+  if (ml) bi = ml.from;
+  else {
+  // Abstand zur Route prüfen
   if (game.route) for (let i = 0; i < game.route.length; i++) { const p = game.route[i]; const d = (p.x - player.x) ** 2 + (p.z - player.z) ** 2; if (d < off) { off = d; bi = i; } }
   if (force || !game.route || game.routeFor !== tgt || game.routeT <= 0 || off > 14 * 14) {
     if (force || game.routeT <= 0 || game.routeFor !== tgt || off > 14 * 14) {
       game.route = nav.route(player.x, player.z, tgt.x, tgt.z, player.y, tgt.y);
       game.routeFor = tgt; game.routeT = 1.5; bi = 0;
     }
+  }
   }
   game.routeI = bi;
   // Pixel-Punkte auf der Straße vor dem Auto
@@ -2145,7 +2154,7 @@ const ICON_ART = {
   drift: ['......##.##.....', '.......#####....', '........#####...', '.........##.##..', '.........##.##..', '........#####...', '.......#####....', '......##.##.....', '.....##.##......', '....#####.......', '...#####........', '..##.##.........', '..##.##.........', '...#####........', '....#####.......', '.....##.##......'],
   waypoint: ['................', '.....######.....', '....########....', '...###....###...', '...##......##...', '...##......##...', '...###....###...', '....########....', '.....######.....', '......####......', '......####......', '.......##.......', '.......##.......', '................', '................', '................'],
 };
-ICON_ART.finish = ICON_ART.street;
+ICON_ART.finish = ICON_ART.checkpoint = ICON_ART.street;
 const iconCache = {};
 // Weißes Pixel-Symbol ohne Hintergrund: jedes Kunst-Pixel wird p×p groß und um p−1 nach rechts/unten
 // verdickt (dicke Striche, Lücken bleiben 1 px); dazu eine schmale schwarze Kontur direkt am Symbol.
@@ -2425,7 +2434,7 @@ function updateCity(dt, t) {
     m.mesh.children[1].rotation.z += dt;
     const ic = m.mesh.userData.icon;
     if (ic) { ic.rotation.y = Math.atan2(camera.position.x - m.x, camera.position.z - m.z); ic.position.y = 3.6 + Math.sin(t * 2 + m.x) * 0.15; }
-    m.mesh.children[0].visible = Math.hypot(m.x - player.x, m.z - player.z) > 22;
+    m.mesh.children[0].visible = !m.flagOnly && Math.hypot(m.x - player.x, m.z - player.z) > 22;
     const d = Math.hypot(m.x - player.x, m.z - player.z) + (Math.abs((m.y ?? player.y) - player.y) > 3 ? 99 : 0);
     if (m.kind === 'target' && d < 4.6 && game.job && game.job.marker === m) { completeJob(); continue; }
     if (m.kind === 'waypoint' && d < 4.6) { removeMarker(m); game.waypoint = null; game.route = null; toast('Ziel erreicht!', '#b06bff'); audio.beep(880, 0.12); continue; }

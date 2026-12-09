@@ -166,11 +166,29 @@ export class StreetRaces {
         car.syncModel(model);
         return { ...o, car, model, idx: 0, s: 0, stuck: 0, rev: 0, lost: 0, done: null, react: 0.15 + Math.random() * 0.35 };
       });
-      const flag = this.c.addMarker({ kind: 'finish', x: fin.q.x, z: fin.q.z, y: fin.q.y, color: 0x2ecc71 });
-      this.race = { T: grp.T, route, cum, prof, total: cum[cum.length - 1], racers, flag, phase: 'count', clock: 0, me: { idx: 0, s: 0, done: null, scanT: 0 }, last: -1 };
+      // Checkpoints: schwebende Flaggen ohne Ring etwa alle 120 m, die letzte ist das Ziel; nacheinander abfahren
+      const total = cum[cum.length - 1], cps = [];
+      const nCp = Math.max(1, Math.round(total / 120));
+      for (let k = 1; k <= nCp; k++) {
+        let i = 0; while (i < route.length - 1 && cum[i] < total * k / nCp) i++;
+        const q = k === nCp ? fin.q : route[i];
+        cps.push({ i, x: q.x, z: q.z, y: world.topAt(q.x, q.z, (q.y ?? 14) + 0.5), last: k === nCp });
+      }
+      const flag = cps[cps.length - 1];
+      this.race = { T: grp.T, route, cum, prof, total, racers, flag, cps, cp: 0, phase: 'count', clock: 0, me: { idx: 0, s: 0, done: null, scanT: 0 }, last: -1 };
+      this.showCp();
       this.hud.classList.remove('hidden');
       this.hud.innerHTML = 'Countdown …';
     });
+  }
+  // nur der nächste und übernächste Checkpoint stehen sichtbar (Flagge ohne Ring)
+  showCp() {
+    const R = this.race;
+    for (const [k, c] of R.cps.entries()) {
+      const want = k >= R.cp && k <= R.cp + 1;
+      if (want && !c.m) c.m = this.c.addMarker({ kind: 'checkpoint', x: c.x, z: c.z, y: c.y, color: 0x2ecc71, flagOnly: true });
+      if (!want && c.m) { this.c.removeMarker(c.m); c.m = null; }
+    }
   }
   // Fortschritt auf der Route (Index des nächsten Punkts, nur vorwärts in einem Fenster)
   progress(o, x, z, win) {
@@ -232,7 +250,13 @@ export class StreetRaces {
     const me = R.me;
     me.scanT -= dt;
     if (me.scanT <= 0) { me.scanT = 0.2; this.progress(me, player.x, player.z, 120); }
-    if (me.done == null && Math.hypot(player.x - R.flag.x, player.z - R.flag.z) < 7 && Math.abs(player.y - R.flag.y) < 4) { me.done = el; me.idx = R.route.length - 1; me.s = R.total; audio.beep(1320, 0.2); }
+    const cp = R.cps[R.cp];
+    if (me.done == null && cp && Math.hypot(player.x - cp.x, player.z - cp.z) < (cp.last ? 8 : 14) && Math.abs(player.y - cp.y) < 5) {
+      R.cp++;
+      if (cp.last) { me.done = el; me.idx = R.route.length - 1; me.s = R.total; audio.beep(1320, 0.2); }
+      else { audio.beep(1050, 0.08, 0.1); this.c.toast(`Checkpoint ${R.cp}/${R.cps.length - 1}`, '#2ecc71'); }
+      this.showCp();
+    }
     const order = this.order();
     const pos = order.findIndex((o) => o === me) + 1;
     const dist = Math.max(0, Math.round(R.total - me.s));
@@ -267,7 +291,7 @@ export class StreetRaces {
     const R = this.race;
     if (!R) return;
     for (const o of R.racers) this.c.city.remove(o.model.group);
-    this.c.removeMarker(R.flag);
+    for (const c of R.cps) if (c.m) { this.c.removeMarker(c.m); c.m = null; }
     this.hud.classList.add('hidden');
     this.race = null;
   }
@@ -372,6 +396,18 @@ export class StreetRaces {
   }
   cars() { return this.race ? this.race.racers.map((o) => o.car) : []; }
   navTarget() { return this.race ? this.race.flag : null; }
+  // Für Minimap/Karte/Straßenpunkte: Rennstrecke ab der Position des Spielers (grün) oder Rand der Drift-Zone (lila)
+  mapLine() {
+    if (this.race) return { pts: this.race.route, from: Math.max(0, this.race.me.idx - 2), color: '#2ecc71' };
+    if (this.drift) {
+      const Z = this.drift.spot.zone, pts = [];
+      const nA = Math.ceil(Math.PI * 2 * (Z.r || 0) / 1.2);
+      if (Z.r) for (let a = 0; a <= nA; a++) pts.push({ x: Z.cx + Math.cos(a / nA * Math.PI * 2) * Z.r, z: Z.cz + Math.sin(a / nA * Math.PI * 2) * Z.r });
+      else for (const [x0, z0, x1, z1] of [[Z.x0, Z.z0, Z.x1, Z.z0], [Z.x1, Z.z0, Z.x1, Z.z1], [Z.x1, Z.z1, Z.x0, Z.z1], [Z.x0, Z.z1, Z.x0, Z.z0]]) for (let t = 0; t < 1; t += 1.5 / Math.hypot(x1 - x0, z1 - z0)) pts.push({ x: x0 + (x1 - x0) * t, z: z0 + (z1 - z0) * t });
+      return { pts, from: 0, color: '#b06bff', zone: true };
+    }
+    return null;
+  }
   get active() { return !!(this.race || this.drift); }
   get drifting() { return !!this.drift; }
   cleanup() { this.cleanupStreet(); this.drift = null; this.hud.classList.add('hidden'); }
