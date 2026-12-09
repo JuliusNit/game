@@ -16,3 +16,6 @@ Straßenrennen mit 3–4 Autos (grüner Kreis mit schwebender, pixeliger Rennfla
 - Medaillen-Grenzen nach echten Fahrten von Julius nachjustieren (Bronze 3.000 / Silber 7.000 / Gold 12.000 am Driftplatz).
 - Gegner weichen dem Verkehr nicht aktiv aus (Zusammenstöße werden physikalisch gelöst).
 - Weiter offen: Baustellen-Aufträge mit Baumarkt, Menschen in Verkehrsautos.
+
+## Nachtrag
+- Julius: Symbol in Ringfarbe, ohne Hintergrund, ohne Kontur. Umgesetzt in src/markericon.js (nur die Symbol-Pixel, leuchtend in der Ringfarbe). Geprüft am grünen und lila Kreis.
