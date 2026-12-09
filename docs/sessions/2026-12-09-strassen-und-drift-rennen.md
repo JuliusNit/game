@@ -24,3 +24,7 @@ Straßenrennen mit 3–4 Autos (grüner Kreis mit schwebender, pixeliger Rennfla
 - Julius: Rennen als lila/grüne Linie auf der Minimap, Checkpoints nur als Flaggen ohne Ringe.
 - Straßenrennen: feste Rennstrecke als grüne Linie (Minimap, große Karte, Straßenpunkte), Checkpoints alle ~120 m als Flaggen ohne Ring/Lichtsäule (Marker mit flagOnly), in Reihenfolge, direkt ins Ziel zählt nicht. Drift: Zonenrand als lila Linie.
 - Geprüft: Ziel ohne Checkpoints zählt nicht, Checkpoints 1–3 dann Ziel = Sieg; Drift-Zone am Sternplatz als geschlossene lila Linie.
+
+## Nachtrag 3
+- Checkpoints als Linie über die Fahrbahn mit Flaggen an beiden Enden (gateAt/buildGate in src/streetrace.js), Kartensymbol bleibt. Nach dem Straßenrennen 2 Sterne (beim Schließen der Auswertung).
+- Kurz geprüft: Tor im Bild, linke Flagge am Bordstein. Nicht mehr geprüft (Nutzungslimit): rechte Seite aus anderem Winkel, Durchfahren der Linie, Sterne nach dem Rennen.

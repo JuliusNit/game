@@ -4,7 +4,10 @@
 // + Navi-Route). Gegner fahren die Route mit Kurven-Tempo (bremsen vor Kurven), Platzierung live.
 // Drift-Wertung: 60 s in der Drift-Zone (Driftplatz oder Kreisel), Punkte aus Tempo × Winkel × Kette,
 // Medaille und Geld nach Punkten, Bestwert wird gespeichert.
+import * as THREE from 'three';
 import { pathAt, CLS } from './geo.js';
+import { VoxGrid, geometriesToGroup } from './voxel.js';
+import { buildMarkerIcon } from './markericon.js';
 
 const NAMES = ['Rico', 'Yuki', 'Nina', 'Emre', 'Lars', 'Kaya', 'Jonas', 'Mira', 'Tarek', 'Zoe', 'Ben', 'Ilka'];
 const TIERS = [
@@ -166,13 +169,14 @@ export class StreetRaces {
         car.syncModel(model);
         return { ...o, car, model, idx: 0, s: 0, stuck: 0, rev: 0, lost: 0, done: null, react: 0.15 + Math.random() * 0.35 };
       });
-      // Checkpoints: schwebende Flaggen ohne Ring etwa alle 120 m, die letzte ist das Ziel; nacheinander abfahren
+      // Checkpoints: Linie quer über die Fahrbahn (Bordstein bis Bordstein) mit Flagge an jedem Ende, etwa alle 120 m;
+      // die letzte ist das Ziel; der Reihe nach durchfahren
       const total = cum[cum.length - 1], cps = [];
       const nCp = Math.max(1, Math.round(total / 120));
       for (let k = 1; k <= nCp; k++) {
         let i = 0; while (i < route.length - 1 && cum[i] < total * k / nCp) i++;
-        const q = k === nCp ? fin.q : route[i];
-        cps.push({ i, x: q.x, z: q.z, y: world.topAt(q.x, q.z, (q.y ?? 14) + 0.5), last: k === nCp });
+        if (k === nCp) i = route.length - 1;
+        cps.push(this.gateAt(route, i, k === nCp));
       }
       const flag = cps[cps.length - 1];
       this.race = { T: grp.T, route, cum, prof, total, racers, flag, cps, cp: 0, phase: 'count', clock: 0, me: { idx: 0, s: 0, done: null, scanT: 0 }, last: -1 };
@@ -181,13 +185,53 @@ export class StreetRaces {
       this.hud.innerHTML = 'Countdown …';
     });
   }
-  // nur der nächste und übernächste Checkpoint stehen sichtbar (Flagge ohne Ring)
+  // Checkpoint-Tor an Routenpunkt i: Fahrtrichtung aus der Route, Fahrbahnbreite seitlich abtasten
+  // (nur Fahrbahn, Mittelstreifen bis 3 m wird überbrückt; Gehweg und Häuser zählen nicht)
+  gateAt(route, i, last) {
+    const { world } = this.c;
+    const a = route[Math.max(0, i - 3)], b = route[Math.min(route.length - 1, i + 3)];
+    let dx = b.x - a.x, dz = b.z - a.z; const L = Math.hypot(dx, dz) || 1; dx /= L; dz /= L;
+    const rx = -dz, rz = dx;                                  // rechts in Fahrtrichtung
+    const c = route[i], y = world.topAt(c.x, c.z, (c.y ?? 14) + 0.5);
+    const reach = (sgn) => {
+      let edge = 0, gap = 0;
+      for (let t = 0.25; t < 18; t += 0.25) {
+        if (world.isRoad(c.x + rx * t * sgn, c.z + rz * t * sgn, y)) { edge = t; gap = 0; } else if ((gap += 0.25) > 3) break;
+      }
+      return edge + 0.15;
+    };
+    const wl = reach(-1), wr = reach(1);
+    return { i, x: c.x, z: c.z, y, dx, dz, rx, rz, wl, wr, last };
+  }
+  buildGate(g) {
+    const grp = new THREE.Group();
+    const W = Math.max(8, Math.round((g.wl + g.wr) * 16)), D = 8;
+    const vg = new VoxGrid(W, 1, D);
+    const pal = [, { color: 0x2ecc71, group: 'glow', jitter: 0 }, { color: 0xf2f2f2, group: 'glow', jitter: 0 }];
+    for (let x = 0; x < W; x++) for (let z = 0; z < D; z++) vg.set(x, 0, z, g.last ? (((x >> 2) + (z >> 2)) % 2 ? 2 : 1) : 1);
+    const line = geometriesToGroup(vg.mesh(pal, 1 / 16, [-g.wl, 0, -D / 32]), { castShadow: false });
+    line.position.y = 0.02;
+    grp.add(line);
+    // Flaggen: Mast genau an der Fahrbahnkante, Tuch zeigt über die Straße, Vorderseite zum Fahrer
+    const face = Math.atan2(-g.dx, -g.dz);
+    for (const side of [-1, 1]) {
+      const f = buildMarkerIcon(this.c.flagArt, 0x2ecc71);
+      const edge = side < 0 ? -g.wl : g.wr;
+      f.position.set(edge - side * 0.72, 1, 0);
+      f.rotation.y = side < 0 ? 0 : Math.PI;
+      grp.add(f);
+    }
+    grp.position.set(g.x, g.y, g.z);
+    grp.rotation.y = face;                                 // lokales +x = rechts in Fahrtrichtung, +z zum Fahrer
+    return grp;
+  }
+  // nur der nächste und übernächste Checkpoint stehen (Linie mit Flaggen), auf der Karte als Flaggen-Symbol
   showCp() {
     const R = this.race;
     for (const [k, c] of R.cps.entries()) {
       const want = k >= R.cp && k <= R.cp + 1;
-      if (want && !c.m) c.m = this.c.addMarker({ kind: 'checkpoint', x: c.x, z: c.z, y: c.y, color: 0x2ecc71, flagOnly: true });
-      if (!want && c.m) { this.c.removeMarker(c.m); c.m = null; }
+      if (want && !c.mesh) { c.mesh = this.buildGate(c); this.c.city.add(c.mesh); c.m = this.c.addMarker({ kind: 'checkpoint', x: c.x, z: c.z, y: c.y, color: 0x2ecc71, mapOnly: true }); }
+      if (!want && c.mesh) { this.c.city.remove(c.mesh); c.mesh = null; this.c.removeMarker(c.m); c.m = null; }
     }
   }
   // Fortschritt auf der Route (Index des nächsten Punkts, nur vorwärts in einem Fenster)
@@ -251,7 +295,8 @@ export class StreetRaces {
     me.scanT -= dt;
     if (me.scanT <= 0) { me.scanT = 0.2; this.progress(me, player.x, player.z, 120); }
     const cp = R.cps[R.cp];
-    if (me.done == null && cp && Math.hypot(player.x - cp.x, player.z - cp.z) < (cp.last ? 8 : 14) && Math.abs(player.y - cp.y) < 5) {
+    const along = cp ? (player.x - cp.x) * cp.dx + (player.z - cp.z) * cp.dz : 0, across = cp ? (player.x - cp.x) * cp.rx + (player.z - cp.z) * cp.rz : 0;
+    if (me.done == null && cp && along > -1 && along < 6 && across > -cp.wl - 1.5 && across < cp.wr + 1.5 && Math.abs(player.y - cp.y) < 5) {
       R.cp++;
       if (cp.last) { me.done = el; me.idx = R.route.length - 1; me.s = R.total; audio.beep(1320, 0.2); }
       else { audio.beep(1050, 0.08, 0.1); this.c.toast(`Checkpoint ${R.cp}/${R.cps.length - 1}`, '#2ecc71'); }
@@ -283,7 +328,11 @@ export class StreetRaces {
       <table class="drag-tab"><tr><th></th><th>Fahrer</th><th>Auto</th><th>Zeit</th></tr>${rows}</table>
       <div class="drag-sub">${gain > 0 ? '+' + fmt(gain) : gain < 0 ? '−' + fmt(-gain) : 'Einsatz zurück'}${state.infinite ? ' (Testmodus: Geld bleibt gleich)' : ''} · Strecke ${Math.round(R.total)} m</div>
       <button class="big" id="race-ok">Weiter</button></div>`);
-    this.el.querySelector('#race-ok').addEventListener('click', () => this.hide());
+    this.el.querySelector('#race-ok').addEventListener('click', () => {
+      this.hide();
+      // Illegales Rennen: die Polizei hat es mitbekommen
+      if (this.c.wanted() < 2) { this.c.setWanted(2); this.c.toast('Die Polizei hat das Rennen bemerkt! ★★', '#e74c3c'); }
+    });
     if (pos === 1) { audio.cash?.(); audio.beep(880, 0.12); setTimeout(() => audio.beep(1320, 0.2), 140); } else audio.beep(220, 0.3, 0.12, 'square');
     this.cleanupStreet();
   }
@@ -291,7 +340,7 @@ export class StreetRaces {
     const R = this.race;
     if (!R) return;
     for (const o of R.racers) this.c.city.remove(o.model.group);
-    for (const c of R.cps) if (c.m) { this.c.removeMarker(c.m); c.m = null; }
+    for (const c of R.cps) if (c.mesh) { this.c.city.remove(c.mesh); c.mesh = null; this.c.removeMarker(c.m); c.m = null; }
     this.hud.classList.add('hidden');
     this.race = null;
   }

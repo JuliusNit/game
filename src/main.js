@@ -644,6 +644,7 @@ function makeBeacon(color, kind) {
 function addMarker(m) {
   m.mesh = makeBeacon(m.color, m.kind);
   if (m.flagOnly) { m.mesh.children[0].visible = false; m.mesh.children[1].visible = false; }
+  if (m.mapOnly) m.mesh.visible = false; // nur Kartensymbol (z. B. Checkpoint: 3D-Tor baut streetrace.js)
   if (m.y === undefined) m.y = world.topAt(m.x, m.z, -100);
   m.mesh.position.set(m.x, m.y, m.z);
   city.add(m.mesh);
@@ -715,7 +716,7 @@ function init() {
   addMarker({ kind: 'drag', x: drag.spot.x, z: drag.spot.z, color: 0xb06bff });
   nav = new Nav(world);
   races = new StreetRaces({ city, world, nav, traffic, get player() { return player; }, Car, buildCarModel, computeStats, defaultState, PARTS, PAINTS, audio, toast, fmt, state, saveState,
-    setDialog: (v) => { game.dialog = v; }, playerStats: () => stats, wanted: () => game.wanted, resetCamera: () => { camState.init = false; }, addMarker, removeMarker });
+    setDialog: (v) => { game.dialog = v; }, playerStats: () => stats, wanted: () => game.wanted, resetCamera: () => { camState.init = false; }, addMarker, removeMarker, setWanted: (n) => setWanted(n), get flagArt() { return ICON_ART.street; } });
   for (const m of races.markers()) addMarker(m);
   new Barriers(city, world);
   new RoadMarks(city, world);
