@@ -69,6 +69,7 @@ Doku: [Kernidee](docs/kernidee.md) · [Sessions](docs/sessions/)
 
 ## Änderungen
 
+- 2026-12-09 – **Radlauf wieder eng in Serienform, Reifen taucht beim Tieferlegen unter den Kotflügel, schaut aber nie durch:** Sichtbare Radlauf-Öffnung bei Serienhöhe mit 3 cm Luft (statt 6 cm). Hinter der Außenhaut ist das Radhaus bis zum tiefsten Fahrwerk samt Wanken/Nicken frei. Kotflügel über dem Rad so hoch, dass die runde Schulter die Reifenoberkante deckt. Neu `steerVis`: Das Modell rechnet mit den echten Reifen-Voxeln aus, wie weit die Vorderräder sichtbar einlenken dürfen, ohne durch die Haut zu stoßen (ganz tiefe Autos lenken sichtbar weniger ein, wie echte tiefe Autos). Geprüft: 11 Autos × Kits 0–6 × Serie/ganz tief × Wanken/Nicken × Lenkeinschlag, 0 sichtbare Durchstöße.
 - 2026-12-09 – **Polizei mit Lebenspunkten, Sterne nur noch für Schüsse, Rampenwagen ohne Hängenbleiben:**
   - Fahndungssterne gibt es nur noch fürs Beschießen und Zerstören von Polizeiautos und fürs Töten von Polizisten. Rammen von Polizeiautos und Unfälle während der Jagd geben keine Sterne mehr.
   - Einsatzfahrzeuge haben Lebenspunkte (Streife 12, dicker Streifenwagen 16, SWAT 22, Militär-LKW 30, Panzer 48; ein Pistolentreffer = 1, Rakete = 12) und explodieren bei 0: Feuerball, Druckwelle, Crew daneben stirbt mit, +1 Stern. Tanklaster-Explosionen beschädigen Polizeiautos auch. Polizisten haben weiter Lebenspunkte (2, SWAT/Militär 4) und sterben bei 0.

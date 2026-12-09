@@ -1,6 +1,6 @@
 # Kernidee – Voxel Drift City (Arbeitstitel)
 
-_Stand: 2026-12-09 (Polizeiautos mit Lebenspunkten, Sterne nur für Schüsse auf Polizei; Rampenwagen ohne Hängenbleiben; Straßenrennen-Route verkehrsfrei in Rennrichtung; Radlauf in Serienform, Motoren gleich hoch; Voxel-Lücken und Farbstreifen an Autos behoben, Bodykits passen sich an; Autotransporter mit Sprungrampe, Straßenrennen, Drift-Wertung, Drag-Rennen; Polizei nach Sternen; Karten-Umbau) · wird nach jeder Session aktualisiert_
+_Stand: 2026-12-09 (Radlauf eng in Serienform, Reifen taucht beim Tieferlegen unter den Kotflügel ohne durchzuschauen, sichtbarer Lenkeinschlag bei ganz tiefen Autos begrenzt; Polizeiautos mit Lebenspunkten, Sterne nur für Schüsse auf Polizei; Rampenwagen ohne Hängenbleiben; Straßenrennen-Route verkehrsfrei in Rennrichtung; Radlauf in Serienform, Motoren gleich hoch; Voxel-Lücken und Farbstreifen an Autos behoben, Bodykits passen sich an; Autotransporter mit Sprungrampe, Straßenrennen, Drift-Wertung, Drag-Rennen; Polizei nach Sternen; Karten-Umbau) · wird nach jeder Session aktualisiert_
 
 ## In einem Satz
 Ein Handyspiel in einer Welt aus Voxeln (3D-Pixeln), in dem man in einer Stadt lebt, Autos tunt und driftet, mit Jobs Geld verdient und damit Auto und Garage hochrüstet – legal oder kriminell.
