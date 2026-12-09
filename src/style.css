@@ -386,3 +386,25 @@ body.desktop #ammo { right: auto; left: calc(50% - max(15vh, 55px)); }
 #race-hud .pos { font-size: 26px; color: #ffe066; }
 #race-hud .pos small, #race-hud small { font-size: 11px; }
 #race-hud .warn { color: #ff4a3a; }
+
+/* Autohaus: keine Liste, Auto auf dem Drehteller wischen, Datenblatt unten, Zurück oben links */
+#ah-swipe, #ah-bar, .ah-arrow { display: none; }
+#garage-ui.ah #panel { display: none; }
+#garage-ui.ah #g-bottom { top: 10px; bottom: auto; }
+#garage-ui.ah #g-top { left: auto; right: calc(10px + env(safe-area-inset-right)); max-width: 60vw; justify-content: flex-end; }
+#garage-ui.ah #ah-swipe { display: block; position: absolute; inset: 0; pointer-events: auto; touch-action: none; cursor: grab; }
+#garage-ui.ah .ah-arrow { display: block; position: absolute; top: 38%; transform: translateY(-50%); pointer-events: auto; width: 52px; height: 72px; font-size: 44px; line-height: 1; padding: 0 0 6px; background: rgba(20,23,28,0.75); color: #fff; border: 3px solid #0b0c0e; box-shadow: 0 0 0 2px #3a3f47; }
+#garage-ui.ah #ah-prev { left: calc(10px + env(safe-area-inset-left)); }
+#garage-ui.ah #ah-next { right: calc(10px + env(safe-area-inset-right)); }
+#garage-ui.ah #ah-bar { display: flex; gap: 16px; position: absolute; left: 0; right: 0; bottom: 0; pointer-events: auto; background: rgba(14,16,20,0.92); border-top: 3px solid #2a2e35; padding: 8px calc(14px + env(safe-area-inset-right)) calc(8px + env(safe-area-inset-bottom)) calc(14px + env(safe-area-inset-left)); }
+#ah-bar .ah-info { flex: 0 1 42%; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+#ah-bar .ah-nm { font-size: 18px; font-weight: 900; }
+#ah-bar .ah-n { font-size: 12px; opacity: 0.75; }
+#ah-bar .ah-n b { color: #f39c12; }
+#ah-bar .ds { font-size: 12px; opacity: 0.75; }
+#ah-bar button { align-self: flex-start; margin-top: 4px; padding: 8px 14px; border: 3px solid #0b0c0e; font-weight: 800; font-size: 14px; background: #2ecc71; color: #0d0f12; box-shadow: inset -3px -3px 0 rgba(0,0,0,0.3), inset 3px 3px 0 rgba(255,255,255,0.3); }
+#ah-bar button:disabled { background: #444; color: #aaa; }
+#ah-bar button.cur { background: transparent; color: #f39c12; border-color: #f39c12; box-shadow: none; }
+#ah-bar .ah-bars { flex: 1; min-width: 0; }
+#ah-bar .bars { margin: 0; }
+@media (max-width: 620px) { #garage-ui.ah #ah-bar { flex-direction: column; gap: 4px; } #ah-bar .ah-info { flex: none; } }

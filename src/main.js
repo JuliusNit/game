@@ -239,13 +239,37 @@ function onTankerExplode(c) {
   camState.shake = Math.min(1, Math.max(camState.shake, 1.4 - d / 90));
   const k = game.walk ? 0 : blastCar(player, c.x, c.y, c.z);
   if (k > 0 && !game.foot) hurt(Math.round(20 + 60 * k), 'Explosion');
-  for (const p of police) blastCar(p.car, c.x, c.y, c.z);
+  for (const p of police.slice()) { const kp = blastCar(p.car, c.x, c.y, c.z); if (kp > 0) damageUnit(p, Math.ceil(40 * kp), c.byPlayer || c.hitBy === player); }
   footBlast(c.x, c.z, 20);
   if (k > 0) endDrift(true);
   if (d < 120) {
     toast('💥 Tanklaster explodiert!', '#ff7a12');
     if (game.wanted < MAX_STARS && (c.byPlayer || c.hitBy === player)) { setWanted(game.wanted + 1); }
   }
+}
+// Einsatzfahrzeug nimmt Schaden; bei 0 LP explodiert es (Crew in der Nähe stirbt mit)
+function damageUnit(p, n, byPlayer) {
+  if (!police.includes(p) || p.hp <= 0) return;
+  p.hp -= n;
+  if (p.hp > 0) return;
+  const c = p.car, d = Math.hypot(c.x - (game.foot || player).x, c.z - (game.foot || player).z);
+  fx.blast(c.x, c.y, c.z, p.kind === 'tank' || p.kind === 'army' ? 1 : 0.8);
+  const vol = Math.max(0.08, 1 - d / 200);
+  audio.burst(1.6, 70, 0.9 * vol); audio.burst(0.6, 340, 0.5 * vol);
+  camState.shake = Math.min(1, Math.max(camState.shake, 1.2 - d / 70));
+  police.splice(police.indexOf(p), 1);
+  for (const o of p.crew.slice()) {
+    if (!o.dead && Math.hypot(o.x - c.x, o.z - c.z) < 6) { o.dead = 0.001; continue; } // stirbt mit, bleibt kurz liegen
+    if (!o.dead) { o.back = false; continue; } // läuft ohne Wagen weiter
+  }
+  city.remove(p.model.group);
+  traffic.shockwave(c.x, c.y, c.z, 12, 15000, 6, null, true);
+  const k = game.walk || game.foot ? 0 : blastCar(player, c.x, c.y, c.z, 12);
+  if (k > 0) hurt(Math.round(10 + 40 * k), 'Explosion');
+  for (const q of police) { const kq = blastCar(q.car, c.x, c.y, c.z, 12); if (kq > 0) damageUnit(q, Math.ceil(10 * kq), byPlayer); }
+  footBlast(c.x, c.z, 10);
+  toast('💥 Einsatzfahrzeug zerstört!', '#ff7a12');
+  if (byPlayer && game.wanted < MAX_STARS) setWanted(game.wanted + 1);
 }
 let shootCd = 0, policeShotWarned = false;
 function policeShot() {
@@ -303,7 +327,7 @@ function fireRay(W, x0, y0, z0, h) {
   fx.tracer(x0, y0, z0, hx, y0, hz);
   if (W.blast) { rocketHit(hx - dx * 0.3, y0, hz - dz * 0.3, what && what.c, cop); return; }
   if (off) return;
-  if (cop) { fx.spark(hx, y0, hz); policeShot(); }
+  if (cop) { fx.spark(hx, y0, hz); policeShot(); damageUnit(cop, W.dmg, true); }
   else if (what && what.c) {
     const c = what.c;
     fx.spark(hx, y0, hz, c.kind === 'tanker');
@@ -324,12 +348,7 @@ function rocketHit(x, y, z, car, cop) {
   let copHit = !!cop;
   for (const p of police) if (blastCar(p.car, x, y, z, 12) > 0) copHit = true;
   for (const o of officers) if (!o.dead && Math.hypot(o.x - x, o.z - z) < 5) officerDown(o);
-  for (let i = police.length - 1; i >= 0; i--) {
-    const p = police[i];
-    if (Math.hypot(p.car.x - x, p.car.z - z) > (p.car.hl || 2.3) + 2) continue;
-    p.hp = (p.hp ?? { tank: 3, army: 2, swat: 2 }[p.kind] ?? 1) - 1;
-    if (p.hp <= 0) { fx.blast(p.car.x, p.car.y, p.car.z, 0.8); audio.burst(1.4, 70, 0.8); removeUnit(p); police.splice(i, 1); toast('💥 Einsatzfahrzeug zerstört!', '#ff7a12'); }
-  }
+  for (const p of police.slice()) if (Math.hypot(p.car.x - x, p.car.z - z) <= (p.car.hl || 2.3) + 2) damageUnit(p, 12, true);
   if (copHit) policeShot();
   footBlast(x, z, 8);
 }
@@ -945,13 +964,13 @@ function gvSelect(i) {
     const st2 = computeStats(gvPreviewState());
     const m = ['rims', 'tires', 'hood', 'rimColor', 'kit'].includes(gv.sub) ? buildCarModel(st2, { hinge: true }) : null;
     const [hk, item] = holoOf(gv.sub, i);
-    try { holo.set(buildHoloPart(hk, item, { ...st2, neonIdx: state.neon }, m)); } catch (e) { console.error(e); holo.set(null); }
+    try { holo.set(buildHoloPart(hk, item, { ...st2, neonIdx: state.neon }, m), hk); } catch (e) { console.error(e); holo.set(null); }
     preview = gv.sub === 'neon' ? null : { k: gv.sub, i }; showPreview();
     renderGv(); return;
   }
   const { st2, m } = gvShowCar();
   const [hk, item] = holoOf(gv.sub, i);
-  try { holo.set(buildHoloPart(hk, item, { ...st2, neonIdx: state.neon }, m)); } catch (e) { console.error(e); holo.set(null); }
+  try { holo.set(buildHoloPart(hk, item, { ...st2, neonIdx: state.neon }, m), hk); } catch (e) { console.error(e); holo.set(null); }
   renderGv();
 }
 function gvOpenSub(k) {
@@ -1034,6 +1053,8 @@ function openShop(kind) {
   uiTab = kind === 'tuning' ? 'tuning' : kind === 'moebel' ? 'decor' : kind === 'autohaus' ? 'cars' : kind === 'waffen' ? 'waffen' : 'bank';
   $('garage-ui').classList.remove('hidden');
   $('g-title').textContent = SHOPS[kind];
+  $('garage-ui').classList.toggle('ah', kind === 'autohaus');
+  if (kind === 'autohaus') { const l = ahList(); ahIdx = Math.max(0, l.findIndex((c) => !state.cars.includes(c.id))); ahDir = 0; }
   preview = null; showPreview();
   // Tuning-Shop: Werkstatt-Halle, und die Hebebühne fährt mit deinem Auto hoch (Pumpe, Rasten, Einrasten)
   audio.workshopAmbience(kind === 'tuning' ? 0.3 : 0);
@@ -1058,6 +1079,7 @@ function closeShop() {
   audio.workshopAmbience(0);
   mode = 'city';
   $('garage-ui').classList.add('hidden');
+  $('garage-ui').classList.remove('ah');
   $('hud').classList.remove('hidden');
   if (game.foot) {
     const pl = game.walkPlace, out = Math.sign(pl.z - pl.door.z) || 1;
@@ -1155,6 +1177,7 @@ const starterExtra = (c) => [['Lieferlohn', c.cargo ? 1 : 0.67, c.cargo ? '+50 %
 function renderUI() {
   $('g-money').textContent = moneyText() + (state.bank ? `  ·  Bank ${fmt(state.bank)}` : '');
   $('g-rep').textContent = repTitle(state.rep) + ` · Werkzeug Stufe ${toolLevel(state)}`;
+  if (uiContext === 'autohaus') { renderAh(); return; }
   const tabs = tabsFor(uiContext);
   if (!tabs.find((t) => t[0] === uiTab)) uiTab = tabs[0][0];
   $('tabs').innerHTML = tabs.map(([k, n]) => `<button data-tab="${k}" class="${k === uiTab ? 'on' : ''}">${n}</button>`).join('');
@@ -1416,14 +1439,58 @@ function showPreview() {
     }
     interior.setPartFocus(preview ? preview.k : shopCat);
   } else if (interior.kind === 'autohaus') {
-    const id = preview ? preview.i : (CARS.find((c) => !state.cars.includes(c.id)) || CARS[0]).id;
+    const id = ahList()[ahIdx].id;
     const s2 = { ...defaultState(), car: id, cars: [id], paint: carById(id).paint };
-    interior.setCar(buildCarModel(computeStats(s2)));
-    if (!preview) preview = { k: 'car', i: id };
+    interior.setCar(buildCarModel(computeStats(s2)), ahDir);
+    ahDir = 0;
+    preview = { k: 'car', i: id };
   } else if (interior.kind === 'waffen') {
     interior.setFocus(preview && preview.k === 'gun' ? preview.i : null);
   }
 }
+
+// ---------- Autohaus: ein Auto auf dem Drehteller, wischen = nächstes, Datenblatt unten ----------
+let ahIdx = 0, ahDir = 0;
+// sortiert von insgesamt schwächstem bis stärkstem Auto
+const ahList = () => [...CARS].sort((a, b) => carRating(a.id) - carRating(b.id));
+function ahGo(d) {
+  const n = ahList().length;
+  ahIdx = (ahIdx + d + n) % n; ahDir = d;
+  showPreview(); renderUI();
+}
+function renderAh() {
+  const list = ahList(), c = list[ahIdx], eng = ENGINES[c.engine], own = state.cars.includes(c.id);
+  const btn = own ? '<button class="cur" disabled>In deiner Garage</button>' : `<button data-act="buycar" ${!canAfford(carPrice(c.id)) ? 'disabled' : ''}>Kaufen · ${fmt(carPrice(c.id))}</button>`;
+  $('ah-bar').innerHTML = `<div class="ah-info"><div class="ah-nm">${c.name} <span class="yr">${c.year}</span></div><div class="ah-n">${ahIdx + 1} / ${list.length} · Gesamtwertung <b>${carRating(c.id)}</b>/100</div><div class="ds">${c.desc}<br>Serienmotor: <b>${eng.name}</b> ${eng.full}</div>${btn}</div><div class="ah-bars">${bars(stockMeasure(c.id), state.cars.length ? ownMeasure() : null, c.starter ? starterExtra(c) : [])}</div>`;
+}
+$('ah-bar').addEventListener('click', (e) => {
+  const b = e.target.closest('button[data-act="buycar"]'); if (!b) return;
+  audio.start();
+  const c = ahList()[ahIdx];
+  if (!spend(carPrice(c.id))) return;
+  state.cars.push(c.id); switchCar(state, c.id); saveState(state); rebuildPlayerModel(); audio.cash();
+  toast(`${c.name} gekauft! Steht in deiner Garage.`, '#b06bff'); renderUI();
+});
+$('ah-prev').addEventListener('click', () => ahGo(-1));
+$('ah-next').addEventListener('click', () => ahGo(1));
+// Wischen: das Auto folgt dem Finger, loslassen über der Schwelle = nächstes/voriges Auto
+(() => {
+  const el = $('ah-swipe');
+  let sx = null, id = null;
+  el.addEventListener('pointerdown', (e) => { sx = e.clientX; id = e.pointerId; el.setPointerCapture?.(id); });
+  el.addEventListener('pointermove', (e) => { if (sx == null || e.pointerId !== id || !interior) return; interior.dragX = (e.clientX - sx) / window.innerWidth * 9; });
+  const end = (e) => {
+    if (sx == null || e.pointerId !== id) return;
+    const dx = e.clientX - sx; sx = null;
+    if (Math.abs(dx) > Math.min(70, window.innerWidth * 0.08)) ahGo(dx < 0 ? 1 : -1);
+    else if (interior) interior.dragX = 0;
+  };
+  el.addEventListener('pointerup', end); el.addEventListener('pointercancel', end);
+  window.addEventListener('keydown', (e) => {
+    if (mode !== 'interior' || uiContext !== 'autohaus') return;
+    if (e.key === 'ArrowLeft') ahGo(-1); else if (e.key === 'ArrowRight') ahGo(1);
+  });
+})();
 
 // ---------- Jobs ----------
 function startJob(m) {
@@ -1475,11 +1542,11 @@ const policeStats = (() => {
   return { ...s, body: 'limo', wheelR: undefined, wb: undefined, eff: 0.9, drag: 0.42, final: 3.9 * 1.17, mass: 1150, frontBias: 0.53, exhaust: null, scoop: false, torque: 270, maxRpm: 7000, muF: 1.12, muR: 1.1, ratios: [3.1, 2.1, 1.5, 1.15, 0.95], shiftTime: 0.15, rideHeight: 0.2, roll: 0.7 };
 })();
 const UNITS = {
-  cop: { stats: policeStats, crew: 2, look: 'police', gun: 'pistole', dmg: 5, rate: 1.3, acc: 0.38, vmax: 99 },
-  heavy: { stats: { ...policeStats, body: 'f150', mass: 2300, torque: 430, drag: 0.6 }, crew: 2, look: 'police', gun: 'schrot', dmg: 8, rate: 1.6, acc: 0.34, vmax: 99, hl: 2.5, hw: 1.0 },
-  swat: { stats: { ...policeStats, body: 'van', mass: 3000, torque: 480, drag: 0.7 }, crew: 4, look: 'swat', gun: 'sturm', dmg: 6, rate: 0.55, acc: 0.42, vmax: 40, hl: 2.35, hw: 0.95 },
-  army: { stats: { ...policeStats, mass: 9000, torque: 1500, drag: 1.2, muF: 1.25, muR: 1.25 }, crew: 2, look: 'army', gun: 'sturm', dmg: 7, rate: 0.6, acc: 0.42, vmax: 26, hl: ARMY.L / 2, hw: ARMY.W / 2 },
-  tank: { stats: { ...policeStats, mass: 40000, torque: 7000, drag: 3, muF: 1.4, muR: 1.4 }, crew: 0, vmax: 15, hl: TANK.L / 2, hw: TANK.W / 2 },
+  cop: { stats: policeStats, hp: 12, crew: 2, look: 'police', gun: 'pistole', dmg: 5, rate: 1.3, acc: 0.38, vmax: 99 },
+  heavy: { stats: { ...policeStats, body: 'f150', mass: 2300, torque: 430, drag: 0.6 }, hp: 16, crew: 2, look: 'police', gun: 'schrot', dmg: 8, rate: 1.6, acc: 0.34, vmax: 99, hl: 2.5, hw: 1.0 },
+  swat: { stats: { ...policeStats, body: 'van', mass: 3000, torque: 480, drag: 0.7 }, hp: 22, crew: 4, look: 'swat', gun: 'sturm', dmg: 6, rate: 0.55, acc: 0.42, vmax: 40, hl: 2.35, hw: 0.95 },
+  army: { stats: { ...policeStats, mass: 9000, torque: 1500, drag: 1.2, muF: 1.25, muR: 1.25 }, hp: 30, crew: 2, look: 'army', gun: 'sturm', dmg: 7, rate: 0.6, acc: 0.42, vmax: 26, hl: ARMY.L / 2, hw: ARMY.W / 2 },
+  tank: { stats: { ...policeStats, mass: 40000, torque: 7000, drag: 3, muF: 1.4, muR: 1.4 }, hp: 48, crew: 0, vmax: 15, hl: TANK.L / 2, hw: TANK.W / 2 },
 };
 const SQUAD = [[], ['cop'], ['cop', 'cop', 'heavy'], ['cop', 'cop', 'heavy'], ['cop', 'heavy', 'swat', 'swat'], ['heavy', 'swat', 'army', 'tank']];
 let heli = null;
@@ -1539,7 +1606,7 @@ function spawnUnit(kind) {
   else model = buildCarModel(U.stats, { police: true, swat: kind === 'swat', res: 1 / 16 }); // nah: Auflösung wie das Spielerauto
   if (model.headlight) { model.headlight.visible = night; model.beam.visible = night; }
   city.add(model.group);
-  const unit = { kind, U, car, model, stuck: 0, rev: 0, boxT: 0, fireT: 2 + Math.random() * 2, crew: [], out: false, gunner: null, mgT: 0, burst: 0 };
+  const unit = { kind, U, car, model, hp: U.hp, hpMax: U.hp, stuck: 0, rev: 0, boxT: 0, fireT: 2 + Math.random() * 2, crew: [], out: false, gunner: null, mgT: 0, burst: 0 };
   if (kind === 'army') { // MG-Schütze schaut aus der Luke
     unit.gunner = buildOfficer('army', 'sturm');
     unit.gunner.position.copy(model.gunnerPos);
@@ -1942,7 +2009,6 @@ function carCollisions() {
     if (a === player || b === player) {
       endDrift(true);
       const pv = a === player ? vax * ct.nx + vaz * ct.nz : -(vbx * ct.nx + vbz * ct.nz); // Tempo des Spielers auf das andere Auto zu
-      if (rel > 8 && pv > 6 && police.length && game.wanted < MAX_STARS && (police.some((p) => p.car === a || p.car === b))) { setWanted(game.wanted + 1); toast('Polizei gerammt! Fahndungsstufe erhöht', '#e74c3c'); }
     }
   }
 }
@@ -2453,7 +2519,6 @@ function updateCity(dt, t) {
   traffic.collide(player, (imp) => {
     endDrift(true);
     if (imp > 3) { audio.burst(0.3, 160, Math.min(0.5, imp * 0.04)); camState.shake = Math.min(1, imp * 0.07); }
-    if (imp > 7 && Math.abs(player.speed) > 8 && player.throttle > 0.3 && game.wanted > 0 && game.wanted < MAX_STARS) { setWanted(game.wanted + 1); toast('Unfall mit Polizei im Nacken: mehr Fahndung!', '#e74c3c'); }
   }, stats.tough);
   for (const p of police) traffic.collide(p.car);
   clouds.update(dt);
@@ -2698,7 +2763,9 @@ function resize() {
   for (const it of Object.values(interiors)) {
     const c = it.camera;
     c.aspect = w / h;
-    c.setViewOffset(w, h, it.kind === 'tuning' ? 0 : panelW / 2, 0, w, h);
+    // Autohaus: kein Panel, Bild nach oben schieben, damit das Auto über dem Datenblatt steht
+    if (it.kind === 'autohaus') c.setViewOffset(w, h, 0, Math.min(h * 0.17, 120), w, h);
+    else c.setViewOffset(w, h, it.kind === 'tuning' ? 0 : panelW / 2, 0, w, h);
     c.updateProjectionMatrix();
   }
 }
@@ -2795,4 +2862,4 @@ setTimeout(() => {
 }, 50);
 
 // Debug-Zugriff für Tests
-window.__game = { renderer, audio, city, garage, get clouds() { return clouds; }, get sky() { return sky; }, get player() { return player; }, get state() { return state; }, get mode() { return mode; }, leaveGarage, enterGarage, setNight, skipDayNight, skipSeason, clock, get tod() { return tod; }, get season() { return seasonSt; }, openShop, closeShop, rebuildPlayerModel, switchCar, get playerModel() { return playerModel; }, camera, world: () => world, game, police, setWanted, officers, get heli() { return heli; }, get traffic() { return traffic; }, get races() { return races; }, get drag() { return drag; }, controls, fx, exitCar, enterCar, get interior() { return interior; }, step: (n = 1, dt = 1 / 60) => { for (let i = 0; i < n; i++) { t += dt; updateCity(dt, t); } } };
+window.__game = { renderer, audio, city, garage, get clouds() { return clouds; }, get sky() { return sky; }, get player() { return player; }, get state() { return state; }, get mode() { return mode; }, leaveGarage, enterGarage, setNight, skipDayNight, skipSeason, clock, get tod() { return tod; }, get season() { return seasonSt; }, openShop, closeShop, rebuildPlayerModel, switchCar, get playerModel() { return playerModel; }, camera, world: () => world, game, police, setWanted, officers, damageUnit, fireRay, get heli() { return heli; }, get traffic() { return traffic; }, get races() { return races; }, get drag() { return drag; }, controls, fx, exitCar, enterCar, get interior() { return interior; }, step: (n = 1, dt = 1 / 60) => { for (let i = 0; i < n; i++) { t += dt; updateCity(dt, t); } } };
