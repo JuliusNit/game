@@ -30,7 +30,8 @@ npm run build:single # eine einzige HTML-Datei nach dist-single/
 | `src/citygen.js` | Straßennetz (Hierarchie, Ring, Diagonale, Kreisverkehre), Straßengraph, Stelzen-Highway mit Rampen |
 | `src/world.js` | Prozedurale Welt (640 × 640 m) auf zwei Ebenen (Boden + Highway-Deck): Gelände, Fluss, Brücken, Wüste, Bahn-Viadukt |
 | `src/dragstrip.js` | Drag-Strecke (Leitwände, Tribünen, Start-/Zielbrücke, Drag-Club-Halle) und Baumarkt |
-| `src/streetrace.js` | Straßenrennen (grüne Kreise, 3–4 Autos, Route durch die Stadt) und Drift-Wertung (lila Kreise) |
+| `src/streetrace.js` | Straßenrennen (grüne Kreise, 3–4 Autos, Route durch die Stadt) und Drift-Strecken (lila Kreise) |
+| `src/driftcourse.js` | Drift-Strecken: Pylonen-Parcours (Driftplatz), Kreisel-Runden (Sternplatz), Voxel-Pylonen, Tore |
 | `src/markericon.js` | Schwebende Pixel-Symbole über Marker-Kreisen (16 Voxel/m) |
 | `src/dragrace.js` | Drag-Rennen: Tuner-Treff, Rennangebot mit Wette, Ladebildschirm, Startampel, Gegner, Auswertung |
 | `src/military.js` | Panzer, Militär-LKW, Polizei-Hubschrauber (16 Voxel/m) |
@@ -68,6 +69,8 @@ npm run build:single # eine einzige HTML-Datei nach dist-single/
 Doku: [Kernidee](docs/kernidee.md) · [Sessions](docs/sessions/)
 
 ## Änderungen
+
+- 2026-12-09 – **Drift-Wertung wird zur Drift-Strecke:** Statt 60 s in einer Zone fährt man jetzt eine abgesteckte Strecke. **Driftplatz:** Pylonen-Parcours (223 m, 7 m breit, 2 Runden, 100 s): Start im Osten, Slalom um 3 Pylonen, Haarnadel West, voller Kreis (Donut) um eine Pylone, Haarnadel Ost. **Sternplatz-Kreisel:** 3 Runden auf dem Ring in Verkehrsrichtung (75 s). 10 bzw. 6 lila Tore (lila Pylonen + lila Linie) müssen der Reihe nach durchfahren werden, die nächsten zwei sind sichtbar, lila Punkte zeigen die nächsten 60 m. Pylonen sind echte Voxel (16/m, orange mit weißen Bändern), umgefahrene fliegen weg und bleiben liegen. Wertung: Drift-Punkte (Tempo × Winkel × Kette) nur auf der Strecke, Abzug 300 je Pylone, 600 je verpasstes Tor, 400 je Verlassen der Strecke (über 5 s daneben = Abbruch), Zeitbonus 60 je übrige Sekunde; Medaille nur bei geschafften Runden. Strecke ist während der Wertung verkehrsfrei (`Traffic.setClear`). Neue Datei `src/driftcourse.js`.
 
 - 2026-12-09 – **Reifen schauen nie mehr durch die Karosserie, Radlauf mit mehr Luft:** Ursache: Wanken und Nicken waren einzeln auf 2,5 cm begrenzt, zusammen ergaben sie an der Radecke bis 5 cm, und der eingetauchte Reifen (Radlauf in Serienform) stieß beim Fahren durch Kotflügel und Haube. Jetzt: Wanken + Nicken zusammen höchstens 2,5 cm; der Radlauf lässt das Rad beim tiefsten Fahrwerk mit 6 cm Luft frei (vorn 3,5 cm mehr für den Lenkeinschlag), bei Serienhöhe mindestens 6 cm rundum; die oberste Kotflügel-Lage liegt ganz über dem Radlauf; Bodykit-Schweller enden mit Abstand zum Rad. Geprüft per Messskript: 11 Autos × alle Kits × Serie/ganz tief × Wanken/Nicken × Lenkeinschlag – keine Berührung der Außenhaut.
 
