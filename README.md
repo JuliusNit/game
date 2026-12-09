@@ -69,6 +69,12 @@ Doku: [Kernidee](docs/kernidee.md) · [Sessions](docs/sessions/)
 
 ## Änderungen
 
+- 2026-12-09 – **Polizei mit Lebenspunkten, Sterne nur noch für Schüsse, Rampenwagen ohne Hängenbleiben:**
+  - Fahndungssterne gibt es nur noch fürs Beschießen und Zerstören von Polizeiautos und fürs Töten von Polizisten. Rammen von Polizeiautos und Unfälle während der Jagd geben keine Sterne mehr.
+  - Einsatzfahrzeuge haben Lebenspunkte (Streife 12, dicker Streifenwagen 16, SWAT 22, Militär-LKW 30, Panzer 48; ein Pistolentreffer = 1, Rakete = 12) und explodieren bei 0: Feuerball, Druckwelle, Crew daneben stirbt mit, +1 Stern. Tanklaster-Explosionen beschädigen Polizeiautos auch. Polizisten haben weiter Lebenspunkte (2, SWAT/Militär 4) und sterben bei 0.
+  - Zivilisten und zivile Autos bleiben unverwundbar (nur der Tanklaster explodiert).
+  - Autotransporter: Die Kollisionsbox beginnt erst dort, wo das Deck mehr als 30 cm über dem Wagenboden liegt (`CARRIER_STEP` in `src/traffic.js`). Die flache Rampe hinten blockiert nie mehr; die Optik ist unverändert. Gemessen: Vorher blieben 6 von 15 schrägen oder seitlich versetzten Anfahrten an der Rampe hängen, jetzt keine mehr.
+
 - 2026-12-09 – **Hologramme laufen in die beste Ansicht hinein:** Felgen, Reifen und Auspuff starten 20° vor der Direktansicht und drehen nach ca. 0,5 s genau frontal auf Felgenseite bzw. Endrohre.
 
 - 2026-12-09 – **Autohaus zum Wischen, Hologramme starten in bester Ansicht:** Im Autohaus ist die Liste rechts weg: nur das Auto auf dem Drehteller (dreht sich langsam von allein), unten eine Leiste mit allen Werten und dem Kaufen-Knopf, oben links „Zurück“. Nach links/rechts wischen (oder Pfeile/Pfeiltasten) = nächstes/voriges Auto, das Auto gleitet seitlich raus und das nächste rein. Teile-Hologramme fangen bei jedem neuen Teil neu an zu drehen und starten in der besten Ansicht: Felgen und Reifen frontal auf die Felgenseite, Auspuff von hinten auf die Endrohre.

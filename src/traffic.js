@@ -9,6 +9,7 @@ import { boxContact, resolve, carBody, writeCar, knock, rayBox } from './physics
 import { buildTruckModel, setBurnt, carrierDeck } from './trucks.js';
 
 const TMASS = 1300; // kg, typisches Stadtauto
+const CARRIER_STEP = 0.3; // m: so hoch darf die Rampe unter dem Wagenboden sein, ohne zu blockieren
 // LKW: Koffer-LKW 12 t, Tanklaster beladen 24 t (3-Achser, ~16 000 l)
 const TRUCK_MASS = { truck: 12000, tanker: 24000, carrier: 16000 };
 export const TANKER_CRASH = 50 / 3.6; // ab 50 km/h Aufprallgeschwindigkeit explodiert der Tank
@@ -528,7 +529,18 @@ export class Traffic {
       const d = c.model.dims || { W: 1.9, L: 4.5 };
       const k = c.knock;
       const m = c.dead ? Infinity : c.mass ?? TMASS; // Wrack steht fest
-      const B = { x: c.x, z: c.z, h: c.heading, hw: d.W / 2, hl: d.L / 2, m, I: c.mass ? m * (d.L * d.L + d.W * d.W) / 12 : m * 1.7,
+      // Autotransporter: Kollisionskasten nur dort, wo das Deck mehr als CARRIER_STEP über dem
+      // Wagenboden liegt – die flache Rampe hinten blockiert nie (Optik bleibt unverändert)
+      let hl = d.L / 2, off = 0;
+      if (c.kind === 'carrier') {
+        const rel = car.y - c.y + CARRIER_STEP;
+        let fc = -hl;
+        while (fc < hl && carrierDeck(fc) <= rel) fc += 0.1;
+        if (fc >= hl) continue; // Auto liegt über dem ganzen Wagen
+        hl = (d.L / 2 - fc) / 2; off = fc + hl;
+      }
+      const so = Math.sin(c.heading) * off, co = Math.cos(c.heading) * off;
+      const B = { x: c.x + so, z: c.z + co, h: c.heading, hw: d.W / 2, hl, m, I: c.mass ? m * (d.L * d.L + d.W * d.W) / 12 : m * 1.7,
         vx: k ? k.vx : Math.sin(c.heading) * c.speed, vz: k ? k.vz : Math.cos(c.heading) * c.speed, w: k ? k.w : 0 };
       const ct = boxContact(A, B);
       if (!ct) continue;
@@ -536,7 +548,7 @@ export class Traffic {
       const j = resolve(A, B, ct, 0.3, 0.5);
       writeCar(car, A);
       if (c.dead) continue;
-      c.x = B.x; c.z = B.z;
+      c.x = B.x - so; c.z = B.z - co;
       if (j > 0) {
         const dv = Math.hypot(A.vx - v0x, A.vz - v0z);
         knock(car, dv);
