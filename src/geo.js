@@ -50,9 +50,35 @@ export function riverHalf(z) {
 export const QUAY_GAP = 9.5;
 export function quayX(z, side) { return riverX(z) + side * (riverHalf(z) + QUAY_GAP); }
 
+// --- Flache, bebaute Flächen [x0, z0, x1, z1]: Stadt, Ostviertel mit Drag-Strecke (früher der Berg),
+// Baumarkt-Gelände westlich vom Ring ---
+export const FLATS = [
+  [CMIN - 12, CMIN - 12, CMAX + 12, CMAX + 12],
+  [440, 34, 614, CMAX + 12],
+  [96, 342, CMIN - 11, 410],
+];
+export const inFlat = (x, z) => FLATS.some(([a, b, c, d]) => x >= a && x < c && z >= b && z < d);
+export function flatDist(x, z) {
+  let m = 1e9;
+  for (const [a, b, c, d] of FLATS) m = Math.min(m, Math.hypot(Math.max(a - x, 0, x - c), Math.max(b - z, 0, z - d)));
+  return m;
+}
+
+// --- Drag-Strecke (Planquadrate K2–L7): gerade Nord-Süd-Bahn, Start im Norden an der
+// Eingangshalle (J2), 1/8 Meile (201 m) bis zum Ziel, danach Auslauf ---
+export const DRAG = { x0: 543, x1: 567, z0: 42, z1: 348, cx: 555, startZ: 84, finishZ: 285, lanes: [549.5, 560.5] };
+// --- Baumarkt (C8) an der Verlängerung des Hafenboulevards nach Westen ---
+export const BAUMARKT = { x0: 103, z0: 352, x1: 137, z1: 377 };
+
+// --- Bahn: von Westen am Bahnhof vorbei auf einem Damm nach oben, Rechtsknick nach Süden,
+// dann auf Stelzen (Viadukt) quer durch die Stadt, über den Highway und im Süden in die Felswand ---
 export function railZ(x) {
   return 88 + 9 * Math.sin(x * 0.011);
 }
+export const RAIL_X = 405;            // Viadukt-Achse (Nord-Süd)
+export const RAIL_EL = GROUND + 17;   // Gleisoberkante auf dem Viadukt (über dem Highway)
+export const RAIL_R = 36;             // Radius des Knicks
+export const RAIL_V0 = 128;           // ab hier (z) Viadukt statt Damm
 
 // --- Pfade (Straßen, Highway, Bahn) ---
 // ctrl: [{x,z,y}], Catmull-Rom in xz, Höhe linear. Ergebnis: dichte Stützpunkte mit Tangente.
@@ -90,6 +116,21 @@ export function finishPath(pts, closed = false) {
     p.s = s;
   }
   return { pts, closed, len: s + (closed && L ? Math.hypot(pts[0].x - pts[L - 1].x, pts[0].z - pts[L - 1].z) : 0) };
+}
+// Bahntrasse als Pfad (dichte Punkte, Höhe y = Gleisoberkante)
+export function railLayout() {
+  const pts = [], cx = RAIL_X - RAIL_R, zA = railZ(cx), cz = zA + RAIL_R;
+  const zOf = (x) => lerp(railZ(x), zA, smooth(cx - 45, cx, x)); // vor dem Knick gerade auslaufen
+  for (let x = -30; x < cx; x += 1) pts.push({ x, z: zOf(x) });
+  for (let a = -90; a < 0; a += 2) pts.push({ x: cx + RAIL_R * Math.cos(a * Math.PI / 180), z: cz + RAIL_R * Math.sin(a * Math.PI / 180) });
+  for (let z = cz; z <= N + 30; z += 1) pts.push({ x: RAIL_X, z });
+  const path = finishPath(pts, false);
+  // Steigung: hinter dem Bahnhof (x 238) bis kurz vor dem Viadukt
+  let sA = 0, sB = 0;
+  for (const p of path.pts) { if (p.x <= 238) sA = p.s; if (p.x >= RAIL_X - 0.01 && p.z <= RAIL_V0 - 10) sB = p.s; }
+  for (const p of path.pts) { const t = smooth(sA, sB, p.s); p.y = GROUND + 1 + (RAIL_EL - GROUND - 1) * (t * 0.5 + (p.s > sA && p.s < sB ? (p.s - sA) / (sB - sA) : p.s >= sB ? 1 : 0) * 0.5); }
+  path.sV0 = path.pts.find((p) => p.x >= RAIL_X - 0.01 && p.z >= RAIL_V0).s; // Beginn Viadukt
+  return path;
 }
 // Punkt auf Pfad bei Bogenlänge s (linear interpoliert)
 export function pathAt(path, s) {

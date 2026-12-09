@@ -1,8 +1,11 @@
 // Straßennetz der Stadt als Graph: Straßenhierarchie (Boulevard > Allee > Straße > Gasse),
 // Kreisverkehre, Diagonale, Uferstraßen am Fluss, Ring um die Stadt, Landstraßen in die Wüste.
-// Dazu der Stelzen-Highway (schneidet die Nordost-Ecke ab, läuft außen um die halbe Stadt
-// und verschwindet an beiden Enden in der Felswand) mit seinen Abfahrten.
-import { CLS, GROUND, HWY, CMIN, CMAX, buildPath, finishPath, pathAt, quayX, riverX, riverHalf, QUAY_GAP, lerp } from './geo.js';
+// Dazu der Stelzen-Highway (kommt im Westen aus der Felswand, läuft außen um die Südstadt und
+// kommt im Osten herunter, wo er ebenerdig in den Hafenboulevard mündet) mit seinen Abfahrten.
+import { CLS, GROUND, HWY, CMIN, CMAX, DRAG, BAUMARKT, buildPath, finishPath, pathAt, quayX, riverX, riverHalf, QUAY_GAP, lerp, smooth } from './geo.js';
+
+// Ostende des Highways: hier ist er wieder ebenerdig und geht in den Highway-Anschluss über
+export const HW_END = { x: 531, z: 428 };
 
 const P = (x, z, y) => ({ x, z, y: y ?? GROUND });
 
@@ -44,7 +47,6 @@ function vertPieces(x, z0, z1, side, stops) {
 
 // Highway-Zubringer: Rampenfuß → kurze Straße, die als normale Einmündung auf die Stadtstraße trifft
 export const FEEDERS = [
-  { name: 'Zubringer Ost', pts: [[514, 395], [514, 418]] },          // vom Hafenboulevard zur Auffahrt Ost
   { name: 'Zubringer Süd', pts: [[372, CMAX], [372, 588]] },         // unterquert den Highway bis zur Kleeblatt-Schleife
   { name: 'Anschluss Süd', pts: [[398, 528], [372, 528]] },
   { name: 'Zubringer Südwest', pts: [[248, CMAX], [248, 588]] },     // unterquert den Highway bis zur Trompete
@@ -60,7 +62,9 @@ export function cityLayout() {
   add('Ring', 'avenue', ringPath(CMIN, CMIN, CMAX, CMAX, 30, 205));
   // Hauptachsen
   add('Westachse', 'boulevard', poly([[205, 80], [205, CMAX]]));
-  add('Hafenboulevard', 'boulevard', poly([[CMIN, 395], [556, 395]]), { bigBridge: true });
+  add('Hafenboulevard', 'boulevard', poly([[CMIN, 395], [604, 395]]), { bigBridge: true });
+  // Der Highway kommt von Süden herunter und mündet hier ebenerdig in den Hafenboulevard
+  add('Highway-Anschluss', 'boulevard', poly([[HW_END.x, 395], [HW_END.x, HW_END.z]]));
   add('Ostachse', 'avenue', poly([[420, CMIN], [420, CMAX]]));
   add('Brückenallee', 'avenue', poly([[CMIN, 230], [CMAX, 230]]));
   // Diagonale: rechtwinklig vom Ring schräg zum Sternplatz, von dort gerade nach Nordosten bis zur
@@ -88,6 +92,15 @@ export function cityLayout() {
   for (const [z, cls] of [[190, 'street'], [275, 'street'], [335, 'lane'], [440, 'street']]) add('E' + z, cls, poly([[qE(z) - 1, z], [CMAX, z]]));
   for (const [x, cls] of [[372, 'street'], [460, 'street']]) for (const [za, zb] of vertPieces(x, CMIN, CMAX, 1, [CMIN, 190, 230, 275, 335, 395, 440, CMAX])) add('EV' + x, cls, poly([[x, za], [x, zb]]));
   for (const f of FEEDERS) add(f.name, 'street', f.curve ? curve(f.pts) : poly(f.pts));
+  // Ostviertel (früher der Berg): Zufahrt zur Drag-Strecke, Wege zu Tribünen-Parkplatz und Auslauf,
+  // Straßen südlich des Hafenboulevards
+  add('Dragzufahrt', 'street', poly([[460, CMIN], [460, 100]]));
+  add('Tribünenweg', 'lane', poly([[598, 395], [598, 338]]));
+  add('Kesselweg', 'lane', poly([[572, 395], [572, 352]]));
+  add('Ostviertel', 'street', poly([[576, 395], [576, 488]]));
+  add('O450', 'lane', poly([[548, 450], [610, 450]]));
+  // Baumarkt (C8): Verlängerung des Hafenboulevards nach Westen
+  add('Baumarktstraße', 'street', poly([[CMIN, 395], [BAUMARKT.x0 - 3, 395]]));
   return roads;
 }
 
@@ -106,14 +119,17 @@ export function countryRoads() {
     let tot = 0; for (let i = 1; i < pts.length; i++) tot += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]);
     let acc = 0; return pts.map((p, i) => { if (i) acc += Math.hypot(p[0] - pts[i - 1][0], p[1] - pts[i - 1][1]); return P(p[0], p[1], lerp(y0, y1, acc / tot)); });
   };
-  out.push({ name: 'Serpentine', cls: 'country', mark: 'serp', guard: true, path: buildPath(withHeights([[556, 395], [566, 384], [563, 356], [571, 334], [584, 340], [588, 362], [600, 352], [597, 322], [585, 302], [592, 283], [600, 268], [600, 262]], GROUND, SUMMIT), false, 0.5) });
-  out.push({ name: 'Touge', cls: 'country', mark: 'serp', guard: true, path: buildPath(withHeights([[600, 262], [612, 266], [622, 292], [614, 330], [624, 368], [612, 408], [620, 446], [602, 478], [578, 484], [562, 466], [560, 436], [551, 412], [548, 398], [548, 393]], SUMMIT, GROUND), false, 0.5) });
   out.push({ name: 'Wüstenpiste', cls: 'country', mark: 'serp', path: curve([[46, 470], [44, 440], [58, 400], [66, 360], [70, 336]]) });
   return out;
 }
 export const PADS = [
   { name: 'Driftplatz', x0: 30, z0: 262, x1: 112, z1: 338, y: GROUND, drift: true },
-  { name: 'Gipfel', x0: 584, z0: 244, x1: 616, z1: 276, y: SUMMIT, circle: true },
+  // Drag-Strecke mit Fahrerlager (Tuner-Treff vor der Eingangshalle) und Zuschauerparkplatz
+  { name: 'Drag-Strecke', x0: DRAG.x0, z0: DRAG.z0, x1: DRAG.x1, z1: DRAG.z1, y: GROUND, drag: true },
+  { name: 'Fahrerlager', x0: 448, z0: 74, x1: DRAG.x0, z1: 106, y: GROUND },
+  { name: 'Fahrerlager Nord', x0: 500, z0: 44, x1: DRAG.x0, z1: 74, y: GROUND },
+  { name: 'Zuschauerparkplatz', x0: 588, z0: 44, x1: 611, z1: 340, y: GROUND, lot: true },
+  { name: 'Baumarkt-Parkplatz', x0: BAUMARKT.x0 - 3, z0: BAUMARKT.z1 + 2, x1: BAUMARKT.x1 + 3, z1: 391, y: GROUND, lot: true },
   { name: 'Bahnhof', x0: 178, z0: 48, x1: 234, z1: 85, y: GROUND, station: true },
 ];
 
@@ -231,8 +247,15 @@ export function buildGraph(roads, rounds) {
 
 // ---------- Highway ----------
 export function highwayLayout() {
-  const ctrl = [[395, -24], [395, 6], [398, 58], [410, 104], [440, 140], [470, 172], [500, 206], [522, 246], [530, 300], [531, 380], [527, 450], [512, 505], [480, 535], [420, 546], [330, 550], [240, 548], [170, 542], [110, 540], [50, 548], [8, 552], [-24, 553]];
+  // Beginnt im Osten ebenerdig am Highway-Anschluss (Hafenboulevard), steigt nach Süden auf
+  // Stelzenhöhe, läuft um die Südstadt und verschwindet im Westen in der Felswand.
+  const ctrl = [[HW_END.x, HW_END.z - 14], [HW_END.x, HW_END.z], [530, 450], [524, 478], [512, 505], [480, 535], [420, 546], [330, 550], [240, 548], [170, 542], [110, 540], [50, 548], [8, 552], [-24, 553]];
   const hw = buildPath(ctrl.map(([x, z]) => P(x, z, HWY)), false, 0.5);
+  { // Höhe: ebenerdig bis zum Ende des Anschlusses, dann 9 m Anstieg auf 110 m (≈ 8 %)
+    const s0 = hw.pts.find((p) => p.z >= HW_END.z - 0.01).s, s1 = s0 + 110;
+    for (const p of hw.pts) p.y = GROUND + (HWY - GROUND) * smooth(s0, s1, p.s);
+    hw.sGround = s0; hw.sTop = s1;
+  }
   const at = (s) => pathAt(hw, s);
   const sNear = (x, z) => { let b = 0, bd = 1e9; for (const p of hw.pts) { const d = (p.x - x) ** 2 + (p.z - z) ** 2; if (d < bd) { bd = d; b = p.s; } } return b; };
   const A = (s, off) => { const p = at(s); return { x: p.x + p.nx * off, z: p.z + p.nz * off }; };
@@ -279,14 +302,9 @@ export function highwayLayout() {
   const LC = { x: 230, z: 580.3, r: 16 };
   const loopPts = [];
   for (let a = 0; a <= 270; a += 45) loopPts.push(pt(LC.x + LC.r * Math.cos(a * Math.PI / 180), LC.z + LC.r * Math.sin(a * Math.PI / 180)));
-  const sOstE = S(511, 506), sSuedA = S(470, 538);
+  const sSuedA = S(470, 538);
   const sSwE = S(150, 541), sWestA = S(100, 541);
   const ramps = [
-    // Ost (Halbanschluss am Hafenboulevard): Ausfahrt Richtung Süden …
-    // 90°-Kurve: Ausfahrt Richtung Süden biegt rechtwinklig ab und mündet am Ring gegenüber der E335 in die Stadt
-    exitRamp(S(523, 248), 1, [A(S(523, 248) + 14, 18.5), pt(511, 290), pt(510, 312), ...arc(490, 315, 20, 0, 90, 45), pt(484, 335)], 5),
-    // … und Auffahrt Richtung Süden; ihr Beschleunigungsstreifen läuft als Verflechtungsstreifen bis zur Ausfahrt Süd
-    entryRamp(sOstE, 1, [pt(514, 403), pt(514, 410), pt(512, 440), A(S(522, 475), 17.5)], 1, sSuedA - sOstE - 14, 0),
     // Süd: Ausfahrt (Stadtseite) und Auffahrt (Außenseite, Stamm unterquert den Highway)
     exitRamp(sSuedA, 1, [A(sSuedA + 16, 18.5), A(S(420, 546), 20), pt(382, 528), pt(377, 528)], 2, 30, 0),
     // Kleeblatt-Schleife: Ausfahrt der Ostrichtung dreht 270° nach rechts und unterquert dann den Highway Richtung Stadt

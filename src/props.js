@@ -389,7 +389,7 @@ export class Props {
       const s = Math.floor(p.x * 7 + p.z * 13);
       if (p.kind === 'bush') bushes.push(mtx(p.x, GROUND, p.z, p.rot, 0.7 + hash3(s, 1, 4) * 0.6));
       else if (p.kind === 'flower') flowers.push(mtx(p.x, GROUND, p.z, p.rot));
-      else benches.push(mtx(p.x, GROUND, p.z, p.rot));
+      else if (p.kind === 'bench') benches.push(mtx(p.x, GROUND, p.z, p.rot));
     }
     new Instanced(scene, bushModel(1), bushes.length).set(bushes);
     new Instanced(scene, flowerModel(), flowers.length, { shadow: false }).set(flowers);

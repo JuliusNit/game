@@ -108,7 +108,7 @@ function apply(A, B, Px, Pz, rAx, rAz, rBx, rBz) {
 export function carBody(car) {
   const s = Math.sin(car.heading), c = Math.cos(car.heading);
   return {
-    x: car.x, z: car.z, h: car.heading, hw: CAR_HW, hl: CAR_HL, m: car.m, I: car.Iz,
+    x: car.x, z: car.z, h: car.heading, hw: car.hw || CAR_HW, hl: car.hl || CAR_HL, m: car.m, I: car.Iz,
     vx: car.vx * s + car.vy * c, vz: car.vx * c - car.vy * s, w: car.w,
   };
 }

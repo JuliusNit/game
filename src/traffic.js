@@ -293,9 +293,16 @@ export class Traffic {
     const target = gap < Infinity ? Math.max(0, (gap - 8) * 1.5) : c.max;
     c.speed += Math.max(-14 * dt, Math.min(3 * dt, target - c.speed));
     c.s += c.dir * c.speed * dt;
-    // im Tunnel unsichtbar wenden (Auto „fährt aus der Welt und kommt zurück“)
-    const lo = Math.max(1, this.hwA - 40), hi = Math.min(hw.len - 1, this.hwB + 40);
-    if ((c.s >= hi && c.dir > 0) || (c.s <= lo && c.dir < 0)) { c.dir *= -1; c.speed = c.max * 0.8; }
+    // Westende: im Tunnel unsichtbar wenden (Auto „fährt aus der Welt und kommt zurück“).
+    // Ostende ebenerdig am Hafenboulevard: dort wenden die Autos nur, wenn der Spieler weit weg
+    // ist – sonst warten sie wie an einer Haltelinie.
+    const east = hw.sGround !== undefined;
+    const lo = east ? hw.sGround + 2 : Math.max(1, this.hwA - 40), hi = Math.min(hw.len - 1, this.hwB + 40);
+    if (c.s >= hi && c.dir > 0) { c.dir = -1; c.speed = c.max * 0.8; }
+    if (c.s <= lo && c.dir < 0) {
+      const e = pathAt(hw, lo);
+      if (!east || Math.hypot(player.x - e.x, player.z - e.z) > 80) { c.dir = 1; c.speed = c.max * 0.5; } else c.speed = 0;
+    }
     c.s = Math.max(lo, Math.min(hi, c.s));
     const p = pathAt(hw, c.s);
     const off = c.lane * c.dir;
@@ -390,7 +397,8 @@ export class Traffic {
     setBurnt(c.model, false);
     if (c.mode === 'hw') {
       // kommt aus dem Tunnel neu
-      c.s = c.dir > 0 ? Math.max(1, this.hwA - 35) : Math.min(this.world.hwPath.len - 1, this.hwB + 35);
+      // kommt im Westen aus dem Tunnel neu
+      c.dir = -1; c.s = Math.min(this.world.hwPath.len - 1, this.hwB + 35);
       c.speed = c.max * 0.8;
     } else {
       const edges = this.graph.edges.filter((e) => e.len > 30 && e.cls !== 'country');
