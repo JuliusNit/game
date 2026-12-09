@@ -454,7 +454,7 @@ function hurt(n, why) {
   if (game.hp <= 0) knockedOut(why);
 }
 function knockedOut(why) {
-  if (game.wanted > 0) return killedInChase(why);
+  if (game.wanted > 0) { game.deathWhy = why; return; } // erst nach dem Frame (Listen nicht mitten im Durchlauf leeren)
   game.hp = 100;
   if (game.job) failJob('Auftrag verloren');
   clearPolice();
@@ -1594,7 +1594,7 @@ function deployCrew(p) {
   for (let i = 0; i < p.U.crew; i++) {
     const side = i % 2 ? 1 : -1, back = Math.floor(i / 2) * 1.6 - 0.4;
     const x = c.x + co * side * ((p.U.hw || 0.95) + 0.6) - s * back, z = c.z - s * side * ((p.U.hw || 0.95) + 0.6) - co * back;
-    if (footBlocked(x, z, c.y)) continue;
+    if (footBlocked(x, z, c.y) || inVehicle(x, z, c.y)) continue;
     const mesh = buildOfficer(p.U.look, p.U.gun);
     const o = { unit: p, mesh, x, z, y: world.topAt(x, z, c.y + 0.5), h: c.heading, hp: p.kind === 'swat' || p.kind === 'army' ? 4 : 2, fireT: 0.6 + Math.random() * 1.2, dead: 0, back: false, t: Math.random() * 5 };
     mesh.position.set(o.x, o.y, o.z);
@@ -1603,6 +1603,18 @@ function deployCrew(p) {
   }
   p.out = p.crew.length > 0;
   if (p.out) audio.beep(300, 0.06, 0.05, 'square'); // Türen
+}
+// Steht dort ein Fahrzeug (Verkehr, Polizei, Spielerauto)? Einsatzkräfte laufen drumherum
+function inVehicle(x, z, y) {
+  const hit = (c, hl, hw) => {
+    if (Math.abs(c.y - y) > 2.5 || Math.abs(c.x - x) > 6 || Math.abs(c.z - z) > 6) return false;
+    const s = Math.sin(c.heading), co = Math.cos(c.heading), dx = x - c.x, dz = z - c.z;
+    return Math.abs(dx * s + dz * co) < hl + 0.3 && Math.abs(dx * co - dz * s) < hw + 0.3;
+  };
+  if (!game.foot && hit(player, 2.3, 0.95)) return true;
+  for (const q of police) if (hit(q.car, q.car.hl || 2.3, q.car.hw || 0.95)) return true;
+  for (const c of traffic.cars) if (!c.hidden && hit(c, c.hl || (c.kind === 'tanker' || c.kind === 'truck' ? 4.8 : 2.3), c.hw || (c.kind === 'tanker' || c.kind === 'truck' ? 1.25 : 0.95))) return true;
+  return false;
 }
 function officerDown(o) {
   if (o.dead) return;
@@ -1632,7 +1644,7 @@ function updateOfficers(dt) {
     if (gx !== undefined) {
       const a = Math.atan2(gx - o.x, gz - o.z), v = (run ? 4.2 : 2) * dt;
       const nx = o.x + Math.sin(a) * v, nz = o.z + Math.cos(a) * v;
-      if (!footBlocked(nx, nz, o.y)) { o.x = nx; o.z = nz; o.y = world.topAt(nx, nz, o.y + 0.6); moving = true; }
+      if (!footBlocked(nx, nz, o.y) && (o.back || !inVehicle(nx, nz, o.y))) { o.x = nx; o.z = nz; o.y = world.topAt(nx, nz, o.y + 0.6); moving = true; }
       o.h = o.back ? a : Math.atan2(T.x - o.x, T.z - o.z);
     } else o.h = Math.atan2(T.x - o.x, T.z - o.z);
     if (o.back && Math.hypot(c.x - o.x, c.z - o.z) < 1.8) { // eingestiegen
@@ -1727,6 +1739,7 @@ function fireShell(p) {
 }
 function shellBoom(x, y, z) {
   fx.blast(x, y - 1, z, 0.45);
+  fx.burning.pop(); // Granate: kein Dauerfeuer am Einschlag
   const fp = game.foot || player;
   const d = Math.hypot(x - fp.x, z - fp.z);
   const v = Math.max(0.1, 1 - d / 200);
@@ -1754,22 +1767,35 @@ function updateShells(dt) {
   }
 }
 const VOXR = 1 / 16;
+// Anhalten: Bremse nur in Fahrt (im Stand hieße Bremse „rückwärts“), dann Handbremse
+function halt(c) { return c.speed > 0.8 ? { throttle: 0, brake: 1, handbrake: false, steer: 0 } : { throttle: 0, brake: 0, handbrake: true, steer: 0 }; }
 function driveUnit(p, dt, T) {
   const c = p.car;
   const lead = 0.5;
   const tx = T.x + (T.vx * Math.sin(T.heading) + T.vy * Math.cos(T.heading)) * lead;
   const tz = T.z + (T.vx * Math.cos(T.heading) - T.vy * Math.sin(T.heading)) * lead;
+  let dist = Math.hypot(T.x - c.x, T.z - c.z);
+  // Weiter weg: über das Straßennetz fahren (Route jede Sekunde neu, Einheiten versetzt), nah: direkt drauf zu
+  let gx = tx, gz = tz;
+  if (!p.leaving && dist > 25) {
+    p.navT = (p.navT ?? Math.random()) - dt;
+    if (p.navT <= 0 || !p.route) { p.navT = 1 + Math.random() * 0.3; p.route = nav.route(c.x, c.z, T.x, T.z, c.y, targetY()); p.ri = 0; }
+    const R = p.route;
+    if (R && R.length > 1) {
+      while (p.ri < R.length - 1 && Math.hypot(R[p.ri].x - c.x, R[p.ri].z - c.z) < 9) p.ri++;
+      gx = R[p.ri].x; gz = R[p.ri].z;
+    }
+  } else p.route = null;
   // Wer abzieht, fährt vom Spieler weg
-  const desired = p.leaving ? Math.atan2(c.x - T.x, c.z - T.z) : Math.atan2(tx - c.x, tz - c.z);
+  const desired = p.leaving ? Math.atan2(c.x - T.x, c.z - T.z) : Math.atan2(gx - c.x, gz - c.z);
   const diff = wrapAngle(desired - c.heading);
-  const dist = Math.hypot(T.x - c.x, T.z - c.z);
   let inp = { throttle: 1, brake: 0, handbrake: false, steer: clamp(-diff * 2.2, -1, 1) };
   if (Math.abs(diff) > 1.8) inp.throttle = 0.6;
   if (Math.abs(diff) > 1.2 && c.speed > 18 && p.kind !== 'tank' && p.kind !== 'army') inp.handbrake = true;
-  if (!p.leaving && dist < 10 && T.speed < 5) inp.throttle = 0.3;
-  if (!p.leaving && p.kind === 'tank' && dist < 28) { inp.throttle = 0; inp.brake = 0.6; } // Panzer hält Abstand und schießt
-  if (c.speed > p.U.vmax) inp.throttle = 0;
-  if (p.out || p.crew.length) { inp = { throttle: 0, brake: 1, handbrake: false, steer: 0 }; }   // Besatzung draußen: Fahrzeug steht
+  if (!p.leaving && dist < 9 + c.speed * c.speed / 12 && Math.abs(T.speed || 0) < 5) inp = halt(c); // einkesseln: anhalten statt rammen
+  if (!p.leaving && p.kind === 'tank' && dist < 28) inp = halt(c); // Panzer hält Abstand und schießt
+  if (c.speed > p.U.vmax || (p.route && Math.abs(diff) > 0.5 && c.speed > 14)) inp.throttle = 0;
+  if (p.out || p.crew.length) inp = halt(c);   // Besatzung draußen: Fahrzeug steht
   // feststecken -> zurücksetzen
   else {
     if (c.speed < 1.5 && p.rev <= 0) p.stuck += dt; else p.stuck = 0;
@@ -1780,6 +1806,7 @@ function driveUnit(p, dt, T) {
   return dist;
 }
 function updatePolice(dt, t) {
+  if (game.deathWhy) { const w = game.deathWhy; game.deathWhy = null; killedInChase(w); return; }
   const T = target();
   for (let i = police.length - 1; i >= 0; i--) {
     const p = police[i], c = p.car;
@@ -1897,7 +1924,8 @@ function carCollisions() {
     if (rel > 4) { audio.burst(0.25, 180, Math.min(0.5, rel * 0.04)); camState.shake = Math.min(1, rel * 0.06); }
     if (a === player || b === player) {
       endDrift(true);
-      if (rel > 8 && police.length && game.wanted < MAX_STARS && (police.some((p) => p.car === a || p.car === b))) { setWanted(game.wanted + 1); toast('Polizei gerammt! Fahndungsstufe erhöht', '#e74c3c'); }
+      const pv = a === player ? vax * ct.nx + vaz * ct.nz : -(vbx * ct.nx + vbz * ct.nz); // Tempo des Spielers auf das andere Auto zu
+      if (rel > 8 && pv > 6 && police.length && game.wanted < MAX_STARS && (police.some((p) => p.car === a || p.car === b))) { setWanted(game.wanted + 1); toast('Polizei gerammt! Fahndungsstufe erhöht', '#e74c3c'); }
     }
   }
 }
@@ -2309,7 +2337,7 @@ function updateCity(dt, t) {
   traffic.collide(player, (imp) => {
     endDrift(true);
     if (imp > 3) { audio.burst(0.3, 160, Math.min(0.5, imp * 0.04)); camState.shake = Math.min(1, imp * 0.07); }
-    if (imp > 7 && game.wanted > 0 && game.wanted < MAX_STARS) { setWanted(game.wanted + 1); toast('Unfall mit Polizei im Nacken: mehr Fahndung!', '#e74c3c'); }
+    if (imp > 7 && Math.abs(player.speed) > 8 && player.throttle > 0.3 && game.wanted > 0 && game.wanted < MAX_STARS) { setWanted(game.wanted + 1); toast('Unfall mit Polizei im Nacken: mehr Fahndung!', '#e74c3c'); }
   }, stats.tough);
   for (const p of police) traffic.collide(p.car);
   clouds.update(dt);
