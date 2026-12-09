@@ -31,3 +31,8 @@
 - Ursache: Die Mindestbreite über dem Rad (`tOut`, Reifen seitlich abdecken) wurde nach der Schulter-Rundung gesetzt und hob sie über dem Rad wieder auf → Ecke.
 - Fix: Mindestbreite vor der Rundung; Autos ohne `round` bekommen statt der 45°-Fase eine runde Schulter mit 14 cm Radius, bezogen auf die echte Oberkante `topX`.
 - Geprüft: Reifen ganz tief überall abgedeckt (Raycast ≥ 1,3 cm Karosserie über Reifenoberkante), Regel 7 ≥ 3,2 cm, keine schwebenden Voxel. Bild: `bilder/2026-12-09-kotfluegel-rund.jpg`.
+
+## Nachtrag 2: Reifen glitcht durch, Radlauf bei Serie zu eng
+- Ursache: Reifen tauchte beim Tieferlegen unter die Außenhaut. Beim Fahren addierten sich Wanken (2,5 cm) und Nicken (2,5 cm), dazu Lenkeinschlag und die halbe Voxel-Zelle: Reifen stieß durch Kotflügel/Haube.
+- Fix: `src/car.js` begrenzt Wanken + Nicken zusammen auf 2,5 cm. `src/carModel.js`: Eintauchen zurückgenommen; Radlauf = Vereinigung aus tiefstem Fahrwerk (`AIR` 6 cm, vorn 3,5 cm mehr fürs Lenken) und Serienhöhe mit 6 cm Luft (`archEdge`); Kotflügel-Mindesthöhe `need` eine Lage höher; Kit-Schweller enden weiter vom Rad.
+- Prüfskript (Browser, carview): Reifen-Eckpunkte (äußere Hälfte) gegen das Voxelgitter, für Wanken/Nicken-Kombinationen bis 2,5 cm und Lenkeinschlag ±0,7 – 0 Treffer bei 11 Autos × Kits 0–6 × Serie/ganz tief. Regel 7 ≥ 3,2 cm, keine schwebenden Voxel. Bild: `bilder/2026-12-09-radlauf-luft.jpg`.

@@ -224,9 +224,9 @@ export function buildCarModel(st, opts = {}) {
   // verschiebt nur die Räder. Ohne rideBase (Verkehr, Polizei) wie bisher: Radhaus um die echte Radlage.
   const rideRef = st.rideBase ?? rideH;
   const yc = WR - rideRef;
-  const AIR = st.rideBase != null ? 0.03 : 0.09; // Luft über dem Reifen bei rideRef
-  // Sichtbarer Radlauf in Serienform (Serienfahrwerk): die Karosserie behält über dem Rad ihre Rundung. Beim
-  // Tieferlegen taucht der Reifen hinter die Außenhaut des Kotflügels; innen ist dafür Platz bis zum tiefsten Fahrwerk.
+  const AIR = st.rideBase != null ? 0.06 : 0.09; // Luft über dem Reifen bei rideRef (2,5 cm Wanken/Nicken + Reserve)
+  // Radlauf: muss das Rad beim tiefsten Fahrwerk samt Wanken/Nicken (2,5 cm) und Lenkeinschlag frei lassen, sonst
+  // schaut der Reifen beim Fahren durch die Karosserie. Dazu bei Serienhöhe rundum 6 cm Luft (nicht zu eng).
   const ycS = WR - (st.rideStock ?? rideRef);
   const flare = police || traffic ? 0 : st.flare || 0;   // Kotflügel-Verbreiterung je Seite
   const wide = flare > 0;
@@ -241,10 +241,10 @@ export function buildCarModel(st, opts = {}) {
   const bPillar = b.doors === 4 ? (z1 + z2) / 2 - 0.1 : z1 + 0.18;
 
   const flareAt = (z, y) => {
-    if (!wide || y <= (st.flareBox ? 0.06 : ycS - 0.12)) return 0;
+    if (!wide || y <= (st.flareBox ? 0.06 : yc - 0.12)) return 0;
     const zA = Math.abs(z - zF) < Math.abs(z - zR) ? zF : zR;
-    if (st.flareBox) { const d = Math.max(Math.abs(z - zA), (y - ycS) * 1.25); return flare * clamp((WR + 0.17 - d) / 0.03, 0, 1); } // kantige Backe
-    return flare * clamp((WR + 0.28 - Math.hypot(z - zA, y - ycS)) / 0.08, 0, 1);
+    if (st.flareBox) { const d = Math.max(Math.abs(z - zA), (y - yc) * 1.25); return flare * clamp((WR + 0.17 - d) / 0.03, 0, 1); } // kantige Backe
+    return flare * clamp((WR + 0.28 - Math.hypot(z - zA, y - yc)) / 0.08, 0, 1);
   };
   // Region pro Voxel: 1 Unterbau, 2 Kabine, >=100 direkte Farbe (Anbauteile)
   const reg = new Int16Array(GX * GY * GZ);
@@ -255,10 +255,11 @@ export function buildCarModel(st, opts = {}) {
   // Motorraum (nur bei offener Haube ausgeschnitten): vorne, Mitte (hinter der Kabine) oder Heck
   const bayKind = b.bay || 'front';
   const bay = (hoodOpen || st.noHood) && !police && !traffic ? (bayKind === 'front' ? [z3 + 0.12, b.L] : bayKind === 'mid' ? [0.3, z0 - 0.02] : [0, z0 - 0.04]) : null;
-  const archD = (z, y) => Math.min(Math.hypot(z - zR, y - yc), Math.hypot(z - zF, y - yc));
+  const archD = (z, y) => Math.min(Math.hypot(z - zR, y - yc), Math.hypot(z - zF, y - yc) - 0.035); // vorn 3,5 cm mehr: Reifen schwenkt beim Lenken aus
   const archDS = (z, y) => Math.min(Math.hypot(z - zR, y - ycS), Math.hypot(z - zF, y - ycS));
-  // Radhaus frei? Außenhaut (äußerste 2 Voxel) nur im Serien-Radlauf, dahinter der ganze Federweg
-  const inArch = (ax, hwOut, z, y) => ax > 0.5 && (archDS(z, y) < WR + AIR || (ax < hwOut - 2 * r && archD(z, y) < WR + AIR));
+  const AIRS = 0.06;
+  const archEdge = (z, y) => Math.min(archD(z, y) - WR - AIR, archDS(z, y) - WR - AIRS); // < 0: im Radlauf
+  const inArch = (ax, hwOut, z, y) => ax > 0.5 && archEdge(z, y) < 0;
   for (let iz = 0; iz < GZ; iz++) {
     const z = Zp(iz);
     if (z < 0 || z > b.L) continue;
@@ -283,7 +284,7 @@ export function buildCarModel(st, opts = {}) {
         { // Kotflügel decken die Räder immer ab
           const dzW = Math.min(Math.abs(z - zF), Math.abs(z - zR));
           const fz = clamp((WR + 0.22 - dzW) / 0.14, 0, 1), sx = clamp((ax - (W2b - 0.58)) / 0.14, 0, 1);
-          const need = yc + WR + AIR + 0.01;
+          const need = yc + WR + AIR + r + 0.01;   // oberste Kotflügel-Lage ganz über dem Radlauf
           if (topX < need) topX += (need - topX) * fz * sx;
         }
         if (b.fenders) {
@@ -314,7 +315,7 @@ export function buildCarModel(st, opts = {}) {
           const hwc = hw0 - 0.1 - (y - top) * (b.tumble ?? 0.3) - (z > z2 ? (z - z2) * 0.05 : 0);
           if (ax <= hwc) v = 2;
         }
-        if (v && inArch(ax, hw, z, y) && !(y > ycS && (v === 2 || y + r > topX))) v = 0;  // Radhäuser (9 cm Luft, Federweg 2,5 cm); oberste Lage über dem Rad bleibt als Kotflügel
+        if (v && inArch(ax, hw, z, y) && !(y > yc && (v === 2 || y + r > topX))) v = 0;  // Radhäuser (9 cm Luft, Federweg 2,5 cm); oberste Lage über dem Rad bleibt als Kotflügel
         if (v === 1 && b.bed && z > b.bed[0] && z < b.bed[1] && y > 0.5 && ax < hw0 - 0.07 && !(ad < WR + AIR + 0.07 && ax > 0.4)) v = 0; // Ladefläche (Radkästen bleiben stehen)
         // Haube ab: Motorraum folgt der Karosserieform (Wand 1-2 Voxel), Radhäuser bleiben geschlossen, Bug/Heck bleiben ganz
         if (v === 1 && bay && z > bay[0] && z < bay[1] && ax < hw - 0.09
@@ -415,7 +416,7 @@ export function buildCarModel(st, opts = {}) {
     // Schweller: Querschnitt je Set, voll zwischen den Radhäusern
     const S = KS.side;
     if (S) {
-      const zA = zR + WR + AIR - 0.02, zB = zF - WR - AIR + 0.02;
+      const zA = zR + WR + AIR + 0.02, zB = zF - WR - AIR - 0.02;   // Schweller enden mit Abstand: eingelenkte/wankende Räder streifen nicht
       for (let z = zA; z <= zB + 1e-6; z += r) for (let y = 0; y < S.h; y += r) {
         const t = y / S.h, hw0 = planHW(b, z);
         let o = S.out;
@@ -1152,8 +1153,7 @@ export function buildCarModel(st, opts = {}) {
     if (v === 1) {
       id = y > 0.42 || !police ? upper : C.PAINT;
       if (police && eS && y < top - 0.05 && z > doorR - 0.05 && z < doorF + 0.02) id = C.WHITE;
-      const ad = archDS(z, y);
-      if (ad < WR + AIR + r * (b.archTrim ?? 1.6) && ax > 0.5 && !eT) id = C.TRIM;
+      if (archEdge(z, y) < r * (b.archTrim ?? 1.6) && ax > 0.5 && !eT) id = C.TRIM;
       const onShell = ax < planHW(b, z) + r * 1.5;   // Außenhaut der Serienkarosserie (nicht Schweller/Backen vom Bodykit)
       if (y < (b.archTrim === 0 ? 0.04 : 0.1) && eS && onShell) id = C.TRIM;
       // Front
@@ -1223,10 +1223,10 @@ export function buildCarModel(st, opts = {}) {
       // Verschraubte Overfender: schwarzer Kunststoff außerhalb der Original-Karosserie, Nieten im Bogen
       if (v === 1 && st.boltOn && ax > planHW(b, z) + 0.012) {
         const zA = Math.abs(z - zF) < Math.abs(z - zR) ? zF : zR;
-        const ad = st.flareBox ? Math.max(Math.abs(z - zA), (y - ycS) * 1.25) : Math.hypot(z - zA, y - ycS);
-        if (ad < WR + (st.flareBox ? 0.2 : 0.32) && y > (st.flareBox ? 0.05 : ycS - 0.14)) {
+        const ad = st.flareBox ? Math.max(Math.abs(z - zA), (y - yc) * 1.25) : Math.hypot(z - zA, y - yc);
+        if (ad < WR + (st.flareBox ? 0.2 : 0.32) && y > (st.flareBox ? 0.05 : yc - 0.14)) {
           id = C.TRIM;
-          const ang = st.flareBox ? (Math.abs(z - zA) > (y - ycS) * 1.25 ? y * 3 : z * 3) : Math.atan2(y - ycS, z - zA);
+          const ang = st.flareBox ? (Math.abs(z - zA) > (y - yc) * 1.25 ? y * 3 : z * 3) : Math.atan2(y - yc, z - zA);
           const r0 = st.flareBox ? WR + AIR + 0.03 : WR + AIR + 0.06, r1 = st.flareBox ? WR + AIR + 0.09 : WR + AIR + 0.13;
           if (eS && ad > r0 && ad < r1 && ((ang / 0.32) % 1 + 1) % 1 < 0.34) id = C.DISC;
         }

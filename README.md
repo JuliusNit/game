@@ -69,6 +69,8 @@ Doku: [Kernidee](docs/kernidee.md) · [Sessions](docs/sessions/)
 
 ## Änderungen
 
+- 2026-12-09 – **Reifen schauen nie mehr durch die Karosserie, Radlauf mit mehr Luft:** Ursache: Wanken und Nicken waren einzeln auf 2,5 cm begrenzt, zusammen ergaben sie an der Radecke bis 5 cm, und der eingetauchte Reifen (Radlauf in Serienform) stieß beim Fahren durch Kotflügel und Haube. Jetzt: Wanken + Nicken zusammen höchstens 2,5 cm; der Radlauf lässt das Rad beim tiefsten Fahrwerk mit 6 cm Luft frei (vorn 3,5 cm mehr für den Lenkeinschlag), bei Serienhöhe mindestens 6 cm rundum; die oberste Kotflügel-Lage liegt ganz über dem Radlauf; Bodykit-Schweller enden mit Abstand zum Rad. Geprüft per Messskript: 11 Autos × alle Kits × Serie/ganz tief × Wanken/Nicken × Lenkeinschlag – keine Berührung der Außenhaut.
+
 - 2026-12-09 – **Straßenrennen: Route frei von Verkehr in Fahrtrichtung:** Sobald ein Straßenrennen startet, fährt auf der ganzen Route kein Verkehr mehr in Rennrichtung; Gegenverkehr bleibt. Autos, die schon drauf sind, werden abseits (über 80 m vom Spieler) neu eingesetzt, an Kreuzungen biegt niemand mehr in Rennrichtung auf die Route ein. Nach dem Rennen fließt der Verkehr wieder normal (`Traffic.setClear` in `src/traffic.js`).
 
 - 2026-12-09 – **Neue Repo-Regel 9: Cache-Lesen klein halten:** In `CLAUDE.md` steht jetzt, wie Claude-Sessions Token sparen (Aufrufe bündeln, gezielt lesen, kurze Ausgaben, Renders als ein Rasterbild, breite Suche per Subagent, neue Aufgabe in neuer Session).

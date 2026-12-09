@@ -344,6 +344,8 @@ export class Car {
     const pitchT = clamp(-this.ax * 0.008 * st.roll, -pitchMax, pitchMax);
     this.roll += (rollT - this.roll) * Math.min(1, dt * 6);
     this.pitch += (pitchT - this.pitch) * Math.min(1, dt * 6);
+    // Wanken + Nicken zusammen höchstens 2,5 cm an der Radecke (sonst addieren sie sich und der Reifen stößt durch den Kotflügel)
+    { const hw = (st.wb || 2.5) / 2, mv = Math.abs(this.roll) * 0.78 + Math.abs(this.pitch) * hw; if (mv > 0.025) { const k = 0.025 / mv; this.roll *= k; this.pitch *= k; } }
     this.drifting = spd > 7 && Math.abs(this.beta) > 0.22 && !this.airborne;
   }
 
