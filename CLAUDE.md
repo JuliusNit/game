@@ -13,6 +13,8 @@ Diese Regeln gelten für jede Claude-Session auf diesem Repo. Antworte Julius au
 
 7. **Räder sind das Niedrigste (feste Regel):** Nichts am Auto (Unterboden, Ölwanne, Getriebe, Auspuff, Tank, Bodykit, Schweller usw.) darf an den Boden kommen. Bei jedem Auto, jeder Tuningstufe und dem tiefsten Fahrwerk bleiben mindestens 3 cm Luft (`MIN_CLEAR` in `src/carModel.js`). Nach Änderungen an Autos/Teilen nachmessen (tiefster Karosserie-Punkt gegen tiefsten Radpunkt).
 
+8. **Testlink immer aktuell:** Nach jedem Push auf `main` wird der aktuelle Build als neue Version **desselben** Testlinks veröffentlicht (https://claude.ai/artifact/Li89AJ3BfDJi9px1VFH7Xi, Slug `9f9b879b-a46f-4700-acd1-8d4a47a3392d`), nie als neues Artifact. Vorher den neuesten Stand von `main` holen, damit kein Thread den Stand eines anderen überschreibt. Ablauf: `scripts/publish-testlink.sh` (holt main, baut, legt eine Kopie in `/mnt/project-files/prototyp/`), dann `get_artifact` → `list_files` → `publish_files` mit `base_version` und Label `main <commit>`.
+
 ## Technik in Kürze
 - Vite + Three.js, alles prozedural (Voxel), Sounds per WebAudio, Spielstand in localStorage.
 - `npm run dev` zum Testen, `npm run build:single` erzeugt eine einzelne HTML-Datei in `dist-single/`.

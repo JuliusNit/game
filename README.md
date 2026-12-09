@@ -69,6 +69,8 @@ Doku: [Kernidee](docs/kernidee.md) · [Sessions](docs/sessions/)
 
 ## Änderungen
 
+- 2026-12-09 – **Testlink zeigt immer den neuesten Stand:** Neue Regel 8 in `CLAUDE.md`: nach jedem Push auf `main` wird der Build als neue Version desselben Testlinks veröffentlicht. Neues Skript `scripts/publish-testlink.sh` holt `main`, baut die Einzeldatei und legt sie im Projektordner ab. Testlink auf Stand `c94900e` (Sounds Teil 2) gebracht.
+
 - 2026-12-09 – **Sounds Teil 2: Turbo-Flattern wie echt, kein Elektro-Ton, neue V10/V12-Aufnahmen:** Turbos flattern jetzt mit einem langen ersten Ton und danach längeren „tu-tu-tu“, die etwas schneller und tiefer werden (kleine Lader hell „ti“, T42 tief „TUUU – TU – TU“). Der „Raumschiff“-Ton im Hintergrund kam aus dem Synth-Motor (reine Sägezahn-Töne) und bei den 4-Zylindern zusätzlich aus einem Pfeifton des Prüfstands in der Aufnahme: der Synth ist ~15 dB leiser, der Pfeifton ist herausgefiltert. V10 und V12 klangen nach Wind (die V10-Hochdreh-Aufnahme hatte nur 15 % Motor-Obertöne): neue Aufnahmen (Lamborghini, Aventador SVJ) mit 70–82 % Motor-Obertönen, außerdem lauter (Vollgas −19 statt −24 dB).
 
 - 2026-12-09 – **Kotflügel über dem Rad rund statt eckig:** Über dem Rad wurde der Kotflügel auf volle Breite gezwungen (damit er den Reifen seitlich abdeckt) – und zwar nach der Schulter-Rundung, die dadurch dort verloren ging: harte Ecke zwischen Oberseite und Flanke. Jetzt kommt erst die Mindestbreite, dann die Rundung. Außerdem haben alle Autos statt der 45°-Fase eine runde Schulter (Radius 14 cm, Supra behält ihre eigene). Reifen bleiben auch ganz tief abgedeckt.

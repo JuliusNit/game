@@ -49,3 +49,6 @@ Ein Handyspiel in einer Welt aus Voxeln (3D-Pixeln), in dem man in einer Stadt l
 - Schadensmodell (Beulen, abfallende Teile) auf die neue Stoßphysik aufsetzen; Leben/Schaden für den Spieler bei Explosionen.
 - Schießen ausbauen: Zielen nach oben/unten, Polizei schießt zurück, Fußgänger reagieren auf Schüsse, Krankenhaus/Heilung kaufen.
 - Wetter aufs Fahren wirken lassen (Schnee/Regen = weniger Grip), Events je Jahreszeit (z. B. Winter-Drift).
+
+## Testen
+- Der Testlink https://claude.ai/artifact/Li89AJ3BfDJi9px1VFH7Xi zeigt immer den neuesten Stand von `main` (wird nach jedem Push neu veröffentlicht, Regel 8 in `CLAUDE.md`, Skript `scripts/publish-testlink.sh`).
