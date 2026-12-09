@@ -30,6 +30,7 @@ import { buildPartModel } from './partsModel.js';
 import { Holo, buildHoloPart } from './holo.js';
 import { icon, iconURL } from './icons.js';
 import { WEAPONS, weaponById, buildWeaponModel } from './weapons.js';
+import { DragRace } from './dragrace.js';
 import { buildTankModel, buildArmyTruckModel, buildHeliModel, TANK, ARMY, LOOKS } from './military.js';
 
 const $ = (id) => document.getElementById(id);
@@ -86,7 +87,7 @@ city.add(sun, sun.target);
 
 const garage = new Garage();
 let spawnPool = [];
-let world, worldMesh, minimapBg, lights, railway, train, cacti, peds, nav;
+let world, worldMesh, minimapBg, lights, railway, train, cacti, peds, nav, drag;
 let mode = 'garage';
 let stats = computeStats(state);
 let player, playerModel;
@@ -704,6 +705,9 @@ function init() {
   props = new Props(city, world);
   new DragProps(city, world);
   new ParkProps(city, world);
+  drag = new DragRace({ city, world, get player() { return player; }, Car, buildCarModel, buildPerson, animatePerson, computeStats, defaultState, PARTS, PAINTS, audio, toast, fmt, state, saveState,
+    setDialog: (v) => { game.dialog = v; }, playerStats: () => stats, wanted: () => game.wanted, resetCamera: () => { camState.init = false; } });
+  addMarker({ kind: 'drag', x: drag.spot.x, z: drag.spot.z, color: 0xb06bff });
   new Barriers(city, world);
   new RoadMarks(city, world);
   new Landmarks(city, world);
@@ -764,6 +768,7 @@ function enterGarage(first = false) {
   uiContext = 'garage';
   endFoot();
   clearPolice();
+  if (drag) drag.cleanup();
   if (game.job) { failJob('Auftrag abgebrochen'); }
   rebuildPlayerModel(); // Klapphaube: zu, öffnet sich beim Motor-Tuning
   playerModel.headlight.visible = true;
@@ -2125,6 +2130,7 @@ const ICON_ART = {
   legal: ['................', '.....######.....', '.....#....#.....', '################', '#..............#', '#..............#', '#......##......#', '################', '#......##......#', '#..............#', '#..............#', '#..............#', '################', '................', '................', '................'],
   crime: ['................', '................', '....########....', '..############..', '.##############.', '.##############.', '.###...##...###.', '.###...##...###.', '.##############.', '.##############.', '..############..', '....###..###....', '.....######.....', '................', '................', '................'],
   target: ['................', '.#..............', '.##########.....', '.###########....', '.############...', '.###########....', '.##########.....', '.#..............', '.#..............', '.#..............', '.#..............', '.#..............', '.#..............', '.#..............', '###.............', '................'],
+  drag: ['................', '.##.##.##.......', '.#.##.##.#......', '.##.##.##.......', '.#.##.##.#......', '.##.##.##.......', '.#..............', '.#..............', '.#..............', '.#..............', '.#..............', '.#..............', '.#..............', '.#..............', '###.............', '................'],
   waypoint: ['................', '.....######.....', '....########....', '...###....###...', '...##......##...', '...##......##...', '...###....###...', '....########....', '.....######.....', '......####......', '......####......', '.......##.......', '.......##.......', '................', '................', '................'],
 };
 const iconCache = {};
@@ -2307,7 +2313,8 @@ function mapTap(x, z) {
 function updateCity(dt, t) {
   controls.update(dt, player);
   // beim Aus-/Einsteigen steht das Auto mit angezogener Handbremse (kein Rückwärtsrollen mehr)
-  const inp = game.walk || game.foot ? { throttle: 0, brake: 0, handbrake: true, steer: 0 } : controls.input();
+  const inp0 = game.walk || game.foot ? { throttle: 0, brake: 0, handbrake: true, steer: 0 } : controls.input();
+  const inp = drag && !game.foot ? drag.input(inp0) : inp0; // Drag-Rennen: vor Grün steht das Auto
   inp.nitro = !!(controls.keys.KeyN || nosBtn.held) && !game.walk && !game.foot;
   if (game.walk) updateWalk(dt, t);
   if (game.foot) updateFoot(dt, t);
@@ -2325,6 +2332,7 @@ function updateCity(dt, t) {
     if (dc > 220) game.trainHorned = false;
   }
   updatePolice(dt, t);
+  if (drag) drag.update(dt, t);
   updateShooting(dt);
   carCollisions();
   lights.update(dt);
@@ -2410,6 +2418,7 @@ function updateCity(dt, t) {
       if (player.speed > 9) continue;
       if (SHOPS[m.kind]) continue; // Knopf „Aussteigen“
       if ((m.kind === 'legal' || m.kind === 'crime') && !game.job) { startJob(m); continue; }
+      if (m.kind === 'drag' && drag && !drag.active) { game.ignoreMarker = m; drag.offer(); continue; }
       if (m.kind === 'target' && game.job && game.job.marker === m) { completeJob(); continue; }
     }
   }
@@ -2424,7 +2433,7 @@ function updateCity(dt, t) {
     if (door) act = { type: 'door', place: door, text: '🚪 Betreten: ' + SHOPS[door.type] };
     else if (Math.hypot(player.x - f.x, player.z - f.z) < 3.6) act = { type: 'car', text: '🚗 Einsteigen' };
   } else if (nm && SHOPS[nm.kind] && player.speed < 2.5 && !game.walk) act = { type: 'marker', marker: nm, text: '🚶 Aussteigen: ' + SHOPS[nm.kind] };
-  else if (!game.walk) {
+  else if (!game.walk && !(drag && drag.active)) {
     game.stillT = player.speed < 0.6 ? (game.stillT || 0) + dt : 0;
     if (game.stillT > 1) act = { type: 'exit', text: '🚶 Aussteigen' };
   }
@@ -2629,7 +2638,7 @@ function frame(now) {
   const dt = Math.min(0.05, realDt);
   last = now; t += dt;
   if (!world) return;
-  if (game.paused && mode === 'city') { renderer.render(city, camera); return; }
+  if ((game.paused || game.dialog) && mode === 'city') { renderer.render(city, camera); return; }
   // Spieluhr läuft immer (auch in Garage und Läden)
   tod = clock.update(realDt);
   seasonSt = seasonState(tod, clock.daysPerSeason);
