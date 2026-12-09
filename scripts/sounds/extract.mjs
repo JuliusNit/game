@@ -16,14 +16,13 @@ const JOBS = [
   ['v8_high', 'v8_f458.mp3', 11.5, 12.3, true, 22050],
   ['v10_low', 'v10_lambo_idle_rev.mp3', 20.75, 22.15, true, 22050],
   ['v10_mid', 'v10_mean_lambo.mp3', 6.6, 9.9, true, 22050],
-  ['v10_high', 'v10_lambo_rev.mp3', 2.6, 4.4, true, 22050],
-  ['v12_low', 'v12_612.mp3', 9.45, 10.4, true, 22050],
-  ['v12_high', 'v12_612.mp3', 13.75, 14.7, true, 22050],
+  ['v10_high', 'v10_lambo_idle_rev.mp3', 45.6, 46.1, true, 22050],
+  ['v12_low', 'v12_lambo_start.mp3', 13.1, 16.1, true, 22050],
+  ['v12_mid', 'v12_aventador_svj.mp3', 6.2, 7.0, true, 22050],
   ['turbo_whistle', 'turbo_loop.mp3', 0.05, 1.05, true, 44100],
-  ['turbo_flutter', 'turbo_flutter.mp3', 1.15, 3.2, false, 44100],
-  ['pop1', 'bf_backfire.mp3', 0.0, 0.7, false, 32000],
-  ['pop2', 'bf_breezy.mp3', 0.3, 1.3, false, 32000],
 ];
+// Danach (2026-12-09) in i4_low.wav ein Kerbfilter bei 175 Hz (Q 6) und in i4_high.wav bei 268,5 Hz
+// (Q 6) und 271 Hz (Q 8), zirkulär angewendet: Pfeifton des Prüfstands (siehe docs/sounds.md).
 const XF = 0.08; // loop crossfade seconds
 
 function load(f) {

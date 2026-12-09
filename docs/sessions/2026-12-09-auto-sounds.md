@@ -46,3 +46,36 @@
 ## Offen
 - Feinabstimmung nach Gehör (Werte oben in `src/audio.js`).
 - V6/Boxer/Wankel nutzen weiter Aufnahmen anderer Bauarten (gefärbt); echte Aufnahmen wären besser.
+
+## Teil 2 (gleicher Tag): Rückmeldung nach den Hörproben
+
+### Gewünscht (Julius)
+- Turbos: längere „ti“ und „tu“; erst ein längerer Ton, dann etwa gleich schnelle, etwas schneller und
+  tiefer werdende „tu-tu-tu“.
+- Bei manchen Motoren (vor allem den ersten in der Hörprobe) klingt ein steigender, gleichbleibender Ton
+  im Hintergrund wie ein Elektromotor/Raumschiff – soll nach Verbrenner klingen.
+- Die beiden letzten (V10, V12) klingen zu sehr nach Wind und gleichmäßig leise: bessere Aufnahmen finden.
+
+### Ursachen (gemessen)
+- Elektro-Ton: der Synth-Motor (Sägezahn/Rechteck, steigt exakt mit der Drehzahl) lief mit 20–75 %
+  unter den Aufnahmen. Dazu bei den 4-Zylinder-Aufnahmen (Prüfstand) ein Pfeifton: 175 Hz, 33 dB über
+  der Umgebung im Leerlauf-Stück, 268,5 Hz im Hochdreh-Stück (kein Vielfaches der Zündfrequenz).
+- Wind: V10-Hochdreh-Stück nur 15 % Energie in Motor-Obertönen; V12-Leerlauf 28 % mit 20 % Zischen > 3 kHz.
+  Außerdem waren V10/V12 bei Vollgas mit −24 dB unter den leisesten.
+
+### Umgesetzt
+- `TURBO_SOUND`: neue Felder first/rate/accel/drop; `turboOff`/`puff` neu (langer erster Ton,
+  Töne 0,85 × Abstand lang, je Ton 3,5–4 % schneller und 2,5–4 % tiefer, Ton fällt in sich leicht ab).
+- `SYNTH_MIX = 0.18` (Synth ~15 dB leiser). i4_low/i4_high mit Kerbfilter (Pfeifton weg bzw. −18 dB).
+- Neue Aufnahmen: v10_high (Lambo idle and rev 45,6–46,1 s, 82 % Obertöne), v12_low (Lambo Start Up,
+  70 %), v12_mid (Aventador SVJ 6,2–7,0 s). Das SVJ-Stück bei 4900 U/min verworfen (Knackser alle 0,7 s
+  in der Schleife, per Ausreißer-Suche gefunden). v12_high.wav entfernt.
+- `gain` je Motor (V10/V12 1,75, LS3 1,3). `scripts/sounds/extract.mjs` und `docs/sounds.md` nachgezogen.
+- Gesucht, aber nicht besser: 4-Zylinder-Aufnahmen bei Pixabay (Honda, Civic, Accord, Audi A5).
+
+### Geprüft
+- Flattern je Turbo gemessen (siehe docs/sounds.md): erster Ton 132–280 ms, weitere 38–68 ms (vorher
+  20–37 ms), Abstände werden kürzer, Tonhöhe fällt.
+- Keine Knackser/Ausreißer in allen 21 Clips, kein Übersteuern, keine Konsolenfehler, Build ok.
+- Motoren bleiben unterscheidbar (ähnlichstes Paar 2,7 dB im Mittel je Oktave).
+- Wieder nicht angehört; neue Hörproben an Julius geschickt.

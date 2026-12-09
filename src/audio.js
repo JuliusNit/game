@@ -15,7 +15,7 @@ import s_v10_low from './sounds/v10_low.wav?url';
 import s_v10_mid from './sounds/v10_mid.wav?url';
 import s_v10_high from './sounds/v10_high.wav?url';
 import s_v12_low from './sounds/v12_low.wav?url';
-import s_v12_high from './sounds/v12_high.wav?url';
+import s_v12_mid from './sounds/v12_mid.wav?url';
 import s_turbo from './sounds/turbo_whistle.wav?url';
 import werkstattUrl from "./assets/sounds/werkstatt.mp3?url";
 
@@ -24,8 +24,8 @@ export const ENGINE_BANKS = {
   i4: [{ url: s_i4_low, rpm: 885 }, { url: s_i4_high, rpm: 4800 }],
   i6: [{ url: s_i6_low, rpm: 660 }, { url: s_i6_high, rpm: 2600 }],
   v8: [{ url: s_v8_low, rpm: 705 }, { url: s_v8_high, rpm: 5850 }],
-  v10: [{ url: s_v10_low, rpm: 816 }, { url: s_v10_mid, rpm: 2020 }, { url: s_v10_high, rpm: 4200 }],
-  v12: [{ url: s_v12_low, rpm: 820 }, { url: s_v12_high, rpm: 3250 }],
+  v10: [{ url: s_v10_low, rpm: 816 }, { url: s_v10_mid, rpm: 2020 }, { url: s_v10_high, rpm: 4116 }],
+  v12: [{ url: s_v12_low, rpm: 660 }, { url: s_v12_mid, rpm: 2480 }],
 };
 export function bankFor(st) {
   const c = st.cyl || 4;
@@ -37,7 +37,7 @@ export function bankFor(st) {
 // (dB, Hz, Güte), high = Höhen (dB ab 3 kHz), rasp = Rauheit/Verzerrung (0..1), lope = Unrundheit bei
 // niedriger Drehzahl (0..1; scharfe Nockenwelle, Boxer, Wankel), lopeMul = Takt der Unrundheit
 // (1 = einmal pro Arbeitsspiel), synth = Anteil des Synth-Motors, wave = dessen Wellenform,
-// vtec = ab dieser Drehzahl schaltet der Klang auf scharf (Honda).
+// vtec = ab dieser Drehzahl schaltet der Klang auf scharf (Honda), gain = Lautstärke (1 = normal).
 export const ENGINE_SOUND = {
   b6: { bank: 'i4', low: -4, tone: 5, toneF: 2100, toneQ: 1.4, high: 5, rasp: 0.04, lope: 0.05, synth: 0.3 }, // kleiner, heller, sirrender Sauger
   m102: { bank: 'i4', low: 3, tone: -4, toneF: 1800, toneQ: 0.8, high: -6, rasp: 0, lope: 0.08, synth: 0.2 }, // weich, gedämpft
@@ -50,9 +50,9 @@ export const ENGINE_SOUND = {
   rb26: { bank: 'i6', low: -1, tone: 8, toneF: 1900, toneQ: 2.2, high: 5, rasp: 0.45, lope: 0.05, synth: 0.35 }, // heiser, metallisch
   jz2: { bank: 'i6', low: 6, tone: 5, toneF: 620, toneQ: 1.2, high: -3, rasp: 0.15, lope: 0.04, synth: 0.3 }, // voll und tief
   ford289: { bank: 'v8', low: 5, tone: 6, toneF: 400, toneQ: 1.4, high: -4, rasp: 0.32, lope: 0.6, synth: 0.45 }, // Ami-V8 mit scharfer Nockenwelle
-  ls3: { bank: 'v8', low: 3, tone: 3, toneF: 950, toneQ: 1, high: 1, rasp: 0.12, lope: 0.15, synth: 0.3 }, // moderner V8, glatter
-  v10: { bank: 'v10', low: 0, tone: 4, toneF: 2000, toneQ: 1.4, high: 4, rasp: 0.12, lope: 0.04, synth: 0.25 }, // kreischt
-  v12: { bank: 'v12', low: 1, tone: 3, toneF: 1300, toneQ: 1, high: 2, rasp: 0.05, lope: 0.02, synth: 0.2 }, // glatt, hoch
+  ls3: { bank: 'v8', low: 3, tone: 3, toneF: 950, toneQ: 1, high: 1, rasp: 0.12, lope: 0.15, synth: 0.3, gain: 1.3 }, // moderner V8, glatter
+  v10: { bank: 'v10', low: 2, tone: 5, toneF: 2000, toneQ: 1.4, high: 3, rasp: 0.22, lope: 0.06, synth: 0.25, gain: 1.75 }, // laut, kreischt oben raus
+  v12: { bank: 'v12', low: 3, tone: 4, toneF: 1300, toneQ: 1.2, high: 2, rasp: 0.12, lope: 0.04, synth: 0.2, gain: 1.75 }, // voll, laut, glatt
 };
 export function engineSound(st) { return ENGINE_SOUND[st.engineId] || { bank: bankFor(st), low: 0, tone: 0, toneF: 1000, toneQ: 1, high: 0, rasp: 0.1, lope: 0.1, synth: 0.35 }; }
 
@@ -71,22 +71,24 @@ export const EXHAUSTS = {
 };
 
 // Eigener Turbo-Klang. whistle = Tonhöhe des Pfeifens (1 = Aufnahme), wLoud = dessen Lautstärke.
-// Flattern („tu-tu-tu“) beim Gaswegnehmen: rate = Stöße pro Sekunde, count = wie viele, freq/q =
-// Klangfarbe eines Stoßes (Hz, Güte), loud = Lautstärke, twin = zwei Lader versetzt, bov = vorher
-// kurzes Zischen des Abblasventils.
+// Flattern beim Gaswegnehmen: erst ein langer Ton (first = Länge in s), dann „tu-tu-tu“ mit rate
+// Stößen pro Sekunde, die mit jedem Stoß etwas schneller (accel) und tiefer (drop) werden.
+// count = wie viele Stöße, freq/q = Klangfarbe (hoch = „ti“, tief = „tu“), loud = Lautstärke,
+// twin = zwei Lader versetzt, bov = vorher kurzes Zischen des Abblasventils.
 export const TURBO_SOUND = {
-  stock1: { whistle: 0.9, wLoud: 0.06, rate: 22, count: 6, freq: 950, q: 5, loud: 0.5 }, // Serien-Turbo (SR20)
-  stock2: { whistle: 1.0, wLoud: 0.07, rate: 26, count: 7, freq: 1150, q: 5, loud: 0.5, twin: true }, // Serien-Biturbo
-  t25: { whistle: 1.3, wLoud: 0.07, rate: 32, count: 6, freq: 1500, q: 6, loud: 0.45 }, // klein: hell, schnell
-  t28: { whistle: 1.05, wLoud: 0.08, rate: 24, count: 6, freq: 1100, q: 5, loud: 0.5, bov: 0.5 }, // mit Blow-off
-  t35: { whistle: 0.8, wLoud: 0.1, rate: 16, count: 9, freq: 720, q: 4.5, loud: 0.65 }, // groß: tiefer, langsamer
-  t42: { whistle: 0.62, wLoud: 0.12, rate: 11, count: 11, freq: 480, q: 4, loud: 0.8 }, // riesig: TU – TU – TU
-  twin: { whistle: 1.05, wLoud: 0.09, rate: 23, count: 8, freq: 1000, q: 5, loud: 0.55, twin: true }, // zwei Lader
+  stock1: { whistle: 0.9, wLoud: 0.06, first: 0.22, rate: 12, count: 7, accel: 0.96, drop: 0.97, freq: 1100, q: 6, loud: 0.5 }, // Serien-Turbo (SR20)
+  stock2: { whistle: 1.0, wLoud: 0.07, first: 0.2, rate: 13, count: 8, accel: 0.96, drop: 0.97, freq: 1250, q: 6, loud: 0.5, twin: true }, // Serien-Biturbo
+  t25: { whistle: 1.3, wLoud: 0.07, first: 0.17, rate: 15, count: 7, accel: 0.96, drop: 0.975, freq: 1700, q: 7, loud: 0.45 }, // klein: „ti-ti-ti“
+  t28: { whistle: 1.05, wLoud: 0.08, first: 0.21, rate: 13, count: 8, accel: 0.96, drop: 0.97, freq: 1250, q: 6, loud: 0.5, bov: 0.5 }, // mit Blow-off
+  t35: { whistle: 0.8, wLoud: 0.1, first: 0.28, rate: 10, count: 9, accel: 0.965, drop: 0.965, freq: 800, q: 5, loud: 0.65 }, // groß: tiefer, langsamer
+  t42: { whistle: 0.62, wLoud: 0.12, first: 0.36, rate: 8, count: 10, accel: 0.965, drop: 0.96, freq: 520, q: 4.5, loud: 0.8 }, // riesig: TUUU – TU – TU – TU
+  twin: { whistle: 1.05, wLoud: 0.09, first: 0.22, rate: 12, count: 9, accel: 0.96, drop: 0.97, freq: 1100, q: 6, loud: 0.55, twin: true }, // zwei Lader
 };
 export function turboSound(st) {
   if (st.turboKind) return TURBO_SOUND[st.turboKind] || null;
   return st.stockTurbos ? TURBO_SOUND[st.stockTurbos > 1 ? 'stock2' : 'stock1'] : null;
 }
+const SYNTH_MIX = 0.18; // Anteil des Synth-Motors unter den Aufnahmen (× synth aus ENGINE_SOUND)
 const smooth = (x) => x * x * (3 - 2 * x);
 // Überblend-Bereich zwischen zwei Aufnahmen (log. Drehzahl): nur dort, wo beide noch ohne Grenze
 // umgestimmt werden können (tiefe höchstens 5-fach hoch, hohe höchstens 2,5-fach runter)
@@ -261,12 +263,14 @@ export class Audio {
     const bank = es.bank;
     if (bank !== this.bankId) this.setBank(bank);
     const ready = this.layers.length && this.layers.every((l) => l.src);
-    this.synthBus.gain.setTargetAtTime(ready ? es.synth : 1, t, 0.2);
+    // Synth nur ganz leise dazu (reine Sägezahn-Töne klingen sonst nach Elektromotor/Raumschiff)
+    this.synthBus.gain.setTargetAtTime(ready ? es.synth * SYNTH_MIX : 1, t, 0.2);
     // eigener Klang je Motor
     const wave = es.wave || 'sawtooth';
     if (this.eng1.type !== wave) this.eng1.type = wave;
     const vt = es.vtec && car.rpm > es.vtec ? 1 : 0;
     this.engLow.gain.setTargetAtTime(es.low, t, 0.1);
+    this.engIn.gain.setTargetAtTime(es.gain || 1, t, 0.1);
     this.engTone.frequency.setTargetAtTime(es.toneF * (1 + vt * 0.35), t, 0.05);
     this.engTone.Q.setTargetAtTime(es.toneQ || 1, t, 0.1);
     this.engTone.gain.setTargetAtTime(es.tone + vt * 5, t, 0.05);
@@ -448,31 +452,41 @@ export class Audio {
     let k = t + 0.04;
     for (let i = 0; i < n; i++) { this.pop((0.3 + Math.random() * 0.3) * Math.min(1.3, 0.5 + amount * 0.5) * vol, k); k += 0.06 + Math.random() * 0.16; }
   }
-  // Turbo geht vom Gas: Flattern „tu-tu-tu“ mit dem Klang des Laders (TURBO_SOUND), davor beim
-  // Lader mit Abblasventil ein kurzes Zischen. amt = Ladedruck-Anteil, len = Länge (1 = voll).
+  // Turbo geht vom Gas: erst ein langer Ton, dann „tu-tu-tu“, das etwas schneller und tiefer wird
+  // (Klang je Lader aus TURBO_SOUND), beim Lader mit Abblasventil davor kurzes Zischen.
+  // amt = Ladedruck-Anteil, len = Länge (1 = voll, beim Schalten kürzer).
   turboOff(tp, amt = 1, len = 1) {
     if (!this.ctx || amt <= 0) return;
     const t = this.ctx.currentTime;
+    let k = t + (tp.bov ? 0.06 : 0.02);
     if (tp.bov) this.blowOff(tp.bov * amt);
+    const a0 = tp.loud * amt;
+    this.puff(k, tp.freq * 1.04, tp.q, a0, tp.first * (0.7 + 0.3 * len));
+    k += tp.first * (0.7 + 0.3 * len) + 0.03;
     const n = Math.max(3, Math.round(tp.count * len * (0.6 + 0.4 * Math.min(1, amt))));
-    let k = t + (tp.bov ? 0.06 : 0.02); const per = 1 / tp.rate;
+    let per = 1 / tp.rate, f = tp.freq;
     for (let i = 0; i < n; i++) {
-      const a = tp.loud * amt * Math.pow(1 - i / n, 1.2) * (0.85 + Math.random() * 0.3);
-      this.puff(k, tp.freq * (1 - i * 0.02), tp.q, a);
-      if (tp.twin) this.puff(k + per * 0.5, tp.freq * 1.15, tp.q, a * 0.7);
-      k += per * (1 + i * 0.05) * (0.92 + Math.random() * 0.16);
+      const a = a0 * (0.85 - 0.5 * i / n) * (0.9 + Math.random() * 0.2);
+      this.puff(k, f, tp.q, a, per * 0.85);
+      if (tp.twin) this.puff(k + per * 0.5, f * 1.12, tp.q, a * 0.65, per * 0.45);
+      k += per * (0.95 + Math.random() * 0.1);
+      per *= tp.accel; f *= tp.drop;
     }
   }
-  // ein Stoß des Flatterns: kurzes, tonales Rauschen + leiser Grundton („tu“)
-  puff(t, f, q, a) {
-    const ctx = this.ctx;
+  // ein Ton des Flatterns: tonales Rauschen + Grundton, fällt innerhalb des Tons leicht ab („tu“)
+  puff(t, f, q, a, len = 0.05) {
+    const ctx = this.ctx, end = t + len;
     const src = ctx.createBufferSource(); src.buffer = this.noiseBuf;
-    const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = f; bp.Q.value = q;
-    const g = ctx.createGain(); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(a * 9, t + 0.004); g.gain.exponentialRampToValueAtTime(0.001, t + 0.045);
-    src.connect(bp); bp.connect(g); g.connect(this.eng); src.start(t, Math.random() * 1.5); src.stop(t + 0.06);
-    const o = ctx.createOscillator(); o.type = 'triangle'; o.frequency.value = f * 0.5;
-    const og = ctx.createGain(); og.gain.setValueAtTime(0, t); og.gain.linearRampToValueAtTime(a * 0.9, t + 0.004); og.gain.exponentialRampToValueAtTime(0.001, t + 0.04);
-    o.connect(og); og.connect(this.eng); o.start(t); o.stop(t + 0.05);
+    const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.Q.value = q;
+    bp.frequency.setValueAtTime(f * 1.05, t); bp.frequency.exponentialRampToValueAtTime(f * 0.92, end);
+    const g = ctx.createGain(); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(a * 9, t + 0.008);
+    g.gain.setValueAtTime(a * 9, t + len * 0.7); g.gain.exponentialRampToValueAtTime(0.001, end);
+    src.connect(bp); bp.connect(g); g.connect(this.eng); src.start(t, Math.random() * 1.5); src.stop(end + 0.02);
+    const o = ctx.createOscillator(); o.type = 'triangle';
+    o.frequency.setValueAtTime(f * 0.52, t); o.frequency.exponentialRampToValueAtTime(f * 0.46, end);
+    const og = ctx.createGain(); og.gain.setValueAtTime(0, t); og.gain.linearRampToValueAtTime(a * 0.8, t + 0.008);
+    og.gain.setValueAtTime(a * 0.8, t + len * 0.65); og.gain.exponentialRampToValueAtTime(0.001, end);
+    o.connect(og); og.connect(this.eng); o.start(t); o.stop(end + 0.02);
   }
   // Abblasventil: kurzes Zischen
   blowOff(vol = 1) {
