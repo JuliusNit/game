@@ -13,6 +13,15 @@ Diese Regeln gelten für jede Claude-Session auf diesem Repo. Antworte Julius au
 
 7. **Räder sind das Niedrigste (feste Regel):** Nichts am Auto (Unterboden, Ölwanne, Getriebe, Auspuff, Tank, Bodykit, Schweller usw.) darf an den Boden kommen. Bei jedem Auto, jeder Tuningstufe und dem tiefsten Fahrwerk bleiben mindestens 3 cm Luft (`MIN_CLEAR` in `src/carModel.js`). Nach Änderungen an Autos/Teilen nachmessen (tiefster Karosserie-Punkt gegen tiefsten Radpunkt).
 
+8. **Cache-Lesen klein halten (Julius, 2026-12-09):** Jeder Tool-Aufruf liest den ganzen bisherigen Verlauf erneut aus dem Cache. Also: so wenige Runden und so wenig Verlauf wie möglich.
+   - **Weniger Runden:** Unabhängige Aufrufe parallel in eine Nachricht; mehrere Befehle in einen Bash-Aufruf (`&&`); Edits sammeln statt einzeln probieren.
+   - **Gezielt lesen:** Erst `grep -n`, dann nur den Bereich lesen (`offset`/`limit`, `sed -n`). Große Dateien (`src/carModel.js` usw.) nie ganz lesen, nichts doppelt lesen, nach Edit nicht zur Kontrolle neu lesen.
+   - **Kurze Ausgaben:** Befehle mit `| tail`/`| head`/`-q`; keine Build-Logs, Diffs oder JSON-Dumps in voller Länge. Messwerte per Skript ausrechnen und nur das Ergebnis ausgeben.
+   - **Bilder sparsam:** Renders/Screenshots kosten viel. Mehrere Winkel (Regel 6) in **ein** zusammengesetztes Bild (Raster) packen, kleine Auflösung bzw. `scale` 0.5; erst prüfen per Zahlen (Messskript), Bild nur zur Endkontrolle.
+   - **Breite Suche auslagern:** Wenn viele Dateien durchsucht werden müssen, einen Explore-Subagenten nutzen, der nur das Ergebnis zurückgibt.
+   - **Neue Aufgabe = neue Session:** Nicht verwandte Themen nicht im langen Verlauf weitermachen; bei langem Verlauf `/compact` vorschlagen.
+   - **Kurz antworten:** Keine Wiederholung von Code oder Plänen im Text.
+
 ## Technik in Kürze
 - Vite + Three.js, alles prozedural (Voxel), Sounds per WebAudio, Spielstand in localStorage.
 - `npm run dev` zum Testen, `npm run build:single` erzeugt eine einzelne HTML-Datei in `dist-single/`.

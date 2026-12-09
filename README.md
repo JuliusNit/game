@@ -69,6 +69,8 @@ Doku: [Kernidee](docs/kernidee.md) · [Sessions](docs/sessions/)
 
 ## Änderungen
 
+- 2026-12-09 – **Neue Repo-Regel 8: Cache-Lesen klein halten:** In `CLAUDE.md` steht jetzt, wie Claude-Sessions Token sparen (Aufrufe bündeln, gezielt lesen, kurze Ausgaben, Renders als ein Rasterbild, breite Suche per Subagent, neue Aufgabe in neuer Session).
+
 - 2026-12-09 – **Kotflügel über dem Rad rund statt eckig:** Über dem Rad wurde der Kotflügel auf volle Breite gezwungen (damit er den Reifen seitlich abdeckt) – und zwar nach der Schulter-Rundung, die dadurch dort verloren ging: harte Ecke zwischen Oberseite und Flanke. Jetzt kommt erst die Mindestbreite, dann die Rundung. Außerdem haben alle Autos statt der 45°-Fase eine runde Schulter (Radius 14 cm, Supra behält ihre eigene). Reifen bleiben auch ganz tief abgedeckt.
 
 - 2026-12-09 – **Radlauf in Serienform, Motoren gleich hoch, Fahrwerk bewegt nur die Räder:** Der sichtbare Radlauf hat jetzt die Serienform (Serienfahrwerk), die Karosserie behält über dem Rad ihre Rundung. Beim Tieferlegen taucht der Reifen hinter die Außenhaut des Kotflügels (innen ist Platz bis zum tiefsten Fahrwerk, die Oberfläche bleibt mindestens 5 cm über dem Reifen). Alle Motoren eines Autos (Serie und Swaps) sitzen auf derselben festen Einbauhöhe, so hoch, dass der größte noch unter die Haube passt; Fahrwerk und Motorwahl verschieben ihn nicht mehr, oben wird nichts mehr abgeschnitten (nur die von oben unsichtbare Ölwannen-Unterseite, damit 3 cm Bodenfreiheit bleiben). Unterboden-Teile (Auspuff, Tank) hängen fest an der Karosserie. Die Federbein-Köpfe stachen durch die Haube (graue Klötze, beim Tieferlegen schwarze Löcher) – sie bleiben jetzt im Radhaus.
