@@ -69,6 +69,8 @@ Doku: [Kernidee](docs/kernidee.md) · [Sessions](docs/sessions/)
 
 ## Änderungen
 
+- 2026-12-09 – **Straßenrennen: Route frei von Verkehr in Fahrtrichtung:** Sobald ein Straßenrennen startet, fährt auf der ganzen Route kein Verkehr mehr in Rennrichtung; Gegenverkehr bleibt. Autos, die schon drauf sind, werden abseits (über 80 m vom Spieler) neu eingesetzt, an Kreuzungen biegt niemand mehr in Rennrichtung auf die Route ein. Nach dem Rennen fließt der Verkehr wieder normal (`Traffic.setClear` in `src/traffic.js`).
+
 - 2026-12-09 – **Neue Repo-Regel 9: Cache-Lesen klein halten:** In `CLAUDE.md` steht jetzt, wie Claude-Sessions Token sparen (Aufrufe bündeln, gezielt lesen, kurze Ausgaben, Renders als ein Rasterbild, breite Suche per Subagent, neue Aufgabe in neuer Session).
 
 - 2026-12-09 – **Testlink zeigt immer den neuesten Stand:** Neue Regel 8 in `CLAUDE.md`: nach jedem Push auf `main` wird der Build als neue Version desselben Testlinks veröffentlicht. Neues Skript `scripts/publish-testlink.sh` holt `main`, baut die Einzeldatei und legt sie im Projektordner ab. Testlink auf Stand `c94900e` (Sounds Teil 2) gebracht.

@@ -180,6 +180,7 @@ export class StreetRaces {
       }
       const flag = cps[cps.length - 1];
       this.race = { T: grp.T, route, cum, prof, total, racers, flag, cps, cp: 0, phase: 'count', clock: 0, me: { idx: 0, s: 0, done: null, scanT: 0 }, last: -1 };
+      this.c.traffic.setClear(route); // Route in Rennrichtung verkehrsfrei, Gegenverkehr bleibt
       this.showCp();
       this.hud.classList.remove('hidden');
       this.hud.innerHTML = 'Countdown …';
@@ -341,6 +342,7 @@ export class StreetRaces {
     if (!R) return;
     for (const o of R.racers) this.c.city.remove(o.model.group);
     for (const c of R.cps) if (c.mesh) { this.c.city.remove(c.mesh); c.mesh = null; this.c.removeMarker(c.m); c.m = null; }
+    this.c.traffic.setClear(null);
     this.hud.classList.add('hidden');
     this.race = null;
   }

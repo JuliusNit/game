@@ -146,6 +146,15 @@ export class Traffic {
     // keine Feldwege ins Gebirge, wenn es Alternativen gibt (Stadt bleibt belebt)
     const city = opts.filter((x) => x.e.cls !== 'country');
     if (city.length) opts = city;
+    // Rennen: nicht in Rennrichtung auf die Route abbiegen
+    if (this.clear) {
+      const free = opts.filter((x) => {
+        const d = x.end === 0 ? 1 : -1, s0 = d > 0 ? Math.min(x.e.len / 2, n.clear + 4) : Math.max(x.e.len / 2, x.e.len - n.clear - 4);
+        const p = pathAt(x.e.path, s0);
+        return !this.onRoute(p.x, p.z, p.y, Math.atan2(p.tx * d, p.tz * d));
+      });
+      if (free.length) opts = free;
+    }
     const nx = opts[Math.floor(Math.random() * opts.length)];
     const ndir = nx.end === 0 ? 1 : -1; // vom Knoten weg
     const lanes = CLS[nx.e.cls].lanes;
@@ -256,6 +265,7 @@ export class Traffic {
       if (c.fuse > 0) { c.fuse -= dt; if (c.fuse <= 0) this.explode(c); }
       if (c.dead) { c.deadT -= dt; c.speed = 0; if (c.deadT <= 0) this.respawn(c, player); this.place(c, dt, night); continue; }
       if (this.knocked(c, dt)) { this.place(c, dt, night); continue; }
+      if (this.clear && !c.hidden && this.onRoute(c.x, c.z, c.y, c.heading)) this.relocate(c, player);
       if (c.mode === 'hw') { this.updateHw(c, dt, player, night); continue; }
       this.blockedAhead(c, player);
       let target = c.max;
@@ -391,6 +401,53 @@ export class Traffic {
       const kn = o.knock || { vx: Math.sin(o.heading) * o.speed, vz: Math.cos(o.heading) * o.speed, w: 0 };
       kn.vx += dx / d * dv; kn.vz += dz / d * dv; kn.w += (Math.random() - 0.5) * dv * 0.4;
       o.knock = kn;
+    }
+  }
+  // ---------- Rennstrecke freihalten ----------
+  // Während eines Straßenrennens fährt auf der Route kein Verkehr in Fahrtrichtung des Rennens;
+  // Gegenverkehr bleibt. Autos biegen nicht mehr in Rennrichtung auf die Route ein, wer schon drauf
+  // ist, wird abseits (> 80 m vom Spieler) neu eingesetzt.
+  setClear(route) {
+    if (!route) { this.clear = null; return; }
+    const G = 16, cells = new Map();
+    for (let i = 1; i < route.length; i++) {
+      const a = route[i - 1], b = route[i], L = Math.hypot(b.x - a.x, b.z - a.z);
+      if (L < 0.01) continue;
+      const sg = { ax: a.x, az: a.z, tx: (b.x - a.x) / L, tz: (b.z - a.z) / L, L, y: a.y != null && b.y != null ? (a.y + b.y) / 2 : null };
+      const r = 10;
+      for (let gx = Math.floor((Math.min(a.x, b.x) - r) / G); gx <= Math.floor((Math.max(a.x, b.x) + r) / G); gx++)
+        for (let gz = Math.floor((Math.min(a.z, b.z) - r) / G); gz <= Math.floor((Math.max(a.z, b.z) + r) / G); gz++) {
+          const k = gx * 4096 + gz; if (!cells.has(k)) cells.set(k, []); cells.get(k).push(sg);
+        }
+    }
+    this.clear = { G, cells };
+    const pl = this.player || { x: route[0].x, z: route[0].z };
+    for (const c of this.cars) if (!c.dead && !c.hidden && this.onRoute(c.x, c.z, c.y, c.heading)) this.relocate(c, pl);
+  }
+  // Liegt (x, z) auf der Route (bis 9 m neben der Linie) und zeigt die Fahrtrichtung h in Rennrichtung?
+  onRoute(x, z, y, h) {
+    const C = this.clear; if (!C) return false;
+    const list = C.cells.get(Math.floor(x / C.G) * 4096 + Math.floor(z / C.G)); if (!list) return false;
+    const fx = Math.sin(h), fz = Math.cos(h);
+    for (const sg of list) {
+      if (y != null && sg.y != null && Math.abs(y - sg.y) > 4) continue; // Brücke/Highway darüber zählt nicht
+      const t = Math.max(0, Math.min(sg.L, (x - sg.ax) * sg.tx + (z - sg.az) * sg.tz));
+      const dx = x - (sg.ax + sg.tx * t), dz = z - (sg.az + sg.tz * t);
+      if (dx * dx + dz * dz < 81 && fx * sg.tx + fz * sg.tz > 0.3) return true;
+    }
+    return false;
+  }
+  relocate(c, player) {
+    c.knock = null; c.wait = 0;
+    if (c.mode === 'hw') { c.dir = -1; c.s = Math.min(this.world.hwPath.len - 1, this.hwB + 35); c.speed = c.max * 0.8; return; }
+    c.speed = 0;
+    const edges = this.graph.edges.filter((e) => e.len > 30 && e.cls !== 'country');
+    for (let i = 0; i < 40; i++) {
+      const e = edges[Math.floor(Math.random() * edges.length)], dir = Math.random() < 0.5 ? 1 : -1;
+      this.enterEdge(c, e, dir, 0, 0.5);
+      const p = polyAt(c.P, c.u), q = polyAt(c.P, c.u + 1);
+      c.x = p.x; c.z = p.z; c.y = p.y; c.yT = p.y; c.heading = Math.atan2(q.x - p.x, q.z - p.z);
+      if (Math.hypot(p.x - player.x, p.z - player.z) > 80 && !this.onRoute(p.x, p.z, p.y, c.heading)) return;
     }
   }
   respawn(c, player) {
