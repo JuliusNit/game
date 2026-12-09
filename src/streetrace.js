@@ -16,7 +16,7 @@ const TIERS = [
   { label: 'Profi', opp: 3, cars: ['supra', 'r34', 'nsx', 'p964'], parts: 1, bet: 6000, grip: 9.2, thr: 1 },
 ];
 const PERF = ['engine', 'intake', 'turbo', 'exhaust', 'gearbox', 'tires'];
-const LOOK = ['front', 'side', 'rear', 'fender', 'wing', 'rims'];
+const LOOK = ['kit', 'front', 'side', 'rear', 'fender', 'wing', 'rims'];
 const MEDALS = [['Gold', 0xf1c40f, 1500], ['Silber', 0xc8ccd2, 600], ['Bronze', 0xcd7f32, 200]];
 
 export class StreetRaces {

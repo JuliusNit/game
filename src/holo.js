@@ -67,6 +67,7 @@ export function buildHoloPart(k, item, st, model) {
   if (k === 'wing') return wing(item);
   if (k === 'front') return item.front ? wing({ lip: true }) : null;
   if ((k === 'rims' || k === 'tires') && model) { const w = model.wheels.find((w) => w.front) || model.wheels[0]; const s = w.spin.clone(); const g = new THREE.Group(); s.rotation.set(0, Math.PI / 2, 0); s.position.y = 0.45; g.add(s); return g; }
+  if (k === 'kit') return model && item.kit ? model.group.clone(true) : null; // ganzes Auto mit dem Set als Hologramm (Kopie, das Garagen-Auto bleibt stehen)
   if (k === 'hood') { if (item.off || !model?.hood) return null; const h = model.hood.pivot.children[0].clone(); const g = new THREE.Group(); const box = new THREE.Box3().setFromObject(h); const c = box.getCenter(new THREE.Vector3()); h.position.sub(c); h.position.y += (box.max.y - box.min.y) / 2; g.add(h); return g; }
   return buildPartModel(k, item, st);
 }

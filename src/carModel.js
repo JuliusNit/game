@@ -37,6 +37,68 @@ export const BODY = {
     roofProf: [[0.8, 0.96], [1.0, 1.05], [1.2, 1.11], [1.42, 1.15], [1.65, 1.17], [1.9, 1.18], [2.15, 1.17], [2.37, 1.145], [2.6, 1.1], [2.85, 0.98], [3.1, 0.76]], roofCrown: 0.08 },
 };
 
+// Bodykit-Sets (Julius 2026-12-09): ganze Sätze aus Front, Schwellern, Heck, Kotflügeln und Flügel, die sich in der
+// FORM unterscheiden, nicht nur in der Breite. Front- und Heckstoßstange werden neu geformt:
+//   prof   = Vorstand (m) über die Höhe t (0 = unten, 1 = Oberkante Stoßstange); Stufen im Profil = Lippen/Kanten
+//   corner = Ecken von oben gesehen: 'round' (Radius rc), 'chamfer' (45°-Fase ch), 'square'
+//   rb     = Rundung der Unterkante, lip = unterste Lage in Carbon/Schwarz (+ Endplatten)
+//   holes  = echte Öffnungen: u = |x| / halbe Breite, t = Höhe, d = Tiefe (m), back = was hinten sitzt,
+//            round 0..1 (eckig..oval), vb/hb = senkrechte/waagrechte Lamellen (jede n-te Spalte/Zeile bleibt stehen)
+// side: Schweller-Querschnitt ('round', 'box', 'step', 'plate'), out = wie weit er raussteht, vent = Lufteinlass vor
+// dem Hinterrad; gills = Kiemen hinter dem Vorderrad; flare/box/bolt = Kotflügel; wing = Flügel, wenn keiner gewählt ist.
+export const KIT_SETS = {
+  street: {
+    front: { prof: [[0, 0.0], [0.1, 0.05], [0.45, 0.075], [0.8, 0.05], [1, 0]], corner: 'round', rc: 0.36, rb: 0.12,
+      holes: [{ u: [0, 0.4], t: [0.18, 0.7], d: 0.12, back: 'mesh', round: 0.6 }, { u: [0.6, 0.76], t: [0.34, 0.74], d: 0.05, back: 'fog', round: 1 }] },
+    side: { h: 0.17, out: 0.045, shape: 'round' },
+    rear: { prof: [[0, 0.0], [0.12, 0.05], [0.5, 0.07], [1, 0.0]], corner: 'round', rc: 0.34, rb: 0.12,
+      holes: [{ u: [0, 0.26], t: [0.12, 0.3], d: 0.05, back: 'dark', round: 0.6 }], tipCut: 0.02 },
+    flare: 0.03, wing: 'duck',
+  },
+  origin: {
+    front: { prof: [[0, 0.1], [0.1, 0.1], [0.13, 0.03], [0.55, 0.05], [0.6, 0.02], [1, 0]], corner: 'chamfer', ch: 0.26, rb: 0.03,
+      holes: [{ u: [0, 0.42], t: [0.16, 0.8], d: 0.2, back: 'ic', round: 0 }, { u: [0.56, 0.84], t: [0.18, 0.66], d: 0.14, back: 'mesh', round: 0 }] },
+    side: { h: 0.19, out: 0.065, shape: 'box' },
+    rear: { prof: [[0, 0.09], [0.1, 0.09], [0.13, 0.05], [1, 0.0]], corner: 'chamfer', ch: 0.24, rb: 0.03,
+      holes: [{ u: [0.64, 0.82], t: [0.2, 0.6], d: 0.1, back: 'dark', vb: 2 }], tipCut: 0.035, tipBox: true },
+    flare: 0.05, wing: 'gt',
+  },
+  veil: {
+    front: { prof: [[0, 0.03], [0.12, 0.14], [0.5, 0.16], [0.85, 0.09], [1, 0.0]], corner: 'round', rc: 0.5, rb: 0.16,
+      holes: [{ u: [0.5, 0.88], t: [0.1, 0.8], d: 0.22, back: 'dark', round: 0.75, vb: 3 }, { u: [0, 0.36], t: [0.1, 0.34], d: 0.12, back: 'mesh', round: 0.8 }] },
+    side: { h: 0.24, out: 0.085, shape: 'round', vent: { y: [0.09, 0.4], d: 0.14, len: 0.34, vb: 0 } },
+    gills: 4,
+    rear: { prof: [[0, 0.04], [0.15, 0.15], [0.6, 0.15], [1, 0.02]], corner: 'round', rc: 0.46, rb: 0.15,
+      holes: [{ u: [0.62, 0.9], t: [0.22, 0.75], d: 0.16, back: 'dark', round: 0.75, vb: 3 }], diff: { u: 0.42, h: 0.1, fins: 3, ext: 0.02, id: 'carbon' }, tipCut: 0.03 },
+    flare: 0.08, wing: 'swan',
+  },
+  rocket: {
+    front: { prof: [[0, 0.17], [0.1, 0.17], [0.13, 0.02], [1, 0]], corner: 'square', rc: 0.12, rb: 0.04, lip: { t: 0.1, id: 'trim' },
+      holes: [{ u: [0, 0.48], t: [0.2, 0.78], d: 0.16, back: 'mesh', round: 0.2 }, { u: [0.64, 0.8], t: [0.22, 0.66], d: 0.1, back: 'dark', round: 0.2 }] },
+    side: { h: 0.05, out: 0.12, shape: 'plate', id: 'trim' },
+    rear: { prof: [[0, 0.0], [0.3, 0.02], [1, 0]], corner: 'square', rc: 0.12, rb: 0.04,
+      diff: { u: 0.62, h: 0.17, fins: 4, ext: 0.16, id: 'trim' }, tipCut: 0.03 },
+    flare: 0.11, bolt: true, box: true, wing: 'duck',
+  },
+  silhouette: {
+    front: { prof: [[0, 0.34], [0.1, 0.34], [0.13, 0.12], [0.5, 0.07], [1, 0.0]], corner: 'chamfer', ch: 0.3, rb: 0.02, lip: { t: 0.1, id: 'carbon', end: 0.14 },
+      holes: [{ u: [0.08, 0.44], t: [0.2, 0.86], d: 0.22, back: 'mesh', round: 0 }, { u: [0.54, 0.9], t: [0.2, 0.86], d: 0.22, back: 'mesh', round: 0 }] },
+    side: { h: 0.28, out: 0.13, shape: 'box', vent: { y: [0.06, 0.24], d: 0.18, len: 0.4, vb: 0 } },
+    rear: { prof: [[0, 0.26], [0.1, 0.26], [0.13, 0.06], [1, 0.0]], corner: 'chamfer', ch: 0.28, rb: 0.02, lip: { t: 0.1, id: 'carbon' },
+      holes: [{ u: [0, 0.86], t: [0.2, 0.78], d: 0.18, back: 'mesh', round: 0 }], diff: { u: 0.7, h: 0.24, fins: 5, ext: 0.26, id: 'carbon' }, tipCut: 0.03 },
+    flare: 0.11, box: true, wing: 'drift',
+  },
+  kuhl: {
+    front: { prof: [[0, 0.13], [0.1, 0.13], [0.13, 0.05], [0.42, 0.07], [0.45, 0.02], [0.75, 0.05], [1, 0]], corner: 'chamfer', ch: 0.2, rb: 0.03, lip: { t: 0.1, id: 'carbon' },
+      holes: [{ u: [0, 0.42], t: [0.14, 0.62], d: 0.16, back: 'dark', hb: 2 }, { u: [0.55, 0.63], t: [0.14, 0.86], d: 0.18, back: 'dark' }, { u: [0.69, 0.77], t: [0.14, 0.86], d: 0.18, back: 'dark' }] },
+    side: { h: 0.2, out: 0.075, shape: 'step', id2: 'carbon' },
+    gills: 3,
+    rear: { prof: [[0, 0.12], [0.1, 0.12], [0.13, 0.04], [0.5, 0.06], [1, 0]], corner: 'chamfer', ch: 0.2, rb: 0.03, lip: { t: 0.1, id: 'carbon' },
+      holes: [{ u: [0.5, 0.82], t: [0.2, 0.62], d: 0.12, back: 'dark', hb: 2 }], tipCut: 0.035, tipBox: true },
+    flare: 0.08, wing: 'gt',
+  },
+};
+
 const C = { PAINT: 1, TRIM: 2, GLASS: 3, HEAD: 4, TAIL: 5, GRILLE: 6, CHROME: 7, WHITE: 8, BLUE: 9, RED: 10,
   TIRE: 11, RIM: 12, HUB: 13, PAINT2: 14, BLINK: 15, PLATE: 16, INTERIOR: 17, TAIL2: 18, CARBON: 19, SEAT: 40, DASH: 41, HOUSING: 42, INTAKE: 43, LENSG: 44,
   GAP: 20, DISC: 21, CALIPER: 22, LED: 23, NEON: 24, TIRE2: 25, LENS: 26, PLATETXT: 27, REVERSE: 28, TITAN: 29, TITAN2: 30, CANVAS: 31,
@@ -170,6 +232,12 @@ export function buildCarModel(st, opts = {}) {
   const doorF = z3 - 0.04, doorR = b.doors === 4 ? (z1 + z2) / 2 - 0.1 : Math.max(z1 + 0.15, z3 - 1.15), door2 = b.doors === 4 ? z1 + 0.06 : -9;
   const bPillar = b.doors === 4 ? (z1 + z2) / 2 - 0.1 : z1 + 0.18;
 
+  const flareAt = (z, y) => {
+    if (!wide || y <= yc - 0.12) return 0;
+    const zA = Math.abs(z - zF) < Math.abs(z - zR) ? zF : zR;
+    if (st.flareBox) { const d = Math.max(Math.abs(z - zA), (y - yc) * 1.25); return flare * clamp((WR + 0.17 - d) / 0.03, 0, 1); } // kantige Backe
+    return flare * clamp((WR + 0.28 - Math.hypot(z - zA, y - yc)) / 0.08, 0, 1);
+  };
   // Region pro Voxel: 1 Unterbau, 2 Kabine, >=100 direkte Farbe (Anbauteile)
   const reg = new Int16Array(GX * GY * GZ);
   const I = (ix, iy, iz) => ix + GX * (iy + GY * iz);
@@ -212,7 +280,7 @@ export function buildCarModel(st, opts = {}) {
           if (z > z3 + 0.05) topX += b.fenders * side - 0.02 * (1 - side);
           else if (z < z0 + 0.1) topX += b.fenders * 0.7 * side;
         }
-        if (wide && ad < WR + 0.28 && y > yc - 0.12) hw += flare * clamp((WR + 0.28 - ad) / 0.08, 0, 1);
+        if (wide) hw += flareAt(z, y);
         if (b.round) { // runde Schultern und Unterkante
           const rr = b.round;
           if (y > topX - rr) hw -= rr - Math.sqrt(Math.max(0, rr * rr - (y - (topX - rr)) ** 2));
@@ -267,6 +335,147 @@ export function buildCarModel(st, opts = {}) {
   const kit = !police && !traffic;
   // --- Bodykit-Einzelteile (Frontschürze, Schweller, Heckschürze, Flügel) ---
   const W2k = b.W / 2;
+  // --- Bodykit-Set: Stoßstangen vorn/hinten neu geformt, Schweller, echte Öffnungen (siehe KIT_SETS) ---
+  const KS = kit && fine && st.kitSet ? KIT_SETS[st.kitSet] : null;
+  const kitId = (s, x, y, z) => (s === 'carbon' ? carbon(x, y, z) : s === 'trim' ? C.TRIM : 0);
+  const smooth = (a, b2, t) => { const u = clamp((t - a) / (b2 - a), 0, 1); return u * u * (3 - 2 * u); };
+  const cornerCut = (F, ax, t) => {
+    const c = Math.max(0, W2k - ax), rc0 = b.rcF ?? b.rc;
+    const rnd = (rc) => (c < rc ? rc - Math.sqrt(Math.max(0, rc * rc - (rc - c) ** 2)) : 0);
+    const k = F.corner === 'chamfer' ? Math.max(0, F.ch - c) : rnd(F.corner === 'square' ? 0.07 : F.rc);
+    return lerp(k, rnd(rc0), smooth(0.72, 1, t));
+  };
+  const lampBot = b.lamp ? b.lamp.top - b.lamp.grid.length * 0.0625 : 9;
+  const yTF = clamp(b.lamp ? lampBot + 0.03 : b.hoodF - 0.14, 0.24, 0.45); // Oberkante Stoßstange vorn (unter den Scheinwerfern)
+  const yTR = clamp(b.deck - 0.27, 0.22, 0.45);             // hinten: bis unter die Rückleuchten
+  // Scheinwerfer bleiben unangetastet: über ihrer Unterkante formt das Set nur die Mitte und die Ecken außen
+  const lampCol = (ax) => b.lamp && ax <= b.W / 2 - b.lamp.xo + 0.02 && ax >= b.W / 2 - b.lamp.xo - b.lamp.grid[0].length * 0.0625 - 0.02;
+  if (KS) {
+    // Stoßstange neu formen. Nur Zellen der alten Stoßstange und Luft VOR der alten Front werden gefüllt,
+    // der offene Motorraum dahinter bleibt offen.
+    const rebuild = (F, rearSide) => {
+      const yT = rearSide ? yTR : yTF, ZL = 0.42;
+      for (let ix = 0; ix < GX; ix++) for (let iy = 0; iy < GY; iy++) {
+        const y = Y(iy); if (y >= yT) continue;
+        const ax = Math.abs(X(ix)), t = y / yT;
+        if (!rearSide && y > lampBot - 0.03 && lampCol(ax)) continue;
+        // äußerste alte Karosseriezelle dieser Spalte
+        let edge = -1;
+        if (rearSide) { for (let iz = 0; iz < GZ / 2; iz++) if (reg[I(ix, iy, iz)]) { edge = iz; break; } }
+        else for (let iz = GZ - 1; iz > GZ / 2; iz--) if (reg[I(ix, iy, iz)]) { edge = iz; break; }
+        // über der Scheinwerfer-Unterkante läuft die Stoßstange bündig in die Serien-Nase aus (kein Balken zwischen den Lampen)
+        const ext = prof(F.prof, t) * (!rearSide && b.lamp ? 1 - smooth(lampBot - 0.04, lampBot + 0.02, y) : 1), cut = cornerCut(F, ax, t);
+        const zFace = rearSide ? -ext + cut : b.L + ext - cut;
+        const rb = F.rb, hwB = y < rb ? rb - Math.sqrt(Math.max(0, rb * rb - (rb - y) ** 2)) : 0;
+        for (let iz = 0; iz < GZ; iz++) {
+          const z = Zp(iz);
+          if (rearSide ? z > ZL : z < b.L - ZL) continue;
+          const v = reg[I(ix, iy, iz)];
+          if (v >= 100) continue;
+          const outside = edge < 0 || (rearSide ? iz < edge : iz > edge);
+          if (!v && !outside) continue;                                   // Hohlraum/Motorraum bleibt
+          const ad = archD(z, y);
+          const solid = (rearSide ? z >= zFace : z <= zFace) && ax <= W2k + flareAt(z, y) - hwB && !(ad < WR + AIR && ax > 0.5);
+          if (!solid) { if (v === 1) reg[I(ix, iy, iz)] = 0; continue; }
+          const lipId = F.lip && t <= F.lip.t ? kitId(F.lip.id, X(ix), y, z) : 0;
+          reg[I(ix, iy, iz)] = lipId ? 100 + lipId : 1;
+        }
+      }
+      if (F.lip && F.lip.end) { // senkrechte Endplatten am Splitter (sitzen an seiner Außenkante)
+        const xe = W2k - 0.08, ze = b.L + prof(F.prof, 0) - cornerCut(F, xe, 0);
+        for (let z = b.L - 0.24; z <= ze; z += r) boxM(xe - 0.03, xe, 0, F.lip.end, z, z, C.CARBON);
+      }
+    };
+    rebuild(KS.front, false);
+    rebuild(KS.rear, true);
+    // Schweller: Querschnitt je Set, voll zwischen den Radhäusern
+    const S = KS.side;
+    if (S) {
+      const zA = zR + WR + AIR - 0.02, zB = zF - WR - AIR + 0.02;
+      for (let z = zA; z <= zB + 1e-6; z += r) for (let y = 0; y < S.h; y += r) {
+        const t = y / S.h, hw0 = planHW(b, z);
+        let o = S.out;
+        if (S.shape === 'round') o = S.out * Math.sin(Math.PI * (0.18 + 0.72 * t)) - 0.01 * (1 - t);
+        else if (S.shape === 'box') o = t > 0.8 ? S.out * (1 - (t - 0.8) / 0.2 * 0.8) : S.out;
+        else if (S.shape === 'step') o = t < 0.3 ? S.out : t > 0.85 ? S.out * 0.25 : S.out * 0.6;
+        const id2 = S.shape === 'step' && t < 0.3 && S.id2 ? S.id2 : S.id;
+        for (let x = hw0 - 0.1; x <= hw0 + o + 1e-6; x += r) for (const sx of [1, -1]) {
+          const ix = Math.floor((sx * x + GX * r / 2) / r), iy = Math.floor(y / r), iz = Math.floor((z + PAD) / r);
+          if (!inG(ix, iy, iz) || reg[I(ix, iy, iz)] >= 100) continue;
+          const id = kitId(id2, x, y, z);
+          reg[I(ix, iy, iz)] = id ? 100 + id : 1;
+        }
+      }
+    }
+  }
+  // Echte Öffnungen bohren: dir F/B = von vorn/hinten, L/R = von der Seite. test(p, q) liefert
+  // { d (m), back (Farbe) } oder null. Wände der Öffnung werden dunkel (Schatten), Lamellen bleiben stehen.
+  const bore = (dir, test) => {
+    const N0 = dir === 'F' || dir === 'B' ? GX : GZ, K = dir === 'F' || dir === 'B' ? GZ : GX;
+    const cell = (p, q, k) => (dir === 'F' ? [p, q, GZ - 1 - k] : dir === 'B' ? [p, q, k] : dir === 'L' ? [GX - 1 - k, q, p] : [k, q, p]);
+    const get = (p, q, k) => { const [a, bq, c] = cell(p, q, k); return inG(a, bq, c) ? reg[I(a, bq, c)] : -1; };
+    const set = (p, q, k, v) => { const [a, bq, c] = cell(p, q, k); if (inG(a, bq, c)) reg[I(a, bq, c)] = v; };
+    const done = new Map();
+    for (let p = 0; p < N0; p++) for (let q = 0; q < GY; q++) {
+      const o = test(p, q); if (!o) continue;
+      let k0 = -1;
+      for (let k = 0; k < K / 2; k++) { const v = get(p, q, k); if (v) { if (v === 1) k0 = k; break; } }
+      if (k0 < 0) continue;
+      const d = Math.max(1, Math.round(o.d / r));
+      for (let k = k0; k < k0 + d; k++) set(p, q, k, 0);
+      set(p, q, k0 + d, 100 + o.back(p, q));
+      done.set(p + ',' + q, [k0, d]);
+    }
+    for (const [key, [k0, d]] of done) {
+      const [p, q] = key.split(',').map(Number);
+      for (const [dp, dq] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        if (done.has(p + dp + ',' + (q + dq))) continue;
+        for (let k = k0 + 1; k <= k0 + d; k++) if (get(p + dp, q + dq, k) === 1) set(p + dp, q + dq, k, 100 + (k - k0 <= 1 ? C.HOUSING : C.INTAKE));
+      }
+    }
+  };
+  const backFn = (kind) => (p, q) => (kind === 'ic' ? (st.turboKind ? (q % 2 ? C.IC : C.GRILLE) : (p + q) % 2 ? C.GRILLE : C.TRIM)
+    : kind === 'mesh' ? ((p + q) % 2 ? C.GRILLE : C.TRIM) : kind === 'fog' ? C.LED : C.INTAKE);
+  const holeTest = (holes, yT) => (ix, iy) => {
+    const x = X(ix), u = Math.abs(x) / W2k, t = Y(iy) / yT;
+    for (const h of holes) {
+      const uc = (h.u[0] + h.u[1]) / 2, hu = (h.u[1] - h.u[0]) / 2, tc = (h.t[0] + h.t[1]) / 2, ht = (h.t[1] - h.t[0]) / 2;
+      const cu = h.u[0] === 0 ? u / h.u[1] : (u - uc) / hu, ct = (t - tc) / ht;
+      const pw = 2 + (1 - (h.round ?? 0)) * 10;
+      if (Math.abs(cu) ** pw + Math.abs(ct) ** pw > 1) continue;
+      const col = Math.floor(Math.abs(x) / r), row = iy;
+      if (h.vb && col % h.vb === h.vb - 1) return null;   // senkrechte Lamelle bleibt stehen
+      if (h.hb && row % h.hb === h.hb - 1) return null;   // waagrechte Lamelle
+      if (h.back === 'fog') return { d: h.d, back: Math.hypot(cu, ct) < 0.55 ? () => C.LED : () => C.HOUSING };
+      return { d: h.d, back: backFn(h.back) };
+    }
+    return null;
+  };
+  if (KS) {
+    if (KS.front.holes) bore('F', holeTest(KS.front.holes, yTF));
+    if (KS.rear.holes) bore('B', holeTest(KS.rear.holes, yTR));
+    // Diffusor: unten mittig ausgehöhlt, Finnen und Bodenplatte stehen nach hinten raus
+    const D = KS.rear.diff;
+    if (D) {
+      bore('B', (ix, iy) => (Math.abs(X(ix)) < W2k * D.u && Y(iy) < D.h && Y(iy) > 0.04 ? { d: 0.12, back: () => C.INTAKE } : null));
+      const zf = -prof(KS.rear.prof, 0.1) - D.ext;
+      fillM(0, W2k * D.u, 0, 0.04, zf, 0.3, (x, y, z) => kitId(D.id, x, y, z));
+      for (let i = 0; i < D.fins; i++) {
+        const fx = (i + 0.5) / D.fins * W2k * D.u;
+        for (let z = zf; z <= 0.3; z += r) { const h = Math.min(D.h, 0.05 + (z - zf) * 0.9); boxM(fx, fx, 0.04, h, z, z, D.id === 'trim' ? C.TRIM : C.CARBON); }
+      }
+    }
+    // Lufteinlass im Schweller vor dem Hinterrad und Kiemen hinter dem Vorderrad (von der Seite gebohrt)
+    const V = KS.side && KS.side.vent, zv0 = zR + WR + AIR + 0.03;
+    const sideTest = (fn) => (iz, iy) => fn(Zp(iz), Y(iy));
+    for (const dir of ['L', 'R']) {
+      if (V) bore(dir, sideTest((z, y) => (z > zv0 && z < zv0 + V.len && y > V.y[0] && y < V.y[1] - (z - zv0) * 0.25 ? { d: V.d, back: () => C.INTAKE } : null)));
+      if (KS.gills) {
+        const zg1 = zF - WR - AIR - 0.05, zg0 = zg1 - KS.gills * 2 * r * 1.5;
+        bore(dir, sideTest((z, y) => { const iz = Math.floor((z + PAD) / r); return z > zg0 && z < zg1 && iz % 3 !== 0 && y > 0.3 && y < topAt(b, z) - 0.12 - (zg1 - z) * 0.3 ? { d: 0.08, back: () => C.INTAKE } : null; }));
+      }
+    }
+  }
   if (kit && st.front) {
     // Unterkante vorn liegt bei 6 cm: Lippe/Splitter füllt die unterste Voxel-Lage bis nach vorn
     if (st.front === 'rubber') boxM(0, W2k - 0.14, 0, 0.05, b.L - 0.18, b.L + 0.02, C.TRIM);
@@ -304,7 +513,7 @@ export function buildCarModel(st, opts = {}) {
   }
   const deckTop = b.bed ? topAt(b, 0.03) : topAt(b, 0.25);
   const wz = b.bed ? -0.16 : 0;           // Pickup: Flügel auf der Heckklappe
-  const ws = kit ? st.wingStyle : null;
+  const ws = kit ? st.wingStyle || (KS ? KS.wing : null) : null;
   if (ws === 'duck' || (!ws && b.spoiler === 'duck')) {
     boxM(0, b.W / 2 - 0.14, deckTop - 0.02, deckTop + (ws ? 0.08 : 0.06), 0.02, ws ? 0.16 : 0.12, upper);
   } else if (ws === 'gt' || (!ws && st.wing)) {
@@ -347,7 +556,7 @@ export function buildCarModel(st, opts = {}) {
     const recess = (ax, y) => {
       const col = Math.floor((xo - ax) / V), row = Math.floor((yt - y) / V);
       if (col >= 0 && col < NC && row >= 0 && row < NR && GRID[row][col] !== '.') { const [d, back] = CELL[GRID[row][col]]; return { d, glass: true, back, lens: false, bulge: lp.dome && Math.hypot(col + 0.5 - NC / 2, row + 0.5 - NR / 2) < lp.dome }; }
-      if (b.frontRecess) { // Supra: breiter Einlass und kleine Öffnung außen
+      if (b.frontRecess && !KS) { // Supra: breiter Einlass und kleine Öffnung außen
         const xi = b.W / 2 - 0.13;
         if (ax < xi - 6 * V && y > 0.125 && y < 0.25) return { d: 0.19, back: C.INTAKE };
         if (ax < xi - 3 * V && ax > xi - 4 * V && y > 0.125 && y < 0.25) return { d: 0.19, back: C.INTAKE };
@@ -424,7 +633,7 @@ export function buildCarModel(st, opts = {}) {
   const topCell = (ix, iz) => { for (let iy = GY - 1; iy >= 0; iy--) if (reg[I(ix, iy, iz)] === 1) return iy; return -1; };
   const IXc = (x) => Math.floor((x + GX * r / 2) / r), IZc = (z) => Math.floor((z + PAD) / r);
   // A) Echte Öffnungen vorn: Ladeluftkühler hinter der Stoßstange (Tuning-Turbo) bzw. Drift-Schürze
-  if (kit && !b.frontRecess && (st.turboKind || st.front === 'drift')) {
+  if (kit && !KS && !b.frontRecess && (st.turboKind || st.front === 'drift')) {
     const ic = !!st.turboKind, drift = st.front === 'drift';
     const hole = (ax, y) => {
       if (y > 0.07 && y < (b.grille === 'mouth' ? 0.26 : 0.2) && ax < W2k - (drift ? 0.36 : 0.3)) return [3, ic ? 'ic' : 'mesh'];
@@ -561,7 +770,11 @@ export function buildCarModel(st, opts = {}) {
   const tipSet = { single: [[[0.5, 0.04]], [1]], dual1: [[[0.42, 0.035], [0.54, 0.035]], [1]], dual: [[[0.5, 0.05]], [1, -1]], titan: [[[0.48, 0.075]], [1]],
     quad: [[[0.42, 0.045], [0.55, 0.045]], [1, -1]], cannon: [[[0.45, 0.075]], [1]], center: [[[0.075, 0.045]], [1, -1]],
     v8: [[[0.42, 0.055], [0.56, 0.055]], [1, -1]], turbo: [[[0.5, 0.065]], [1, -1]], side: [[], []], stack: [[], []], zoomies: [[], []] }[tipStyle] || [[[0.5, 0.045]], [1]];
-  const tipZ0 = tipStyle === 'cannon' ? -0.24 : -0.09;
+  const tipZ0 = (tipStyle === 'cannon' ? -0.24 : -0.09) - (KS ? Math.max(0, prof(KS.rear.prof, 0.13 / yTR)) : 0);
+  if (KS && KS.rear.tipCut) for (const [tx, tr] of tipSet[0]) for (const sd of tipSet[1]) { // Ausschnitt in der Stoßstange um jedes Endrohr
+    const c = KS.rear.tipCut;
+    bore('B', (ix, iy) => { const dx = X(ix) - sd * tx, dy = Y(iy) - 0.13; return (KS.rear.tipBox ? Math.max(Math.abs(dx), Math.abs(dy)) : Math.hypot(dx, dy)) < tr + c ? { d: 0.14, back: () => C.INTAKE } : null; });
+  }
   for (const [tx, tr] of tipSet[0]) for (const sd of tipSet[1]) for (let y = 0.05; y < 0.3; y += r) for (let x = -tr - r; x <= tr + r; x += r) {
     const d = Math.hypot(x, y - 0.13);
     if (d > tr + 0.005) continue;
@@ -886,18 +1099,18 @@ export function buildCarModel(st, opts = {}) {
       if (z > b.L - 0.24 && (eF || eT)) {
         const h = headAt(ax, y); const gr = grilleAt(ax, y, ix, iy);
         if (h) id = h; else if (gr) id = gr;
-        else if (b.sideVent && eF && ((y > 0.1 && y < 0.24 && ax < W2 - 0.44) || (y > 0.1 && y < 0.27 && ax > W2 - 0.38 && ax < W2 - 0.31))) id = C.GRILLE; // Supra: breiter Einlass + kleine Öffnung außen
+        else if (b.sideVent && !KS && eF && ((y > 0.1 && y < 0.24 && ax < W2 - 0.44) || (y > 0.1 && y < 0.27 && ax > W2 - 0.38 && ax < W2 - 0.31))) id = C.GRILLE; // Supra: breiter Einlass + kleine Öffnung außen
         else if (b.sideVent) { /* sonst Wagenfarbe */ }
-        else if (!b.frontRecess && y < (b.grille === 'mouth' ? 0.3 : 0.2) && y > 0.05 && ax < W2 - (b.grille === 'mouth' ? 0.32 : 0.2) && eF) id = C.GRILLE;
-        else if (eF && ax < 0.26 && y > 0.21 && y < 0.33 && !b.intakes && !b.frontRecess) id = fine && (ix * 7 + iy * 3) % 5 === 0 && ax < 0.22 && y > 0.23 && y < 0.31 ? C.PLATETXT : C.PLATE;
-        if (b.intakes && eF && y < hl - 0.12 && y > 0.06 && ax > 0.25 && ax < W2 - 0.15) id = C.GRILLE;
+        else if (!b.frontRecess && !KS && y < (b.grille === 'mouth' ? 0.3 : 0.2) && y > 0.05 && ax < W2 - (b.grille === 'mouth' ? 0.32 : 0.2) && eF) id = C.GRILLE;
+        else if (eF && !KS && ax < 0.26 && y > 0.21 && y < 0.33 && !b.intakes && !b.frontRecess) id = fine && (ix * 7 + iy * 3) % 5 === 0 && ax < 0.22 && y > 0.23 && y < 0.31 ? C.PLATETXT : C.PLATE;
+        if (b.intakes && !KS && eF && y < hl - 0.12 && y > 0.06 && ax > 0.25 && ax < W2 - 0.15) id = C.GRILLE;
       }
       // Heck
       if (z < 0.22 && (eB || eT) && !(eT && z > 0.12)) {
         const tt = tailAt(ax, y);
         if (tt) id = tt;
         else if (eB && ax < 0.27 && y > tl - 0.33 && y < tl - 0.19) id = fine && (ix * 5 + iy * 3) % 4 === 0 && ax < 0.23 && y > tl - 0.31 && y < tl - 0.21 ? C.PLATETXT : C.PLATE;
-        else if (eB && y < 0.2 && ax < W2 - 0.1 && b.intakes) id = C.GRILLE;
+        else if (eB && y < 0.2 && ax < W2 - 0.1 && b.intakes && !KS) id = C.GRILLE;
       }
       // Seite
       if (eS && !eT && fine) {
@@ -949,11 +1162,13 @@ export function buildCarModel(st, opts = {}) {
     if (kit && fine) {
       // Verschraubte Overfender: schwarzer Kunststoff außerhalb der Original-Karosserie, Nieten im Bogen
       if (v === 1 && st.boltOn && ax > planHW(b, z) + 0.012) {
-        const zA = Math.abs(z - zF) < Math.abs(z - zR) ? zF : zR, ad = Math.hypot(z - zA, y - yc);
-        if (ad < WR + 0.32 && y > yc - 0.14) {
+        const zA = Math.abs(z - zF) < Math.abs(z - zR) ? zF : zR;
+        const ad = st.flareBox ? Math.max(Math.abs(z - zA), (y - yc) * 1.25) : Math.hypot(z - zA, y - yc);
+        if (ad < WR + (st.flareBox ? 0.2 : 0.32) && y > yc - 0.14) {
           id = C.TRIM;
-          const ang = Math.atan2(y - yc, z - zA);
-          if (eS && ad > WR + AIR + 0.06 && ad < WR + AIR + 0.13 && ((ang / 0.32) % 1 + 1) % 1 < 0.34) id = C.DISC;
+          const ang = st.flareBox ? (Math.abs(z - zA) > (y - yc) * 1.25 ? y * 3 : z * 3) : Math.atan2(y - yc, z - zA);
+          const r0 = st.flareBox ? WR + AIR + 0.03 : WR + AIR + 0.06, r1 = st.flareBox ? WR + AIR + 0.09 : WR + AIR + 0.13;
+          if (eS && ad > r0 && ad < r1 && ((ang / 0.32) % 1 + 1) % 1 < 0.34) id = C.DISC;
         }
       }
       if (id === upper) id = liveryAt(x, y, z, v, eT, eS, eF, eB, top) || id;

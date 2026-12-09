@@ -126,6 +126,17 @@ export const PARTS = {
       { name: 'Dreiteilig mit Nieten', price: 3200, tool: 3, rim: 'split', color: 0xd4af37, desc: 'Polierter Außenring, Nietenkranz, tief liegender 8-Speichen-Stern. Ab Werk gold.' },
     ],
   },
+  kit: {
+    name: 'Bodykit-Set', group: 'karosserie', items: [
+      { name: 'Serie', price: 0, tool: 1, desc: 'Original-Karosserie.' },
+      { name: 'Street (rund)', price: 2400, tool: 1, kit: 'street', flare: 0.03, drag: 0.99, kg: 6, desc: 'Weich gerundete Stoßstangen, ovaler Einlass, runde Nebelscheinwerfer, runde Schweller, Entenbürzel. Kotflügel leicht gebördelt.' },
+      { name: 'Drift eckig (90er)', price: 3600, tool: 2, kit: 'origin', flare: 0.05, grip: 1.02, kg: 9, desc: 'Kantig mit Fasen und Lippenstufe, großer Ladeluftkühler-Mund, eckige Seiteneinlässe, kastige Schweller, Lamellen hinten.' },
+      { name: 'Aero-Skulptur', price: 7800, tool: 3, kit: 'veil', flare: 0.08, grip: 1.04, drag: 0.98, kg: 14, desc: 'Massiv und rund, riesige Seiteneinlässe mit Lamellen, Kiemen hinter dem Vorderrad, Lufteinlass im Schweller, Widebody, Schwanenhals-Flügel.' },
+      { name: 'Overfender-Kit', price: 6900, tool: 3, kit: 'rocket', flare: 0.11, bolt: true, box: true, grip: 1.07, kg: 12, desc: 'Genietete, kantige Overfender, schwarze Frontlippe wie ein Brett, flache Seitenplanken, großer Diffusor, Entenbürzel.' },
+      { name: 'Super Silhouette', price: 9800, tool: 3, kit: 'silhouette', flare: 0.11, box: true, grip: 1.09, drag: 1.03, kg: 22, desc: 'Rennwagen der 80er: Keil-Splitter 34 cm, kastige Backen, offene Front, riesiger Seiteneinlass, Diffusor mit hohen Finnen, Doppeldecker.' },
+      { name: 'Time-Attack GT', price: 8400, tool: 3, kit: 'kuhl', flare: 0.08, grip: 1.06, drag: 1.01, kg: 15, desc: 'Gestuft in Lagen, Carbon-Kanten, waagrechte Lamellen, schmale senkrechte Schächte, Stufenschweller, Kiemen, GT-Flügel.' },
+    ],
+  },
   front: {
     name: 'Frontschürze', group: 'karosserie', items: [
       { name: 'Serie', price: 0, tool: 1, desc: 'Original-Stoßstange.' },
@@ -377,7 +388,7 @@ export function computeStats(s) {
   const I = (k) => PARTS[k].items[s.installed[k]] || PARTS[k].items[0];
   const car = carById(s.car);
   const e = I('engine'), g = I('gearbox'), t = I('turbo'), ex = I('exhaust'), su = I('suspension'), ti = I('tires'), l = I('lights'), rm = I('rims'), hd = I('hood');
-  const ik = I('intake'), cp = I('compressor'), nx = I('nitro'), ar = I('arms'), fr = I('front'), sd = I('side'), rr = I('rear'), fe = I('fender'), wg = I('wing');
+  const ik = I('intake'), cp = I('compressor'), nx = I('nitro'), ar = I('arms'), fr = I('front'), sd = I('side'), rr = I('rear'), fe = I('fender'), wg = I('wing'), kt = I('kit');
   const tune = { ...TUNE_DEFAULT, ...(s.tune || {}) }, rng = tuneRanges(s);
   const tv = (k, def) => (rng[k] ? clampT(tune[k] ?? def, rng[k].min, rng[k].max) : def);
   const stock = ENGINES[car.engine];
@@ -385,9 +396,10 @@ export function computeStats(s) {
   const cal = { eff: 0.9, cd: 0.42, ...(CAL[car.id] || {}), wr: car.wr };
   const nm = eng.nm * (e.tq || 1) * ex.tq * (ik.tq || 1) * (hd.tq || 1);
   const maxRpm = redline(eng.ps, eng.nm) + (e.rpm || 0) + (ik.rpm || 0) + (car.rpmAdd || 0);
-  const flare = fe.flare || 0;
+  const flare = Math.max(fe.flare || 0, kt.flare || 0);
+  const kitFl = (kt.flare || 0) > (fe.flare || 0); // Kotflügel kommen vom Set
   const nitroKg = (nx.bottles || []).reduce((a, [lb, n]) => a + n * (lb * 0.45 + lb * 0.9), 0); // Flasche + Füllung
-  const mass = car.real.kg + (eng.mass - stock.mass) + ex.kg + flare * 300 + (t.turbo ? (t.turbo === 'twin' ? 22 : 12) : 0) + (cp.comp ? 18 : 0) + (hd.kg || 0) + nitroKg + (sd.side ? 4 : 0) + (wg.wing && wg.wing !== 'duck' ? 7 : 0);
+  const mass = car.real.kg + (eng.mass - stock.mass) + ex.kg + flare * 300 + (t.turbo ? (t.turbo === 'twin' ? 22 : 12) : 0) + (cp.comp ? 18 : 0) + (hd.kg || 0) + nitroKg + (sd.side ? 4 : 0) + (kt.kg || 0) + (wg.wing && wg.wing !== 'duck' ? 7 : 0);
   // Gesamtübersetzung: bei Höchstdrehzahl im letzten Gang knapp über der Spitze, die die
   // Leistung hergibt (Serie = echte Spitze, mehr PS = mehr Spitze, Luftwiderstand ~ v³)
   const n = g.n || car.gears;
@@ -403,7 +415,7 @@ export function computeStats(s) {
   const track = tv('track', 0), wbAdd = tv('wb', 0);
   const roll = su.roll * (su.stiff ? 1.45 - 0.9 * stiff : 1);
   const minH = Math.min(...PARTS.suspension.items.map((x) => (x.adj ? x.adj[1] : x.height)));
-  const aero = (fr.grip || 1) * (sd.grip || 1) * (rr.grip || 1) * (fe.grip || 1) * (wg.grip || 1);
+  const aero = (fr.grip || 1) * (sd.grip || 1) * (rr.grip || 1) * (fe.grip || 1) * (wg.grip || 1) * (kt.grip || 1);
   const susGrip = su.grip * (su.stiff ? 1 + 0.03 * (1 - Math.abs(stiff - 0.6) * 2) : 1);
   const trackGrip = 1 + track * 1.2;
   const base = susGrip * aero * car.grip * trackGrip;
@@ -422,10 +434,10 @@ export function computeStats(s) {
     camberF: camberF * Math.PI / 180, camberR: camberR * Math.PI / 180, track,
     steerLock: ar.lock || 1,
     muF: ti.front * base * camberGrip(camberF, -3), muR: ti.rear * base * camberGrip(camberR, -1.5),
-    drag: cal.cd * (fr.drag || 1) * (sd.drag || 1) * (rr.drag || 1) * (wg.drag || 1) * (hd.drag || 1), noHood: !!hd.off, hoodStyle: hd.hood || null,
+    drag: cal.cd * (fr.drag || 1) * (sd.drag || 1) * (rr.drag || 1) * (wg.drag || 1) * (kt.drag || 1) * (hd.drag || 1), noHood: !!hd.off, hoodStyle: hd.hood || null,
     wheelR: cal.wr, wb: car.wb + wbAdd, wbAdd, engineAt: car.engineAt || 'front',
     light: l, underglow: l.underglow,
-    front: fr.front || null, side: sd.side || null, rear: rr.rear || null, flare, boltOn: !!fe.bolt, tireW: fe.tire || null, wingStyle: wg.wing || null,
+    front: fr.front || null, side: sd.side || null, rear: rr.rear || null, flare, boltOn: kitFl ? !!kt.bolt : !!fe.bolt, flareBox: kitFl && !!kt.box, tireW: fe.tire || (kitFl ? 0.24 + kt.flare * 0.55 : null), wingStyle: wg.wing || null, kitSet: kt.kit || null,
     frontBias: (car.bias ?? 0.53) + (eng.mass - stock.mass) / 2000 * (car.engineAt === 'rear' ? -1 : 1) - nitroKg / 4000,
     paint: PAINTS[s.paint].color, neon: NEONS[s.neon],
     finish: (FINISHES[s.finish] || FINISHES[0]).mat, livery: (LIVERIES[s.livery] || LIVERIES[0]).id, accent: (PAINTS[s.accent] || PAINTS[1]).color,

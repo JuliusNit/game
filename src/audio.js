@@ -521,7 +521,7 @@ export class Audio {
       for (let i = 0; i < 4; i++) this.impactWrench(0.42, t + i * 0.62);
       this.clank(2, 0.3, t + 2.55); return;
     }
-    if (k === 'lights' || k === 'hood' || k === 'bodykit' || k === 'front' || k === 'side' || k === 'rear' || k === 'fender' || k === 'wing') { const d = this.ratchet(8, t); this.clank(2, 0.3, t + d + 0.1); return; }
+    if (k === 'lights' || k === 'hood' || k === 'bodykit' || k === 'kit' || k === 'front' || k === 'side' || k === 'rear' || k === 'fender' || k === 'wing') { const d = this.ratchet(8, t); this.clank(2, 0.3, t + d + 0.1); return; }
     // Motor, Turbo, Auspuff, Getriebe, Fahrwerk: Ratsche lösen, Schlagschrauber anziehen, Teil ablegen
     const d = this.ratchet(6, t);
     this.impactWrench(0.55, t + d + 0.15); this.impactWrench(0.4, t + d + 0.9);

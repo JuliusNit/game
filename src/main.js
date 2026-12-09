@@ -822,7 +822,7 @@ function leaveGarage(first = false) {
 const TUNE = [
   { id: 'perf', name: 'Leistung', icon: 'perf', subs: [['engine', 'Motor', 'engine', 'engine'], ['intake', 'Luftfilter', 'engine', 'engine'], ['turbo', 'Turbo', 'turbo', 'engine'], ['compressor', 'Kompressor', 'turbo', 'engine'], ['nitro', 'Nitro', 'turbo', 'rear'], ['exhaust', 'Auspuff', 'exhaust', 'rear'], ['gearbox', 'Getriebe', 'gearbox', 'under']] },
   { id: 'chassis', name: 'Fahrwerk', icon: 'chassis', subs: [['suspension', 'Federung', 'suspension', 'side'], ['arms', 'Achse', 'suspension', 'wheel'], ['setup', 'Einstellungen', 'chassis', 'side'], ['tires', 'Reifen', 'tires', 'wheel'], ['rims', 'Felgen', 'rims', 'wheel'], ['rimColor', 'Felgenfarbe', 'rims', 'wheel']] },
-  { id: 'look', name: 'Optik', icon: 'look', subs: [['paint', 'Lack', 'paint', 'over'], ['finish', 'Lackart', 'paint', 'over'], ['livery', 'Folie', 'paint', 'over'], ['accent', 'Akzentfarbe', 'paint', 'over'], ['front', 'Front', 'bodykit', 'front'], ['side', 'Schweller', 'bodykit', 'side'], ['rear', 'Heck', 'bodykit', 'rear'], ['fender', 'Kotflügel', 'bodykit', 'wheel'], ['wing', 'Flügel', 'bodykit', 'rear'], ['hood', 'Motorhaube', 'hood', 'front'], ['lights', 'Licht', 'lights', 'front'], ['neon', 'Neon-Farbe', 'neon', 'under']] },
+  { id: 'look', name: 'Optik', icon: 'look', subs: [['paint', 'Lack', 'paint', 'over'], ['finish', 'Lackart', 'paint', 'over'], ['livery', 'Folie', 'paint', 'over'], ['accent', 'Akzentfarbe', 'paint', 'over'], ['kit', 'Bodykit-Set', 'bodykit', 'over'], ['front', 'Front', 'bodykit', 'front'], ['side', 'Schweller', 'bodykit', 'side'], ['rear', 'Heck', 'bodykit', 'rear'], ['fender', 'Kotflügel', 'bodykit', 'wheel'], ['wing', 'Flügel', 'bodykit', 'rear'], ['hood', 'Motorhaube', 'hood', 'front'], ['lights', 'Licht', 'lights', 'front'], ['neon', 'Neon-Farbe', 'neon', 'under']] },
 ];
 const gv = { state: 'off', cat: null, sub: null, sel: null };
 const COSMETIC = ['finish', 'livery', 'accent', 'rimColor']; // Lack-Einträge, die direkt im Spielstand stehen (nicht in installed)
@@ -943,7 +943,7 @@ function gvSelect(i) {
   gv.sel = i;
   if (gv.state === 'shop') {
     const st2 = computeStats(gvPreviewState());
-    const m = ['rims', 'tires', 'hood', 'rimColor'].includes(gv.sub) ? buildCarModel(st2, { hinge: true }) : null;
+    const m = ['rims', 'tires', 'hood', 'rimColor', 'kit'].includes(gv.sub) ? buildCarModel(st2, { hinge: true }) : null;
     const [hk, item] = holoOf(gv.sub, i);
     try { holo.set(buildHoloPart(hk, item, { ...st2, neonIdx: state.neon }, m)); } catch (e) { console.error(e); holo.set(null); }
     preview = gv.sub === 'neon' ? null : { k: gv.sub, i }; showPreview();
@@ -1401,7 +1401,7 @@ function shopMake(k, i) {
   if (i == null) i = k === 'hood' ? 0 : items.length - 1;
   const s2 = JSON.parse(JSON.stringify(state)); s2.installed[k] = i;
   const st2 = computeStats(s2);
-  const model = (k === 'rims' || k === 'tires' || k === 'hood') ? buildCarModel(st2, { hinge: true }) : null;
+  const model = (k === 'rims' || k === 'tires' || k === 'hood' || k === 'kit') ? buildCarModel(st2, { hinge: true }) : null;
   return buildHoloPart(k, items[i], st2, model) || (k === 'hood' ? shopMake(k, 0) : null);
 }
 function showPreview() {
