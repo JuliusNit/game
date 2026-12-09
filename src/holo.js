@@ -50,22 +50,13 @@ function lamp(item) {
   }
   return vox(g, pal);
 }
-function wing(item) {
-  const g = new VoxGrid(28, 10, 8);
-  const pal = [, { color: 0x26282c, jitter: 0.16 }];
-  if (item.wing) { g.box(0, 7, 1, 27, 8, 6, 1); g.box(5, 0, 3, 6, 6, 4, 1); g.box(21, 0, 3, 22, 6, 4, 1); g.box(0, 5, 0, 0, 9, 7, 1); g.box(27, 5, 0, 27, 9, 7, 1); }
-  else if (item.lip) { g.box(0, 0, 0, 27, 1, 5, 1); g.box(2, 2, 0, 25, 2, 1, 1); }
-  else return null;
-  return vox(g, pal);
-}
-
 export function buildHoloPart(k, item, st, model) {
   if (k === 'paint') return sprayCan(PAINTS[item].color);
   if (k === 'neon') return neonStrip(NEONS[item]);
   if (k === 'suspension') return buildPartModel(k, item, st) || coilover(item); // Federn in ihrer Farbe
   if (k === 'lights') return item.underglow ? (() => { const gg = new THREE.Group(); const a = lamp(item); a.position.y = 0.25; gg.add(a); const b = neonStrip(NEONS[st.neonIdx ?? 0] ?? 0x00e5ff); gg.add(b); return gg; })() : lamp(item);
-  if (k === 'wing') return wing(item);
-  if (k === 'front') return item.front ? wing({ lip: true }) : null;
+  // Karosserie-Teile: model ist schon das Teil selbst, aus dem Auto ausgeschnitten (buildCarPartModel, 24 Voxel/m wie am Auto)
+  if (['front', 'side', 'rear', 'fender', 'wing'].includes(k)) return model || null;
   if ((k === 'rims' || k === 'tires') && model) { const w = model.wheels.find((w) => w.front) || model.wheels[0]; const s = w.spin.clone(); const g = new THREE.Group(); s.rotation.set(0, Math.PI / 2, 0); s.position.y = 0.45; g.add(s); return g; }
   if (k === 'kit') return model && item.kit ? model.group.clone(true) : null; // ganzes Auto mit dem Set als Hologramm (Kopie, das Garagen-Auto bleibt stehen)
   if (k === 'hood') { if (item.off || !model?.hood) return null; const h = model.hood.pivot.children[0].clone(); const g = new THREE.Group(); const box = new THREE.Box3().setFromObject(h); const c = box.getCenter(new THREE.Vector3()); h.position.sub(c); h.position.y += (box.max.y - box.min.y) / 2; g.add(h); return g; }

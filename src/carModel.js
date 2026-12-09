@@ -334,6 +334,12 @@ export function buildCarModel(st, opts = {}) {
     }
   }
   const put = (x, y, z, id) => { const ix = cell(x + GX * r / 2), iy = cell(y), iz = cell(z + PAD); if (inG(ix, iy, iz)) reg[I(ix, iy, iz)] = 100 + id; };
+  // Eigenständige Teile am Auto (Endrohre, Nitro-Flaschen, Federbeine) in Teile-Auflösung 32 Voxel/m – genau wie im
+  // Laden und im Hologramm (Regel 5). Bei groben Detailstufen (LOD) bleiben sie im Karosserie-Raster.
+  const FR = 1 / 32, fineV = new Map();
+  const fput = (x, y, z, id) => { fineV.set(Math.floor(x / FR) + ',' + Math.floor(y / FR) + ',' + Math.floor(z / FR), id); };
+  const tS = fine ? FR : r, tput = fine ? fput : put;
+  const cellsIn = (a, b2) => { const out = []; for (let i = Math.floor(a / tS); (i + 0.5) * tS < b2; i++) out.push((i + 0.5) * tS); return out; };
   const boxM = (xa, xb, ya, yb, za, zb, id, sym = true) => {
     for (let z = za; z <= zb + 1e-6; z += r) for (let y = ya; y <= yb + 1e-6; y += r) for (let x = xa; x <= xb + 1e-6; x += r) { put(x, y, z, id); if (sym) put(-x - 1e-4, y, z, id); }
   };
@@ -349,7 +355,10 @@ export function buildCarModel(st, opts = {}) {
   // --- Bodykit-Einzelteile (Frontschürze, Schweller, Heckschürze, Flügel) ---
   const W2k = b.W / 2;
   // --- Bodykit-Set: Stoßstangen vorn/hinten neu geformt, Schweller, echte Öffnungen (siehe KIT_SETS) ---
-  const KS = kit && fine && st.kitSet ? KIT_SETS[st.kitSet] : null;
+  // Teile verschiedener Sets lassen sich mischen: Front, Schweller, Heck, Kotflügel (Kiemen) je eigenes Set
+  const kset = (id) => (kit && fine && id ? KIT_SETS[id] : null);
+  const KF = kset(st.kitFront), KR = kset(st.kitRear), KSd = kset(st.kitSide), KFe = kset(st.kitFender);
+  const KS = KF || KR || KSd || KFe;
   const kitId = (s, x, y, z) => (s === 'carbon' ? carbon(x, y, z) : s === 'trim' ? C.TRIM : 0);
   const smooth = (a, b2, t) => { const u = clamp((t - a) / (b2 - a), 0, 1); return u * u * (3 - 2 * u); };
   const cornerCut = (F, ax, t) => {
@@ -411,10 +420,10 @@ export function buildCarModel(st, opts = {}) {
         for (let z = b.L - 0.24; z <= ze; z += r) boxM(xe - 0.03, xe, 0, F.lip.end, z, z, C.CARBON);
       }
     };
-    rebuild(KS.front, false);
-    rebuild(KS.rear, true);
+    if (KF) rebuild(KF.front, false);
+    if (KR) rebuild(KR.rear, true);
     // Schweller: Querschnitt je Set, voll zwischen den Radhäusern
-    const S = KS.side;
+    const S = KSd && KSd.side;
     if (S) {
       const zA = zR + WR + AIR + 0.02, zB = zF - WR - AIR - 0.02;   // Schweller enden mit Abstand: eingelenkte/wankende Räder streifen nicht
       for (let z = zA; z <= zB + 1e-6; z += r) for (let y = 0; y < S.h; y += r) {
@@ -477,13 +486,13 @@ export function buildCarModel(st, opts = {}) {
     return null;
   };
   if (KS) {
-    if (KS.front.holes) bore('F', holeTest(KS.front.holes, yTF));
-    if (KS.rear.holes) bore('B', holeTest(KS.rear.holes, yTR));
+    if (KF && KF.front.holes) bore('F', holeTest(KF.front.holes, yTF));
+    if (KR && KR.rear.holes) bore('B', holeTest(KR.rear.holes, yTR));
     // Diffusor: unten mittig ausgehöhlt, Finnen und Bodenplatte stehen nach hinten raus
-    const D = KS.rear.diff;
+    const D = KR && KR.rear.diff;
     if (D) {
       bore('B', (ix, iy) => (Math.abs(X(ix)) < W2k * D.u && Y(iy) < D.h && Y(iy) > 0.04 ? { d: 0.12, back: () => C.INTAKE } : null));
-      const zf = kitNoseR - prof(KS.rear.prof, 0.1) - D.ext;
+      const zf = kitNoseR - prof(KR.rear.prof, 0.1) - D.ext;
       fillM(0, W2k * D.u, 0, 0.04, zf, 0.3, (x, y, z) => kitId(D.id, x, y, z));
       for (let i = 0; i < D.fins; i++) {
         const fx = (i + 0.5) / D.fins * W2k * D.u;
@@ -491,12 +500,12 @@ export function buildCarModel(st, opts = {}) {
       }
     }
     // Lufteinlass im Schweller vor dem Hinterrad und Kiemen hinter dem Vorderrad (von der Seite gebohrt)
-    const V = KS.side && KS.side.vent, zv0 = zR + WR + AIR + 0.03;
+    const V = KSd && KSd.side.vent, zv0 = zR + WR + AIR + 0.03;
     const sideTest = (fn) => (iz, iy) => fn(Zp(iz), Y(iy));
     for (const dir of ['L', 'R']) {
       if (V) bore(dir, sideTest((z, y) => (z > zv0 && z < zv0 + V.len && y > V.y[0] && y < V.y[1] - (z - zv0) * 0.25 ? { d: V.d, back: () => C.INTAKE } : null)));
-      if (KS.gills) {
-        const zg1 = zF - WR - AIR - 0.05, zg0 = zg1 - KS.gills * 2 * r * 1.5;
+      if (KFe && KFe.gills) {
+        const zg1 = zF - WR - AIR - 0.05, zg0 = zg1 - KFe.gills * 2 * r * 1.5;
         bore(dir, sideTest((z, y) => { const iz = cell(z + PAD); return z > zg0 && z < zg1 && iz % 3 !== 0 && y > 0.3 && y < topAt(b, z) - 0.12 - (zg1 - z) * 0.3 ? { d: 0.08, back: () => C.INTAKE } : null; }));
       }
     }
@@ -538,7 +547,7 @@ export function buildCarModel(st, opts = {}) {
   }
   const deckTop = b.bed ? topAt(b, 0.03) : topAt(b, 0.25);
   const wz = b.bed ? -0.16 : 0;           // Pickup: Flügel auf der Heckklappe
-  const ws = kit ? st.wingStyle || (KS ? KS.wing : null) : null;
+  const ws = kit ? st.wingStyle || null : null;
   if (ws === 'duck' || (!ws && b.spoiler === 'duck')) {
     boxM(0, b.W / 2 - 0.14, deckTop - 0.02, deckTop + (ws ? 0.08 : 0.06), 0.02, ws ? 0.16 : 0.12, upper);
   } else if (ws === 'gt' || (!ws && st.wing)) {
@@ -581,7 +590,7 @@ export function buildCarModel(st, opts = {}) {
     const recess = (ax, y) => {
       const col = Math.floor((xo - ax) / V), row = Math.floor((yt - y) / V);
       if (col >= 0 && col < NC && row >= 0 && row < NR && GRID[row][col] !== '.') { const [d, back] = CELL[GRID[row][col]]; return { d, glass: true, back, lens: false, bulge: lp.dome && Math.hypot(col + 0.5 - NC / 2, row + 0.5 - NR / 2) < lp.dome }; }
-      if (b.frontRecess && !KS) { // Supra: breiter Einlass und kleine Öffnung außen
+      if (b.frontRecess && !KF) { // Supra: breiter Einlass und kleine Öffnung außen
         const xi = b.W / 2 - 0.13;
         if (ax < xi - 6 * V && y > 0.125 && y < 0.25) return { d: 0.19, back: C.INTAKE };
         if (ax < xi - 3 * V && ax > xi - 4 * V && y > 0.125 && y < 0.25) return { d: 0.19, back: C.INTAKE };
@@ -658,7 +667,7 @@ export function buildCarModel(st, opts = {}) {
   const topCell = (ix, iz) => { for (let iy = GY - 1; iy >= 0; iy--) if (reg[I(ix, iy, iz)] === 1) return iy; return -1; };
   const IXc = (x) => cell(x + GX * r / 2), IZc = (z) => cell(z + PAD);
   // A) Echte Öffnungen vorn: Ladeluftkühler hinter der Stoßstange (Tuning-Turbo) bzw. Drift-Schürze
-  if (kit && !KS && !b.frontRecess && (st.turboKind || st.front === 'drift')) {
+  if (kit && !KF && !b.frontRecess && (st.turboKind || st.front === 'drift')) {
     const ic = !!st.turboKind, drift = st.front === 'drift';
     const hole = (ax, y) => {
       if (y > 0.07 && y < (b.grille === 'mouth' ? 0.26 : 0.2) && ax < W2k - (drift ? 0.36 : 0.3)) return [3, ic ? 'ic' : 'mesh'];
@@ -795,32 +804,34 @@ export function buildCarModel(st, opts = {}) {
   const tipSet = { single: [[[0.5, 0.04]], [1]], dual1: [[[0.42, 0.035], [0.54, 0.035]], [1]], dual: [[[0.5, 0.05]], [1, -1]], titan: [[[0.48, 0.075]], [1]],
     quad: [[[0.42, 0.045], [0.55, 0.045]], [1, -1]], cannon: [[[0.45, 0.075]], [1]], center: [[[0.075, 0.045]], [1, -1]],
     v8: [[[0.42, 0.055], [0.56, 0.055]], [1, -1]], turbo: [[[0.5, 0.065]], [1, -1]], side: [[], []], stack: [[], []], zoomies: [[], []] }[tipStyle] || [[[0.5, 0.045]], [1]];
-  const tipZ0 = (tipStyle === 'cannon' ? -0.24 : -0.09) - (KS ? Math.max(0, prof(KS.rear.prof, 0.13 / yTR) - kitNoseR) : 0);
-  if (KS && KS.rear.tipCut) for (const [tx, tr] of tipSet[0]) for (const sd of tipSet[1]) { // Ausschnitt in der Stoßstange um jedes Endrohr
-    const c = KS.rear.tipCut;
-    bore('B', (ix, iy) => { const dx = X(ix) - sd * tx, dy = Y(iy) - 0.13; return (KS.rear.tipBox ? Math.max(Math.abs(dx), Math.abs(dy)) : Math.hypot(dx, dy)) < tr + c ? { d: 0.14, back: () => C.INTAKE } : null; });
+  const tipZ0 = (tipStyle === 'cannon' ? -0.24 : -0.09) - (KR ? Math.max(0, prof(KR.rear.prof, 0.13 / yTR) - kitNoseR) : 0);
+  if (KR && KR.rear.tipCut) for (const [tx, tr] of tipSet[0]) for (const sd of tipSet[1]) { // Ausschnitt in der Stoßstange um jedes Endrohr
+    const c = KR.rear.tipCut;
+    bore('B', (ix, iy) => { const dx = X(ix) - sd * tx, dy = Y(iy) - 0.13; return (KR.rear.tipBox ? Math.max(Math.abs(dx), Math.abs(dy)) : Math.hypot(dx, dy)) < tr + c ? { d: 0.14, back: () => C.INTAKE } : null; });
   }
-  for (const [tx, tr] of tipSet[0]) for (const sd of tipSet[1]) for (let y = 0.05; y < 0.3; y += r) for (let x = -tr - r; x <= tr + r; x += r) {
-    const d = Math.hypot(x, y - 0.13);
-    if (d > tr + 0.005) continue;
-    for (let z = tipZ0; z < 0.06; z += r) {
-      const shell = d > tr - r * 1.1 || !fine;
+  // Endrohre: dünne Wand (1 Voxel), gerollter Rand am Ende, innen hohl mit Ruß in der Tiefe
+  for (const [tx, tr] of tipSet[0]) for (const sd of tipSet[1]) for (const y of cellsIn(0.13 - tr - tS, 0.13 + tr + tS)) for (const x of cellsIn(sd * tx - tr - tS, sd * tx + tr + tS)) {
+    const d = Math.hypot(x - sd * tx, y - 0.13);
+    if (d > tr + 0.004) continue;
+    for (const z of cellsIn(tipZ0, 0.06)) {
+      const end = z < tipZ0 + tS, shell = d > tr - tS * (end ? 1.6 : 1.05) || !fine;
+      if (!shell && end) continue;                                   // Öffnung: erste Lage innen frei
       let id = shell ? C.CHROME : C.TRIM;
       if (shell && tipStyle === 'cannon') id = z < tipZ0 + 0.07 ? C.GOLD : z < tipZ0 + 0.15 ? C.TITAN2 : C.TITAN; // angelaufenes Titan: blau → lila → gold
       if (shell && tipStyle === 'titan') id = z < -0.03 ? C.TITAN2 : C.TITAN;
-      if (!shell && tipStyle === 'cannon' && z > tipZ0 + r) id = C.TITAN; // Innenrohr glänzt bis tief hinein
-      put(sd * tx + x, y, z, id);
+      if (!shell && tipStyle === 'cannon' && z < tipZ0 + 0.1) id = C.TITAN; // Innenrohr glänzt ein Stück hinein
+      tput(x, y, z, id);
     }
   }
   if (tipStyle === 'side') { // Straight Pipe: Rohr kommt vor dem rechten Hinterrad seitlich raus
     const zs = zR + WR + 0.2, xs = planHW(b, zs) + 0.02 + flare * 0.7;
-    for (let x = xs - 0.3; x <= xs + 0.06; x += r) for (let y = 0.07; y <= 0.17; y += r) for (let z = zs - 0.05; z <= zs + 0.05; z += r) put(x, y, z, Math.hypot(y - 0.12, z - zs) < 0.03 && x > xs ? C.TRIM : C.CHROME);
+    for (const x of cellsIn(xs - 0.3, xs + 0.07)) for (const y of cellsIn(0.07, 0.17)) for (const z of cellsIn(zs - 0.05, zs + 0.05)) { const d = Math.hypot(y - 0.12, z - zs); if (d > 0.05) continue; tput(x, y, z, d < 0.05 - tS && x > xs ? C.TRIM : C.CHROME); }
   }
   if (tipStyle === 'stack') { // Hochrohre: kommen unter der Stoßstange raus und steigen schräg übers Heck
     const yTop = deckTop + 0.34, R = 0.04;
-    for (const sx of [1, -1]) for (let u = 0; u <= 1; u += 0.02) {
+    for (const sx of [1, -1]) for (let u = 0; u <= 1; u += 0.01) {
       const cy = 0.12 + u * (yTop - 0.12), cz = 0.02 - u * 0.26, cx = sx * 0.5;
-      for (let dx = -R; dx <= R; dx += r) for (let dy = -R; dy <= R; dy += r) if (Math.hypot(dx, dy) <= R + 0.005) put(cx + dx, cy + dy, cz, u > 0.93 ? (Math.hypot(dx, dy) < R - r * 0.9 ? C.TRIM : C.TITAN) : C.CHROME);
+      for (let dx = -R; dx <= R; dx += tS) for (let dy = -R; dy <= R; dy += tS) if (Math.hypot(dx, dy) <= R + 0.005) tput(cx + dx, cy + dy, cz, u > 0.93 ? (Math.hypot(dx, dy) < R - tS * 0.9 ? C.TRIM : C.TITAN) : C.CHROME);
     }
   }
   if (tipStyle === 'zoomies' && !bay && !opts._noPoke) {
@@ -830,12 +841,11 @@ export function buildCarModel(st, opts = {}) {
     const span = Math.min(engZ[1] - engZ[0] - 0.1, nPer * 0.11);
     for (const sx of sides) for (let i = 0; i < nPer; i++) {
       const pz = engC - span / 2 + (i + 0.5) * span / nPer, t = topAt(b, pz), x0 = 0.3;
-      for (let u = 0; u <= 1; u += 0.04) {
+      for (let u = 0; u <= 1; u += 0.02) {   // rundes Rohr (Ø 5 cm), oben offen mit Ruß
         const cx = sx * (x0 + u * 0.1), cy = t - 0.1 + u * 0.28, cz = pz - u * 0.12;
-        put(cx, cy, cz, u > 0.86 ? (u > 0.95 ? C.TITAN2 : C.TITAN) : C.CHROME);
-        put(cx + sx * r * 0.9, cy, cz, u > 0.86 ? C.TITAN : C.CHROME);
+        for (let a = -0.025; a <= 0.025; a += tS) for (let c = -0.025; c <= 0.025; c += tS) { const dd = Math.hypot(a, c); if (dd > 0.027) continue;
+          tput(cx + a, cy, cz + c, u > 0.97 && dd < 0.012 ? C.TRIM : u > 0.86 ? (u > 0.95 ? C.TITAN2 : C.TITAN) : C.CHROME); }
       }
-      const ex = sx * (x0 + 0.1), ey = t + 0.18; put(ex, ey + r * 0.5, pz - 0.12, C.TRIM); // Rohröffnung
     }
   }
   // F) Nitro-Flaschen: Pickup auf der Ladefläche, sonst im Kofferraum (in Garage/Laden mit offenem Deckel)
@@ -856,19 +866,21 @@ export function buildCarModel(st, opts = {}) {
     const cy = floorT + D / 2 + r;
     for (let k = 0; k < cnt; k++) {
       const cz = zc0 + (cnt === 2 ? (k - 0.5) * (D + 0.06) : 0);
-      for (let x = -LB / 2; x <= LB / 2 + 1e-6; x += r) for (let y = cy - D / 2 - r; y <= cy + D / 2 + r; y += r) for (let z = cz - D / 2 - r; z <= cz + D / 2 + r; z += r) {
-        const d = Math.hypot(y - cy, z - cz), end = Math.abs(x) > LB / 2 - r, Rr = D / 2 - (end ? r * 0.7 : 0);
-        if (d > Rr + 0.01) continue;
+      for (const x of cellsIn(-LB / 2, LB / 2)) for (const y of cellsIn(cy - D / 2 - tS, cy + D / 2 + tS)) for (const z of cellsIn(cz - D / 2 - tS, cz + D / 2 + tS)) {
+        const d = Math.hypot(y - cy, z - cz), e = Math.abs(x) - (LB / 2 - D / 2 * 0.6), Rr = e > 0 ? Math.sqrt(Math.max(0, (D / 2) ** 2 - (e / 0.6) ** 2)) : D / 2; // gewölbte Böden
+        if (d > Rr + 0.004) continue;
         let id = C.BOTTLE;
         if (Math.abs(x + 0.02) < 0.06) id = Math.abs(y - cy) < 0.02 ? C.CALIPER : C.LABEL;               // Etikett
-        if (Math.abs(Math.abs(x) - LB * 0.3) <= r * 0.5) id = C.TRIM;                                    // Halteschellen
+        if (Math.abs(Math.abs(x) - LB * 0.3) <= tS * 0.6 && d > Rr - tS) id = C.TRIM;                    // Halteschellen
         if (st.nitroHeater && Math.abs(x + LB * 0.22) < 0.05) id = (Math.abs(z - cz) < 0.02 && y > cy) ? C.CALIPER : C.HEATER; // Heizmanschette
-        put(x, y, z, id);
+        tput(x, y, z, id);
       }
-      for (let x = LB / 2; x <= LB / 2 + 0.08; x += r) put(x, cy, cz, C.CHROME);   // Ventil
-      put(LB / 2 + 0.04, cy + r, cz, C.TRIM);                                       // Ventilknopf
-      for (let x = LB / 2 + 0.08; x <= LB / 2 + 0.14; x += r) put(x, cy, cz, C.CHROME); // Leitung
-      for (const sx of [-LB * 0.3, LB * 0.3]) put(sx, floorT + r * 0.5, cz, C.TRIM); // Schellenfuß
+      for (const x of cellsIn(LB / 2, LB / 2 + 0.08)) for (const a of [-tS, 0, tS]) for (const c of [-tS, 0, tS]) if (!a || !c) tput(x, cy + a, cz + c, C.CHROME); // Ventilkörper
+      for (const a of [-2, -1, 0, 1, 2]) for (const c of [-2, -1, 0, 1, 2]) if (Math.hypot(a, c) < 2.4) tput(LB / 2 + 0.04 + a * tS, cy + 0.045, cz + c * tS, C.CALIPER); // rotes Handrad oben
+      tput(LB / 2 + 0.04, cy + 0.03, cz, C.CHROME);
+      for (const a of [-1, 0, 1]) for (const c of [-1, 0, 1]) tput(LB / 2 + 0.04 + a * tS, cy + c * tS, cz + 0.05, a || c ? C.TRIM : C.LABEL); // Manometer
+      for (const x of cellsIn(LB / 2 + 0.08, LB / 2 + 0.14)) tput(x, cy, cz, C.CHROME); // Leitung
+      for (const sx of [-LB * 0.3, LB * 0.3]) for (const y of cellsIn(floorT, cy - D / 2 + tS)) tput(sx, y, cz, C.TRIM); // Schellenfuß
     }
   }
   // G) Federn/Federbeine in den Radhäusern (Farbe je Fahrwerk), Luftbälge beim Luftfahrwerk
@@ -877,15 +889,17 @@ export function buildCarModel(st, opts = {}) {
     for (const [az, cam] of [[zF, st.camberF || 0], [zR, st.camberR || 0]]) {
       const inner = wX - tW / 2 - 0.04 - Math.abs(Math.sin(cam)) * WR * 1.1, yW = WR - rideH;
       const yA = yW + 0.08, yB = yc + WR + AIR + 0.04;
-      for (let y = yA; y <= yB; y += r) for (let x = inner - 0.12; x <= inner; x += r) for (let z = az - r; z <= az; z += r) {
-        const u = (y - yA) / Math.max(0.05, yB - yA);
-        let id;
-        if (st.airRide) id = u > 0.45 ? (cell(y) % 3 === 0 ? C.TRIM : C.AIRBAG) : C.CHROME;
-        else id = u < 0.12 ? C.DAMPER : cell(y) % 2 ? C.SPRING : C.DAMPER;
+      const cxS = inner - 0.06, czS = az - r / 2;
+      for (const y of cellsIn(yA, yB)) for (const x of cellsIn(cxS - 0.06, cxS + 0.06)) for (const z of cellsIn(czS - 0.06, czS + 0.06)) {
+        const u = (y - yA) / Math.max(0.05, yB - yA), d = Math.hypot(x - cxS, z - czS), iy2 = Math.floor(y / tS);
+        let id = 0;
+        if (st.airRide) id = u > 0.45 ? (d < 0.055 ? (iy2 % 3 === 0 ? C.TRIM : C.AIRBAG) : 0) : d < 0.022 ? C.CHROME : 0;
+        else { const coil = ((Math.atan2(z - czS, x - cxS) / (2 * Math.PI) + 1) + y / 0.045) % 1 < 0.5; id = d < 0.02 ? C.DAMPER : u > 0.12 && d > 0.038 && d < 0.055 && coil ? C.SPRING : 0; }
+        if (!id) continue;
         // Federbein nur im Radhaus (Luft), nie durch Haube/Kotflügel: sonst stehen seine Köpfe aus der Haube und
         // hinterlassen beim Tieferlegen Löcher
         if (y > topAt(b, z) - 3 * r) continue;
-        for (const sx of [x, -x - 1e-4]) { const ix = cell(sx + GX * r / 2), iy = cell(y), iz = cell(z + PAD); if (inG(ix, iy, iz) && !reg[I(ix, iy, iz)]) reg[I(ix, iy, iz)] = 100 + id; }
+        for (const sx of [x, -x]) { const ix = cell(sx + GX * r / 2), iy = cell(y), iz = cell(z + PAD); if (inG(ix, iy, iz) && !reg[I(ix, iy, iz)]) tput(sx, y, z, id); }
       }
     }
   }
@@ -1160,11 +1174,11 @@ export function buildCarModel(st, opts = {}) {
       if (z > b.L - 0.24 && (eF || eT)) {
         const h = headAt(ax, y); const gr = grilleAt(ax, y, ix, iy);
         if (h) id = h; else if (gr) id = gr;
-        else if (b.sideVent && !KS && eF && ((y > 0.1 && y < 0.24 && ax < W2 - 0.44) || (y > 0.1 && y < 0.27 && ax > W2 - 0.38 && ax < W2 - 0.31))) id = C.GRILLE; // Supra: breiter Einlass + kleine Öffnung außen
+        else if (b.sideVent && !KF && eF && ((y > 0.1 && y < 0.24 && ax < W2 - 0.44) || (y > 0.1 && y < 0.27 && ax > W2 - 0.38 && ax < W2 - 0.31))) id = C.GRILLE; // Supra: breiter Einlass + kleine Öffnung außen
         else if (b.sideVent) { /* sonst Wagenfarbe */ }
-        else if (!b.frontRecess && !KS && y < (b.grille === 'mouth' ? 0.3 : 0.2) && y > 0.05 && ax < W2 - (b.grille === 'mouth' ? 0.32 : 0.2) && eF) id = C.GRILLE;
-        else if (eF && !KS && ax < 0.26 && y > 0.21 && y < 0.33 && !b.intakes && !b.frontRecess) id = fine && (ix * 7 + iy * 3) % 5 === 0 && ax < 0.22 && y > 0.23 && y < 0.31 ? C.PLATETXT : C.PLATE;
-        if (b.intakes && !KS && eF && y < hl - 0.12 && y > 0.06 && ax > 0.25 && ax < W2 - 0.15) id = C.GRILLE;
+        else if (!b.frontRecess && !KF && y < (b.grille === 'mouth' ? 0.3 : 0.2) && y > 0.05 && ax < W2 - (b.grille === 'mouth' ? 0.32 : 0.2) && eF) id = C.GRILLE;
+        else if (eF && !KF && ax < 0.26 && y > 0.21 && y < 0.33 && !b.intakes && !b.frontRecess) id = fine && (ix * 7 + iy * 3) % 5 === 0 && ax < 0.22 && y > 0.23 && y < 0.31 ? C.PLATETXT : C.PLATE;
+        if (b.intakes && !KF && eF && y < hl - 0.12 && y > 0.06 && ax > 0.25 && ax < W2 - 0.15) id = C.GRILLE;
       }
       // Heck
       if (z < 0.22 && (eB || eT) && !(eT && z > 0.12)) {
@@ -1172,7 +1186,7 @@ export function buildCarModel(st, opts = {}) {
         if (tt) id = tt;
         if (tt === C.TAIL && eB) { tailSum[0] += ax; tailSum[1] += y; tailSum[2] += z; tailSum[3]++; } // Mitte der Rückleuchte (für die Lichtquellen)
         else if (eB && ax < 0.27 && y > tl - 0.33 && y < tl - 0.19) id = fine && (ix * 5 + iy * 3) % 4 === 0 && ax < 0.23 && y > tl - 0.31 && y < tl - 0.21 ? C.PLATETXT : C.PLATE;
-        else if (eB && y < 0.2 && ax < W2 - 0.1 && b.intakes && !KS) id = C.GRILLE;
+        else if (eB && y < 0.2 && ax < W2 - 0.1 && b.intakes && !KR) id = C.GRILLE;
       }
       // Seite
       if (eS && !eT && fine && onShell) {
@@ -1275,6 +1289,12 @@ export function buildCarModel(st, opts = {}) {
     }
   }
   if (_grid) return { g, reg };
+  // Nur ein Karosserie-Teil (Hologramm): alles weg, was beim Vergleichs-Auto gleich ist
+  if (opts._diff) {
+    let n = 0;
+    for (let iz = 0; iz < GZ; iz++) for (let iy = 0; iy < GY; iy++) for (let ix = 0; ix < GX; ix++) { const v = g.get(ix, iy, iz); if (!v) continue; if (v === opts._diff.get(ix, iy, iz)) g.set(ix, iy, iz, 0); else n++; }
+    return n ? geometriesToGroup(g.mesh(pal, r, offset, true, [0.38, 0.6, 0.8, 1.0]), { receiveShadow: false }) : null;
+  }
   // Aufklappbare Haube: Außenhaut des geschlossenen Autos über dem Motorraum (+ 1 Lage darunter) wird ein eigenes Teil mit Scharnier an der Kabinenseite
   let hood = null;
   if (hinge && bay) {
@@ -1313,6 +1333,13 @@ export function buildCarModel(st, opts = {}) {
     }
   }
   body.add(geometriesToGroup(g.mesh(pal, r, offset, true, [0.38, 0.6, 0.8, 1.0]), { receiveShadow: false })); // kräftigere Schatten in Ecken/Vertiefungen
+  if (fineV.size) { // Teile in 32 Voxel/m
+    let x0 = 1e9, y0 = 1e9, z0 = 1e9, x1 = -1e9, y1 = -1e9, z1 = -1e9; const pts = [];
+    for (const [k, id] of fineV) { const [a, b2, c] = k.split(',').map(Number); pts.push(a, b2, c, id); x0 = Math.min(x0, a); x1 = Math.max(x1, a); y0 = Math.min(y0, b2); y1 = Math.max(y1, b2); z0 = Math.min(z0, c); z1 = Math.max(z1, c); }
+    const fg = new VoxGrid(x1 - x0 + 1, y1 - y0 + 1, z1 - z0 + 1);
+    for (let i = 0; i < pts.length; i += 4) fg.set(pts[i] - x0, pts[i + 1] - y0, pts[i + 2] - z0, pts[i + 3]);
+    body.add(geometriesToGroup(fg.mesh(pal, FR, [x0 * FR, y0 * FR, z0 * FR - zc]), { receiveShadow: false }));
+  }
   if (engFit) {
     // Motor im Motorraum (eingepasst, siehe oben)
     const eg = engFit.em.finish();
@@ -1522,4 +1549,11 @@ function underglowTexture() {
   ugTex = new THREE.CanvasTexture(cv);
   ugTex.colorSpace = THREE.SRGBColorSpace;
   return ugTex;
+}
+
+// Hologramm eines Karosserie-Teils (Front, Schweller, Heck, Kotflügel, Flügel): die Voxel, in denen sich das Auto mit
+// dem Teil (stA) vom Auto ohne das Teil (stB) unterscheidet – also genau das Teil, in derselben Auflösung wie am Auto.
+export function buildCarPartModel(stA, stB) {
+  const B = buildCarModel(stB, { _grid: true, _noPoke: true });
+  return buildCarModel(stA, { _noPoke: true, _diff: B.g });
 }

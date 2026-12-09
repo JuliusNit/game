@@ -65,7 +65,7 @@ window.showPart = (kind, i, car = 's14') => {
   const m = buildPartModel(kind, PARTS[kind].items[i], st);
   const group = new THREE.Group(); group.add(m); group.position.y = 0.3;
   model = { group, dims: { L: 0.9, front: 0.45, rear: -0.45 } };
-  scene.add(group); window.zoom = 'part';
+  scene.add(group); window.zoom = 'part'; window.model = model;
   document.getElementById('info').textContent = `${PARTS[kind].name}: ${PARTS[kind].items[i].name}`;
   draw();
 };

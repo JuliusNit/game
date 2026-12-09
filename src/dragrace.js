@@ -17,7 +17,7 @@ const TIERS = [
   { label: 'Profi', cars: ['supra', 'r34', 'nsx', 'p964'], parts: 1, bet: 8000 },
 ];
 const PERF = ['engine', 'intake', 'turbo', 'exhaust', 'gearbox', 'tires'];
-const LOOK = ['kit', 'front', 'side', 'rear', 'fender', 'wing', 'rims'];
+const LOOK = ['front', 'side', 'rear', 'fender', 'wing', 'rims'];
 
 export class DragRace {
   // ctx: { city, world, player, Car, buildCarModel, buildPerson, animatePerson, computeStats, defaultState, PARTS, PAINTS,

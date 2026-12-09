@@ -16,7 +16,7 @@ import { Barriers } from './barriers.js';
 import { RoadMarks } from './roadmarks.js';
 import { Landmarks } from './landmarks.js';
 import { Interior, buildPerson, animatePerson } from './interior.js';
-import { buildCarModel } from './carModel.js';
+import { buildCarModel, buildCarPartModel } from './carModel.js';
 import { Car } from './car.js';
 import { boxContact, resolve, carBody, writeCar, knock, rayBox } from './physics.js';
 import { Explosions } from './explosion.js';
@@ -24,7 +24,7 @@ import { Controls } from './controls.js';
 import { Garage } from './garage.js';
 import { Audio } from './audio.js';
 import { Music } from './music.js';
-import { PARTS, RIM_COLORS, FINISHES, LIVERIES, tuneRanges, PAINTS, NEONS, DECOR, CARS, ENGINES, carById, switchCar, loadState, saveState, computeStats, toolLevel, repTitle, defaultState, partPrice, carPrice, carRating, engineOf } from './tuning.js';
+import { PARTS, RIM_COLORS, FINISHES, LIVERIES, tuneRanges, PAINTS, NEONS, DECOR, CARS, ENGINES, carById, switchCar, loadState, saveState, computeStats, toolLevel, repTitle, defaultState, partPrice, carPrice, carRating, engineOf, grantKit, withPart } from './tuning.js';
 import { measure, BAR_SCALE } from './perf.js';
 import { buildPartModel } from './partsModel.js';
 import { Holo, buildHoloPart } from './holo.js';
@@ -820,7 +820,7 @@ function leaveGarage(first = false) {
 // ---------- Garage-Ansicht: Zurück-Knopf, drei Knöpfe, Tuning mit wischbarer Icon-Leiste ----------
 // Unterkategorie: [Teil-Schlüssel, Name, Icon, Kamera-Ansicht]
 const TUNE = [
-  { id: 'perf', name: 'Leistung', icon: 'perf', subs: [['engine', 'Motor', 'engine', 'engine'], ['intake', 'Luftfilter', 'engine', 'engine'], ['turbo', 'Turbo', 'turbo', 'engine'], ['compressor', 'Kompressor', 'turbo', 'engine'], ['nitro', 'Nitro', 'turbo', 'rear'], ['exhaust', 'Auspuff', 'exhaust', 'rear'], ['gearbox', 'Getriebe', 'gearbox', 'under']] },
+  { id: 'perf', name: 'Leistung', icon: 'perf', subs: [['engine', 'Motor', 'engine', 'engine'], ['intake', 'Luftfilter', 'engine', 'engine'], ['turbo', 'Aufladung', 'boost', 'engine'], ['nitro', 'Nitro', 'turbo', 'rear'], ['exhaust', 'Auspuff', 'exhaust', 'rear'], ['gearbox', 'Getriebe', 'gearbox', 'under']] },
   { id: 'chassis', name: 'Fahrwerk', icon: 'chassis', subs: [['suspension', 'Federung', 'suspension', 'side'], ['arms', 'Achse', 'suspension', 'wheel'], ['setup', 'Einstellungen', 'chassis', 'side'], ['tires', 'Reifen', 'tires', 'wheel'], ['rims', 'Felgen', 'rims', 'wheel'], ['rimColor', 'Felgenfarbe', 'rims', 'wheel']] },
   { id: 'look', name: 'Optik', icon: 'look', subs: [['paint', 'Lack', 'paint', 'over'], ['finish', 'Lackart', 'paint', 'over'], ['livery', 'Folie', 'paint', 'over'], ['accent', 'Akzentfarbe', 'paint', 'over'], ['kit', 'Bodykit-Set', 'bodykit', 'over'], ['front', 'Front', 'bodykit', 'front'], ['side', 'Schweller', 'bodykit', 'side'], ['rear', 'Heck', 'bodykit', 'rear'], ['fender', 'Kotflügel', 'bodykit', 'wheel'], ['wing', 'Flügel', 'bodykit', 'rear'], ['hood', 'Motorhaube', 'hood', 'front'], ['lights', 'Licht', 'lights', 'front'], ['neon', 'Neon-Farbe', 'neon', 'under']] },
 ];
@@ -829,6 +829,12 @@ const COSMETIC = ['finish', 'livery', 'accent', 'rimColor']; // Lack-Einträge, 
 // Was das Hologramm zeigt: Lack-Sachen als Sprühdose in Lack- bzw. Akzentfarbe
 const holoOf = (k, i) => k === 'paint' || k === 'neon' ? [k, i] : k === 'accent' ? ['paint', i] : k === 'rimColor' ? ['rims', PARTS.rims.items[state.installed.rims]] : COSMETIC.includes(k) ? ['paint', state.paint] : [k, PARTS[k].items[i]];
 const holo = new Holo();
+// Karosserie-Teile im Hologramm: genau die Voxel, die das Teil am Auto ändert (gleiche Auflösung wie am Auto)
+const BODY_PARTS = ['front', 'side', 'rear', 'fender', 'wing'];
+function holoModel(k, i, st2) {
+  if (BODY_PARTS.includes(k)) return i ? buildCarPartModel(st2, computeStats(withPart(state, k, 0))) : null;
+  return ['rims', 'tires', 'hood', 'rimColor', 'kit'].includes(k) ? buildCarModel(st2, { hinge: true }) : null;
+}
 $('gv-back').innerHTML = icon('back');
 $('gv-lock').style.background = `url(${iconURL('lock')}) center / contain no-repeat`;
 $('gv-btns').innerHTML = [['tune', 'tune', 'Tuning'], ['deco', 'garage', 'Garage'], ['stats', 'stats', 'Werte']].map(([a, ic, n]) => `<button class="pxbtn" data-gv="${a}">${icon(ic)}${n}</button>`).join('');
@@ -866,7 +872,7 @@ function gvPreviewState() {
     if (gv.sub === 'paint') s2.paint = gv.sel;
     else if (gv.sub === 'neon') { s2.neon = gv.sel; if (!PARTS.lights.items[s2.installed.lights].underglow) s2.installed.lights = 2; }
     else if (COSMETIC.includes(gv.sub)) s2[gv.sub] = gv.sel;
-    else s2.installed[gv.sub] = gv.sel;
+    else return withPart(s2, gv.sub, gv.sel);
   }
   return s2;
 }
@@ -908,7 +914,7 @@ function renderGv() {
   let h = '';
   if (inShop && !sub) h = TUNE.flatMap((c) => c.subs).filter(([k]) => k !== 'setup' && k !== 'neon').map(([k, n, ic]) => `<button class="pxbtn tile" data-sub="${k}">${icon(ic)}${n}</button>`).join('');
   else if (inTune && !cat && !inShop) h = TUNE.map((c) => `<button class="pxbtn tile" data-cat="${c.id}">${icon(c.icon)}${c.name}</button>`).join('');
-  else if (inTune && !sub && !inShop) h = cat.subs.map(([k, n, ic]) => `<button class="pxbtn tile" data-sub="${k}">${icon(ic)}${n}</button>`).join('');
+  else if (inTune && !sub && !inShop) h = cat.subs.filter(([k]) => !PARTS[k]?.buyOnly).map(([k, n, ic]) => `<button class="pxbtn tile" data-sub="${k}">${icon(ic)}${n}</button>`).join('');
   else if (inTune) {
     for (const x of gvItems(gv.sub)) {
       const badge = x.inst ? '' : (!x.owned || x.tool) ? `<img class="badge" src="${iconURL('lock')}">` : '';
@@ -930,7 +936,8 @@ function renderGv() {
   let btn;
   if (x.inst) btn = '<button class="act" disabled>EINGEBAUT</button>';
   else if (x.tool) btn = `<button class="act" disabled>WERKZEUG STUFE ${x.tool} NÖTIG</button>`;
-  else if (inShop && x.owned) btn = '<button class="act" disabled>GEKAUFT · EINBAU IN DER GARAGE</button>';
+  else if (inShop && x.owned) btn = `<button class="act" disabled>${gv.sub === 'kit' ? 'GEKAUFT · TEILE EINZELN EINBAUEN' : 'GEKAUFT · EINBAU IN DER GARAGE'}</button>`;
+  else if (x.it?.fromKit) btn = `<button class="act" disabled>NUR IM BODYKIT-SET „${PARTS.kit.items[x.it.fromKit].name.toUpperCase()}“</button>`;
   else if (inShop) btn = `<button class="act" data-buy="1" ${canAfford(x.price) ? '' : 'disabled'}>KAUFEN · ${fmt(x.price)}</button>`;
   else if (!x.owned) btn = `<button class="act" disabled>IM TUNING-SHOP KAUFEN · ${fmt(x.price)}</button>`;
   else btn = '<button class="act" data-install="1">EINBAUEN</button>';
@@ -943,13 +950,14 @@ function gvSelect(i) {
   gv.sel = i;
   if (gv.state === 'shop') {
     const st2 = computeStats(gvPreviewState());
-    const m = ['rims', 'tires', 'hood', 'rimColor', 'kit'].includes(gv.sub) ? buildCarModel(st2, { hinge: true }) : null;
+    const m = holoModel(gv.sub, i, st2);
     const [hk, item] = holoOf(gv.sub, i);
     try { holo.set(buildHoloPart(hk, item, { ...st2, neonIdx: state.neon }, m)); } catch (e) { console.error(e); holo.set(null); }
     preview = gv.sub === 'neon' ? null : { k: gv.sub, i }; showPreview();
     renderGv(); return;
   }
-  const { st2, m } = gvShowCar();
+  const { st2, m: m0 } = gvShowCar();
+  const m = BODY_PARTS.includes(gv.sub) ? holoModel(gv.sub, i, st2) : m0;
   const [hk, item] = holoOf(gv.sub, i);
   try { holo.set(buildHoloPart(hk, item, { ...st2, neonIdx: state.neon }, m)); } catch (e) { console.error(e); holo.set(null); }
   renderGv();
@@ -1008,7 +1016,7 @@ $('gv-info').addEventListener('click', (e) => {
     const k = gv.sub, i = gv.sel;
     if (k === 'paint') { if (!spend(PAINTS[i].price)) return; state.paintsOwned.push(i); }
     else if (k === 'finish' || k === 'livery') { if (!spend((k === 'finish' ? FINISHES : LIVERIES)[i].price)) return; state[k === 'finish' ? 'finishesOwned' : 'liveriesOwned'].push(i); }
-    else { if (!spend(partPrice(state, k, i))) return; state.owned[k].push(i); }
+    else { if (!spend(partPrice(state, k, i))) return; state.owned[k].push(i); if (k === 'kit') grantKit(state, i); }
     saveState(state); audio.cash(); toast('Gekauft! Einbauen in der Garage → Tuning', '#39d353');
     renderGv(); return;
   }
@@ -1200,7 +1208,7 @@ function renderUI() {
   } else if (uiTab === 'tuning') {
     let partSheet = '';
     if (preview && PARTS[preview.k]) {
-      const s2 = JSON.parse(JSON.stringify(state)); s2.installed[preview.k] = preview.i;
+      const s2 = withPart(state, preview.k, preview.i);
       partSheet = `<div class="sheet">${bars(measure(computeStats(s2)), ownMeasure())}</div>`;
     }
     h += `<div class="note">Teil im Laden antippen = nur diese Teile + Werte-Vergleich, daneben tippen = alle. Gekauft wird hier, <b>eingebaut in deiner Garage</b> (Tuning-Knopf). Preis richtet sich nach dem Leistungsgewinn an <b>deinem</b> Auto. Bessere Teile brauchen bessere Werkzeuge in deiner Garage.</div>`;
@@ -1342,7 +1350,7 @@ $('tab-body').addEventListener('click', (e) => {
   }
   if (kind === 'part') {
     // Im Laden nur kaufen, eingebaut wird in der Garage
-    if (act === 'buy') { if (!spend(partPrice(state, k, i))) return; state.owned[k].push(i); audio.cash(); toast('Gekauft! Einbauen in der Garage → Tuning', '#39d353'); }
+    if (act === 'buy') { if (!spend(partPrice(state, k, i))) return; state.owned[k].push(i); if (k === 'kit') grantKit(state, i); audio.cash(); toast('Gekauft! Einbauen in der Garage → Tuning', '#39d353'); }
     else if (mode === 'garage') { state.installed[k] = i; rebuildPlayerModel(); }
   } else if (kind === 'paint') {
     const p = PAINTS[i];
@@ -1399,9 +1407,8 @@ function shopMake(k, i) {
   if (k === 'paint' || k === 'neon') return buildHoloPart(k, i ?? SHOP_ICON_ITEM[k], computeStats(state));
   const items = PARTS[k]?.items; if (!items) return null;
   if (i == null) i = k === 'hood' ? 0 : items.length - 1;
-  const s2 = JSON.parse(JSON.stringify(state)); s2.installed[k] = i;
-  const st2 = computeStats(s2);
-  const model = (k === 'rims' || k === 'tires' || k === 'hood' || k === 'kit') ? buildCarModel(st2, { hinge: true }) : null;
+  const st2 = computeStats(withPart(state, k, i));
+  const model = holoModel(k, i, st2);
   return buildHoloPart(k, items[i], st2, model) || (k === 'hood' ? shopMake(k, 0) : null);
 }
 function showPreview() {

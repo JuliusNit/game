@@ -31,24 +31,20 @@ export const PARTS = {
       { name: 'Ansaugtrompeten (Einzeldrosseln)', price: 0, tool: 3, intake: 'itb', tq: 1.06, rpm: 400, desc: 'Eine Chrom-Trompete pro Zylinder, keine Box. Klingt wie ein Rennwagen.' },
     ],
   },
+  // Aufladung: Turbo ODER Kompressor (beides zusammen geht nicht, beide drücken Luft in denselben Ansaugtrakt)
   turbo: {
-    name: 'Turbolader', group: 'motor', items: [
+    name: 'Aufladung', group: 'motor', items: [
       { name: 'Serie', price: 0, tool: 1, boost: 0, lag: 0, desc: 'Wie ab Werk (Saugmotor oder Serien-Turbo).' },
       { name: 'Kleiner Turbo (T25)', price: 0, tool: 2, boost: 0.2, lag: 0.35, turbo: 't25', desc: 'Spricht sofort an. Mit Ladeluftkühler hinter der Stoßstange.' },
       { name: 'Mittlerer Turbo (T28, Kugellager)', price: 0, tool: 2, boost: 0.34, lag: 0.6, turbo: 't28', desc: 'Kugelgelagert, Blow-off-Ventil, großer Ladeluftkühler.' },
       { name: 'Großer Turbo (T35)', price: 0, tool: 3, boost: 0.52, lag: 1.05, turbo: 't35', desc: 'Turboloch, dann Tritt ins Kreuz. Externes Wastegate.' },
       { name: 'Riesen-Turbo (T42) durch die Haube', price: 0, tool: 3, boost: 0.78, lag: 1.6, turbo: 't42', desc: 'So groß, dass er durch ein Loch in der Haube schaut. Langes Loch, dann brutal.' },
       { name: 'Biturbo-Kit (2× T28)', price: 0, tool: 3, boost: 0.5, lag: 0.7, turbo: 'twin', desc: 'Zwei mittlere Lader nebeneinander: viel Druck, wenig Loch.' },
-    ],
-  },
-  compressor: {
-    name: 'Kompressor', group: 'motor', items: [
-      { name: 'Kein Kompressor', price: 0, tool: 1, cboost: 0, desc: 'Kein mechanischer Lader.' },
-      { name: 'Zentrifugal-Lader', price: 0, tool: 2, cboost: 0.24, ckind: 'centri', comp: 'centri', desc: 'Riemengetrieben, sieht aus wie ein Turbo. Druck steigt mit der Drehzahl, pfeift hell.' },
-      { name: 'Schraubenlader (Twin-Screw)', price: 0, tool: 2, cboost: 0.3, ckind: 'pd', comp: 'screw', desc: 'Sitzt flach auf dem Motor. Sofort Druck ab Standgas.' },
-      { name: 'Roots 4-71 mit Hutze', price: 0, tool: 3, cboost: 0.34, ckind: 'pd', comp: 'r471', desc: 'Kleiner Roots-Lader (Rotoren 30 cm), schaut mit Hutze aus der Haube.' },
-      { name: 'Roots 6-71 mit Hutze', price: 0, tool: 3, cboost: 0.46, ckind: 'pd', comp: 'r671', desc: 'Klassischer Blower (Rotoren 38 cm), große Ansaughutze über der Haube.' },
-      { name: 'Roots 8-71 mit Doppelvergaser', price: 0, tool: 3, cboost: 0.6, ckind: 'pd', comp: 'r871', desc: 'Rotoren 41 cm, zwei Vergaser und Bugcatcher-Hutze. Der Motor wackelt im Stand.' },
+      { name: 'Kompressor: Zentrifugal-Lader', price: 0, tool: 2, boost: 0, lag: 0, cboost: 0.24, ckind: 'centri', comp: 'centri', desc: 'Riemengetrieben, sieht aus wie ein Turbo. Druck steigt mit der Drehzahl, pfeift hell.' },
+      { name: 'Kompressor: Schraubenlader (Twin-Screw)', price: 0, tool: 2, boost: 0, lag: 0, cboost: 0.3, ckind: 'pd', comp: 'screw', desc: 'Sitzt flach auf dem Motor. Sofort Druck ab Standgas.' },
+      { name: 'Kompressor: Roots 4-71 mit Hutze', price: 0, tool: 3, boost: 0, lag: 0, cboost: 0.34, ckind: 'pd', comp: 'r471', desc: 'Kleiner Roots-Lader (Rotoren 30 cm), schaut mit Hutze aus der Haube.' },
+      { name: 'Kompressor: Roots 6-71 mit Hutze', price: 0, tool: 3, boost: 0, lag: 0, cboost: 0.46, ckind: 'pd', comp: 'r671', desc: 'Klassischer Blower (Rotoren 38 cm), große Ansaughutze über der Haube.' },
+      { name: 'Kompressor: Roots 8-71 mit Doppelvergaser', price: 0, tool: 3, boost: 0, lag: 0, cboost: 0.6, ckind: 'pd', comp: 'r871', desc: 'Rotoren 41 cm, zwei Vergaser und Bugcatcher-Hutze. Der Motor wackelt im Stand.' },
     ],
   },
   nitro: {
@@ -127,14 +123,22 @@ export const PARTS = {
     ],
   },
   kit: {
-    name: 'Bodykit-Set', group: 'karosserie', items: [
+    // Nur zum Kaufen: ein Set schaltet seine Front, Schweller, Heck und Kotflügel als Einzelteile frei (Flügel ist nie dabei).
+    // Eingebaut wird jedes Teil einzeln unter Front/Schweller/Heck/Kotflügel, Teile verschiedener Sets lassen sich mischen.
+    name: 'Bodykit-Set', group: 'karosserie', buyOnly: true, items: [
       { name: 'Serie', price: 0, tool: 1, desc: 'Original-Karosserie.' },
-      { name: 'Street (rund)', price: 2400, tool: 1, kit: 'street', flare: 0.03, drag: 0.99, kg: 6, desc: 'Weich gerundete Stoßstangen, ovaler Einlass, runde Nebelscheinwerfer, runde Schweller, Entenbürzel. Kotflügel leicht gebördelt.' },
-      { name: 'Drift eckig (90er)', price: 3600, tool: 2, kit: 'origin', flare: 0.05, grip: 1.02, kg: 9, desc: 'Kantig mit Fasen und Lippenstufe, großer Ladeluftkühler-Mund, eckige Seiteneinlässe, kastige Schweller, Lamellen hinten.' },
-      { name: 'Aero-Skulptur', price: 7800, tool: 3, kit: 'veil', flare: 0.08, grip: 1.04, drag: 0.98, kg: 14, desc: 'Massiv und rund, riesige Seiteneinlässe mit Lamellen, Kiemen hinter dem Vorderrad, Lufteinlass im Schweller, Widebody, Schwanenhals-Flügel.' },
-      { name: 'Overfender-Kit', price: 6900, tool: 3, kit: 'rocket', flare: 0.11, bolt: true, box: true, grip: 1.07, kg: 12, desc: 'Genietete, kantige Overfender, schwarze Frontlippe wie ein Brett, flache Seitenplanken, großer Diffusor, Entenbürzel.' },
-      { name: 'Super Silhouette', price: 9800, tool: 3, kit: 'silhouette', flare: 0.11, box: true, grip: 1.09, drag: 1.03, kg: 22, desc: 'Rennwagen der 80er: Keil-Splitter 34 cm, kastige Backen, offene Front, riesiger Seiteneinlass, Diffusor mit hohen Finnen, Doppeldecker.' },
-      { name: 'Time-Attack GT', price: 8400, tool: 3, kit: 'kuhl', flare: 0.08, grip: 1.06, drag: 1.01, kg: 15, desc: 'Gestuft in Lagen, Carbon-Kanten, waagrechte Lamellen, schmale senkrechte Schächte, Stufenschweller, Kiemen, GT-Flügel.' },
+      { name: 'Street (rund)', short: 'Street', price: 2400, tool: 1, kit: 'street', flare: 0.03, drag: 0.99, kg: 6, desc: 'Weich gerundete Stoßstangen, ovaler Einlass, runde Nebelscheinwerfer, runde Schweller. Kotflügel leicht gebördelt.',
+        dF: 'Weich gerundet, ovaler Einlass mit Gitter, runde Nebelscheinwerfer.', dS: 'Runde Schweller, 4,5 cm breiter.', dR: 'Rundes Heck mit dunklem Einlass, Ausschnitt um die Endrohre.', dK: 'Leicht gebördelt (+3 cm), lackiert.' },
+      { name: 'Drift eckig (90er)', short: 'Drift', price: 3600, tool: 2, kit: 'origin', flare: 0.05, grip: 1.02, kg: 9, desc: 'Kantig mit Fasen und Lippenstufe, großer Ladeluftkühler-Mund, eckige Seiteneinlässe, kastige Schweller, Lamellen hinten.',
+        dF: 'Kantig mit Fasen und Lippenstufe, großer Ladeluftkühler-Mund, eckige Seiteneinlässe.', dS: 'Kastige Schweller, 6,5 cm breiter.', dR: 'Fasen, senkrechte Lamellen an den Ecken, eckige Endrohr-Ausschnitte.', dK: 'Verbreiterung +5 cm in Wagenfarbe.' },
+      { name: 'Aero-Skulptur', short: 'Aero', price: 7800, tool: 3, kit: 'veil', flare: 0.08, grip: 1.04, drag: 0.98, kg: 14, desc: 'Massiv und rund, riesige Seiteneinlässe mit Lamellen, Kiemen hinter dem Vorderrad, Lufteinlass im Schweller, Widebody.',
+        dF: 'Massiv und rund, riesige Seiteneinlässe mit Lamellen.', dS: 'Dicker runder Schweller mit Lufteinlass vor dem Hinterrad.', dR: 'Breites rundes Heck, Lamellen-Einlässe, Carbon-Diffusor.', dK: 'Widebody (+8 cm) mit Kiemen hinter dem Vorderrad.' },
+      { name: 'Overfender-Kit', short: 'Overfender', price: 6900, tool: 3, kit: 'rocket', flare: 0.11, bolt: true, box: true, grip: 1.07, kg: 12, desc: 'Genietete, kantige Overfender, schwarze Frontlippe wie ein Brett, flache Seitenplanken, großer Diffusor.',
+        dF: 'Schwarze Frontlippe wie ein Brett, eckige Einlässe.', dS: 'Flache schwarze Seitenplanken.', dR: 'Großer schwarzer Diffusor mit vier Finnen.', dK: 'Genietete kantige Overfender (+11 cm).' },
+      { name: 'Super Silhouette', short: 'Silhouette', price: 9800, tool: 3, kit: 'silhouette', flare: 0.11, box: true, grip: 1.09, drag: 1.03, kg: 22, desc: 'Rennwagen der 80er: Keil-Splitter 34 cm, kastige Backen, offene Front, riesiger Seiteneinlass, Diffusor mit hohen Finnen.',
+        dF: 'Keil-Splitter 34 cm, offene Front, Carbon-Endplatten.', dS: 'Hoher kastiger Schweller mit riesigem Seiteneinlass.', dR: 'Offenes Heck mit Gitter, Diffusor mit hohen Finnen.', dK: 'Kastige Backen (+11 cm).' },
+      { name: 'Time-Attack GT', short: 'Time-Attack', price: 8400, tool: 3, kit: 'kuhl', flare: 0.08, grip: 1.06, drag: 1.01, kg: 15, desc: 'Gestuft in Lagen, Carbon-Kanten, waagrechte Lamellen, schmale senkrechte Schächte, Stufenschweller, Kiemen.',
+        dF: 'Gestuft in Lagen, Carbon-Lippe, waagrechte Lamellen, schmale Schächte.', dS: 'Stufenschweller mit Carbon-Unterkante.', dR: 'Gestuft mit Carbon-Lippe und Lamellen.', dK: 'Verbreiterung +8 cm mit Kiemen hinter dem Vorderrad.' },
     ],
   },
   front: {
@@ -199,6 +203,31 @@ export const PARTS = {
     ],
   },
 };
+// Bodykit-Teile: jedes Set liefert eine Front, Schweller, ein Heck und Kotflügel. Sie hängen hinten an die
+// jeweilige Liste an (Indizes der alten Teile bleiben gleich) und sind nur über das Set zu bekommen (fromKit).
+// Werte des Sets werden auf die Teile verteilt (Grip/Luftwiderstand als Wurzel, Gewicht anteilig).
+const KIT_PART_KEYS = [['front', 'dF', 'Front', 0.3, 0.35, 0.5], ['side', 'dS', 'Schweller', 0.15, 0.15, 0.2], ['rear', 'dR', 'Heck', 0.25, 0.25, 0.3], ['fender', 'dK', 'Kotflügel', 0.3, 0.4, 0]];
+PARTS.kit.items.forEach((kt, ki) => {
+  if (!ki) return;
+  for (const [k, dk, label, kgF, gripE, dragE] of KIT_PART_KEYS) {
+    const it = { name: `${kt.short}-${label}`, price: 0, tool: kt.tool, fromKit: ki, kitPart: kt.kit, desc: kt[dk] + ` (aus dem Set „${kt.name}“)`, kg: Math.round(kt.kg * kgF) };
+    if (kt.grip && gripE) it.grip = kt.grip ** gripE;
+    if (kt.drag && dragE) it.drag = kt.drag ** dragE;
+    if (k === 'fender') Object.assign(it, { flare: kt.flare, tire: 0.24 + kt.flare * 0.55, bolt: !!kt.bolt, box: !!kt.box });
+    PARTS[k].items.push(it);
+  }
+});
+// Set gekauft: alle seine Teile gehören dir
+export function grantKit(s, ki) {
+  for (const [k] of KIT_PART_KEYS) PARTS[k].items.forEach((it, i) => { if (it.fromKit === ki && !s.owned[k].includes(i)) s.owned[k].push(i); });
+}
+// Einbau-Stand mit einem Teil (für Vorschau/Hologramm). Ein Set zeigt alle seine Teile zusammen.
+export function withPart(s, k, i) {
+  const s2 = JSON.parse(JSON.stringify(s));
+  if (k === 'kit') { for (const [kk] of KIT_PART_KEYS) { const j = PARTS[kk].items.findIndex((it) => it.fromKit === i); s2.installed[kk] = i ? j : 0; } }
+  else s2.installed[k] = i;
+  return s2;
+}
 // Alte Spielstände (v2): Index der Teile von früher → neu
 const MIGRATE = {
   engine: [0, 1, 2, 5, 6, 7, 8, 9], turbo: [0, 2, 3, 0], exhaust: [0, 1, 3, 5], gearbox: [0, 2, 4], suspension: [0, 3, 5],
@@ -285,7 +314,7 @@ export function defaultState() {
   for (const k of Object.keys(PARTS)) { owned[k] = [0]; installed[k] = 0; }
   const decor = {}, decorOwned = {};
   for (const k of Object.keys(DECOR)) { decor[k] = 0; decorOwned[k] = [0]; }
-  return { money: 2000, bank: 0, rep: 0, owned, installed, paint: 0, paintsOwned: [0], neon: 0, decor, decorOwned, night: false, quality: 'auto', car: 'mx5', cars: [], setups: {}, starterPending: true, v: 3, weapons: ['pistole'], weapon: 'pistole', mag: {}, ammo: {},
+  return { money: 2000, bank: 0, rep: 0, owned, installed, paint: 0, paintsOwned: [0], neon: 0, decor, decorOwned, night: false, quality: 'auto', car: 'mx5', cars: [], setups: {}, starterPending: true, v: 4, weapons: ['pistole'], weapon: 'pistole', mag: {}, ammo: {},
     tune: { ...TUNE_DEFAULT }, finish: 0, finishesOwned: [0], livery: 0, liveriesOwned: [0], accent: 1, rimColor: 0 };
 }
 
@@ -294,6 +323,7 @@ function migrateParts(installed, owned) {
   const mapI = (k, i) => (MIGRATE[k] ? MIGRATE[k][i] ?? 0 : i);
   const ni = {}, no = {};
   for (const k of Object.keys(PARTS)) { ni[k] = 0; no[k] = [0]; }
+  ni.compressor = 0; no.compressor = [0];   // v3 hatte noch eine eigene Kompressor-Liste (wird in v4 umgezogen)
   for (const [k, i] of Object.entries(installed || {})) if (PARTS[k]) ni[k] = mapI(k, i);
   for (const [k, list] of Object.entries(owned || {})) if (PARTS[k]) no[k] = [...new Set([0, ...list.map((i) => mapI(k, i))])];
   if (installed?.turbo === 3) ni.compressor = 4; // alter Roots-Kompressor
@@ -326,6 +356,21 @@ export function loadState() {
     s.installed = ni; s.owned = no;
     for (const su of Object.values(s.setups || {})) su.installed = migrateParts(su.installed, {})[0];
     s.v = 3;
+  }
+  if (s.v < 4) {
+    // v4: Kompressoren stehen jetzt in der Aufladung (hinter den 5 Turbos), Bodykit-Sets werden zu Einzelteilen
+    const conv = (inst) => {
+      if (!inst) return;
+      if (inst.compressor > 0 && !(inst.turbo > 0)) inst.turbo = 5 + inst.compressor;
+      delete inst.compressor;
+      if (inst.kit > 0) { const w = withPart({ installed: { ...inst } }, 'kit', inst.kit).installed; Object.assign(inst, w); inst.kit = 0; }
+    };
+    for (const c of s.owned?.compressor || []) if (c > 0 && !s.owned.turbo.includes(5 + c)) s.owned.turbo.push(5 + c);
+    if (s.owned) delete s.owned.compressor;
+    for (const ki of s.owned?.kit || []) if (ki > 0) grantKit(s, ki);
+    conv(s.installed);
+    for (const su of Object.values(s.setups || {})) conv(su.installed);
+    s.v = 4;
   }
   for (const k of Object.keys(d)) if (s[k] === undefined) s[k] = d[k];
   for (const k of Object.keys(d.owned)) { if (!s.owned[k]) s.owned[k] = [0]; if (s.installed[k] === undefined) s.installed[k] = 0; }
@@ -388,7 +433,7 @@ export function computeStats(s) {
   const I = (k) => PARTS[k].items[s.installed[k]] || PARTS[k].items[0];
   const car = carById(s.car);
   const e = I('engine'), g = I('gearbox'), t = I('turbo'), ex = I('exhaust'), su = I('suspension'), ti = I('tires'), l = I('lights'), rm = I('rims'), hd = I('hood');
-  const ik = I('intake'), cp = I('compressor'), nx = I('nitro'), ar = I('arms'), fr = I('front'), sd = I('side'), rr = I('rear'), fe = I('fender'), wg = I('wing'), kt = I('kit');
+  const ik = I('intake'), nx = I('nitro'), ar = I('arms'), fr = I('front'), sd = I('side'), rr = I('rear'), fe = I('fender'), wg = I('wing');
   const tune = { ...TUNE_DEFAULT, ...(s.tune || {}) }, rng = tuneRanges(s);
   const tv = (k, def) => (rng[k] ? clampT(tune[k] ?? def, rng[k].min, rng[k].max) : def);
   const stock = ENGINES[car.engine];
@@ -396,15 +441,14 @@ export function computeStats(s) {
   const cal = { eff: 0.9, cd: 0.42, ...(CAL[car.id] || {}), wr: car.wr };
   const nm = eng.nm * (e.tq || 1) * ex.tq * (ik.tq || 1) * (hd.tq || 1);
   const maxRpm = redline(eng.ps, eng.nm) + (e.rpm || 0) + (ik.rpm || 0) + (car.rpmAdd || 0);
-  const flare = Math.max(fe.flare || 0, kt.flare || 0);
-  const kitFl = (kt.flare || 0) > (fe.flare || 0); // Kotflügel kommen vom Set
+  const flare = fe.flare || 0;
   const nitroKg = (nx.bottles || []).reduce((a, [lb, n]) => a + n * (lb * 0.45 + lb * 0.9), 0); // Flasche + Füllung
-  const mass = car.real.kg + (eng.mass - stock.mass) + ex.kg + flare * 300 + (t.turbo ? (t.turbo === 'twin' ? 22 : 12) : 0) + (cp.comp ? 18 : 0) + (hd.kg || 0) + nitroKg + (sd.side ? 4 : 0) + (kt.kg || 0) + (wg.wing && wg.wing !== 'duck' ? 7 : 0);
+  const mass = car.real.kg + (eng.mass - stock.mass) + ex.kg + flare * 300 + (t.turbo ? (t.turbo === 'twin' ? 22 : 12) : 0) + (t.comp ? 18 : 0) + (hd.kg || 0) + nitroKg + (sd.side ? 4 : 0) + (fr.kg || 0) + (sd.kg || 0) + (rr.kg || 0) + (fe.kg || 0) + (wg.wing && wg.wing !== 'duck' ? 7 : 0);
   // Gesamtübersetzung: bei Höchstdrehzahl im letzten Gang knapp über der Spitze, die die
   // Leistung hergibt (Serie = echte Spitze, mehr PS = mehr Spitze, Luftwiderstand ~ v³)
   const n = g.n || car.gears;
   const ratios = gearSet(n);
-  const cBoost = cp.cboost || 0;
+  const cBoost = t.cboost || 0;
   const psNow = peakPS(nm, maxRpm, t.boost + cBoost), psStock = stock.ps;
   const vTop = car.real.top / 3.6 * Math.cbrt(psNow / psStock) * 1.03;
   const finalStock = (maxRpm * 2 * Math.PI / 60) * cal.wr / (ratios[n - 1] * vTop);
@@ -415,7 +459,7 @@ export function computeStats(s) {
   const track = tv('track', 0), wbAdd = tv('wb', 0);
   const roll = su.roll * (su.stiff ? 1.45 - 0.9 * stiff : 1);
   const minH = Math.min(...PARTS.suspension.items.map((x) => (x.adj ? x.adj[1] : x.height)));
-  const aero = (fr.grip || 1) * (sd.grip || 1) * (rr.grip || 1) * (fe.grip || 1) * (wg.grip || 1) * (kt.grip || 1);
+  const aero = (fr.grip || 1) * (sd.grip || 1) * (rr.grip || 1) * (fe.grip || 1) * (wg.grip || 1);
   const susGrip = su.grip * (su.stiff ? 1 + 0.03 * (1 - Math.abs(stiff - 0.6) * 2) : 1);
   const trackGrip = 1 + track * 1.2;
   const base = susGrip * aero * car.grip * trackGrip;
@@ -425,7 +469,7 @@ export function computeStats(s) {
     torque: Math.round(nm), maxRpm, cyl: eng.cyl, layout: eng.layout,
     ratios, final: finalStock * g.final, shiftTime: g.shift, eff: cal.eff, lsd: g.lsd || 0,
     boost: t.boost, lag: t.lag, turbo: t.boost > 0 || eng.turbos > 0, turboKind: t.turbo || null, stockTurbos: eng.turbos,
-    cBoost, cKind: cp.ckind || null, compKind: cp.comp || null, intake: ik.intake || 'box',
+    cBoost, cKind: t.ckind || null, compKind: t.comp || null, intake: ik.intake || 'box',
     nitroShot: nx.shot || 0, nitroCap: nx.cap || 0, nitroBottles: nx.bottles || null, nitroHeater: !!nx.heater, nitroPurge: !!nx.purge,
     exhaust: ex.pipe || null, exLoud: ex.loud,
     rideHeight: Math.max(0.05, (car.ride ?? 0.14) + susH), roll,
@@ -435,10 +479,11 @@ export function computeStats(s) {
     camberF: camberF * Math.PI / 180, camberR: camberR * Math.PI / 180, track,
     steerLock: ar.lock || 1,
     muF: ti.front * base * camberGrip(camberF, -3), muR: ti.rear * base * camberGrip(camberR, -1.5),
-    drag: cal.cd * (fr.drag || 1) * (sd.drag || 1) * (rr.drag || 1) * (wg.drag || 1) * (kt.drag || 1) * (hd.drag || 1), noHood: !!hd.off, hoodStyle: hd.hood || null,
+    drag: cal.cd * (fr.drag || 1) * (sd.drag || 1) * (rr.drag || 1) * (wg.drag || 1) * (hd.drag || 1), noHood: !!hd.off, hoodStyle: hd.hood || null,
     wheelR: cal.wr, wb: car.wb + wbAdd, wbAdd, engineAt: car.engineAt || 'front',
     light: l, underglow: l.underglow,
-    front: fr.front || null, side: sd.side || null, rear: rr.rear || null, flare, boltOn: kitFl ? !!kt.bolt : !!fe.bolt, flareBox: kitFl && !!kt.box, tireW: fe.tire || (kitFl ? 0.24 + kt.flare * 0.55 : null), wingStyle: wg.wing || null, kitSet: kt.kit || null,
+    front: fr.front || null, side: sd.side || null, rear: rr.rear || null, flare, boltOn: !!fe.bolt, flareBox: !!fe.box, tireW: fe.tire || null, wingStyle: wg.wing || null,
+    kitFront: fr.kitPart || null, kitSide: sd.kitPart || null, kitRear: rr.kitPart || null, kitFender: fe.kitPart || null,
     frontBias: (car.bias ?? 0.53) + (eng.mass - stock.mass) / 2000 * (car.engineAt === 'rear' ? -1 : 1) - nitroKg / 4000,
     paint: PAINTS[s.paint].color, neon: NEONS[s.neon],
     finish: (FINISHES[s.finish] || FINISHES[0]).mat, livery: (LIVERIES[s.livery] || LIVERIES[0]).id, accent: (PAINTS[s.accent] || PAINTS[1]).color,
@@ -470,10 +515,10 @@ export function carPrice(id) {
 export function partPrice(s, k, i) {
   const it = PARTS[k].items[i];
   if (i === 0) return 0;
-  if (!['engine', 'turbo', 'exhaust', 'intake', 'compressor'].includes(k)) return it.price;
+  if (!['engine', 'turbo', 'exhaust', 'intake'].includes(k)) return it.price;
   const s0 = { ...s, installed: { ...s.installed, [k]: 0 } }, s1 = { ...s, installed: { ...s.installed, [k]: i } };
   const gain = Math.max(0, statPS(computeStats(s1)) - statPS(computeStats(s0)));
-  const base = { engine: it.swap ? 6000 : 400 + (it.stage || 0) * 300, turbo: 1200, compressor: 1500, intake: 150, exhaust: 300 }[k];
+  const base = { engine: it.swap ? 6000 : 400 + (it.stage || 0) * 300, turbo: it.comp ? 1500 : 1200, intake: 150, exhaust: 300 }[k];
   const per = k === 'exhaust' || k === 'intake' ? 70 : 45;
   return Math.round((base + gain * per + (it.kg ? -it.kg * 40 : 0)) / 50) * 50;
 }
