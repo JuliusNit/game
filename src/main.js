@@ -2487,15 +2487,14 @@ function updateCity(dt, t) {
     const exSide = { center: 0.075, cannon: 0.45, quad: 0.48 }[stats.exhaust] ?? 0.5;
     flame.material.color.set(player.nitroOn ? 0x3f7bff : 0xffa21f); flameCore.material.color.set(player.nitroOn ? 0xd6e6ff : 0xfff3a0);
     if (player.purge > 0) { const fr = playerModel.dims.front; for (let i = 0; i < 3; i++) emitSmoke(player.x + s * fr + c * (Math.random() - 0.5), player.y + 0.9, player.z + c * fr - s * (Math.random() - 0.5), v.x + s * 3, v.z + c * 3); }
-    if (player.backfire > 0 || player.nitroOn) {
+    // Knall und Nitro-Rauschen macht audio.js; Serienauspuff: keine Fehlzündung
+    if ((player.backfire > 0 && stats.exhaust) || player.nitroOn) {
       flame.visible = Math.random() < (player.nitroOn ? 0.95 : 0.8);
       const back = -playerModel.dims.rear + 0.12;
       flame.position.set(player.x - s * back + c * exSide, player.y + player.st.rideHeight + 0.13, player.z - c * back - s * exSide);
       flame.rotation.set(0, player.heading, 0);
       flame.scale.setScalar(0.7 + Math.random() * 0.8);
-      if (!game.popT || game.popT <= 0) { audio.pop(0.5); game.popT = 0.07 + Math.random() * 0.06; }
     } else flame.visible = false;
-    game.popT = (game.popT || 0) - dt;
   }
   for (const p of police) if (p.car.drifting && Math.random() < 0.3) emitSmoke(p.car.x, p.car.y + 0.3, p.car.z, 0, 0);
   updateSmoke(dt);

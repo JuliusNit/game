@@ -59,7 +59,7 @@ npm run build:single # eine einzige HTML-Datei nach dist-single/
 | `src/tuning.js` | Autos (Autohaus), Teile, Felgen, Lacke, Garagen-Einrichtung, Spielstand (localStorage) |
 | `src/garage.js` | Garage mit fester Kamera |
 | `src/controls.js` | Touch-Lenkrad und Tasten |
-| `src/audio.js` | Sounds: Motor/Turbo/Knaller aus echten Aufnahmen (`src/sounds/`, je Motorbauart und Auspuff), Schalten, Hupe, Zug, Reifen, Sirene synthetisch |
+| `src/audio.js` | Sounds: Motor und Turbo-Pfeifen aus echten Aufnahmen (`src/sounds/`), eigener Klang je Motor, Auspuff und Turbo (`ENGINE_SOUND`, `EXHAUSTS`, `TURBO_SOUND`); Knaller, Turbo-Flattern, Nitro-Rauschen, Schalten, Hupe, Zug, Reifen, Sirene synthetisch |
 | `src/music.js` | Prozedurale Musik im Stil der 2000er-Rennspiele ohne Gesang (Liquid DnB, Rollers, DnB, Nu-Metal, Big Beat), Szene und Tempo steuern Stück und Intensität |
 | `src/main.js` | Spielablauf, HUD, Jobs, Polizei, Minikarte |
 | `src/partsModel.js` | Motoren und Tuningteile als Voxel-Modelle (Turbos, Kompressoren, Luftfilter, Nitro-Flaschen, Auspuffe, Fahrwerk) |
@@ -68,6 +68,8 @@ npm run build:single # eine einzige HTML-Datei nach dist-single/
 Doku: [Kernidee](docs/kernidee.md) · [Sessions](docs/sessions/)
 
 ## Änderungen
+
+- 2026-12-09 – **Sounds: keine Pups-Knaller mehr, jeder Motor, Auspuff und Turbo klingt eigen:** Die Fehlzündungs-Knaller waren Aufnahmen, die zufällig tiefer abgespielt wurden und lange nachklangen (eine begann sogar mit anschwellendem Rauschen) – das klang wie Pupsen. Jetzt ist jeder Knall kurz und hart (Knack + Wumms, nach 0,07 s vorbei). Serienauspuff: keine Knaller und keine Flammen mehr. Nitro: ein Knall beim Zünden, dann Gasrauschen statt Dauerknattern. Alle 14 Motoren haben einen eigenen Klang (Bass, Resonanz, Rauheit, Unrundheit, z. B. blubbernder Ford-V8, hohler Porsche-Boxer, Honda mit VTEC-Umschalten, sägender Wankel). Alle 8 Auspuffe klingen eigen (vorher klangen 5 davon wie Serie). Jeder Turbo pfeift in eigener Tonhöhe und flattert eigen („tu-tu-tu“: T25 hell und schnell, T42 tief und langsam, Biturbo doppelt, T28 mit Abblasventil).
 
 - 2026-12-09 – **Autolampen leuchten selbst, zwei Rücklicht-Quellen:** Die Pixel von Scheinwerfern, Rückleuchten und Blinkern sind ein eigenes Leucht-Material ohne Abdunkelung durch das Tonemapping. Die Scheinwerfer-Pixel haben die Farbe der eingebauten Lampe: Halogen deutlich gelblich, Xenon kalt weiß, LED fast reinweiß (helle Kerne jeweils etwas heller). Auch die bisher grauen Linsen in den Raster-Scheinwerfern (190 E, S14, 964, R34, Supra) leuchten jetzt. Hinten gibt es statt einer roten Lichtquelle in der Heckmitte zwei, je eine genau an der Mitte jeder Rückleuchte, direkt vor der Leuchte: zwei Lichtflecken statt einer rot gefluteten Heckwand.
 

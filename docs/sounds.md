@@ -37,14 +37,32 @@ Stücken; daraus folgt die Drehzahl der Aufnahme. Im Spiel wird jede Schleife mi
   2,5-fach runter). Darunter leise der alte Synth-Motor für Last/Mittelton.
   Geprüft im Browser: Für R4, 6-Zyl., V8, V10, V12 bei 850–8000 U/min (45 Punkte) liegt die gemessene
   Tonhöhe der Ausgabe bei allen 45 innerhalb von 8 % an der Zündfrequenz.
-- **Auspuff** (färbt alles vom Motor):
-  - Serie: gedämpft, Höhen weg, kaum Bass
-  - Edelstahl-Sport (zwei Rohre): mehr Bass, satter, leichte Verzerrung, Knaller beim Gaswegnehmen
-  - Titan: rau/kratzig (Resonanz bei 1,8 kHz), heller, mehr Knaller
-  - Straight Pipe: laut, viel Bass und Höhen, stark verzerrt, viele Knaller
-  - Gemessen bei V8/5000 U/min Vollgas: Gesamtpegel −43 / −34 / −31 / −26 dB, Höhen (> 2 kHz) −62 / −57 / −52 / −48 dB.
-- **Lader:** Serien-Turbo und kleiner Turbo pfeifen hell, großer Turbo tiefer und lauter mit Flattern
-  beim Gaswegnehmen; Roots-Kompressor heult mit der Drehzahl (Synth). Abblasventil beim Schalten.
+- **Eigener Klang je Motor** (`ENGINE_SOUND`, seit 2026-12-09): Jeder der 14 Motoren nutzt die
+  Aufnahmen seiner Bauart und wird dann eigen gefärbt: Bass, Resonanz (Frequenz/Stärke), Höhen,
+  Rauheit (Verzerrung), Unrundheit im Leerlauf (Nockenwelle, Boxer, Wankel) und Anteil/Wellenform des
+  Synth-Motors. Beispiele: Ford 289 blubbert stark (Nockenwelle), LS3 glatter; Porsche-Boxer hohl und
+  blubbernd; Honda C30A brav und ab 5800 U/min „VTEC“ (Klang schaltet auf scharf); RB26 heiser-metallisch,
+  2JZ voll und tief; Wankel 13B sägt mit „Brapp“ im Leerlauf; Ford-300-Pickup dumpf.
+  Gemessen (Oktavband-Spektrum Leerlauf + Vollgas): auch die ähnlichsten zwei Motoren unterscheiden
+  sich im Mittel um 3,4 dB je Oktave (vorher innerhalb einer Bauart teils 0 dB, da gleiche Aufnahme).
+- **Auspuff** (`EXHAUSTS`, färbt alles vom Motor), alle 8 Auspuffe mit eigenem Klang (vorher klangen
+  Vierrohr, Kanone, Mittelauspuff, Hochrohre und Zoomies wie Serie):
+  - Serie: gedämpft, keine Knaller, keine Flammen
+  - Sport-Doppelrohr: mehr Bass, satt · Vierrohr: noch breiter, voller Bass
+  - Titan-Kanone: hell, metallisch (Resonanz 1,8 kHz) · Mittelauspuff: rau wie ein Rennwagen
+  - Straight Pipe: offen, laut · Hochrohre: Rohrresonanz bei 430 Hz · Zoomies: ungedämpft, am lautesten
+  - Gemessen (LS3, Vollgas): Serie −22,5 dB … Zoomies −10 dB.
+- **Knaller** (seit 2026-12-09 synthetisch statt Aufnahme): kurzer harter Knack + kurzer Wumms, nach
+  55–75 ms auf −40 dB abgeklungen. Die alten Aufnahmen (pop1/pop2) wurden zufällig bis 0,8-fach tiefer
+  abgespielt und klangen 0,25–0,45 s nach; pop2 begann zudem mit 0,3 s anschwellendem Rauschen. Das
+  klang wie Pupsen. Helligkeit (crack) und Wumms (boom) je Auspuff; Serie hat keine Knaller.
+  Knall und Flamme kommen gleichzeitig (car.backfire).
+- **Nitro:** ein Knall beim Zünden, dann Gasrauschen (gefiltertes Rauschen um 4 kHz), solange Nitro
+  strömt. Vorher: alle 0,07–0,13 s ein neuer Knall, die sich überlagerten (Dauerknattern).
+- **Lader** (`TURBO_SOUND`): jeder Turbo pfeift in eigener Tonhöhe und flattert beim Gaswegnehmen
+  eigen („tu-tu-tu“, synthetisch): T25 hell und schnell (32 Stöße/s), T28 mit Abblasventil-Zischen davor,
+  T35 tiefer und langsamer, T42 tief und langsam (11 Stöße/s, über 1 s lang), Biturbo und Serien-Biturbo
+  doppelt versetzt, Serien-Turbo (SR20) dazwischen. Kompressoren heulen mit der Drehzahl (Synth).
 - **Motoren:** Neu als Swap: Audi 5.2 V10 (540 PS) und BMW S70/2 V12 (627 PS), Voxel-Modelle mit 5 bzw. 6
   Zylindern pro Bank.
 
@@ -52,3 +70,5 @@ Stücken; daraus folgt die Drehzahl der Aufnahme. Im Spiel wird jede Schleife mi
 - Echte Abblasventil-Aufnahme fehlt (bei Pixabay nichts Brauchbares gefunden, Zischen bleibt Synth).
 - V6 und Boxer nutzen die Reihensechser-Aufnahmen (keine saubere V6-Aufnahme gefunden).
 - Der Klang wurde gemessen (Tonhöhe, Pegel, Spektrum), aber nicht angehört; Feinabstimmung nach Gehör offen.
+  Werte zum Nachstellen stehen oben in `src/audio.js` (`ENGINE_SOUND`, `EXHAUSTS`, `TURBO_SOUND`).
+- Turbo-Flattern ist jetzt synthetisch; eine echte Aufnahme je Turbo gibt es nicht.
