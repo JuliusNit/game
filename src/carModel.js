@@ -102,7 +102,7 @@ export const KIT_SETS = {
 const C = { PAINT: 1, TRIM: 2, GLASS: 3, HEAD: 4, TAIL: 5, GRILLE: 6, CHROME: 7, WHITE: 8, BLUE: 9, RED: 10,
   TIRE: 11, RIM: 12, HUB: 13, PAINT2: 14, BLINK: 15, PLATE: 16, INTERIOR: 17, TAIL2: 18, CARBON: 19, SEAT: 40, DASH: 41, HOUSING: 42, INTAKE: 43, LENSG: 44,
   GAP: 20, DISC: 21, CALIPER: 22, LED: 23, NEON: 24, TIRE2: 25, LENS: 26, PLATETXT: 27, REVERSE: 28, TITAN: 29, TITAN2: 30, CANVAS: 31,
-  SPRING: 45, AIRBAG: 46, IC: 47, LIV: 48, LIV2: 49, BOTTLE: 50, LABEL: 51, GOLD: 52, HEATER: 53, CARBON2: 54, DAMPER: 55, BLOWER: 56, FILTER: 57, HOSE: 58, TURBC: 59, TURBH: 60 };
+  SPRING: 45, AIRBAG: 46, IC: 47, LIV: 48, LIV2: 49, BOTTLE: 50, LABEL: 51, GOLD: 52, HEATER: 53, CARBON2: 54, DAMPER: 55, BLOWER: 56, FILTER: 57, HOSE: 58, TURBC: 59, TURBH: 60, LAMPL: 61 };
 
 function shade(hex, f) { const c = new THREE.Color(hex); c.multiplyScalar(f); return c.getHex(); }
 const lerp = (a, b, t) => a + (b - a) * t;
@@ -185,13 +185,16 @@ export function buildCarModel(st, opts = {}) {
   pal[C.SEAT] = { color: 0x4a3f38, jitter: 0.08 };
   pal[C.DASH] = { color: 0x2e3034, jitter: 0.05 };
   pal[C.INTERIOR] = { color: 0x3b332d, jitter: 0.1 };
-  pal[C.HEAD] = { color: police || traffic ? 0xfff3d6 : st.light.color, group: 'glow', jitter: 0 };
-  pal[C.LED] = { color: 0xf4f8ff, group: 'glow', jitter: 0 };
+  // Lampen-Pixel leuchten selbst in der Farbe der eingebauten Lampe (Halogen gelblich, Xenon kalt weiß)
+  const lampPix = police || traffic ? 0xfff3d6 : st.light.pix ?? st.light.color;
+  pal[C.HEAD] = { color: lampPix, group: 'lamp', jitter: 0 };
+  pal[C.LAMPL] = { color: lampPix, group: 'lamp', jitter: 0 };                       // Linse im Scheinwerfer-Raster
+  pal[C.LED] = { color: new THREE.Color(lampPix).lerp(new THREE.Color(0xffffff), 0.45).getHex(), group: 'lamp', jitter: 0 }; // heller Kern
   pal[C.LENS] = { color: b.lamp ? 0x4a5058 : b.darkLens ? 0xb4bec8 : 0xd6dee6, jitter: 0.02, group: 'glass' }; // Scheinwerferglas, durchsichtig
-  pal[C.TAIL] = { color: 0xd8141a, group: 'glow', jitter: 0 };
+  pal[C.TAIL] = { color: 0xd8141a, group: 'lamp', jitter: 0 };
   pal[C.TAIL2] = { color: 0x7a0f12, jitter: 0.05 };
   pal[C.REVERSE] = { color: 0xe8e8e8, jitter: 0.02 };
-  pal[C.BLINK] = { color: 0xff9a1f, group: 'glow', jitter: 0 };
+  pal[C.BLINK] = { color: 0xff9a1f, group: 'lamp', jitter: 0 };
   pal[C.GRILLE] = { color: 0x0e0f10, jitter: 0.06 };
   pal[C.CHROME] = { color: 0xc8ccd2, jitter: 0.06, group: police || traffic ? undefined : 'chrome' };
   pal[C.WHITE] = { color: opts.swat ? 0x2a2d32 : 0xf2f2f2, jitter: 0.03 };
@@ -565,7 +568,7 @@ export function buildCarModel(st, opts = {}) {
     //   B Blinker, . Karosserie
     const V = 0.0625, lp = b.lamp, GRID = lp.grid, NC = GRID[0].length, NR = GRID.length;
     const xo = b.W / 2 - lp.xo, yt = lp.top;   // Außenkante, Oberkante Zeile 0
-    const CELL = { G: [0.125, C.HOUSING], H: [0.125, C.HOUSING], L: [0.0625, C.LENSG], R: [0.125, C.CHROME], B: [0.0625, C.BLINK] };
+    const CELL = { G: [0.125, C.HOUSING], H: [0.125, C.HOUSING], L: [0.0625, C.LAMPL], R: [0.125, C.CHROME], B: [0.0625, C.BLINK] };
     const recess = (ax, y) => {
       const col = Math.floor((xo - ax) / V), row = Math.floor((yt - y) / V);
       if (col >= 0 && col < NC && row >= 0 && row < NR && GRID[row][col] !== '.') { const [d, back] = CELL[GRID[row][col]]; return { d, glass: true, back, lens: false, bulge: lp.dome && Math.hypot(col + 0.5 - NC / 2, row + 0.5 - NR / 2) < lp.dome }; }
@@ -1040,6 +1043,7 @@ export function buildCarModel(st, opts = {}) {
       }
     }
   };
+  const tailSum = [0, 0, 0, 0];
   const tailAt = (ax, y) => {
     switch (b.tail) {
       case 'round': { for (const cx of [W2 - 0.2, W2 - 0.4]) { const d = Math.hypot(ax - cx, y - (tl - 0.1)); if (d < 0.065) return C.TAIL; if (d < 0.065 + r * 1.05) return C.TRIM; } return 0; }
@@ -1132,6 +1136,7 @@ export function buildCarModel(st, opts = {}) {
       if (z < 0.22 && (eB || eT) && !(eT && z > 0.12)) {
         const tt = tailAt(ax, y);
         if (tt) id = tt;
+        if (tt === C.TAIL && eB) { tailSum[0] += ax; tailSum[1] += y; tailSum[2] += z; tailSum[3]++; } // Mitte der Rückleuchte (für die Lichtquellen)
         else if (eB && ax < 0.27 && y > tl - 0.33 && y < tl - 0.19) id = fine && (ix * 5 + iy * 3) % 4 === 0 && ax < 0.23 && y > tl - 0.31 && y < tl - 0.21 ? C.PLATETXT : C.PLATE;
         else if (eB && y < 0.2 && ax < W2 - 0.1 && b.intakes && !KS) id = C.GRILLE;
       }
@@ -1410,10 +1415,15 @@ export function buildCarModel(st, opts = {}) {
       sp.target.position.set(s * (hx + 1.1), -0.6, front + 10);
       headlight.add(sp); body.add(sp.target);
     }
-    if (!police) { // Spieler: rotes Rücklicht färbt Boden und Wand hinter dem Auto
-      const tl = new THREE.PointLight(0xff2a1a, 2.2, 6, 1.8);
-      tl.position.set(0, 0.55, rear - 0.35);
-      headlight.add(tl); headlight.userData.tail = tl;
+    if (!police) { // Spieler: zwei rote Rücklichter (je Rückleuchte eine Quelle) färben Boden und Wand hinter dem Auto
+      const n = tailSum[3], tx = n ? tailSum[0] / n : b.W / 2 - 0.25, ty = n ? tailSum[1] / n : b.deck - 0.15, tz = n ? tailSum[2] / n - zc : rear;
+      const tails = [];
+      for (const s of [-1, 1]) {
+        const tl = new THREE.PointLight(0xff2a1a, 1.1, 5, 1.8);
+        tl.position.set(s * tx, ty, tz - 0.3);
+        headlight.add(tl); tails.push(tl);
+      }
+      headlight.userData.tail = { set intensity(v) { for (const l of tails) l.intensity = v / 2; }, lights: tails };
     }
     body.add(headlight);
   } else headlight = new THREE.Object3D();

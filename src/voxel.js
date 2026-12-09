@@ -61,7 +61,7 @@ export function meshVoxels({ x0 = 0, y0 = 0, z0 = 0, x1, y1, z1, get, palette, s
             G.nor.push(F.n[0], F.n[1], F.n[2]);
             G.tile.push(p.tile || 0);
             let a = 3;
-            if (ao && g !== 'water' && g !== 'glow' && g !== 'glass') {
+            if (ao && g !== 'water' && g !== 'glow' && g !== 'lamp' && g !== 'glass') {
               // Nachbarn in der Ebene der Fläche prüfen
               const d = [0, 0, 0];
               const axes = [];
@@ -180,6 +180,8 @@ export const MATERIALS = {
   solid: new THREE.MeshLambertMaterial({ vertexColors: true }),
   water: new THREE.MeshLambertMaterial({ vertexColors: true, transparent: true, opacity: 0.78 }),
   glow: new THREE.MeshBasicMaterial({ vertexColors: true }),
+  // Autolampen: leuchten selbst in ihrer Lichtfarbe, ohne Tonemapping (sonst wirken sie stumpf)
+  lamp: new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false }),
   // "lit" = Fenster/Laternen: tagsüber normal, nachts leuchtend (emissive wird umgeschaltet)
   lit: new THREE.MeshLambertMaterial({ vertexColors: true, emissive: 0x000000 }),
   // Autoscheiben: durchsichtig, Innenraum sichtbar
@@ -195,8 +197,8 @@ export function geometriesToGroup(geos, { castShadow = true, receiveShadow = tru
   const g = new THREE.Group();
   for (const k of Object.keys(geos)) {
     const mesh = new THREE.Mesh(geos[k], MATERIALS[k]);
-    mesh.castShadow = castShadow && k !== 'water' && k !== 'glow' && k !== 'glass';
-    mesh.receiveShadow = receiveShadow && k !== 'glow';
+    mesh.castShadow = castShadow && k !== 'water' && k !== 'glow' && k !== 'lamp' && k !== 'glass';
+    mesh.receiveShadow = receiveShadow && k !== 'glow' && k !== 'lamp';
     g.add(mesh);
   }
   return g;
