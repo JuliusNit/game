@@ -292,15 +292,16 @@ export function buildCarModel(st, opts = {}) {
           else if (z < z0 + 0.1) topX += b.fenders * 0.7 * side;
         }
         if (wide) hw += flareAt(z, y);
-        if (b.round) { // runde Schultern und Unterkante
-          const rr = b.round;
-          if (y > topX - rr) hw -= rr - Math.sqrt(Math.max(0, rr * rr - (y - (topX - rr)) ** 2));
-        } else if (y > top - 0.1) hw -= (y - (top - 0.1)) * 0.9;
-        { const rb = 0.17; if (y < rb) hw -= rb - Math.sqrt(Math.max(0, rb * rb - (rb - y) ** 2)); } // runde Unterkante
-        { // Kotflügel decken die Reifen auch seitlich ab: über dem Rad nie schmaler als Reifen-Außenkante + 2 cm
+        { // Kotflügel decken die Reifen auch seitlich ab: über dem Rad nie schmaler als Reifen-Außenkante + 2 cm.
+          // Vor der Schulter-Rundung, damit der Kotflügel über dem Rad genauso rund ausläuft wie der Rest (keine Ecke)
           const dzW = Math.min(Math.abs(z - zF), Math.abs(z - zR)), tOut = W2b + flare - 0.03 + 0.06;
           if (dzW < WR + 0.08 && y > yc - 0.05 && y <= topX) hw = Math.max(hw, tOut);
         }
+        if (b.round) { // runde Schultern und Unterkante
+          const rr = b.round;
+          if (y > topX - rr) hw -= rr - Math.sqrt(Math.max(0, rr * rr - (y - (topX - rr)) ** 2));
+        } else { const rr = 0.14; if (y > topX - rr) hw -= rr - Math.sqrt(Math.max(0, rr * rr - (y - (topX - rr)) ** 2)); } // runde Schulter (keine Kante)
+        { const rb = 0.17; if (y < rb) hw -= rb - Math.sqrt(Math.max(0, rb * rb - (rb - y) ** 2)); } // runde Unterkante
         if (y >= bottom && y <= topX && ax <= hw && !endCut) v = 1;
         else if (b.dome && roof > 0 && y > topX) {
           const m = (z1 + z2) / 2, k = b.dome * (ax / 0.75) ** 2;

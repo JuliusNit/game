@@ -26,3 +26,8 @@
 
 ## Offen
 - Bei flachen Autos (MX-5, RX-7) sitzen die Serienmotoren tiefer als vorher, weil die Höhe zum größten Swap passen muss.
+
+## Nachtrag: Kotflügel rund (Julius: „nicht eckig, sondern rund, wie ein normales Auto“)
+- Ursache: Die Mindestbreite über dem Rad (`tOut`, Reifen seitlich abdecken) wurde nach der Schulter-Rundung gesetzt und hob sie über dem Rad wieder auf → Ecke.
+- Fix: Mindestbreite vor der Rundung; Autos ohne `round` bekommen statt der 45°-Fase eine runde Schulter mit 14 cm Radius, bezogen auf die echte Oberkante `topX`.
+- Geprüft: Reifen ganz tief überall abgedeckt (Raycast ≥ 1,3 cm Karosserie über Reifenoberkante), Regel 7 ≥ 3,2 cm, keine schwebenden Voxel. Bild: `bilder/2026-12-09-kotfluegel-rund.jpg`.
