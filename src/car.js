@@ -356,7 +356,7 @@ export class Car {
     model.group.rotateX(-this.slope);
     for (const wh of model.wheels) {
       wh.spin.rotation.x = (this.wheelspin || (this.driftMode && this.throttle > 0.3)) && !wh.front ? this.wheelRot * 2.5 : this.wheelRot;
-      if (wh.front) wh.pivot.rotation.y = this.steerAngle;
+      if (wh.front) wh.pivot.rotation.y = Math.max(-(model.steerVis ?? 9), Math.min(model.steerVis ?? 9, this.steerAngle)); // tiefe Autos: sichtbarer Einschlag begrenzt
     }
   }
 }

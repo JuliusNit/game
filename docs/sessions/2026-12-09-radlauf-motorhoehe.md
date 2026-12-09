@@ -36,3 +36,10 @@
 - Ursache: Reifen tauchte beim Tieferlegen unter die Außenhaut. Beim Fahren addierten sich Wanken (2,5 cm) und Nicken (2,5 cm), dazu Lenkeinschlag und die halbe Voxel-Zelle: Reifen stieß durch Kotflügel/Haube.
 - Fix: `src/car.js` begrenzt Wanken + Nicken zusammen auf 2,5 cm. `src/carModel.js`: Eintauchen zurückgenommen; Radlauf = Vereinigung aus tiefstem Fahrwerk (`AIR` 6 cm, vorn 3,5 cm mehr fürs Lenken) und Serienhöhe mit 6 cm Luft (`archEdge`); Kotflügel-Mindesthöhe `need` eine Lage höher; Kit-Schweller enden weiter vom Rad.
 - Prüfskript (Browser, carview): Reifen-Eckpunkte (äußere Hälfte) gegen das Voxelgitter, für Wanken/Nicken-Kombinationen bis 2,5 cm und Lenkeinschlag ±0,7 – 0 Treffer bei 11 Autos × Kits 0–6 × Serie/ganz tief. Regel 7 ≥ 3,2 cm, keine schwebenden Voxel. Bild: `bilder/2026-12-09-radlauf-luft.jpg`.
+
+## Nachtrag 3: Radlauf bei Serie wieder eng, Reifen darf unter den Kotflügel
+- Julius: Seitenabstand bei Serie zu groß, oben zu viel weggenommen; Reifen darf unter der Karosserie verschwinden, nur nicht durchschauen.
+- Radlauf-Öffnung = Serienhöhe + 3 cm (`AIRS`); innen von der Reifen-Außenkante (`faceX`) ist das Radhaus bis zum tiefsten Fahrwerk + Wanken frei (`AIR` 4 cm). Kotflügel-Mindesthöhe `need` berücksichtigt die runde Schulter (`b.round`).
+- `steerVis` (Rückgabe von `buildCarModel`): größter Lenkeinschlag, bei dem die echten Reifen-Voxel bei allen Neigungen (Wanken+Nicken ≤ 2,5 cm) nicht nach außen/oben durch die Haut stoßen. `car.js` und die Garage-Ansichten in `main.js` begrenzen den sichtbaren Einschlag darauf. Kostet beim tiefsten Fahrwerk ca. 45 ms Bauzeit.
+- Prüfung (Browser, Messskript): 0 sichtbare Durchstöße bei 11 Autos × Kits 0–6 × Serie/ganz tief; Regel 7 ≥ 3,2 cm; keine schwebenden Voxel. Bild: `bilder/2026-12-09-radlauf-serie-eng.jpg`.
+- Offen: Ganz tiefe Supra/Mustang/E24 lenken sichtbar nur wenig ein (0,05–0,25 rad); mehr ginge nur mit breiteren Kotflügeln.

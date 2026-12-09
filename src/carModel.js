@@ -224,9 +224,11 @@ export function buildCarModel(st, opts = {}) {
   // verschiebt nur die Räder. Ohne rideBase (Verkehr, Polizei) wie bisher: Radhaus um die echte Radlage.
   const rideRef = st.rideBase ?? rideH;
   const yc = WR - rideRef;
-  const AIR = st.rideBase != null ? 0.06 : 0.09; // Luft über dem Reifen bei rideRef (2,5 cm Wanken/Nicken + Reserve)
-  // Radlauf: muss das Rad beim tiefsten Fahrwerk samt Wanken/Nicken (2,5 cm) und Lenkeinschlag frei lassen, sonst
-  // schaut der Reifen beim Fahren durch die Karosserie. Dazu bei Serienhöhe rundum 6 cm Luft (nicht zu eng).
+  const AIR = st.rideBase != null ? 0.04 : 0.09; // Platz im Radhaus über dem Reifen bei rideRef (2,5 cm Wanken/Nicken + Profil)
+  // Radlauf: sichtbare Öffnung in Serienform (Serienhöhe, 3 cm Luft). Beim Tieferlegen taucht der Reifen unter den
+  // Kotflügel: dahinter (innen von der Reifen-Außenkante) ist das Radhaus bis zum tiefsten Fahrwerk samt Wanken/Nicken
+  // frei, außen bleibt die Haut stehen. Damit der eingelenkte Reifen nie durch die Haut schaut, begrenzt steerVis den
+  // sichtbaren Lenkeinschlag (wie bei echten tiefen Autos).
   const ycS = WR - (st.rideStock ?? rideRef);
   const flare = police || traffic ? 0 : st.flare || 0;   // Kotflügel-Verbreiterung je Seite
   const wide = flare > 0;
@@ -257,9 +259,10 @@ export function buildCarModel(st, opts = {}) {
   const bay = (hoodOpen || st.noHood) && !police && !traffic ? (bayKind === 'front' ? [z3 + 0.12, b.L] : bayKind === 'mid' ? [0.3, z0 - 0.02] : [0, z0 - 0.04]) : null;
   const archD = (z, y) => Math.min(Math.hypot(z - zR, y - yc), Math.hypot(z - zF, y - yc) - 0.035); // vorn 3,5 cm mehr: Reifen schwenkt beim Lenken aus
   const archDS = (z, y) => Math.min(Math.hypot(z - zR, y - ycS), Math.hypot(z - zF, y - ycS));
-  const AIRS = 0.06;
-  const archEdge = (z, y) => Math.min(archD(z, y) - WR - AIR, archDS(z, y) - WR - AIRS); // < 0: im Radlauf
-  const inArch = (ax, hwOut, z, y) => ax > 0.5 && archEdge(z, y) < 0;
+  const AIRS = police || traffic ? AIR : 0.03;
+  const faceX = b.W / 2 + flare - 0.03 + (police || traffic ? 0 : st.track || 0);   // Reifen-Außenkante
+  const archEdge = (z, y) => archDS(z, y) - WR - AIRS;                                 // < 0: sichtbare Radlauf-Öffnung
+  const inArch = (ax, hwOut, z, y) => ax > 0.5 && (archEdge(z, y) < 0 || (ax < faceX + 0.01 && archD(z, y) < WR + AIR));
   for (let iz = 0; iz < GZ; iz++) {
     const z = Zp(iz);
     if (z < 0 || z > b.L) continue;
@@ -284,7 +287,9 @@ export function buildCarModel(st, opts = {}) {
         { // Kotflügel decken die Räder immer ab
           const dzW = Math.min(Math.abs(z - zF), Math.abs(z - zR));
           const fz = clamp((WR + 0.22 - dzW) / 0.14, 0, 1), sx = clamp((ax - (W2b - 0.58)) / 0.14, 0, 1);
-          const need = yc + WR + AIR + r + 0.01;   // oberste Kotflügel-Lage ganz über dem Radlauf
+          // oberste Kotflügel-Lage ganz über dem Reifen (auch ganz tief + Wanken); bei runder Schulter so hoch, dass die
+          // Rundung an der Reifenoberkante noch außerhalb der Reifenflanke liegt (sonst schaut der Reifen seitlich heraus)
+          const rs = b.round || 0.14, need = Math.max(yc + WR + AIR + r, yc + WR + 0.05 + rs - Math.sqrt(rs * rs - (rs - 0.028) ** 2)); // 0,028 = 6 cm Überstand − Voxel-Raster
           if (topX < need) topX += (need - topX) * fz * sx;
         }
         if (b.fenders) {
@@ -295,7 +300,7 @@ export function buildCarModel(st, opts = {}) {
         if (wide) hw += flareAt(z, y);
         { // Kotflügel decken die Reifen auch seitlich ab: über dem Rad nie schmaler als Reifen-Außenkante + 2 cm.
           // Vor der Schulter-Rundung, damit der Kotflügel über dem Rad genauso rund ausläuft wie der Rest (keine Ecke)
-          const dzW = Math.min(Math.abs(z - zF), Math.abs(z - zR)), tOut = W2b + flare - 0.03 + 0.06;
+          const dzW = Math.min(Math.abs(z - zF), Math.abs(z - zR)), tOut = faceX + 0.06;
           if (dzW < WR + 0.08 && y > yc - 0.05 && y <= topX) hw = Math.max(hw, tOut);
         }
         if (b.round) { // runde Schultern und Unterkante
@@ -1463,6 +1468,43 @@ export function buildCarModel(st, opts = {}) {
     group.add(pivot);
     wheels.push({ pivot, spin, front });
   }
+  // Größter sichtbarer Lenkeinschlag: der Vorderreifen (echte Reifen-Voxel) darf bei keiner Karosserie-Neigung wie im
+  // Spiel (car.js: Wanken + Nicken zusammen ≤ 2,5 cm an der Radecke) durch die Außenhaut stoßen. Tiefe Autos lenken
+  // sichtbar weniger ein, sonst schaut der Reifen durch den Kotflügel.
+  let steerVis = 0.7;
+  if (!police && !traffic) {
+    const hwb = (st.wb || 2.5) / 2, tilts = [[0, 0]];
+    for (const f of [0, 0.5, 1]) for (const sr of [-1, 1]) for (const sp of [-1, 1]) tilts.push([sp * 0.025 * (1 - f) / hwb, sr * 0.025 * f / 0.78]);
+    const fr = wheels.filter((w) => w.front), pts = [], v = new THREE.Vector3(), M = new THREE.Matrix4();
+    for (const w of fr) {
+      const ps = [];
+      w.spin.updateMatrixWorld(true); M.copy(w.spin.matrixWorld).invert();
+      w.spin.traverse((o) => { if (!o.isMesh) return; const p = o.geometry.attributes.position, mo = new THREE.Matrix4().multiplyMatrices(w.spin.matrix, M).multiply(o.matrixWorld);
+        for (let i = 0; i < p.count; i += 2) { v.fromBufferAttribute(p, i).applyMatrix4(mo); if (v.x * Math.sign(w.pivot.position.x) > 0) ps.push(v.x, v.y, v.z); } });
+      pts.push([w, ps]);
+    }
+    const by = body.position.y, baseSet = new Set(), q = new THREE.Quaternion(), E = new THREE.Euler();
+    const hits = (a, rec) => {
+      let n = 0;
+      for (const [w, ps] of pts) { E.set(0, a, w.pivot.rotation.z); q.setFromEuler(E);
+        for (const [pt, rl] of tilts) { const cp = Math.cos(pt), sp = Math.sin(pt), cr = Math.cos(rl), sr = Math.sin(rl);
+          for (let i = 0; i < ps.length; i += 3) {
+            v.set(ps[i], ps[i + 1], ps[i + 2]).applyQuaternion(q).add(w.pivot.position); v.y -= by;
+            const y1 = v.y * cp + v.z * sp, z = -v.y * sp + v.z * cp, x = v.x * cr + y1 * sr, y = -v.x * sr + y1 * cr;
+            const ix = cell(x + GX * r / 2), iy = cell(y), iz = cell(z + zc + PAD), sg = Math.sign(x);
+            if (iy < 1 || !inG(ix, iy, iz) || g.get(ix, iy, iz)) continue;          // in einem Voxel: verdeckt
+            const inw = g.get(ix - sg, iy, iz), bel = g.get(ix, iy - 1, iz);
+            // durch die Haut nach außen bzw. oben durch den Kotflügel gestoßen: sichtbar
+            if ((inw && inw !== 2 && g.get(ix - sg, iy + 1, iz)) || (y > w.pivot.position.y - by + 0.15 && bel && bel !== 2 && g.get(ix, iy - 2, iz))) {
+              n++;
+            }
+          } } }
+      return n;
+    };
+    const base = hits(0);                                        // ohne Lenken (sollte 0 sein, sonst Rasterkante)
+    while (steerVis > 0 && hits(steerVis) > base) steerVis = Math.max(0, steerVis - 0.05);
+    if (base) console.warn("Reifen sichtbar ohne Lenken", st.car, base);
+  }
 
   // Licht: zwei Scheinwerfer an den Leuchten (leicht nach außen), hinten rotes Licht
   const hx = b.W / 2 - 0.34, front = b.L - zc, rear = -zc;
@@ -1524,7 +1566,7 @@ export function buildCarModel(st, opts = {}) {
   beam.visible = false;
   group.add(beam);
 
-  return { group, body, hood, wheels, headlight, underglow, lightbar, beam, tailMat: beam.userData.tailMat, tailLight: headlight.userData?.tail, dims: { L: b.L, W: b.W, rear: -zc, front: b.L - zc } };
+  return { group, body, hood, wheels, steerVis, headlight, underglow, lightbar, beam, tailMat: beam.userData.tailMat, tailLight: headlight.userData?.tail, dims: { L: b.L, W: b.W, rear: -zc, front: b.L - zc } };
 }
 
 let ugTex = null;
