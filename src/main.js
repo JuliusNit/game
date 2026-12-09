@@ -945,13 +945,13 @@ function gvSelect(i) {
     const st2 = computeStats(gvPreviewState());
     const m = ['rims', 'tires', 'hood', 'rimColor', 'kit'].includes(gv.sub) ? buildCarModel(st2, { hinge: true }) : null;
     const [hk, item] = holoOf(gv.sub, i);
-    try { holo.set(buildHoloPart(hk, item, { ...st2, neonIdx: state.neon }, m)); } catch (e) { console.error(e); holo.set(null); }
+    try { holo.set(buildHoloPart(hk, item, { ...st2, neonIdx: state.neon }, m), hk); } catch (e) { console.error(e); holo.set(null); }
     preview = gv.sub === 'neon' ? null : { k: gv.sub, i }; showPreview();
     renderGv(); return;
   }
   const { st2, m } = gvShowCar();
   const [hk, item] = holoOf(gv.sub, i);
-  try { holo.set(buildHoloPart(hk, item, { ...st2, neonIdx: state.neon }, m)); } catch (e) { console.error(e); holo.set(null); }
+  try { holo.set(buildHoloPart(hk, item, { ...st2, neonIdx: state.neon }, m), hk); } catch (e) { console.error(e); holo.set(null); }
   renderGv();
 }
 function gvOpenSub(k) {
@@ -1034,6 +1034,8 @@ function openShop(kind) {
   uiTab = kind === 'tuning' ? 'tuning' : kind === 'moebel' ? 'decor' : kind === 'autohaus' ? 'cars' : kind === 'waffen' ? 'waffen' : 'bank';
   $('garage-ui').classList.remove('hidden');
   $('g-title').textContent = SHOPS[kind];
+  $('garage-ui').classList.toggle('ah', kind === 'autohaus');
+  if (kind === 'autohaus') { const l = ahList(); ahIdx = Math.max(0, l.findIndex((c) => !state.cars.includes(c.id))); ahDir = 0; }
   preview = null; showPreview();
   // Tuning-Shop: Werkstatt-Halle, und die Hebebühne fährt mit deinem Auto hoch (Pumpe, Rasten, Einrasten)
   audio.workshopAmbience(kind === 'tuning' ? 0.3 : 0);
@@ -1058,6 +1060,7 @@ function closeShop() {
   audio.workshopAmbience(0);
   mode = 'city';
   $('garage-ui').classList.add('hidden');
+  $('garage-ui').classList.remove('ah');
   $('hud').classList.remove('hidden');
   if (game.foot) {
     const pl = game.walkPlace, out = Math.sign(pl.z - pl.door.z) || 1;
@@ -1155,6 +1158,7 @@ const starterExtra = (c) => [['Lieferlohn', c.cargo ? 1 : 0.67, c.cargo ? '+50 %
 function renderUI() {
   $('g-money').textContent = moneyText() + (state.bank ? `  ·  Bank ${fmt(state.bank)}` : '');
   $('g-rep').textContent = repTitle(state.rep) + ` · Werkzeug Stufe ${toolLevel(state)}`;
+  if (uiContext === 'autohaus') { renderAh(); return; }
   const tabs = tabsFor(uiContext);
   if (!tabs.find((t) => t[0] === uiTab)) uiTab = tabs[0][0];
   $('tabs').innerHTML = tabs.map(([k, n]) => `<button data-tab="${k}" class="${k === uiTab ? 'on' : ''}">${n}</button>`).join('');
@@ -1416,14 +1420,58 @@ function showPreview() {
     }
     interior.setPartFocus(preview ? preview.k : shopCat);
   } else if (interior.kind === 'autohaus') {
-    const id = preview ? preview.i : (CARS.find((c) => !state.cars.includes(c.id)) || CARS[0]).id;
+    const id = ahList()[ahIdx].id;
     const s2 = { ...defaultState(), car: id, cars: [id], paint: carById(id).paint };
-    interior.setCar(buildCarModel(computeStats(s2)));
-    if (!preview) preview = { k: 'car', i: id };
+    interior.setCar(buildCarModel(computeStats(s2)), ahDir);
+    ahDir = 0;
+    preview = { k: 'car', i: id };
   } else if (interior.kind === 'waffen') {
     interior.setFocus(preview && preview.k === 'gun' ? preview.i : null);
   }
 }
+
+// ---------- Autohaus: ein Auto auf dem Drehteller, wischen = nächstes, Datenblatt unten ----------
+let ahIdx = 0, ahDir = 0;
+// sortiert von insgesamt schwächstem bis stärkstem Auto
+const ahList = () => [...CARS].sort((a, b) => carRating(a.id) - carRating(b.id));
+function ahGo(d) {
+  const n = ahList().length;
+  ahIdx = (ahIdx + d + n) % n; ahDir = d;
+  showPreview(); renderUI();
+}
+function renderAh() {
+  const list = ahList(), c = list[ahIdx], eng = ENGINES[c.engine], own = state.cars.includes(c.id);
+  const btn = own ? '<button class="cur" disabled>In deiner Garage</button>' : `<button data-act="buycar" ${!canAfford(carPrice(c.id)) ? 'disabled' : ''}>Kaufen · ${fmt(carPrice(c.id))}</button>`;
+  $('ah-bar').innerHTML = `<div class="ah-info"><div class="ah-nm">${c.name} <span class="yr">${c.year}</span></div><div class="ah-n">${ahIdx + 1} / ${list.length} · Gesamtwertung <b>${carRating(c.id)}</b>/100</div><div class="ds">${c.desc}<br>Serienmotor: <b>${eng.name}</b> ${eng.full}</div>${btn}</div><div class="ah-bars">${bars(stockMeasure(c.id), state.cars.length ? ownMeasure() : null, c.starter ? starterExtra(c) : [])}</div>`;
+}
+$('ah-bar').addEventListener('click', (e) => {
+  const b = e.target.closest('button[data-act="buycar"]'); if (!b) return;
+  audio.start();
+  const c = ahList()[ahIdx];
+  if (!spend(carPrice(c.id))) return;
+  state.cars.push(c.id); switchCar(state, c.id); saveState(state); rebuildPlayerModel(); audio.cash();
+  toast(`${c.name} gekauft! Steht in deiner Garage.`, '#b06bff'); renderUI();
+});
+$('ah-prev').addEventListener('click', () => ahGo(-1));
+$('ah-next').addEventListener('click', () => ahGo(1));
+// Wischen: das Auto folgt dem Finger, loslassen über der Schwelle = nächstes/voriges Auto
+(() => {
+  const el = $('ah-swipe');
+  let sx = null, id = null;
+  el.addEventListener('pointerdown', (e) => { sx = e.clientX; id = e.pointerId; el.setPointerCapture?.(id); });
+  el.addEventListener('pointermove', (e) => { if (sx == null || e.pointerId !== id || !interior) return; interior.dragX = (e.clientX - sx) / window.innerWidth * 9; });
+  const end = (e) => {
+    if (sx == null || e.pointerId !== id) return;
+    const dx = e.clientX - sx; sx = null;
+    if (Math.abs(dx) > Math.min(70, window.innerWidth * 0.08)) ahGo(dx < 0 ? 1 : -1);
+    else if (interior) interior.dragX = 0;
+  };
+  el.addEventListener('pointerup', end); el.addEventListener('pointercancel', end);
+  window.addEventListener('keydown', (e) => {
+    if (mode !== 'interior' || uiContext !== 'autohaus') return;
+    if (e.key === 'ArrowLeft') ahGo(-1); else if (e.key === 'ArrowRight') ahGo(1);
+  });
+})();
 
 // ---------- Jobs ----------
 function startJob(m) {
@@ -2698,7 +2746,9 @@ function resize() {
   for (const it of Object.values(interiors)) {
     const c = it.camera;
     c.aspect = w / h;
-    c.setViewOffset(w, h, it.kind === 'tuning' ? 0 : panelW / 2, 0, w, h);
+    // Autohaus: kein Panel, Bild nach oben schieben, damit das Auto über dem Datenblatt steht
+    if (it.kind === 'autohaus') c.setViewOffset(w, h, 0, Math.min(h * 0.17, 120), w, h);
+    else c.setViewOffset(w, h, it.kind === 'tuning' ? 0 : panelW / 2, 0, w, h);
     c.updateProjectionMatrix();
   }
 }

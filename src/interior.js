@@ -41,6 +41,8 @@ export class Interior {
       this.camera.position.copy(this.camHome.pos); this.camLook.copy(this.camHome.look); this.camera.lookAt(this.camLook);
       this.buildGunShop();
     }
+    // Autohaus: Kamera mittig auf den Drehteller (keine Liste mehr rechts)
+    if (kind === 'autohaus') { this.camHome = { pos: new THREE.Vector3(-1.5, 2.5, 7.2), look: new THREE.Vector3(-1.5, 0.75, 0) }; this.person.visible = false; this.camera.position.copy(this.camHome.pos); this.camLook.copy(this.camHome.look); this.camera.lookAt(this.camLook); }
     if (kind === 'tuning') { this.camHome = { pos: new THREE.Vector3(-1.9, 3.1, 3.9), look: new THREE.Vector3(-1.9, 0.95, -2.1) }; this.person.visible = false; this.camera.position.copy(this.camHome.pos); this.camLook.copy(this.camHome.look); this.camera.lookAt(this.camLook); }
   }
 
@@ -322,12 +324,19 @@ export class Interior {
   }
 
   // Auto im Laden zeigen (Tuning: dein Auto auf der Bühne, Autohaus: Vorschau auf dem Drehteller)
-  setCar(model) {
-    if (this.showCar) this.showCar.removeFromParent();
+  // dir (Autohaus): +1 = nächstes Auto kommt von rechts, altes fährt links raus; -1 umgekehrt; 0 = sofort
+  setCar(model, dir = 0) {
+    if (this.showCar) {
+      if (this.kind === 'autohaus' && dir) (this.leaving ||= []).push({ g: this.showCar, v: -dir });
+      else this.showCar.removeFromParent();
+    }
     this.showCar = model ? model.group : null;
     if (!model) return;
     model.headlight.visible = false;
-    if (this.kind === 'autohaus') model.group.position.set(-1.5, 0.25, 0);
+    if (this.kind === 'autohaus') {
+      model.group.position.set(-1.5, 0.25, 0);
+      this.slideX = dir * 7; this.dragX = 0; this.carRot = 0.6;
+    }
     else if (this.lift) {
       // auf der Hebebühne: Unterkante der Karosserie liegt auf den Tragarmen, Räder hängen frei
       const d = model.dims, rideH = model.body.position.y;
@@ -359,10 +368,22 @@ export class Interior {
     if (model) { model.position.y = 0.8125; model.scale.setScalar(1.4); this.stand.add(model); }
   }
 
+  // Autohaus: Auto dreht sich langsam, folgt beim Wischen dem Finger, Wechsel gleitet seitlich rein/raus
+  updateShowroom(dt) {
+    this.carRot = (this.carRot ?? 0.6) + dt * 0.3;
+    this.slideX = (this.slideX || 0) * Math.exp(-dt * 7);
+    if (this.showCar) { this.showCar.rotation.y = this.carRot; this.showCar.position.x = -1.5 + this.slideX + (this.dragX || 0); }
+    if (this.leaving) this.leaving = this.leaving.filter((l) => {
+      l.g.position.x += l.v * dt * 18; l.g.rotation.y += dt * 0.3;
+      if (Math.abs(l.g.position.x + 1.5) < 9) return true;
+      l.g.removeFromParent(); return false;
+    });
+  }
+
   update(dt) {
     this.time += dt;
     if (this.part) this.part.rotation.y = this.time * 0.6;
-    if (this.showCar && this.kind === 'autohaus') this.showCar.rotation.y = this.time * 0.45;
+    if (this.kind === 'autohaus') this.updateShowroom(dt);
     if (this.liftRun) this.updateLift(dt);
     if (this.orbit) this.updateOrbit(dt);
     animatePerson(this.person, this.time, false);
