@@ -37,18 +37,41 @@ function palette(col, { stage = 0, spring = 0x6e7378 } = {}) {
   return pal;
 }
 
-// Zylinder entlang der x-Achse (Turbolader, Riemenscheiben quer)
-function cylX(g, cx, cy, cz, r, x0, x1, id) { for (let x = x0; x <= x1; x++) for (let y = -r; y <= r; y++) for (let z = -r; z <= r; z++) if (y * y + z * z <= r * r + r * 0.6) g.set(x, cy + y, cz + z, id); }
-function cylZ(g, cx, cy, r, z0, z1, id) { for (let z = z0; z <= z1; z++) for (let y = -r; y <= r; y++) for (let x = -r; x <= r; x++) if (x * x + y * y <= r * r + r * 0.6) g.set(cx + x, cy + y, z, id); }
-function cylY(g, cx, cz, r, y0, y1, id) { for (let y = y0; y <= y1; y++) for (let x = -r; x <= r; x++) for (let z = -r; z <= r; z++) if (x * x + z * z <= r * r + r * 0.6) g.set(cx + x, y, cz + z, id); }
-// Scheibe quer zur x-Achse (Radius darf krumm sein) und Schnecke (Spirale außen über 3/4 Umfang)
-function discX(g, x, cy, cz, R, id) { const n = Math.ceil(R); for (let y = -n; y <= n; y++) for (let z = -n; z <= n; z++) if (y * y + z * z <= R * R + 0.4) g.set(x, cy + y, cz + z, id); }
-function voluteX(g, x, cy, cz, R, id) {
-  const n = Math.ceil(R) + 1;
-  for (let y = -n; y <= n; y++) for (let z = -n; z <= n; z++) {
-    const d = Math.hypot(y, z), a = (Math.atan2(y, z) + Math.PI * 2) % (Math.PI * 2);
-    if (d > R && d <= R + 0.4 + a / (Math.PI * 2) * 1.2 && a > 0.3) g.set(x, cy + y, cz + z, id); // Schnecke wird nach außen dicker
+// Teile-Raster: Koordinaten in "Grob-Voxeln" (1/16 m) wie bisher, gespeichert wird aber doppelt so fein
+// (32 Voxel/m). set() füllt einen ganzen Grob-Voxel (2×2×2), fset() einen einzelnen feinen Voxel.
+// Runde Formen (Zylinder, Scheiben, Schnecken, Rohre) werden fein abgetastet und sind dadurch echt rund.
+// poke = Teil darf durch die Motorhaube ragen (Lader), dann bekommt die Haube dort ein Loch.
+class FG {
+  constructor(sx, sy, sz) { this.sx = sx; this.sy = sy; this.sz = sz; this.f = new VoxGrid(sx * 2, sy * 2, sz * 2); this.poke = 0; this.mask = new Uint8Array(sx * sy * sz * 8); }
+  fset(x, y, z, v) {
+    x |= 0; y |= 0; z |= 0; const f = this.f;
+    if (this.flat) { if (y === 2 || y === 3) return; if (y > 3) y -= 2; }   // Motoren: zweite Ölwannen-Lage weg (flacher, passt unter tiefe Hauben)
+    if (x < 0 || y < 0 || z < 0 || x >= f.sx || y >= f.sy || z >= f.sz) return;
+    const k = x + f.sx * (y + f.sy * z); f.d[k] = v; this.mask[k] = v ? this.poke : 0;
   }
+  set(x, y, z, v) { x = (x | 0) * 2; y = (y | 0) * 2; z = (z | 0) * 2; for (let a = 0; a < 2; a++) for (let b = 0; b < 2; b++) for (let c = 0; c < 2; c++) this.fset(x + a, y + b, z + c, v); }
+  get(x, y, z) { return this.f.get((x | 0) * 2, (y | 0) * 2, (z | 0) * 2); }
+}
+// Kreisscheiben fein abgetastet: Achse ax ('x'|'y'|'z'), Grob-Lagen a0..a1, Mitte (cu, cv) in Grob-Zellen.
+// fn(d, ang, fa) liefert die Farbe (0 = nichts, -1 = leeren); d in Grob-Voxeln.
+function fineDisc(g, ax, a0, a1, cu, cv, R, fn) {
+  const n = Math.ceil(R + 1), lo = Math.min(a0, a1), hi = Math.max(a0, a1);
+  for (let fa = lo * 2; fa <= hi * 2 + 1; fa++) for (let fu = (cu - n) * 2; fu <= (cu + n) * 2 + 1; fu++) for (let fv = (cv - n) * 2; fv <= (cv + n) * 2 + 1; fv++) {
+    const du = (fu + 0.5) / 2 - (cu + 0.5), dv = (fv + 0.5) / 2 - (cv + 0.5), d = Math.hypot(du, dv);
+    if (d > R + 0.01) continue;
+    let v = fn(d, Math.atan2(du, dv), fa); if (!v) continue; if (v < 0) v = 0;
+    if (ax === 'x') g.fset(fa, fu, fv, v); else if (ax === 'y') g.fset(fu, fa, fv, v); else g.fset(fu, fv, fa, v);
+  }
+}
+const cylR = (r) => Math.max(0.5, Math.sqrt(r * r + r * 0.6));
+// Zylinder entlang der x-Achse (Turbolader, Riemenscheiben quer)
+function cylX(g, cx, cy, cz, r, x0, x1, id) { fineDisc(g, 'x', x0, x1, cy, cz, cylR(r), () => id); }
+function cylZ(g, cx, cy, r, z0, z1, id) { fineDisc(g, 'z', z0, z1, cx, cy, cylR(r), () => id); }
+function cylY(g, cx, cz, r, y0, y1, id) { fineDisc(g, 'y', y0, y1, cx, cz, cylR(r), () => id); }
+// Scheibe quer zur x-Achse (Radius darf krumm sein) und Schnecke (Spirale außen über 3/4 Umfang)
+function discX(g, x, cy, cz, R, id) { fineDisc(g, 'x', x, x, cy, cz, Math.sqrt(R * R + 0.4), () => id); }
+function voluteX(g, x, cy, cz, R, id) {
+  fineDisc(g, 'x', x, x, cy, cz, R + 1.7, (d, ang) => { const a = (ang + Math.PI * 2) % (Math.PI * 2); return d > R && d <= R + 0.4 + a / (Math.PI * 2) * 1.2 && a > 0.3 ? id : 0; }); // Schnecke wird nach außen dicker
 }
 
 // Turbolader (Achse quer): Turbinengehäuse aus Guss mit Schnecke + Krümmerflansch, Lagergehäuse,
@@ -56,7 +79,7 @@ function voluteX(g, x, cy, cz, R, id) {
 // opt.bov = Blow-off-Ventil, opt.wg = externes Wastegate
 function turbo(g, x, y, z, size, side = 1, opt = {}) {
   size = size === true ? 3 : size || 1;
-  const rT = [0, 1.5, 1.9, 2.4, 3.1][size], rC = rT + 0.5;
+  const rT = [0, 1.15, 1.45, 1.85, 2.35][size], rC = rT + 0.5; // echte Größen (T25 ≈ 13 cm Gehäuse … T42 ≈ 30 cm)
   const X = (k) => x + side * k;
   discX(g, X(0), y, z, rT, P.TURB); discX(g, X(1), y, z, rT, P.TURB); voluteX(g, X(0), y, z, rT, P.TURB); voluteX(g, X(1), y, z, rT, P.TURB);
   for (let k = 1; k <= 2; k++) for (let dz = -1; dz <= 1; dz++) g.set(X(0) - side, y - Math.ceil(rT) - k + 1, z + dz, P.IRON); // Flansch zum Krümmer
@@ -67,9 +90,9 @@ function turbo(g, x, y, z, size, side = 1, opt = {}) {
   // Ansaugstutzen offen: vorne hohl, dahinter sieht man das Verdichterrad (Schaufeln hell/dunkel)
   const ri = Math.max(0.6, rC - 2);
   for (let k = 2; k <= 3; k++) discX(g, X(c0 + k), y, z, rC - 1.1, P.COMP);
-  for (let a = -2; a <= 2; a++) for (let b = -2; b <= 2; b++) { const d = Math.hypot(a, b); if (d > ri + 0.4) continue;
-    g.set(X(c0 + 3), y + a, z + b, 0);
-    g.set(X(c0 + 2), y + a, z + b, d < 0.5 ? P.CHROME : ((Math.round((Math.atan2(a, b) + Math.PI) / (Math.PI / 3))) % 2 ? P.ALU : P.SOOT)); }
+  fineDisc(g, 'x', X(c0 + 3), X(c0 + 3), y, z, ri + 0.4, () => -1);                 // vorne offen
+  // Verdichterrad: 7 gebogene Schaufeln (fein), Mutter in der Mitte, dunkle Zwischenräume
+  fineDisc(g, 'x', X(c0 + 2), X(c0 + 2), y, z, ri + 0.4, (d, a) => (d < 0.4 ? P.CHROME : Math.cos(7 * (a + d * 0.9)) > -0.1 ? P.ALU : P.SOOT));
   // Druckrohr tangential nach oben, Silikonschlauch blau
   const top = y + Math.ceil(rC) + 1;
   for (let yy = y + 1; yy <= top + 1; yy++) g.set(X(c0), yy, z - Math.ceil(rC) + 1, yy > top - 1 ? P.HOSE : P.COMP);
@@ -79,6 +102,15 @@ function turbo(g, x, y, z, size, side = 1, opt = {}) {
   if (opt.bov) { g.set(X(c0), top + 2, z - Math.ceil(rC) + 2, P.CHROME); g.set(X(c0), top + 3, z - Math.ceil(rC) + 2, P.CHROME); }
   if (opt.wg) { for (let k = 0; k <= 2; k++) g.set(X(-1), y + Math.ceil(rT) + k, z + 1, k === 2 ? P.GOLD : P.STEEL); g.set(X(-1), y + Math.ceil(rT) + 3, z + 1, P.CHROME); }
   return top;
+}
+
+// Turbo längs eingebaut (Achse nach vorn, Ansaugung zeigt zum Kühler): spiegelt x und z um den Turbo-Mittelpunkt
+function turboL(g, x, y, z, size, opt) {
+  const px = 2 * x, pz = 2 * z;
+  const q = { get poke() { return g.poke; }, set poke(v) { g.poke = v; },
+    fset(fx, fy, fz, v) { g.fset(px + (fz - pz), fy, pz + (fx - px), v); },
+    set(a, b, c, v) { a = (a | 0) * 2; b = (b | 0) * 2; c = (c | 0) * 2; for (let i = 0; i < 2; i++) for (let j = 0; j < 2; j++) for (let k = 0; k < 2; k++) q.fset(a + i, b + j, c + k, v); } };
+  return turbo(q, x, y, z, size, 1, opt);
 }
 
 // Roots-Lader: Gehäuse mit Rippen, Riemenscheibe vorn; Hutze je Größe (4-71 klein … 8-71 mit Vergasern)
@@ -115,13 +147,12 @@ function screw(g, cx, y, z0, len) {
 }
 // Zentrifugal-Lader vorn am Motor (Achse längs), Riemen, Druckrohr nach oben
 function centri(g, x, y, z) {
-  for (let k = 0; k <= 1; k++) for (let yy = -3; yy <= 3; yy++) for (let xx = -3; xx <= 3; xx++) {
-    const d = Math.hypot(xx, yy), a = (Math.atan2(yy, xx) + Math.PI * 2) % (Math.PI * 2);
-    if (d <= 2.2 || (d <= 2.6 + a / 6 && a > 0.4)) g.set(x + xx, y + yy, z + k, P.COMP);
-  }
+  // Schneckengehäuse fein (Spirale), vorn der Ansaugmund mit Verdichterrad
+  fineDisc(g, 'z', z, z + 1, x, y, 3.7, (d, ang) => { const a = (ang + Math.PI * 2) % (Math.PI * 2); return d <= 2.2 || (d <= 2.6 + a / 6 && a > 0.4) ? P.COMP : 0; });
+  fineDisc(g, 'z', z + 1, z + 1, x, y, 1.3, (d, a, fa) => (fa === 2 * (z + 1) + 1 ? (d < 0.35 ? P.CHROME : Math.cos(6 * (a + d)) > 0 ? P.ALU : P.SOOT) : 0));
   cylZ(g, x, y, 1, z - 2, z - 1, P.ALU);           // Getriebegehäuse
-  cylZ(g, x, y, 1, z + 2, z + 2, P.PULLEY);        // Riemenscheibe
-  for (let yy = y - 4; yy <= y; yy++) g.set(x, yy, z + 3, P.BELT);
+  cylZ(g, x, y, 1, z - 3, z - 3, P.PULLEY);        // Riemenscheibe hinten am Getriebe
+  for (let yy = y - 4; yy <= y - 1; yy++) g.set(x, yy, z - 3, P.BELT);
   for (let yy = y + 3; yy <= y + 5; yy++) g.set(x + 2, yy, z, P.HOSE);
   for (let zz = z - 6; zz <= z; zz++) g.set(x + 2, y + 5, zz, P.HOSE);
 }
@@ -143,6 +174,8 @@ function inline(g, eng, o) {
     if (y === 8 && (x === cx - 3 || x === cx + 3)) continue;
     g.set(x, y, z, id);
   }
+  // Deckelschrauben (fein) an beiden Rändern
+  for (let z = z0 + 1; z <= z1 - 1; z += 2) for (const x of [cx - 3, cx + 3]) g.fset(x * 2 + (x < cx ? 1 : 0), 15, z * 2 + 1, P.CHROME);
   // Schriftzug/Akzent auf dem Deckel
   for (let z = z0 + 2; z <= z0 + 2 + Math.min(5, L - 5); z++) g.set(dohc ? cx - 2 : cx - 1, 9, z, P.TEXT);
   if (dohc) for (let i = 0; i < n; i++) g.set(cx, 9, z0 + 2 + i * 2, P.COVER2); // Zündspulen
@@ -162,7 +195,7 @@ function inline(g, eng, o) {
   for (let y = 4; y <= 6; y++) g.set(cx + 2, y, z1 + 2, P.BELT);
   // Serien-Turbos
   const t = eng.turbos;
-  if (t >= 1 && !o.noStockTurbo) { turbo(g, cx + 6, 5, z0 + Math.floor(L * 0.55), false, 1); if (t >= 2) turbo(g, cx + 6, 5, z0 + Math.floor(L * 0.2), false, 1); }
+  if (t >= 1 && !o.noStockTurbo) { turboL(g, cx + 5, 6, z0 + 1, false); if (t >= 2) turboL(g, cx + 5, 6, z0 + 8, false); } // Serien-Turbo(s) hinten am Krümmer, längs
   return { cx, z0, z1, top: 9, intakeX: cx - 6, exX: cx + 6 };
 }
 
@@ -226,14 +259,14 @@ function rotary(g, eng, o) {
     if (Math.hypot((x - cx) / 3.6, (y - 3.5) / 3.2) <= 1) g.set(x, y, z, layer);
   }
   for (let z = z0 + 1; z <= z1 - 1; z++) for (let x = cx - 2; x <= cx + 2; x++) g.set(x, 0, z, P.PAN);
-  for (let z = z0 - 1; z <= z1 + 1; z++) for (let x = cx - 3; x <= cx + 1; x++) for (let y = 7; y <= 9; y++) g.set(x, y, z, P.COVER);
-  for (let z = z0; z <= z0 + 4; z++) g.set(cx - 1, 10, z, P.TEXT);
+  for (let z = z0 - 1; z <= z1 + 1; z++) for (let x = cx - 3; x <= cx + 1; x++) for (let y = 7; y <= 8; y++) g.set(x, y, z, P.COVER);
+  for (let z = z0; z <= z0 + 4; z++) g.set(cx - 1, 9, z, P.TEXT);
   for (let y = 4; y <= 8; y++) g.set(cx - 4, y, z0 + 2, P.INTAKE);
   cylZ(g, cx, 3, 2, z1 + 1, z1 + 1, P.PULLEY); cylZ(g, cx + 3, 7, 1, z1 - 1, z1 + 1, P.ALT);
   const hdr = o.stage >= 2 ? P.STEEL : P.IRON;
   for (let z = z0 + 1; z <= z1 - 1; z++) g.set(cx + 4, 3, z, hdr);
-  if (!o.noStockTurbo) { turbo(g, cx + 5, 5, z0 + 2, false, 1); turbo(g, cx + 5, 5, z0 + 5, false, 1); }
-  return { cx, z0, z1, top: 10, intakeX: cx - 4, exX: cx + 5 };
+  if (!o.noStockTurbo) { turboL(g, cx + 4, 5, z0 - 1, false); turboL(g, cx + 4, 5, z0 + 5, false); } // Register-Biturbo
+  return { cx, z0, z1, top: 9, intakeX: cx - 4, exX: cx + 5 };
 }
 
 // Luftfilter/Ansaugung am Motor (info = Lage von Ansaugseite, Oberkante, Front)
@@ -266,9 +299,17 @@ function intakeParts(g, eng, info, kind) {
 }
 
 // Motor als Voxel-Modell inkl. Lader, Ansaugung und Stage-Teilen. Ursprung: Mitte unten.
-export function buildEngineModel(id, { stage = 0, turboKind = null, compKind = null, intake = null } = {}) {
+export function buildEngineModel(id, opts = {}) {
+  const e = prepareEngine(id, opts);
+  return { group: e.finish(), size: e.size };
+}
+// Wie buildEngineModel, aber in zwei Schritten: erst bauen und vermessen (size, each), dann einzelne
+// Voxel entfernen (drop, z. B. was durch Haube/Karosserie/Reifen ragen würde) und erst dann vernetzen (finish).
+// each(fn): fn(x, y, z, poke, k) mit x/y/z in Metern relativ zum Ursprung (Mitte unten), k = Index für drop.
+export function prepareEngine(id, { stage = 0, turboKind = null, compKind = null, intake = null } = {}) {
   const eng = { ...ENGINES[id], id };
-  const g = new VoxGrid(24, 18, 26);
+  const g = new FG(24, 20, 26);
+  g.flat = true;
   const ik = intake || (stage >= 1 ? 'cone' : 'box');
   const o = { stage, id, intake: ik, noStockTurbo: !!turboKind };
   const L = eng.layout;
@@ -277,27 +318,48 @@ export function buildEngineModel(id, { stage = 0, turboKind = null, compKind = n
   // Tuning-Turbos: Größe nach Stufe, Biturbo = zwei mittlere; Ladeluftrohr nach vorn
   const size = { t25: 1, t28: 2, t35: 3, t42: 4, twin: 2 }[turboKind];
   if (size) {
-    const zm = info.z0 + Math.floor((info.z1 - info.z0) / 2);
-    const zs = turboKind === 'twin' ? [info.z0 + 2, info.z1 - 3] : [zm];
-    for (const z of zs) turbo(g, info.exX + 1, 5, z, size, 1, { bov: size >= 2, wg: size >= 3 });
-    for (let z = info.z0; z <= info.z1 + 2; z++) g.set(info.exX + 1, info.top + 1, z, P.HOSE);
+    // längs, hinten am Krümmer und hoch (neben den Vorderrädern ist kein Platz); der T42 sitzt ganz oben und schaut durch die Haube
+    const zs = turboKind === 'twin' ? [info.z0 + 1, info.z0 + 8] : [info.z0 + 1];
+    const big = turboKind === 't42';
+    g.poke = big ? 1 : 0;
+    for (const z of zs) turboL(g, info.exX - (big ? 2 : 1), big ? info.top + 1 : 6, z, size, { bov: size >= 2, wg: size >= 3 });
+    if (big) for (let y = 4; y <= info.top - 2; y++) cylY(g, info.exX - 2, info.z0 + 1, 1, y, y, y < 6 ? P.GOLD : y < 8 ? P.BRONZE : P.TI1); // Steigrohr vom Krümmer hoch zum Turbo, angelaufen
+    g.poke = 0;
   }
-  // Kompressoren
+  // Kompressoren (Roots/Schraube sitzen oben auf dem Motor und dürfen durch die Haube ragen)
   const len = Math.max(6, info.z1 - info.z0 - 1);
+  g.poke = 1;
   if (compKind === 'r471' || compKind === 'r671' || compKind === 'r871') roots(g, info.cx, info.top, info.z0 + 1, compKind === 'r471' ? Math.max(5, len - 3) : compKind === 'r671' ? len : len + 1, compKind);
   else if (compKind === 'screw') screw(g, info.cx, info.top, info.z0 + 1, len);
-  else if (compKind === 'centri') centri(g, info.exX - 1, 5, info.z1 + 3);
+  g.poke = 0;
+  if (compKind === 'centri') centri(g, info.exX - 1, 4, info.z1 - 2); // vorn seitlich unten am Block (wie echte Kits), nicht vor dem Kühler
   const pal = palette(eng.col, { stage });
-  const mesh = geometriesToGroup(g.mesh(pal, VS, [-12 * VS, 0, -13 * VS]), { receiveShadow: false });
-  // tatsächliche Ausdehnung bestimmen
-  let x0 = 99, x1 = -1, y1 = -1, z0 = 99, z1 = -1;
-  for (let x = 0; x < g.sx; x++) for (let y = 0; y < g.sy; y++) for (let z = 0; z < g.sz; z++) if (g.get(x, y, z)) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y1 = Math.max(y1, y); z0 = Math.min(z0, z); z1 = Math.max(z1, z); }
-  const inner = new THREE.Group();
-  inner.add(mesh);
-  inner.position.set(-((x0 + x1 + 1) / 2 - 12) * VS, 0, -((z0 + z1 + 1) / 2 - 13) * VS);
-  const group = new THREE.Group();
-  group.add(inner);
-  return { group, size: { x: (x1 - x0 + 1) * VS, y: (y1 + 1) * VS, z: (z1 - z0 + 1) * VS } };
+  return finishFine(g, pal, 12, 13, info.cx + 0.5); // Motorblock mittig (nicht die Hüllbox), damit Lader mittig sitzen
+}
+
+// Feines Teile-Raster vermessen, auf Mitte unten setzen; drop/finish wie bei prepareEngine beschrieben
+const H = VS / 2;
+function finishFine(g, pal, ox, oz, centerX = null) {
+  const f = g.f;
+  let x0 = 1e9, x1 = -1, y1 = -1, z0 = 1e9, z1 = -1;
+  for (let z = 0; z < f.sz; z++) for (let y = 0; y < f.sy; y++) for (let x = 0; x < f.sx; x++) if (f.d[x + f.sx * (y + f.sy * z)]) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y > y1) y1 = y; if (z < z0) z0 = z; if (z > z1) z1 = z; }
+  const offX = centerX != null ? -centerX * VS : -((x0 + x1 + 1) / 2) * H, offZ = -((z0 + z1 + 1) / 2) * H;
+  return {
+    size: { x: 2 * Math.max(Math.abs(x0 * H + offX), Math.abs((x1 + 1) * H + offX)), y: (y1 + 1) * H, z: (z1 - z0 + 1) * H },
+    res: H,
+    each(fn) {
+      for (let z = z0; z <= z1; z++) for (let y = 0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
+        const k = x + f.sx * (y + f.sy * z); if (!f.d[k]) continue;
+        fn((x + 0.5) * H + offX, (y + 0.5) * H, (z + 0.5) * H + offZ, g.mask[k], k);
+      }
+    },
+    drop(k) { f.d[k] = 0; },
+    finish() {
+      const inner = geometriesToGroup(f.mesh(pal, H, [-ox * VS, 0, -oz * VS]), { receiveShadow: false });
+      inner.position.set(offX + ox * VS, 0, offZ + oz * VS);
+      const group = new THREE.Group(); group.add(inner); return group;
+    },
+  };
 }
 
 // Nitro-Flasche liegend (Achse x): blau, weißes Etikett mit rotem Streifen, Schellen, Ventil
@@ -327,7 +389,7 @@ function nosBottle(g, cx, cy, cz, lb, heater) {
 // Einzelteile für den Ausstellungsständer im Laden
 export function buildPartModel(kind, item, st) {
   if (kind === 'engine') return buildEngineModel(item.swap || st.engineId, { stage: item.stage || 0, intake: st.intake }).group;
-  const g = new VoxGrid(24, 18, 24);
+  const g = new FG(24, 18, 24);
   let pal = palette(ENGINES.jz2.col);
   if (kind === 'turbo') {
     if (!item.turbo) { if (st.stockTurbos) turbo(g, 9, 6, 12, 1, 1); else return null; }
@@ -381,10 +443,10 @@ export function buildPartModel(kind, item, st) {
   } else if (kind === 'exhaust') {
     const pipe = item.pipe || 'serie', serie = pipe === 'serie';
     // Rohre sind hohl: Ring aus Voxeln, offenes Ende innen mit Ruß in der Tiefe
-    const ringZ = (x, y, z, r, id) => { const R = r + 0.5; for (let a = -r - 1; a <= r + 1; a++) for (let b = -r - 1; b <= r + 1; b++) { const d = Math.hypot(a, b); if (d <= R + 0.15 && d >= R - 1) g.set(x + a, y + b, z, id); } };
-    const ringX = (x, y, z, r, id) => { const R = r + 0.5; for (let a = -r - 1; a <= r + 1; a++) for (let b = -r - 1; b <= r + 1; b++) { const d = Math.hypot(a, b); if (d <= R + 0.15 && d >= R - 1) g.set(x, y + a, z + b, id); } };
-    const crossZ = (x, y, z, id) => { for (const [a, b] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]]) g.set(x + a, y + b, z, id); };
-    const sootZ = (x, y, z, r) => { for (let a = -r; a <= r; a++) for (let b = -r; b <= r; b++) if (Math.hypot(a, b) < r + 0.5 - 1) g.set(x + a, y + b, z, P.SOOT); };
+    const ringZ = (x, y, z, r, id) => fineDisc(g, 'z', z, z, x, y, r + 0.65, (d) => (d >= r - 0.1 ? id : 0));
+    const ringX = (x, y, z, r, id) => fineDisc(g, 'x', x, x, y, z, r + 0.65, (d) => (d >= r - 0.1 ? id : 0));
+    const crossZ = (x, y, z, id) => fineDisc(g, 'z', z, z, x, y, 1.3, () => id);
+    const sootZ = (x, y, z, r) => fineDisc(g, 'z', z, z, x, y, r - 0.1, () => P.SOOT);
     // Endrohr: Körper, polierter Rand außen, Spannschelle innen, Ruß im Rohr
     const tip = (x, r, col, zA = 1, zB = 3, rim = P.CHROME) => { for (let z = zA; z <= zB; z++) ringZ(x, 4, z, r, z === zA ? rim : z === zB ? P.STEEL : col(z)); sootZ(x, 4, zB, r); };
     const bodyC = pipe === 'cannon' ? (z) => (z % 5 < 2 ? P.TI2 : P.TI1) : serie ? () => P.IRON : () => P.STEEL;
@@ -446,5 +508,5 @@ export function buildPartModel(kind, item, st) {
     else { g.set(12, 15, 14, P.BLACK); g.set(12, 16, 14, P.LABEL); }                                  // schwarzer Knauf mit Schaltschema
     if (item.lsd) for (let z = 19; z <= 21; z++) cylZ(g, 12, 5, 2, z, z, item.lsd > 1 ? P.RED : P.ALT); // Sperrdifferenzial
   } else return null;
-  return geometriesToGroup(g.mesh(pal, VS, [-12 * VS, 0, -12 * VS]), { receiveShadow: false });
+  return geometriesToGroup(g.f.mesh(pal, H, [-12 * VS, 0, -12 * VS]), { receiveShadow: false });
 }

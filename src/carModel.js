@@ -4,10 +4,10 @@
 import * as THREE from 'three';
 import { VoxGrid, geometriesToGroup } from './voxel.js';
 import { vehicleLightPlanes } from './effects.js';
-import { buildEngineModel } from './partsModel.js';
+import { prepareEngine } from './partsModel.js';
 import { ENGINES } from './cars.js';
 
-export const VS = 0.0625;
+export const VS = 1 / 24; // Spielerautos: 24 Voxel pro Meter (Karosserie, Bodykit, Spoiler …)
 export const WHEEL_R = 0.4375;
 export const WHEELBASE = 2.625;
 
@@ -399,10 +399,7 @@ export function buildCarModel(st, opts = {}) {
   if (bay) {
     const sideZ = (zz) => topAt(b, zz);
     if (bayKind === 'front') {
-      const zr = b.L - 0.3, tr = sideZ(zr) - 0.06, hwr = planHW(b, zr) - 0.24;
-      boxM(0, hwr, 0.16, tr - 0.06, zr - 0.06, zr, C.GRILLE);          // Kühlernetz
-      boxM(0, hwr, tr - 0.06, tr, zr - 0.08, zr + 0.02, upper);          // Schlossträger in Wagenfarbe
-      boxM(0, 0.24, 0.2, tr - 0.1, zr - 0.12, zr - 0.07, C.TRIM);         // Lüfterzarge
+      // Kühler, Schlossträger und Lüfter kommen erst nach dem Einpassen des Motors (Kühler rückt bei langen Motoren vor)
       const zb = bay[0] + 0.02, tw = sideZ(zb + 0.1);
       boxM(0, planHW(b, zb) - 0.12, tw - 0.22, tw - 0.02, zb, zb + 0.06, C.TRIM, true); // Spritzwand-Dämmung
       for (let a = 0; a < Math.PI * 2; a += 0.2) for (let rr = 0; rr <= 0.1; rr += r * 0.8) // Bremskraftverstärker (Fahrerseite)
@@ -470,12 +467,66 @@ export function buildCarModel(st, opts = {}) {
       if (front) for (let x = 0; x < 0.17; x += r) for (let y = t; y < t + h - r; y += r) { put(x, y, z - r, C.GRILLE); put(-x - 1e-4, y, z - r, C.GRILLE); }
     }
   }
+  // Weitere Haubenformen: Lufteinlässe (Cowl-Induction, NACA, Doppelhutze) und Luftauslässe (GT-Entlüfter)
+  const hz0 = z3 + 0.12, hz1 = b.L - 0.32;                                         // Haubenbereich (vorn bis Schlossträger)
+  const carve = (x, z, depth, bottomId) => {                                         // Haubenhaut an (x, z) um depth Voxel vertiefen
+    const ix = IXc(x), iz = IZc(z), iy = topCell(ix, iz); if (iy < 3) return;
+    for (let k = 0; k < depth; k++) reg[I(ix, iy - k, iz)] = 0;
+    reg[I(ix, iy - depth, iz)] = 100 + bottomId;
+  };
+  if (kit && st.hoodStyle === 'cowl' && hoodBay) {
+    // Cowl-Induction: Buckel in der Mitte, steigt zur Scheibe hin an, hinten offen (saugt Luft vor der Scheibe an)
+    const za = hz0, zb = Math.min(hz1, za + 0.75), hw = 0.32;
+    for (let z = za; z <= zb; z += r) {
+      const u = 1 - (z - za) / (zb - za), t = topAt(b, z);                           // u = 1 an der Scheibe
+      const hMax = 0.03 + 0.06 * Math.min(1, u * 1.6) * (z < zb - 0.08 ? 1 : (zb - z) / 0.08 + 0.2);
+      for (let x = r / 2; x <= hw; x += r) {
+        const h = hMax * (1 - (x / hw) ** 4);
+        for (let y = t - r; y <= t + h; y += r) {
+          const open = z < za + r * 1.5 && x < hw - 0.07 && y > t && y < t + h - r;
+          put(x, y, z, open ? C.GRILLE : upper); put(-x - 1e-4, y, z, open ? C.GRILLE : upper);
+        }
+      }
+    }
+  }
+  if (kit && st.hoodStyle === 'naca' && hoodBay) {
+    // Zwei NACA-Einlässe: vorn schmal und flach, nach hinten breiter und tiefer, hinten die dunkle Öffnung
+    const za = z3 + 0.3, zb = Math.min(hz1 - 0.05, za + 0.42);
+    for (const sx of [1, -1]) for (let z = za; z <= zb; z += r) {
+      const u = (zb - z) / (zb - za);                                                // 0 vorn … 1 hinten
+      const w = 0.025 + 0.085 * u * u, depth = 1 + Math.round(u * 2);
+      for (let x = -w; x <= w; x += r) carve(sx * 0.27 + x, z, depth, u > 0.92 ? C.GRILLE : C.TRIM);
+    }
+  }
+  if (kit && st.hoodStyle === 'gt' && hoodBay) {
+    // GT-Entlüfter: großes Lamellenfeld in der Mitte (Schlitze mit erhabenen Stegen) + seitliche Kiemen über den Rädern
+    const za = Math.max(hz0 + 0.2, zF - 0.25), zb = Math.min(hz1 - 0.04, za + 0.34);
+    let row = 0;
+    for (let z = zb; z >= za; z -= r, row++) for (let x = -0.3; x <= 0.3; x += r) {
+      if (Math.abs(x) > 0.3 - r * 0.5) continue;
+      if (row % 3 === 0) { const ix = IXc(x), iz = IZc(z), iy = topCell(ix, iz); if (iy > 2) reg[I(ix, iy + 1, iz)] = 100 + C.TRIM; } // Steg
+      else carve(x, z, 2, C.GRILLE);
+    }
+    for (const sx of [1, -1]) for (let z = zF - 0.18; z <= zF + 0.18; z += r * 2) for (let ax = 0.5; ax <= 0.62; ax += r) carve(sx * ax, z, 1, C.GRILLE);
+  }
+  if (kit && st.hoodStyle === 'dual' && hoodBay) {
+    // Doppelhutze: zwei kleine, vorn offene Hutzen links und rechts
+    const za = z3 + 0.3, zb = Math.min(hz1 - 0.04, za + 0.36);
+    for (const sx of [1, -1]) for (let z = za; z <= zb; z += r) {
+      const t = topAt(b, z), h = 0.06 + 0.06 * (z - za) / (zb - za), front = z > zb - r;
+      for (let x = -0.1 + r / 2; x <= 0.1; x += r) for (let y = t - r; y <= t + h; y += r) {
+        const open = front && Math.abs(x) < 0.07 && y > t && y < t + h - r;
+        put(sx * 0.3 + x, y, z, open ? C.GRILLE : upper);
+      }
+      if (front) for (let x = -0.065; x <= 0.065; x += r) for (let y = t; y < t + h - r; y += r) put(sx * 0.3 + x, y, z - r, C.GRILLE);
+    }
+  }
   // Wo der Motor sitzt (für Lader und Zoomies durch Haube/Motordeckel)
   const engZ = bayKind === 'front' ? [z3 + 0.25, b.L - 0.4] : bayKind === 'mid' ? [0.4, z0 - 0.12] : [0.25, z0 - 0.2];
   const engC = (engZ[0] + engZ[1]) / 2;
   const surf = (za, zb) => { let m = 9; for (let z = za; z <= zb; z += r) m = Math.min(m, topAt(b, z)); return m; };
   // C) Roots-Lader schaut aus der Haube: Gehäuse mit Rippen, Riemenscheibe, Hutze (Maße nach 4-71/6-71/8-71)
-  const roots = { r471: [0.34, 0.22, 0.1, 0.14], r671: [0.44, 0.26, 0.13, 0.2], r871: [0.5, 0.28, 0.15, 0.22] }[kit && !bay ? st.compKind : ''];
+  const roots = { r471: [0.34, 0.22, 0.1, 0.14], r671: [0.44, 0.26, 0.13, 0.2], r871: [0.5, 0.28, 0.15, 0.22] }[kit && !bay && !opts._noPoke ? st.compKind : ''];
   if (roots) {
     const [len, w, ch, hh] = roots, za = engC - len / 2, zb = engC + len / 2, base = surf(za, zb), tMax = Math.max(topAt(b, za), topAt(b, zb));
     const top = tMax + ch;
@@ -499,7 +550,7 @@ export function buildCarModel(st, opts = {}) {
     }
   }
   // D) Riesen-Turbo schaut durch ein Loch in der Haube (Verdichter mit rotem Pilzfilter nach vorn)
-  if (kit && !bay && st.turboKind === 't42' && bayKind === 'front') {
+  if (kit && !bay && !opts._noPoke && st.turboKind === 't42' && bayKind === 'front') {
     const tz = engC, t = topAt(b, tz), tx = 0.3, cy = t + 0.02, R = 0.12;
     fillM(tx - 0.18, tx + 0.18, t - 0.04, t + 0.01, tz - 0.18, tz + 0.18, (x, y, z) => { const d = Math.hypot(x - tx, z - tz); return d < R + 0.05 && d > R - 0.01 ? C.GAP : 0; }, false);
     fillM(tx - 0.08, tx + 0.08, t - 0.08, cy + R, tz - R, tz + R, (x, y, z) => (Math.hypot(y - cy, z - tz) < R ? (Math.abs(x - tx) < 0.03 ? C.TURBC : C.CHROME) : 0), false);
@@ -534,7 +585,7 @@ export function buildCarModel(st, opts = {}) {
       for (let dx = -R; dx <= R; dx += r) for (let dy = -R; dy <= R; dy += r) if (Math.hypot(dx, dy) <= R + 0.005) put(cx + dx, cy + dy, cz, u > 0.93 ? (Math.hypot(dx, dy) < R - r * 0.9 ? C.TRIM : C.TITAN) : C.CHROME);
     }
   }
-  if (tipStyle === 'zoomies' && !bay) {
+  if (tipStyle === 'zoomies' && !bay && !opts._noPoke) {
     // Kurze Rohre direkt vom Krümmer schräg nach oben/außen durch Haube bzw. Motordeckel
     const nPer = engL === 'I6' ? 6 : engL === 'V8' ? 4 : engL === 'V6' || engL === 'B6' ? 3 : engL === 'ROT' ? 2 : 4;
     const sides = engL === 'V8' || engL === 'V6' || engL === 'B6' ? [1, -1] : [1];
@@ -598,6 +649,79 @@ export function buildCarModel(st, opts = {}) {
     }
   }
   if (police) { boxM(0.35, 0.42, 0.1, 0.5, b.L + 0.02, b.L + 0.1, C.TRIM); boxM(0, 0.42, 0.42, 0.48, b.L + 0.02, b.L + 0.1, C.TRIM); }
+
+  // --- Motor in den Motorraum einpassen (Motorteile 32 Voxel/m). Regeln: nichts ragt durch Haube, Seitenwand
+  // oder in die Reifen. Lader (poke) dürfen durch die Haube, dort bekommt die Haube ein Loch. Was sonst nicht
+  // passt, wird innen abgeschnitten. Motorraum-Einbauten (Domlager, Batterie, Behälter …) weichen dem Motor.
+  let engFit = null;
+  const hoodHole = new Set();
+  if (bay && !_grid) {
+    const front = bayKind === 'front', rot = bayKind === 'mid' ? Math.PI / 2 : bayKind === 'rear' ? Math.PI : 0;
+    const em = prepareEngine(st.engineId, { stage: st.engineStage, turboKind: st.turboKind, compKind: st.compKind, intake: st.intake });
+    const cs = Math.round(Math.cos(rot)), sn = Math.round(Math.sin(rot));
+    const eb = front ? [bay[0] - 0.2, b.L - 0.43] : bayKind === 'rear' ? [0.3, bay[1]] : bay; // vorn darf der Motor ein Stück unter das Windlauf-Blech
+    const lenZ = rot ? em.size.x : em.size.z;
+    const hoodT = st.noHood ? 0.01 : 2 * r + 0.015;                            // Haube 2 Auto-Voxel dick + Luft
+    const hoodIn = (x, z) => topAt(b, z) - (z > z3 || z < z0 ? (b.crown ?? 0.035) * (x / (b.W / 2)) ** 2 : 0) - hoodT;
+    const tW = tireW, wX = W2k + flare - 0.03 - tW / 2 + (st.track || 0), tireIn = wX - tW / 2 - (front ? 0.11 : 0.06); // vorn: Lenkeinschlag
+    const yWa = WR - rideH, yWb = WR - rideRef + 0.03;                          // Rad je nach Fahrwerk + Federweg
+    const zA = front ? zF : zR;
+    const sideIn = (z) => planHW(b, z) - 0.1;
+    const inTire = (x, y, z) => Math.abs(x) > tireIn && Math.hypot(z - zA, y - Math.min(Math.max(y, Math.min(yWa, yWb)), Math.max(yWa, yWb))) < WR + 0.06;
+    const floorY = MIN_CLEAR - rideH + 0.02;                                  // Ölwanne darf unter den Wagenboden (wie echt), bleibt aber ≥ 5 cm über der Straße
+    // Lage längs: alle Stellen im Motorraum durchprobieren, die mit dem wenigsten Abschneiden gewinnt
+    // (bei Gleichstand möglichst weit zur Spritzwand = Frontmittelmotor wie bei echten Sportwagen)
+    const zLo = eb[0] + lenZ / 2 + 0.02, zHi = Math.max(zLo, eb[1] - lenZ / 2);
+    const fitAt = (zm, dx = 0) => {
+      const toC = (x, z) => [x * cs + z * sn + dx, -x * sn + z * cs + zm];
+      let e = 9;
+      em.each((x, y, z, poke) => { if (poke && !st.noHood) return; const [cx, cz] = toC(x, z); e = Math.min(e, hoodIn(cx, cz) - y - 0.5 * em.res); });
+      const want = e; e = Math.max(floorY, Math.min(e, 0.2));
+      let bad = 0;
+      em.each((x, y, z, poke) => { const [cx, cz] = toC(x, z), cy = y + e; if ((!poke && !st.noHood && cy > hoodIn(cx, cz)) || Math.abs(cx) > sideIn(cz) || inTire(cx, cy, cz) || (front && cz > b.L - 0.27)) bad++; });
+      return { zm, dx, ey: e, want, bad };
+    };
+    let best = null;
+    const steps = Math.max(1, Math.round((zHi - zLo) / 0.04));
+    for (let i = 0; i <= steps; i++) {
+      const f = fitAt(zLo + (zHi - zLo) * (front ? i / steps : 1 - i / steps));
+      if (!best || f.bad < best.bad - 20) best = f;
+    }
+    // Quer: großer Turbo auf einer Seite? Motor bis 8 cm zur anderen Seite schieben, wenn das weniger abschneidet
+    for (const dx of [0.04, -0.04, 0.08, -0.08]) { const f = fitAt(best.zm, dx); if (f.bad < best.bad - 40) best = f; }
+    const zMid = best.zm, dxE = best.dx, ey = best.ey, eyWant = best.want;
+    const toCar = (x, z) => [x * cs + z * sn + dxE, -x * sn + z * cs + zMid];
+    // Abschneiden, was nicht passt; Loch-Stellen für die Haube sammeln
+    let zFront = -9;
+    const occ = new Map(), cut = { top: 0, side: 0, tire: 0, front: 0, poke: 0, n: 0 };
+    em.each((x, y, z, poke, k) => {
+      const [cx, cz] = toCar(x, z), cy = y + ey;
+      const over = !st.noHood && cy > hoodIn(cx, cz);
+      cut.n++;
+      const why = over && !poke ? 'top' : Math.abs(cx) > sideIn(cz) ? 'side' : inTire(cx, cy, cz) ? 'tire' : front && cz > b.L - 0.27 ? 'front' : null;
+      if (why) { cut[why]++; em.drop(k); return; }
+      if (over) cut.poke++;
+      if (cz > zFront) zFront = cz;
+      const ix = Math.floor((cx + GX * r / 2) / r), iy = Math.floor(cy / r), iz = Math.floor((cz + PAD) / r);
+      if (over) { for (let a = -1; a <= 1; a++) for (let c = -1; c <= 1; c++) hoodHole.add((ix + a) + ',' + (iz + c)); }
+      const key = ix + ',' + iz, lo = occ.get(key);
+      if (lo === undefined || iy < lo) occ.set(key, iy);
+    });
+    // Motor hat Vorrang: Einbauten in seinen Spalten (ab Motor-Unterkante) weichen; Außenhaut und Haube bleiben
+    for (const [key, lo] of occ) {
+      const [ix, iz] = key.split(',').map(Number), z = Zp(iz), x = X(ix);
+      if (Math.abs(x) > sideIn(z) - r) continue;
+      for (let iy = lo; iy < GY; iy++) { if (Y(iy) > topAt(b, z) - 2 * r) break; const k = I(ix, iy, iz); if (reg[k]) reg[k] = 0; }
+    }
+    engFit = { em, ey, zMid, dx: dxE, rot, cut, ey0: eyWant, zFront };
+  }
+  if (bay && bayKind === 'front') {
+    // Kühler sitzt 30 cm hinter der Front; ragt ein langer Motor weiter vor, rückt er bis 20 cm an die Front
+    const zr = Math.min(b.L - 0.2, Math.max(b.L - 0.3, (engFit ? engFit.zFront : 0) + 0.075)), tr = topAt(b, zr) - 0.06, hwr = planHW(b, zr) - 0.24;
+    boxM(0, hwr, 0.16, tr - 0.06, zr - 0.06, zr, C.GRILLE);          // Kühlernetz
+    boxM(0, hwr, tr - 0.06, tr, zr - 0.08, zr + 0.02, upper);          // Schlossträger in Wagenfarbe
+    if (!engFit || engFit.zFront < zr - 0.13) boxM(0, 0.24, 0.2, tr - 0.1, zr - 0.12, zr - 0.07, C.TRIM); // Lüfterzarge (nur wenn Platz)
+  }
 
   // --- Farben/Details nach Lage und Sichtbarkeit ---
   const g = new VoxGrid(GX, GY, GZ);
@@ -867,7 +991,7 @@ export function buildCarModel(st, opts = {}) {
   // Aufklappbare Haube: Außenhaut des geschlossenen Autos über dem Motorraum (+ 1 Lage darunter) wird ein eigenes Teil mit Scharnier an der Kabinenseite
   let hood = null;
   if (hinge && bay) {
-    const cl = buildCarModel(st, { res: r, _grid: true });
+    const cl = buildCarModel(st, { res: r, _grid: true, _noPoke: true });
     const hg = new VoxGrid(GX, GY, GZ), CR = (ix, iy, iz) => (inG(ix, iy, iz) ? cl.reg[I(ix, iy, iz)] : 0);
     let n = 0;
     for (let iz = 0; iz < GZ; iz++) for (let ix = 0; ix < GX; ix++) for (let iy = GY - 1; iy >= 0; iy--) {
@@ -876,6 +1000,7 @@ export function buildCarModel(st, opts = {}) {
       const exp = !CR(ix, iy + 1, iz) || !CR(ix + 1, iy, iz) || !CR(ix - 1, iy, iz) || !CR(ix, iy, iz + 1) || !CR(ix, iy, iz - 1);
       if (!exp) continue;
       if (CR(ix, iy + 1, iz) && Y(iy) < topAt(b, z) - 0.2) continue;               // nur die Haut oben, nicht die Seitenwände
+      if (hoodHole.has(ix + ',' + iz)) { g.set(ix, iy, iz, 0); continue; }   // Loch für den Lader
       hg.set(ix, iy, iz, id); g.set(ix, iy, iz, 0); n++;
       if (iy > 0 && cl.reg[I(ix, iy - 1, iz)] && !(reg[I(ix, iy - 1, iz)] && reg[I(ix, iy - 1, iz)] < 100) && !hg.get(ix, iy - 1, iz)) { hg.set(ix, iy - 1, iz, C.PAINT2); g.set(ix, iy - 1, iz, 0); }
     }
@@ -901,19 +1026,12 @@ export function buildCarModel(st, opts = {}) {
     }
   }
   body.add(geometriesToGroup(g.mesh(pal, r, offset, true, [0.38, 0.6, 0.8, 1.0]), { receiveShadow: false })); // kräftigere Schatten in Ecken/Vertiefungen
-  if (bay) {
-    const front = bayKind === 'front';
-    // Motor im Motorraum
-    const em = buildEngineModel(st.engineId, { stage: st.engineStage, turboKind: st.turboKind, compKind: st.compKind, intake: st.intake });
-    let minTop = 9;
-    const eb = front ? [bay[0], b.L - 0.3] : bayKind === 'rear' ? [0.3, bay[1]] : bay;
-    for (let z = eb[0]; z <= eb[1]; z += r) minTop = Math.min(minTop, topAt(b, z));
-    const eg = em.group;
-    if (bayKind === 'mid') eg.rotation.y = Math.PI / 2;
-    if (bayKind === 'rear') eg.rotation.y = Math.PI;
-    const ey = Math.max(-0.2, minTop - em.size.y + (hinge ? -0.14 : bayKind === 'rear' ? 0.1 : 0.02)); // mit Klapphaube: Platz für die 2 Voxel dicke Haube
-    eg.position.set(0, ey, (eb[0] + eb[1]) / 2 - zc - (front ? 0.05 : 0));
-    body.add(eg);
+  if (engFit) {
+    // Motor im Motorraum (eingepasst, siehe oben)
+    const eg = engFit.em.finish();
+    eg.rotation.y = engFit.rot;
+    eg.position.set(engFit.dx, engFit.ey, engFit.zMid - zc);
+    body.add(eg); group.userData.engFit = { ey: engFit.ey, eyWant: engFit.ey0, cut: engFit.cut };
   }
 
   // --- Unterboden (sieht man auf der Hebebühne): Ölwanne, Getriebe, Kardanwelle, Differenzial, Tank, Auspuff je Anlage ---
@@ -923,9 +1041,11 @@ export function buildCarModel(st, opts = {}) {
     const ub = (xa, xb, za, zb, ya, yb, id, sym = true) => { for (let a = ix(xa); a <= ix(xb); a++) for (let c = iz(za); c <= iz(zb); c++) for (let y = ya; y <= yb; y++) { ug.set(a, y, c, id); if (sym) ug.set(ix(-X(a)), y, c, id); } };
     const front = bayKind === 'front';
     const zEng = front ? zF + 0.15 : bayKind === 'rear' ? zR - 0.45 : zR + 0.55;  // Mitte Ölwanne
-    ub(0, 0.22, zEng - 0.22, zEng + 0.22, 0, 1, C.HOUSING);                          // Ölwanne
-    for (let z = zEng - 0.18; z <= zEng + 0.18; z += 2 * r) ub(0, 0.2, z, z, 0, 0, C.DISC); // Kühlrippen
-    ub(0, 0.04, zEng + 0.23, zEng + 0.3, 0, 0, C.CHROME);                            // Ablassschraube
+    if (!engFit) {                                                                   // mit eingebautem Motor zeigt dessen eigene Ölwanne
+      ub(0, 0.22, zEng - 0.22, zEng + 0.22, 0, 1, C.HOUSING);                          // Ölwanne
+      for (let z = zEng - 0.18; z <= zEng + 0.18; z += 2 * r) ub(0, 0.2, z, z, 0, 0, C.DISC); // Kühlrippen
+      ub(0, 0.04, zEng + 0.23, zEng + 0.3, 0, 0, C.CHROME);                            // Ablassschraube
+    }
     if (front) {
       ub(0, 0.13, zF - 0.75, zEng - 0.23, 1, 1, C.DISC);                              // Getriebe
       ub(0, 0.0, zR + 0.25, zF - 0.76, 1, 1, C.TRIM, false);                           // Kardanwelle
@@ -983,7 +1103,7 @@ export function buildCarModel(st, opts = {}) {
   const rimFn = RIM[rimStyle] || RIM.steel;
   // Ausnahme von der 16-Voxel-Regel (Julius, 2026-12-08): Räder der Spielerautos 3× feiner (48 Voxel/m), damit Felgen
   // feine, symmetrische Speichen haben können. Verkehr/Polizei bleiben grob. Tiefe der Felgenfront bleibt 1 Auto-Voxel.
-  const rOuter = r, rW = opts.rimRes || (fine && !police && !traffic ? r / 3 : r);
+  const rOuter = r, rW = opts.rimRes || (fine && !police && !traffic ? 1 / 48 : r);
   const wheelGeo = (outerSide) => {
     const r = rW;
     const n = Math.ceil(WR * 2 / r), w = Math.max(2, Math.round(tireW / r));
