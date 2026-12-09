@@ -193,7 +193,7 @@ export const PARTS = {
   },
   lights: {
     name: 'Beleuchtung', group: 'licht', items: [
-      { name: 'Halogen', price: 0, tool: 1, color: 0xffd08a, pix: 0xffb84a, intensity: 40, range: 45, underglow: false, desc: 'Gelbliches Funzellicht.' },
+      { name: 'Halogen', price: 0, tool: 1, color: 0xffd08a, pix: 0xffcc66, intensity: 40, range: 45, underglow: false, desc: 'Gelbliches Funzellicht.' },
       { name: 'Xenon', price: 600, tool: 1, color: 0xdfeaff, pix: 0xe2ecff, intensity: 90, range: 80, underglow: false, desc: 'Hell und kalt.' },
       { name: 'LED + Unterboden-Neon', price: 1500, tool: 2, color: 0xf4f8ff, pix: 0xf6faff, intensity: 120, range: 95, underglow: true, desc: 'Neon unterm Auto (Farbe unter Lack wählbar).' },
     ],

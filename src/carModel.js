@@ -893,11 +893,13 @@ export function buildCarModel(st, opts = {}) {
     const hoodT = st.noHood ? 0.01 : 2 * r + 0.015;                            // Haube 2 Auto-Voxel dick + Luft
     const hoodIn = (x, z) => topAt(b, z) - (z > z3 || z < z0 ? (b.crown ?? 0.035) * (x / (b.W / 2)) ** 2 : 0) - hoodT;
     const tW = tireW, wX = W2k + flare - 0.03 - tW / 2 + (st.track || 0), tireIn = wX - tW / 2 - (front ? 0.11 : 0.06); // vorn: Lenkeinschlag
-    const yWa = WR - rideH, yWb = WR - rideRef + 0.03;                          // Rad je nach Fahrwerk + Federweg
+    // Fahrwerk bewegt nur die Räder: der Motor richtet sich nach der festen Karosserie (tiefstes Fahrwerk) und
+    // hält Abstand zum ganzen Radweg, damit er bei jeder Fahrwerkshöhe gleich sitzt.
+    const yWb = WR - rideRef + 0.03, yWa = yWb - 0.25;
     const zA = front ? zF : zR;
     const sideIn = (z) => planHW(b, z) - 0.1;
     const inTire = (x, y, z) => Math.abs(x) > tireIn && Math.hypot(z - zA, y - Math.min(Math.max(y, Math.min(yWa, yWb)), Math.max(yWa, yWb))) < WR + 0.06;
-    const floorY = MIN_CLEAR - rideH + 0.02;                                  // Ölwanne darf unter den Wagenboden (wie echt), bleibt aber ≥ 5 cm über der Straße
+    const floorY = MIN_CLEAR - rideRef + 0.02;                                // Ölwanne ≥ 5 cm über der Straße beim tiefsten Fahrwerk
     // Lage längs: alle Stellen im Motorraum durchprobieren, die mit dem wenigsten Abschneiden gewinnt
     // (bei Gleichstand möglichst weit zur Spritzwand = Frontmittelmotor wie bei echten Sportwagen)
     const zLo = eb[0] + lenZ / 2 + 0.02, zHi = Math.max(zLo, eb[1] - lenZ / 2);
@@ -905,7 +907,7 @@ export function buildCarModel(st, opts = {}) {
       const toC = (x, z) => [x * cs + z * sn + dx, -x * sn + z * cs + zm];
       let e = 9;
       em.each((x, y, z, poke) => { if (poke && !st.noHood) return; const [cx, cz] = toC(x, z); e = Math.min(e, hoodIn(cx, cz) - y - 0.5 * em.res); });
-      const want = e; e = Math.max(floorY, Math.min(e, 0.2));
+      const want = e; e = floorY;   // alle Motoren gleich hoch: Ölwanne auf derselben Höhe, Lader dürfen durch die Haube
       let bad = 0;
       em.each((x, y, z, poke) => { const [cx, cz] = toC(x, z), cy = y + e; if ((!poke && !st.noHood && cy > hoodIn(cx, cz)) || Math.abs(cx) > sideIn(cz) || inTire(cx, cy, cz) || (front && cz > b.L - 0.27)) bad++; });
       return { zm, dx, ey: e, want, bad };
@@ -1330,7 +1332,7 @@ export function buildCarModel(st, opts = {}) {
     }
     // Regel (Julius): nichts am Auto darf an den Boden, die Räder sind immer das Niedrigste.
     // Unterboden-Teile hängen höchstens bis 3 cm über dem Boden, bei tiefem Fahrwerk rücken sie in den Wagenboden hoch.
-    const ugY = Math.max(-2 * r, MIN_CLEAR - rideH);
+    const ugY = Math.max(-2 * r, MIN_CLEAR - rideRef);   // feste Lage an der Karosserie, das Fahrwerk bewegt nur die Räder
     body.add(geometriesToGroup(ug.mesh(pal, r, [offset[0], ugY, offset[2]]), { receiveShadow: false }));
   }
 
@@ -1416,11 +1418,11 @@ export function buildCarModel(st, opts = {}) {
       headlight.add(sp); body.add(sp.target);
     }
     if (!police) { // Spieler: zwei rote Rücklichter (je Rückleuchte eine Quelle) färben Boden und Wand hinter dem Auto
-      const n = tailSum[3], tx = n ? tailSum[0] / n : b.W / 2 - 0.25, ty = n ? tailSum[1] / n : b.deck - 0.15, tz = n ? tailSum[2] / n - zc : rear;
+      const n = tailSum[3], tx = n ? tailSum[0] / n : b.W / 2 - 0.25, ty = n ? tailSum[1] / n : b.deck - 0.15, tz = Math.min(n ? tailSum[2] / n - zc : rear, rear + 0.04); // nie im Auto (rundes Heck)
       const tails = [];
       for (const s of [-1, 1]) {
         const tl = new THREE.PointLight(0xff2a1a, 1.1, 5, 1.8);
-        tl.position.set(s * tx, ty, tz - 0.3);
+        tl.position.set(s * tx, ty, tz - 0.08);   // direkt vor der Leuchte: zwei Lichtflecken statt roter Heckwand
         headlight.add(tl); tails.push(tl);
       }
       headlight.userData.tail = { set intensity(v) { for (const l of tails) l.intensity = v / 2; }, lights: tails };
