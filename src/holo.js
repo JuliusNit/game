@@ -73,8 +73,10 @@ export function buildHoloPart(k, item, st, model) {
 }
 
 // Startwinkel je Teil (Kamera schaut von +z): Felgen/Reifen frontal auf die Felgenseite,
-// Auspuff von hinten auf die Endrohre, sonst leicht schräg von vorne
-const HOLO_START = { default: 0.5, rims: Math.PI, tires: Math.PI, exhaust: Math.PI };
+// Auspuff von hinten auf die Endrohre, sonst leicht schräg von vorne. LEAD: Start 20° davor, damit
+// die Direktansicht erst kurz nach dem Start kommt (Drehung läuft mit +y)
+const LEAD = 20 * Math.PI / 180;
+const HOLO_START = { default: 0.5, rims: Math.PI - LEAD, tires: Math.PI - LEAD, exhaust: Math.PI - LEAD };
 
 export class Holo {
   constructor() {
