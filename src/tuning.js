@@ -420,7 +420,7 @@ export function computeStats(s) {
   const trackGrip = 1 + track * 1.2;
   const base = susGrip * aero * car.grip * trackGrip;
   return {
-    mass, body: car.body, carName: car.name, carId: car.id, engineId: e.swap || car.engine, engineStage: e.stage || 0,
+    mass, body: car.body, carName: car.name, carId: car.id, engineId: e.swap || car.engine, engineStage: e.stage || 0, stockEngine: car.engine, swapIds: PARTS.engine.items.filter((x) => x.swap).map((x) => x.swap),
     rim: rm.rim, rimColor: (RIM_COLORS[s.rimColor || 0] || RIM_COLORS[0]).color ?? rm.color, rimChrome: !!(RIM_COLORS[s.rimColor || 0] || {}).chrome, caliper: s.installed.tires > 0 ? 0xd32f2f : 0x5e6266,
     torque: Math.round(nm), maxRpm, cyl: eng.cyl, layout: eng.layout,
     ratios, final: finalStock * g.final, shiftTime: g.shift, eff: cal.eff, lsd: g.lsd || 0,
@@ -430,6 +430,7 @@ export function computeStats(s) {
     exhaust: ex.pipe || null, exLoud: ex.loud,
     rideHeight: Math.max(0.05, (car.ride ?? 0.14) + susH), roll,
     rideBase: Math.max(0.05, (car.ride ?? 0.14) + minH), // Karosserie-Bezug: tiefstes Fahrwerk
+    rideStock: Math.max(0.05, car.ride ?? 0.14),           // Serienhöhe: Form des sichtbaren Radlaufs
     springColor: su.spring ?? 0x6e7378, airRide: !!su.air,
     camberF: camberF * Math.PI / 180, camberR: camberR * Math.PI / 180, track,
     steerLock: ar.lock || 1,

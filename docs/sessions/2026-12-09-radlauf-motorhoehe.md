@@ -1,0 +1,28 @@
+# 2026-12-09 – Radlauf in Serienform, Motoren gleich hoch, Fahrwerk bewegt nur Räder
+
+## Gewünscht (Julius, mit Screenshot S14 + Kits)
+- Rundung der Serienkarosserie über dem Radkasten behalten; beim Tieferlegen soll ein Teil des Rades einfach darunter verschwinden.
+- Motoren alle gleich hoch, manche wurden niedriger eingesetzt.
+- Beim Verstellen des Fahrwerks sollen sich nur die Räder bewegen, nicht Motorteile.
+
+## Ursachen
+- Radlauf wurde für das tiefste Fahrwerk (`rideBase`) ausgeschnitten: das Loch reichte fast bis zur Kotflügel-Oberkante.
+- Motor: Einbauhöhe = Haubenpassung, aber nach unten begrenzt durch `MIN_CLEAR - rideH` (aktuelle Fahrwerkshöhe) → Motor wanderte mit dem Fahrwerk und wurde beim Tieferlegen oben abgeschnitten; jeder Motor saß anders hoch. Unterboden-Teile (`ugY`) hingen ebenfalls an `rideH`.
+- Federbeine (Abschnitt G) wurden bis über die Haubenlinie gezeichnet und überschrieben die Haut → graue Klötze auf der Haube, beim Tieferlegen schwarze Löcher.
+
+## Umgesetzt
+- `src/tuning.js`: neue Werte `rideStock` (Serienhöhe), `stockEngine`, `swapIds`.
+- `src/carModel.js`:
+  - `ycS`/`archDS`/`inArch`: Außenhaut (äußerste 2 Voxel) nur im Serien-Radlauf ausgeschnitten, dahinter Platz für den ganzen Federweg. Radlauf-Zierring, Kotflügel-Verbreiterungen und Overfender nutzen die Serienlage.
+  - Motor: feste Einbauhöhe je Auto (`ENG_MOUNT`-Cache) = Platz unter der Haube für den höchsten einbaubaren Motor (Serie + Swaps), max. 0,2. Unterkante wird bei `MIN_CLEAR - rideBase` abgeschnitten (Ölwanne, von oben unsichtbar). Radweg-Abstand über den ganzen Federweg.
+  - `ugY` an `rideRef` statt `rideH`.
+  - Federbeine nur in leere Zellen unter `topAt - 3r`.
+
+## Geprüft
+- Motorhöhe: 11 Autos × Motoren × Serien-/tiefstes Fahrwerk → gleiche `ey`, kein Abschneiden oben.
+- Reifen ganz tief: Karosserie-Oberfläche über jedem Rad ≥ 5,3 cm über Reifenoberkante (Raycast), kein Durchstechen.
+- Regel 7: ≥ 3,2 cm, auch mit offener Haube (Motor).
+- Keine schwebenden Voxel. Bilder: `bilder/2026-12-09-radlauf-tief.jpg`, `bilder/2026-12-09-motor-gleich-hoch.jpg`.
+
+## Offen
+- Bei flachen Autos (MX-5, RX-7) sitzen die Serienmotoren tiefer als vorher, weil die Höhe zum größten Swap passen muss.
