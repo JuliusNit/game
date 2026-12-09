@@ -70,6 +70,7 @@ Doku: [Kernidee](docs/kernidee.md) · [Sessions](docs/sessions/)
 
 ## Änderungen
 
+- 2026-12-09 – **Kofferraum geht bei Nitro auf:** Wählt man in der Garage Nitro, klappt der Kofferraumdeckel (samt Flügel/Spoiler) wie die Motorhaube auf und man sieht die Flaschen; beim Verlassen geht er wieder zu. Pickup unverändert (Flaschen auf der Ladefläche).
 - 2026-12-09 – **Motoren fein nachgebaut, Turbo + Kompressor = „Aufladung“, Bodykit in Einzelteilen, Hologramme wie am Auto:**
   - Alle Motoren in 32 Voxel/m neu: Ölwanne mit Rippen, Block mit Schürze und Verstärkungsrippen, Kopfdichtung, Nockenwellendeckel mit zwei Buckeln und Zündspulen (DOHC) bzw. rundem Deckel mit Querrippen, gebogene Ansaugrohre in den Sammler mit Drosselklappe, Einspritzleiste, Einzelrohr-Krümmer (ab Stage 2 angelaufen), Steuerdeckel mit Nockenwellen-Buckeln, Riemenantrieb mit Lichtmaschine, Servopumpe, Klima, Ölfilter, Peilstab, Motorlager, Getriebeflansch. V-Motoren mit schrägen Bänken, Boxer mit feinen Kühlrippen und Gebläse, Wankel mit Scheibenstapel.
   - Turbos: Druckdose mit Stellstange, Ölleitungen, Schelle; Pilzfilter fein mit 16 Falten.

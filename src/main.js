@@ -867,7 +867,7 @@ function setGv(st) {
   el.classList.toggle('shop', st === 'shop');
   el.classList.toggle('anim', st === 'anim');
   $('gv-load').classList.toggle('hidden', st !== 'anim');
-  if (st === 'idle') { gv.cat = gv.sub = gv.sel = null; garage.liftT = 0; garage.hoodT = 0; garage.shiftT = 0; garage.setView('home'); }
+  if (st === 'idle') { gv.cat = gv.sub = gv.sel = null; garage.liftT = 0; garage.hoodT = 0; garage.trunkT = 0; garage.shiftT = 0; garage.setView('home'); }
   if (st === 'tune') garage.liftT = 1;
   if (st === 'panel') { garage.shiftT = 1; $('garage-ui').classList.remove('hidden'); $('g-bottom').classList.add('hidden'); renderUI(); }
   else if ((mode === 'garage' && !state.starterPending) || st === 'shop') $('garage-ui').classList.add('hidden');
@@ -897,7 +897,7 @@ function gvPreviewState() {
 }
 function gvShowCar() {
   const st2 = computeStats(gvPreviewState());
-  const m = buildCarModel(st2, { hinge: true });
+  const m = buildCarModel(st2, { hinge: true, showcase: true });
   for (const w of m.wheels) if (w.front) w.pivot.rotation.y = Math.min(0.35, m.steerVis ?? 0.35);
   m.headlight.visible = true; m.beam.visible = false;
   garage.setCar(m);
@@ -987,6 +987,7 @@ function gvOpenSub(k) {
   const sub = TUNE.find((c) => c.id === gv.cat).subs.find((s) => s[0] === k);
   garage.setView(sub[3]);
   garage.hoodT = sub[3] === 'engine' ? 1 : 0;
+  garage.trunkT = k === 'nitro' ? 1 : 0;   // Nitro: Kofferraum geht auf, man sieht die Flaschen
   garage.shiftT = 1;
   const cur = gvItems(k).find((x) => x.inst);
   gvSelect(cur ? cur.i : gvItems(k)[0].i);
@@ -1005,7 +1006,7 @@ function gvBack() {
   if (gv.state === 'panel') { setGv('idle'); return; }
   if (gv.state === 'idle') { audio.start(); setGv('anim'); $('gv-load').classList.add('hidden'); garage.playLeave(() => leaveGarage()); return; }
   if (gv.state !== 'tune') return;
-  if (gv.sub) { gv.sub = null; gv.sel = null; garage.hoodT = 0; garage.setView('over'); garage.shiftT = 0; gvShowCar(); holo.set(null); renderGv(); return; }
+  if (gv.sub) { gv.sub = null; gv.sel = null; garage.hoodT = 0; garage.trunkT = 0; garage.setView('over'); garage.shiftT = 0; gvShowCar(); holo.set(null); renderGv(); return; }
   if (gv.cat) { gv.cat = null; renderGv(); return; }
   setGv('idle');
 }

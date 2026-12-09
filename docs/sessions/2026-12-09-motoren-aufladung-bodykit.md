@@ -20,6 +20,10 @@
 - Renders: Motoren 2JZ, LS3, M64, 13B; Aufladung (T25, T42, Biturbo, Zentrifugal, Schraube, Roots 8-71); Luftfilter; Auspuff; S14 mit gemischten Set-Teilen; Kanone am Heck; Teil-Hologramme.
 - Spielstand-Umrechnung v3 → v4 per Skript.
 
+## Nachtrag: Kofferraum bei Nitro
+- Wunsch: Beim Nitro-Einbau soll der Kofferraum aufgehen.
+- Umgesetzt: `buildCarModel` liefert mit `hinge` + Flaschen ein `trunk`-Teil (Deckel-Außenhaut aus dem geschlossenen Auto + alles darauf, also auch der Flügel) mit Scharnier an der Kabinenseite; `garage.trunkT/trunkE` animiert es wie die Haube, `main.js` setzt `trunkT = 1` im Nitro-Menü. Die Garagen-Vorschau baut jetzt immer mit `showcase`. Geprüft mit S14 (Flügel), MX-5, Supra geschlossen.
+
 ## Offen
 - Licht-Hologramm und Unterboden noch 16/24 Voxel/m (siehe `docs/objekte-aufloesung.md`).
 - Motoren könnten pro Modell noch mehr Eigenheiten bekommen (Schriftzüge, Ansaugbrücken-Formen je Hersteller).

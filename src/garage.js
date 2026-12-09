@@ -29,7 +29,7 @@ export class Garage {
     this.scene.add(this.carSlot);
     this.time = 0;
     this.model = null; this.lift = null; this.anim = null;
-    this.carZ = CAR_Z; this.liftE = 0; this.liftT = 0; this.swingE = 1; this.hoodE = 0; this.hoodT = 0; this.gateE = 0; this.shiftE = 0; this.shiftT = 0;
+    this.carZ = CAR_Z; this.liftE = 0; this.liftT = 0; this.swingE = 1; this.hoodE = 0; this.hoodT = 0; this.trunkE = 0; this.trunkT = 0; this.gateE = 0; this.shiftE = 0; this.shiftT = 0;
     this.view = 'home'; this.uYaw = this.uYawT = 0; this.uPitch = this.uPitchT = 0; this.uZoom = this.uZoomT = 1;
     const p0 = this.viewPose('home'); this.camPos = p0.pos.clone(); this.camLook = p0.look.clone();
     this.buildGate();
@@ -322,6 +322,7 @@ export class Garage {
       this.scene.add(this.lift.group);
     }
     if (model.hood) model.hood.set(this.hoodE);
+    if (model.trunk) model.trunk.set(this.trunkE);
     this.place();
   }
 
@@ -361,7 +362,7 @@ export class Garage {
   // Einfahren (Ladebild): Tor auf, Auto fährt vorwärts auf die Bühne, Tor zu
   playEnter(done) { this.anim = { kind: 'enter', t: 0, done }; this.carZ = -9; this.liftE = 0; this.swingE = 0; this.gateE = 1; this.view = 'home'; }
   // Rausfahren: Arme weg, Tor auf, Auto rollt rückwärts raus
-  playLeave(done) { this.anim = { kind: 'leave', t: 0, done }; this.liftT = 0; this.hoodT = 0; this.view = 'home'; }
+  playLeave(done) { this.anim = { kind: 'leave', t: 0, done }; this.liftT = 0; this.hoodT = 0; this.trunkT = 0; this.view = 'home'; }
   skipAnim() { if (!this.anim) return; this.anim.t = 99; }
 
   update(dt) {
@@ -396,6 +397,8 @@ export class Garage {
     }
     this.hoodE += (this.hoodT - this.hoodE) * Math.min(1, dt * 2.5);
     if (this.model?.hood) this.model.hood.set(ease(cl(this.hoodE)));
+    this.trunkE += (this.trunkT - this.trunkE) * Math.min(1, dt * 2.5);   // Kofferraum (Nitro)
+    if (this.model?.trunk) this.model.trunk.set(ease(cl(this.trunkE)));
     if (this.gate) this.gate.scale.y = Math.max(0.02, 1 - this.gateE * 0.98);
     this.place();
     // Kamera gleitet weich zur gewünschten Ansicht, nie Sprünge

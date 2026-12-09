@@ -855,6 +855,7 @@ export function buildCarModel(st, opts = {}) {
   }
   // F) Nitro-Flaschen: Pickup auf der Ladefläche, sonst im Kofferraum (in Garage/Laden mit offenem Deckel)
   const bottles = kit && st.nitroBottles ? st.nitroBottles : null;
+  let trunkTr = null;   // Kofferraum-Bereich (für den aufklappbaren Deckel)
   if (bottles && (b.bed || showcase)) {
     const [lb, cnt] = bottles[0];
     const D = lb <= 5 ? 0.133 : 0.178, LB = lb <= 5 ? 0.42 : lb <= 10 ? 0.53 : 0.68;
@@ -863,7 +864,7 @@ export function buildCarModel(st, opts = {}) {
     else {
       // Kofferraum gegenüber vom Motor; Deckel ab, Boden + Wände bleiben
       const tr = bayKind === 'front' ? [0.16, z0 - 0.08] : [z3 + 0.16, b.L - 0.22];
-      zc0 = (tr[0] + tr[1]) / 2; floorT = topAt(b, zc0) - 0.36;
+      zc0 = (tr[0] + tr[1]) / 2; floorT = topAt(b, zc0) - 0.36; trunkTr = tr;
       for (let iz = 0; iz < GZ; iz++) { const z = Zp(iz); if (z < tr[0] || z > tr[1]) continue; const hwz = planHW(b, z) - 0.09;
         for (let iy = 0; iy < GY; iy++) { const y = Y(iy); if (y <= floorT) continue; for (let ix = 0; ix < GX; ix++) if (reg[I(ix, iy, iz)] === 1 && Math.abs(X(ix)) < hwz) reg[I(ix, iy, iz)] = 0; } }
       for (let iz = 0; iz < GZ; iz++) { const z = Zp(iz); if (z < tr[0] || z > tr[1]) continue; for (let ix = 0; ix < GX; ix++) { if (Math.abs(X(ix)) >= planHW(b, z) - 0.09) continue; for (let iy = GY - 1; iy >= 0; iy--) if (Y(iy) <= floorT && reg[I(ix, iy, iz)]) { reg[I(ix, iy, iz)] = 100 + C.TRIM; break; } } } // Teppich: oberste verbliebene Lage
@@ -1337,6 +1338,32 @@ export function buildCarModel(st, opts = {}) {
       hood = { pivot, dir: front ? -1 : 1, max: front ? 1.15 : 1.0, set(t) { pivot.rotation.x = this.dir * this.max * t; } };
     }
   }
+  // Aufklappbarer Kofferraumdeckel (Garage, Nitro eingebaut): Außenhaut des geschlossenen Autos über dem Kofferraum
+  // samt Flügel/Spoiler darauf wird ein eigenes Teil mit Scharnier an der Kabinenseite
+  let trunk = null;
+  if (hinge && trunkTr) {
+    const cl = buildCarModel({ ...st, nitroBottles: null }, { res: r, _grid: true, _noPoke: true });
+    const tg = new VoxGrid(GX, GY, GZ);
+    let n = 0;
+    for (let iz = 0; iz < GZ; iz++) {
+      const z = Zp(iz); if (z < trunkTr[0] - 0.4 || z > trunkTr[1] + r) continue;
+      const inT = z >= trunkTr[0] - r, t = topAt(b, Math.max(z, trunkTr[0]));
+      for (let iy = 0; iy < GY; iy++) for (let ix = 0; ix < GX; ix++) {
+        const y = Y(iy), cur = g.get(ix, iy, iz), id = cl.g.get(ix, iy, iz);
+        if (inT && !cur && id && y > t - 2.5 * r) { tg.set(ix, iy, iz, id); n++; }                            // Deckel-Haut
+        else if (cur && y > t - 0.5 * r) { tg.set(ix, iy, iz, cur); g.set(ix, iy, iz, 0); }                  // ganzer Flügel/Spoiler auf dem Deckel
+      }
+    }
+    if (n) {
+      const rearTrunk = bayKind === 'front', zh = rearTrunk ? trunkTr[1] : trunkTr[0];
+      const pivot = new THREE.Group();
+      pivot.position.set(0, topAt(b, zh) + r, zh - zc);
+      const m = geometriesToGroup(tg.mesh(pal, r, offset, true, [0.38, 0.6, 0.8, 1.0]), { receiveShadow: false });
+      m.position.set(0, -pivot.position.y, -pivot.position.z);
+      pivot.add(m); body.add(pivot);
+      trunk = { pivot, dir: rearTrunk ? 1 : -1, max: 1.1, set(t) { pivot.rotation.x = this.dir * this.max * t; } };
+    }
+  }
   body.add(geometriesToGroup(g.mesh(pal, r, offset, true, [0.38, 0.6, 0.8, 1.0]), { receiveShadow: false })); // kräftigere Schatten in Ecken/Vertiefungen
   if (fineV.size) { // Teile in 32 Voxel/m
     let x0 = 1e9, y0 = 1e9, z0 = 1e9, x1 = -1e9, y1 = -1e9, z1 = -1e9; const pts = [];
@@ -1566,7 +1593,7 @@ export function buildCarModel(st, opts = {}) {
   beam.visible = false;
   group.add(beam);
 
-  return { group, body, hood, wheels, steerVis, headlight, underglow, lightbar, beam, tailMat: beam.userData.tailMat, tailLight: headlight.userData?.tail, dims: { L: b.L, W: b.W, rear: -zc, front: b.L - zc } };
+  return { group, body, hood, trunk, wheels, steerVis, headlight, underglow, lightbar, beam, tailMat: beam.userData.tailMat, tailLight: headlight.userData?.tail, dims: { L: b.L, W: b.W, rear: -zc, front: b.L - zc } };
 }
 
 let ugTex = null;
