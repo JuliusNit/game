@@ -22,3 +22,8 @@
 - Tacho zeigt auf dem Deck das Tempo relativ zum LKW.
 - Fahrerhaus-Scheiben bei dunkler Lackierung kaum zu sehen.
 - Ergebnis-Dialog beim Drag bleibt nach dem automatischen Zurücksetzen offen, bis man „Weiter“ drückt (war vorher schon so).
+
+## Nachtrag: fehlende Blöcke an der Startbrücke
+- Symptom (Julius' Bild): In der tiefen Drag-Startsicht fehlten ein Stück des Brückenträgers und die Spitze des linken Pfostens.
+- Ursache: `World.buildMeshes()` begrenzt jeden 32×32-Abschnitt in der Höhe nach `top` (Boden-Ebene). Auf Straßenzellen ignoriert `top` absichtlich Bauteile ab 2 m über der Fahrbahn (Portale = Dach). Im Abschnitt x 512–543 war deshalb bei 4 m Schluss.
+- Fix: neues Feld `World.hi` (höchster gesetzter Block je Spalte, gepflegt in `set()`), `buildMeshes` nimmt das Maximum aus `top`, `hi` und Viadukt. Gegenprobe: Start- und Zielbrücke aus der Startsicht und schräg von oben vollständig.

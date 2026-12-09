@@ -26,6 +26,7 @@ export class World {
   constructor() {
     this.d = new Uint8Array(N * H * N);
     this.top = new Int16Array(N * N);      // Oberkante Boden-Ebene
+    this.hi = new Int16Array(N * N);       // höchster gesetzter Block je Spalte + 1 (fürs Mesh, inkl. Portale über der Fahrbahn)
     this.water = new Uint8Array(N * N);    // 1 = Wassersäule
     this.road = new Uint8Array(N * N);     // 1 = Straße (Boden)
     this.places = [];
@@ -41,6 +42,7 @@ export class World {
   set(x, y, z, v) {
     if (x < 0 || z < 0 || x >= N || z >= N || y < 0 || y >= H) return;
     this.d[x + N * (y + H * z)] = v;
+    if (v && y >= this.hi[x + N * z]) this.hi[x + N * z] = y + 1;
   }
   column(x, z, h, topId, subId = B.DIRT) {
     for (let y = 0; y < h; y++) this.set(x, y, z, y === h - 1 ? topId : y > h - 4 ? subId : B.STONE);
@@ -913,7 +915,9 @@ export class World {
       let maxY = 0, minY = H;
       for (let z = Math.max(0, cz - 1); z < Math.min(N, cz + CH + 1); z++) for (let x = Math.max(0, cx - 1); x < Math.min(N, cx + CH + 1); x++) {
         const t = this.top[x + N * z];
-        if (z >= cz && z < cz + CH && x >= cx && x < cx + CH) maxY = Math.max(maxY, t + 1, this.viaduct[x + N * z] ? Math.round(RAIL_EL) + 7 : 0);
+        // Höhe nach dem höchsten echten Block: top ist die Boden-Ebene und lässt Bauteile über der
+        // Fahrbahn (Start-/Zielbrücke, Portale) weg – die würden sonst abgeschnitten
+        if (z >= cz && z < cz + CH && x >= cx && x < cx + CH) maxY = Math.max(maxY, t + 1, this.hi[x + N * z], this.viaduct[x + N * z] ? Math.round(RAIL_EL) + 7 : 0);
         minY = Math.min(minY, t);
       }
       const geos = meshVoxels({ x0: cx, y0: Math.max(0, Math.min(minY, WATER_Y) - 3), z0: cz, x1: cx + CH, y1: Math.min(H, maxY + 1), z1: cz + CH,
