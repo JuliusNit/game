@@ -1,0 +1,399 @@
+// Straßenrennen (grüne Kreise) und Drift-Wertung (lila Kreise).
+// Straßenrennen: im Kreis anhalten, Gegner-Gruppe wählen (2–3 Gegner, Einsatz), Ladebildschirm,
+// alle Autos stehen in der Startaufstellung, Countdown, dann quer durch die Stadt zum Ziel (Zielflagge
+// + Navi-Route). Gegner fahren die Route mit Kurven-Tempo (bremsen vor Kurven), Platzierung live.
+// Drift-Wertung: 60 s in der Drift-Zone (Driftplatz oder Kreisel), Punkte aus Tempo × Winkel × Kette,
+// Medaille und Geld nach Punkten, Bestwert wird gespeichert.
+import { pathAt, CLS } from './geo.js';
+
+const NAMES = ['Rico', 'Yuki', 'Nina', 'Emre', 'Lars', 'Kaya', 'Jonas', 'Mira', 'Tarek', 'Zoe', 'Ben', 'Ilka'];
+const TIERS = [
+  { label: 'Locker', opp: 2, cars: ['mx5', 'w201', 's14', 'e24'], parts: 0.1, bet: 400, grip: 7.0, thr: 0.9 },
+  { label: 'Ernst', opp: 3, cars: ['s14', 'rx7', 'mustang', 'e24', 'p964'], parts: 0.55, bet: 2000, grip: 8.2, thr: 1 },
+  { label: 'Profi', opp: 3, cars: ['supra', 'r34', 'nsx', 'p964'], parts: 1, bet: 6000, grip: 9.2, thr: 1 },
+];
+const PERF = ['engine', 'intake', 'turbo', 'exhaust', 'gearbox', 'tires'];
+const LOOK = ['front', 'side', 'rear', 'fender', 'wing', 'rims'];
+const MEDALS = [['Gold', 0xf1c40f, 1500], ['Silber', 0xc8ccd2, 600], ['Bronze', 0xcd7f32, 200]];
+
+export class StreetRaces {
+  // ctx: { city, world, nav, traffic, player, Car, buildCarModel, computeStats, defaultState, PARTS, PAINTS, audio, toast, fmt,
+  //        state, saveState, setDialog(bool), playerStats(), wanted(), resetCamera(), addMarker(m), removeMarker(m) }
+  constructor(ctx) {
+    this.c = ctx;
+    this.race = null;   // Straßenrennen
+    this.drift = null;  // Drift-Wertung
+    this.findSpots();
+    this.buildUI();
+  }
+
+  // ---------------------------------------------------------------- Orte
+  findSpots() {
+    const { world } = this.c;
+    // Straßenrennen: lange, gerade Stücke breiter Straßen (2 Spuren je Richtung) für die Startaufstellung
+    const edges = world.graph.edges.filter((e) => (e.cls === 'boulevard' || e.cls === 'avenue') && e.len > 80).sort((a, b) => b.len - a.len);
+    this.streetSpots = [];
+    for (const e of edges) {
+      const s0 = (e.a.clear || 0) + 16;
+      const p = pathAt(e.path, s0 + 20), o = CLS[e.cls].lanes[0];
+      const spot = { e, s0, x: p.x + p.nx * o, z: p.z + p.nz * o, y: world.topAt(p.x + p.nx * o, p.z + p.nz * o, -100) };
+      if (this.streetSpots.some((q) => Math.hypot(q.x - spot.x, q.z - spot.z) < 120)) continue;
+      this.streetSpots.push(spot);
+      if (this.streetSpots.length >= 3) break;
+    }
+    // Drift: Driftplatz (Rechteck) und der Sternplatz-Kreisel (Kreis)
+    this.driftSpots = [{ name: 'Driftplatz', x: 104, z: 300, zone: { x0: 31, z0: 263, x1: 111, z1: 337 }, cx: 71, cz: 300, need: [12000, 7000, 3000] }];
+    const rb = (world.rounds || []).map((r) => ({ r, d: Math.hypot((r.x ?? r.cx) - 200, (r.z ?? r.cz) - 300) })).sort((a, b) => a.d - b.d)[0];
+    if (rb && rb.d < 30) {
+      const cx = rb.r.x ?? rb.r.cx, cz = rb.r.z ?? rb.r.cz;
+      const near = world.roadPoints.map((q) => ({ q, d: Math.hypot(q.x - cx, q.z - cz) })).filter((o) => o.d > 30 && o.d < 48).sort((a, b) => a.d - b.d)[0];
+      if (near) this.driftSpots.push({ name: 'Sternplatz-Kreisel', x: near.q.x, z: near.q.z, zone: { cx, cz, r: 42 }, cx, cz, need: [9000, 5000, 2000] });
+    }
+  }
+  markers() {
+    return [...this.streetSpots.map((s) => ({ kind: 'street', x: s.x, z: s.z, y: s.y, color: 0x2ecc71, spot: s })),
+      ...this.driftSpots.map((s) => ({ kind: 'drift', x: s.x, z: s.z, color: 0xb06bff, spot: s }))];
+  }
+
+  // ---------------------------------------------------------------- Oberfläche
+  buildUI() {
+    const mk = (id, cls, html = '') => { const el = document.createElement('div'); el.id = id; el.className = cls; el.innerHTML = html; document.body.appendChild(el); return el; };
+    this.el = mk('race-ui', 'hidden');
+    this.load = mk('race-load', 'hidden', '<div class="logo" id="race-logo"></div><div id="race-load-t"></div><div class="drag-bar"><i></i></div>');
+    this.hud = mk('race-hud', 'hidden');
+  }
+  show(html) { this.el.innerHTML = html; this.el.classList.remove('hidden'); this.c.setDialog(true); }
+  hide() { this.el.classList.add('hidden'); this.c.setDialog(false); }
+  loading(logo, text, color, then) {
+    this.load.querySelector('#race-logo').innerHTML = logo;
+    this.load.querySelector('#race-load-t').textContent = text;
+    this.load.style.setProperty('--acc', color);
+    this.load.classList.remove('hidden');
+    this.c.setDialog(true);
+    const bar = this.load.querySelector('.drag-bar i');
+    bar.style.transition = 'none'; bar.style.width = '0%';
+    requestAnimationFrame(() => { bar.style.transition = 'width 1.6s linear'; bar.style.width = '100%'; });
+    this.c.audio.beep(440, 0.08);
+    setTimeout(() => { then(); this.load.classList.add('hidden'); this.c.setDialog(false); this.c.resetCamera(); }, 1700);
+  }
+  offer(m) {
+    if (this.active) return;
+    if (this.c.wanted() > 0) { this.c.toast('Mit der Polizei im Nacken fährt hier keiner gegen dich!', '#e74c3c'); return; }
+    if (m.kind === 'street') this.offerStreet(m.spot); else this.offerDrift(m.spot);
+  }
+
+  // ---------------------------------------------------------------- Straßenrennen
+  randomBuild(T, k) {
+    const { computeStats, defaultState, PARTS, PAINTS } = this.c;
+    const s = defaultState();
+    s.car = T.cars[Math.floor(Math.random() * T.cars.length)];
+    if (!PARTS || !s) return null;
+    s.cars = [s.car];
+    const pick = (key, frac) => { const n = PARTS[key].items.length; return Math.min(n - 1, Math.round((n - 1) * frac * (0.6 + Math.random() * 0.4))); };
+    for (const key of PERF) s.installed[key] = pick(key, T.parts);
+    for (const key of LOOK) s.installed[key] = pick(key, 0.4 + T.parts * 0.6);
+    s.installed.suspension = pick('suspension', 0.5 + T.parts * 0.5);
+    s.paint = 1 + Math.floor(Math.random() * (PAINTS.length - 1));
+    s.rimColor = Math.floor(Math.random() * 4);
+    const st = computeStats(s);
+    if (!st.carName) st.carName = s.car;
+    return st;
+  }
+  offerStreet(spot) {
+    const { state, fmt } = this.c;
+    // Gegner-Gruppen einmal je Besuch auswürfeln
+    if (!spot.groups || spot.groupsT < performance.now() - 120000) {
+      spot.groupsT = performance.now();
+      let ni = Math.floor(Math.random() * NAMES.length);
+      spot.groups = TIERS.map((T) => ({ T, opp: Array.from({ length: T.opp }, (_, k) => ({ name: NAMES[ni++ % NAMES.length], stats: this.randomBuild(T, k) })) }));
+    }
+    const rows = spot.groups.map((g, i) => {
+      const can = state.infinite || state.money >= g.T.bet;
+      return `<button class="drag-opp${can ? '' : ' off'}" data-i="${i}"${can ? '' : ' disabled'}>
+        <span class="tier t${i}">${g.T.label}</span> ${g.opp.length + 1} Autos<br>
+        ${g.opp.map((o) => `<b>${o.name}</b> ${o.stats.carName}`).join(' · ')}<br>
+        Einsatz: <b>${fmt(g.T.bet)}</b> · Sieg: +${fmt(g.T.bet * g.opp.length)}</button>`;
+    }).join('');
+    this.show(`<div class="drag-box race-green"><div class="drag-title">STRASSENRENNEN</div>
+      <div class="drag-sub">Quer durch die Stadt zur Zielflagge. Wer zuerst ankommt, kassiert alle Einsätze. Platz 2 bekommt seinen Einsatz zurück.</div>
+      ${rows}<button class="big alt" id="race-no">Lieber nicht</button></div>`);
+    this.el.querySelectorAll('.drag-opp').forEach((b) => b.addEventListener('click', () => { this.hide(); this.startStreet(spot, spot.groups[+b.dataset.i]); spot.groups = null; }));
+    this.el.querySelector('#race-no').addEventListener('click', () => this.hide());
+  }
+  // Ziel suchen: Straßenpunkt, dessen Route 550–1100 m lang ist und vorwärts losgeht
+  pickFinish(sx, sz, sy, hx, hz) {
+    const { world, nav } = this.c;
+    let best = null;
+    for (let i = 0; i < 80; i++) {
+      const q = world.roadPoints[Math.floor(Math.random() * world.roadPoints.length)];
+      const dx = q.x - sx, dz = q.z - sz, d = Math.hypot(dx, dz);
+      if (d < 200 || d > 650) continue;
+      const r = nav.route(sx, sz, q.x, q.z, sy, q.y);
+      if (!r || r.length < 20) continue;
+      const len = routeLen(r);
+      const a = r[Math.min(r.length - 1, 6)];
+      const fwd = (a.x - sx) * hx + (a.z - sz) * hz;
+      const score = (len > 450 && len < 1100 ? 0 : 1000) + (fwd > 0 ? 0 : 500) + Math.abs(len - 700) * 0.2;
+      if (!best || score < best.score) best = { q, r, len, score };
+      if (score < 60) break;
+    }
+    return best;
+  }
+  startStreet(spot, grp) {
+    const { world, Car, buildCarModel, city, player } = this.c;
+    this.loading('STREET<span>RACE</span>', `${grp.opp.map((o) => o.name).join(', ')} und du · Einsatz ${this.c.fmt(grp.T.bet)}`, '#2ecc71', () => {
+      const e = spot.e, lanes = CLS[e.cls].lanes;
+      const slot = (row, lane) => {
+        const p = pathAt(e.path, spot.s0 + (1 - row) * 8), o = lanes[Math.min(lane, lanes.length - 1)];
+        const x = p.x + p.nx * o, z = p.z + p.nz * o;
+        return { x, z, y: world.topAt(x, z, -100), h: Math.atan2(p.tx, p.tz) };
+      };
+      const front = pathAt(e.path, spot.s0 + 8);
+      const fin = this.pickFinish(front.x, front.z, world.topAt(front.x, front.z, -100), front.tx, front.tz);
+      if (!fin) { this.c.toast('Gerade kein Ziel frei – versuch es gleich nochmal', '#e67e22'); return; }
+      const route = fin.r, cum = cumLen(route);
+      const prof = speedProfile(route, cum, grp.T.grip);
+      // Startaufstellung: Spieler hinten links, Gegner davor/daneben
+      const slots = [slot(0, 0), slot(0, 1), slot(1, 1), slot(1, 0)];
+      const ps = slots[3];
+      player.reset(ps.x, ps.z, ps.h, ps.y + 0.3);
+      const racers = grp.opp.map((o, i) => {
+        const s = slots[i];
+        const car = new Car(o.stats, world);
+        car.reset(s.x, s.z, s.h, s.y + 0.3);
+        const model = buildCarModel(o.stats);
+        city.add(model.group);
+        car.syncModel(model);
+        return { ...o, car, model, idx: 0, s: 0, stuck: 0, rev: 0, lost: 0, done: null, react: 0.15 + Math.random() * 0.35 };
+      });
+      const flag = this.c.addMarker({ kind: 'finish', x: fin.q.x, z: fin.q.z, y: fin.q.y, color: 0x2ecc71 });
+      this.race = { T: grp.T, route, cum, prof, total: cum[cum.length - 1], racers, flag, phase: 'count', clock: 0, me: { idx: 0, s: 0, done: null, scanT: 0 }, last: -1 };
+      this.hud.classList.remove('hidden');
+      this.hud.innerHTML = 'Countdown …';
+    });
+  }
+  // Fortschritt auf der Route (Index des nächsten Punkts, nur vorwärts in einem Fenster)
+  progress(o, x, z, win) {
+    const R = this.race, r = R.route;
+    let bi = o.idx, bd = 1e9;
+    for (let i = Math.max(0, o.idx - 6); i < Math.min(r.length, o.idx + win); i++) { const d = (r[i].x - x) ** 2 + (r[i].z - z) ** 2; if (d < bd) { bd = d; bi = i; } }
+    o.idx = bi; o.s = R.cum[bi]; o.off = Math.sqrt(bd);
+  }
+  driveNpc(o, dt) {
+    const R = this.race, r = R.route, c = o.car;
+    this.progress(o, c.x, c.z, 40);
+    if (o.done != null) { c.update(dt, halt(c)); return; }
+    // Ziel vorausschauend auf der Route
+    const look = o.s + 6 + c.speed * 0.45;
+    let k = o.idx; while (k < r.length - 1 && R.cum[k] < look) k++;
+    const desired = Math.atan2(r[k].x - c.x, r[k].z - c.z);
+    const diff = wrap(desired - c.heading);
+    let inp = { throttle: R.T.thr, brake: 0, handbrake: false, steer: clamp(-diff * 2.4, -1, 1) };
+    // Kurventempo: Profil ein Stück voraus
+    let j = o.idx; while (j < r.length - 1 && R.cum[j] < o.s + 4) j++;
+    const vt = R.prof[j];
+    if (c.speed > vt + 0.8) { inp.throttle = 0; inp.brake = clamp((c.speed - vt) / 4, 0.3, 1); }
+    else if (c.speed > vt - 1.5) inp.throttle *= 0.5;
+    if (Math.abs(diff) > 1.4) inp.throttle = Math.min(inp.throttle, 0.4);
+    // Gummiband: weit vor dem Spieler etwas Gas weg
+    if (o.s - R.me.s > 90) inp.throttle *= 0.8;
+    // festgefahren: zurücksetzen, notfalls auf die Route stellen
+    if (c.speed < 1.5 && o.rev <= 0) o.stuck += dt; else o.stuck = 0;
+    if (o.stuck > 1.2) { o.rev = 1.1; o.stuck = 0; o.lost++; }
+    if (o.rev > 0) { o.rev -= dt; inp = { throttle: 0, brake: 1, handbrake: false, steer: clamp(diff * 2, -1, 1) }; }
+    if (o.off > 22 || o.lost > 3) this.respawn(o);
+    c.update(dt, inp);
+  }
+  respawn(o) {
+    const R = this.race, r = R.route, i = Math.max(0, o.idx - 2), n = r[Math.min(r.length - 1, i + 3)];
+    o.car.reset(r[i].x, r[i].z, Math.atan2(n.x - r[i].x, n.z - r[i].z), this.c.world.topAt(r[i].x, r[i].z, (r[i].y ?? 14) + 0.5) + 0.3);
+    o.lost = 0; o.stuck = 0; o.rev = 0;
+  }
+  updateStreet(dt) {
+    const R = this.race, { player, audio, traffic } = this.c;
+    R.clock += dt;
+    const hold = (c) => { c.vx = 0; c.vy = 0; c.w = 0; };
+    if (R.phase === 'count') {
+      const k = Math.floor(R.clock);
+      if (k !== R.last) { R.last = k; if (k < 3) { this.hud.innerHTML = `<span class="big">${3 - k}</span>`; audio.beep(700, 0.08, 0.1); } }
+      if (R.clock >= 3) { R.phase = 'go'; R.go = R.clock; this.hud.innerHTML = '<span class="big">LOS!</span>'; audio.beep(1400, 0.25, 0.12); }
+      for (const o of R.racers) { hold(o.car); o.car.update(dt, { throttle: 0, brake: 0, handbrake: false, steer: 0 }); o.car.syncModel(o.model); }
+      return;
+    }
+    const el = R.clock - R.go;
+    for (const o of R.racers) {
+      if (el < o.react) hold(o.car), o.car.update(dt, { throttle: 0, brake: 0, handbrake: false, steer: 0 });
+      else this.driveNpc(o, dt);
+      traffic.collide(o.car);
+      o.car.syncModel(o.model);
+      if (o.done == null && (o.idx >= R.route.length - 2 || Math.hypot(o.car.x - R.flag.x, o.car.z - R.flag.z) < 8)) o.done = el;
+    }
+    // Spieler: Fortschritt (größeres Fenster, Abkürzungen zählen)
+    const me = R.me;
+    me.scanT -= dt;
+    if (me.scanT <= 0) { me.scanT = 0.2; this.progress(me, player.x, player.z, 120); }
+    if (me.done == null && Math.hypot(player.x - R.flag.x, player.z - R.flag.z) < 7 && Math.abs(player.y - R.flag.y) < 4) { me.done = el; me.idx = R.route.length - 1; me.s = R.total; audio.beep(1320, 0.2); }
+    const order = this.order();
+    const pos = order.findIndex((o) => o === me) + 1;
+    const dist = Math.max(0, Math.round(R.total - me.s));
+    if (el > 0.8 || R.phase !== 'go') this.hud.innerHTML = me.done != null ? `Im Ziel! Platz ${pos}/${order.length}` :
+      `<span class="pos">${pos}<small>/${order.length}</small></span> ${fmtT(el)} s · noch ${dist} m`;
+    const allDone = R.racers.every((o) => o.done != null);
+    if (me.done != null && (allDone || el - me.done > 12)) this.finishStreet();
+    else if (me.done == null && (allDone && el - Math.max(...R.racers.map((o) => o.done)) > 25 || el > 300)) this.finishStreet();
+  }
+  order() {
+    const R = this.race, all = [R.me, ...R.racers];
+    return all.sort((a, b) => (a.done != null) !== (b.done != null) ? (a.done != null ? -1 : 1) : a.done != null ? a.done - b.done : b.s - a.s);
+  }
+  finishStreet() {
+    const R = this.race, { state, saveState, fmt, audio } = this.c;
+    const order = this.order(), pos = order.indexOf(R.me) + 1, bet = R.T.bet, n = R.racers.length;
+    const gain = pos === 1 ? bet * n : pos === 2 ? 0 : -bet;
+    if (!state.infinite) state.money += gain;
+    if (pos === 1) state.rep = Math.min(100, (state.rep || 0) + 1 + TIERS.indexOf(R.T));
+    saveState(state);
+    const rows = order.map((o, i) => `<tr${o === R.me ? ' class="me"' : ''}><td>${i + 1}.</td><td>${o === R.me ? 'Du' : o.name}</td><td>${o === R.me ? this.c.playerStats().carName : o.stats.carName}</td><td>${o.done != null ? fmtT(o.done) : 'nicht im Ziel'}</td></tr>`).join('');
+    this.hud.classList.add('hidden');
+    this.show(`<div class="drag-box race-green"><div class="drag-title ${pos === 1 ? 'win' : 'lose'}">${pos === 1 ? 'SIEG!' : `PLATZ ${pos}`}</div>
+      <table class="drag-tab"><tr><th></th><th>Fahrer</th><th>Auto</th><th>Zeit</th></tr>${rows}</table>
+      <div class="drag-sub">${gain > 0 ? '+' + fmt(gain) : gain < 0 ? '−' + fmt(-gain) : 'Einsatz zurück'}${state.infinite ? ' (Testmodus: Geld bleibt gleich)' : ''} · Strecke ${Math.round(R.total)} m</div>
+      <button class="big" id="race-ok">Weiter</button></div>`);
+    this.el.querySelector('#race-ok').addEventListener('click', () => this.hide());
+    if (pos === 1) { audio.cash?.(); audio.beep(880, 0.12); setTimeout(() => audio.beep(1320, 0.2), 140); } else audio.beep(220, 0.3, 0.12, 'square');
+    this.cleanupStreet();
+  }
+  cleanupStreet() {
+    const R = this.race;
+    if (!R) return;
+    for (const o of R.racers) this.c.city.remove(o.model.group);
+    this.c.removeMarker(R.flag);
+    this.hud.classList.add('hidden');
+    this.race = null;
+  }
+
+  // ---------------------------------------------------------------- Drift-Wertung
+  offerDrift(spot) {
+    const { state, fmt } = this.c;
+    const best = (state.driftBest || {})[spot.name] || 0;
+    this.show(`<div class="drag-box race-purple"><div class="drag-title">DRIFT-WERTUNG</div>
+      <div class="drag-sub"><b>${spot.name}</b> · 60 Sekunden · nur in der Zone zählt es</div>
+      <div class="drag-sub">Punkte = Tempo × Driftwinkel × Kette. Lange Ketten ohne Anstoßen bringen am meisten. Anstoßen: die laufende Kette ist weg.</div>
+      <table class="drag-tab"><tr><th>Medaille</th><th>Punkte</th><th>Bonus</th></tr>
+      ${MEDALS.map((m, i) => `<tr><td style="color:#${m[1].toString(16)}">${m[0]}</td><td>${spot.need[i].toLocaleString('de-DE')}</td><td>+${fmt(m[2])}</td></tr>`).join('')}</table>
+      <div class="drag-sub">Dazu 1 € je 20 Punkte · Dein Bestwert: ${Math.floor(best).toLocaleString('de-DE')}</div>
+      <button class="big" id="drift-go">Los geht's</button><button class="big alt" id="race-no">Lieber nicht</button></div>`);
+    this.el.querySelector('#drift-go').addEventListener('click', () => { this.hide(); this.startDrift(spot); });
+    this.el.querySelector('#race-no').addEventListener('click', () => this.hide());
+  }
+  startDrift(spot) {
+    const { player, world } = this.c;
+    this.loading('DRIFT<span>ZONE</span>', `${spot.name} · 60 Sekunden`, '#b06bff', () => {
+      const h = Math.atan2(spot.cx - player.x, spot.cz - player.z);
+      player.reset(player.x, player.z, h, world.topAt(player.x, player.z, -100) + 0.3);
+      this.drift = { spot, phase: 'count', clock: 0, last: -1, total: 0, chain: 0, combo: 1, idle: 0, best: 0, out: 0, chains: 0 };
+      this.hud.classList.remove('hidden');
+    });
+  }
+  inZone(spot, x, z) {
+    const Z = spot.zone;
+    return Z.r ? Math.hypot(x - Z.cx, z - Z.cz) < Z.r : x > Z.x0 && x < Z.x1 && z > Z.z0 && z < Z.z1;
+  }
+  bank(lost) {
+    const D = this.drift;
+    if (D.chain > 0) {
+      if (lost) { this.c.toast('Angestoßen! Kette weg', '#e67e22'); this.c.audio.beep(200, 0.2, 0.1, 'square'); }
+      else { D.total += D.chain; D.best = Math.max(D.best, D.chain); D.chains++; if (D.chain > 800) this.c.audio.beep(990, 0.08, 0.08); }
+    }
+    D.chain = 0; D.combo = 1; D.idle = 0;
+  }
+  updateDrift(dt) {
+    const D = this.drift, { player, audio } = this.c;
+    D.clock += dt;
+    if (D.phase === 'count') {
+      const k = Math.floor(D.clock);
+      if (k !== D.last) { D.last = k; if (k < 3) { this.hud.innerHTML = `<span class="big">${3 - k}</span>`; audio.beep(700, 0.08, 0.1); } }
+      player.vx = 0; player.vy = 0; player.w = 0;
+      if (D.clock >= 3) { D.phase = 'go'; D.go = D.clock; audio.beep(1400, 0.25, 0.12); }
+      return;
+    }
+    const left = 60 - (D.clock - D.go);
+    const inside = this.inZone(D.spot, player.x, player.z);
+    if (inside) D.out = 0; else { D.out += dt; if (D.chain > 0) this.bank(false); }
+    if (inside && player.drifting && !player.airborne) {
+      D.idle = 0;
+      D.chain += player.speed * Math.abs(player.beta) * dt * 9 * D.combo;
+      D.combo = Math.min(5, D.combo + dt * 0.25);
+    } else if (D.chain > 0) { D.idle += dt; if (D.idle > 1.3) this.bank(false); }
+    if (player.impact > 3 && D.chain > 0) this.bank(true);
+    const deg = Math.round(Math.abs(player.beta || 0) * 57.3);
+    this.hud.innerHTML = `<span class="pos">${Math.floor(D.total + D.chain).toLocaleString('de-DE')}</span> ${fmtT(Math.max(0, left)).replace(/,\d+$/, '')} s<br>` +
+      (D.chain > 0 ? `<small>Kette ${Math.floor(D.chain).toLocaleString('de-DE')} ×${D.combo.toFixed(1)} · ${deg}°</small>` : inside ? '<small>Driften!</small>' : `<small class="warn">Zurück in die Zone! ${Math.max(0, 5 - D.out).toFixed(0)}</small>`);
+    if (left <= 0 || D.out > 5) this.finishDrift(D.out > 5 ? 'Zone verlassen' : null);
+  }
+  finishDrift(why) {
+    const D = this.drift, { state, saveState, fmt, audio } = this.c;
+    if (D.chain > 0) this.bank(false);
+    const sc = Math.floor(D.total), sp = D.spot;
+    const mi = sp.need.findIndex((n) => sc >= n);
+    const medal = mi >= 0 ? MEDALS[mi] : null;
+    const pay = Math.floor(sc / 20) + (medal ? medal[2] : 0);
+    state.driftBest = state.driftBest || {};
+    const rec = sc > (state.driftBest[sp.name] || 0);
+    if (rec) state.driftBest[sp.name] = sc;
+    if (!state.infinite) state.money += pay;
+    if (medal) state.rep = Math.min(100, (state.rep || 0) + 3 - mi);
+    saveState(state);
+    this.hud.classList.add('hidden');
+    this.show(`<div class="drag-box race-purple"><div class="drag-title ${medal ? 'win' : 'lose'}"${medal ? ` style="color:#${medal[1].toString(16)}"` : ''}>${medal ? medal[0].toUpperCase() + '!' : 'KEINE MEDAILLE'}</div>
+      ${why ? `<div class="drag-sub">${why}</div>` : ''}
+      <table class="drag-tab"><tr><td>Punkte</td><td>${sc.toLocaleString('de-DE')}${rec ? ' (neuer Bestwert!)' : ''}</td></tr>
+      <tr><td>Beste Kette</td><td>${Math.floor(D.best).toLocaleString('de-DE')}</td></tr>
+      <tr><td>Ketten</td><td>${D.chains}</td></tr>
+      <tr><td>Geld</td><td>+${fmt(pay)}${state.infinite ? ' (Testmodus)' : ''}</td></tr></table>
+      <button class="big" id="race-ok">Weiter</button></div>`);
+    this.el.querySelector('#race-ok').addEventListener('click', () => this.hide());
+    if (medal) { audio.cash?.(); audio.beep(880, 0.12); } else audio.beep(220, 0.3, 0.12, 'square');
+    this.drift = null;
+  }
+
+  // ---------------------------------------------------------------- Rahmen
+  // Eingabe: im Countdown steht das Auto
+  input(inp) {
+    if ((this.race && this.race.phase === 'count') || (this.drift && this.drift.phase === 'count')) {
+      const P = this.c.player; P.vx = 0; P.vy = 0; P.w = 0; P.driftMode = false;
+      return { throttle: 0, brake: 0, handbrake: false, steer: 0 };
+    }
+    return inp;
+  }
+  update(dt) {
+    if (this.race) this.updateStreet(dt);
+    if (this.drift) this.updateDrift(dt);
+  }
+  cars() { return this.race ? this.race.racers.map((o) => o.car) : []; }
+  navTarget() { return this.race ? this.race.flag : null; }
+  get active() { return !!(this.race || this.drift); }
+  get drifting() { return !!this.drift; }
+  cleanup() { this.cleanupStreet(); this.drift = null; this.hud.classList.add('hidden'); }
+}
+
+function routeLen(r) { let L = 0; for (let i = 1; i < r.length; i++) L += Math.hypot(r[i].x - r[i - 1].x, r[i].z - r[i - 1].z); return L; }
+function cumLen(r) { const c = [0]; for (let i = 1; i < r.length; i++) c.push(c[i - 1] + Math.hypot(r[i].x - r[i - 1].x, r[i].z - r[i - 1].z)); return c; }
+// Kurventempo je Routenpunkt: Radius aus der Richtungsänderung über ±6 m, v = √(a·R), dann rückwärts Bremswege einrechnen
+function speedProfile(r, cum, grip) {
+  const n = r.length, v = new Array(n).fill(60);
+  const at = (s) => { let lo = 0, hi = n - 1; while (hi - lo > 1) { const m = (lo + hi) >> 1; if (cum[m] < s) lo = m; else hi = m; } return r[hi]; };
+  for (let i = 0; i < n; i++) {
+    const a = at(cum[i] - 6), b = r[i], c = at(cum[i] + 6);
+    const h1 = Math.atan2(b.x - a.x, b.z - a.z), h2 = Math.atan2(c.x - b.x, c.z - b.z);
+    const th = Math.abs(wrap(h2 - h1));
+    const R = th > 0.02 ? 6 / th : 1e4;
+    v[i] = Math.min(60, Math.sqrt(grip * R));
+  }
+  for (let i = n - 2; i >= 0; i--) v[i] = Math.min(v[i], Math.sqrt(v[i + 1] ** 2 + 2 * 8 * (cum[i + 1] - cum[i])));
+  return v;
+}
+function halt(c) { return c.speed > 0.5 ? { throttle: 0, brake: 1, handbrake: false, steer: 0 } : { throttle: 0, brake: 0, handbrake: false, steer: 0 }; }
+function fmtT(s) { const m = Math.floor(s / 60), r = s - m * 60; return (m ? m + ':' + (r < 10 ? '0' : '') : '') + r.toFixed(1).replace('.', ','); }
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));

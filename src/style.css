@@ -371,3 +371,18 @@ body.desktop #ammo { right: auto; left: calc(50% - max(15vh, 55px)); }
 .drag-bar { width: min(360px, 70vw); height: 14px; border: 3px solid #000; background: #231d30; }
 .drag-bar i { display: block; height: 100%; width: 0; background: #d46bff; }
 #drag-hud { position: fixed; top: 64px; left: 50%; transform: translateX(-50%); z-index: 30; font-family: 'Press Start 2P', 'Pixelify Sans', monospace; font-size: 18px; color: #fff; text-shadow: 3px 3px 0 #000; pointer-events: none; }
+
+/* Straßenrennen (grün) und Drift-Wertung (lila) – gleiche Pixel-Dialoge wie beim Drag Club */
+#race-ui { position: fixed; inset: 0; z-index: 40; display: flex; align-items: center; justify-content: center; background: rgba(8, 6, 14, 0.55); }
+#race-ui.hidden, #race-load.hidden, #race-hud.hidden { display: none; }
+.race-green .drag-title:not(.win):not(.lose) { color: #3dff5a; }
+.drag-tab tr.me td { color: #ffe066; }
+#race-load { --acc: #2ecc71; position: fixed; inset: 0; z-index: 45; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; background: #0d0a12; }
+#race-load .logo span { color: var(--acc); }
+#race-load-t { opacity: 0.8; text-align: center; padding: 0 20px; }
+#race-load .drag-bar i { background: var(--acc); }
+#race-hud { position: fixed; top: 64px; left: 50%; transform: translateX(-50%); z-index: 30; font-family: 'Press Start 2P', 'Pixelify Sans', monospace; font-size: 15px; color: #fff; text-shadow: 3px 3px 0 #000; pointer-events: none; text-align: center; line-height: 1.6; white-space: nowrap; }
+#race-hud .big { font-size: 34px; }
+#race-hud .pos { font-size: 26px; color: #ffe066; }
+#race-hud .pos small, #race-hud small { font-size: 11px; }
+#race-hud .warn { color: #ff4a3a; }

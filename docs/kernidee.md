@@ -1,6 +1,6 @@
 # Kernidee – Voxel Drift City (Arbeitstitel)
 
-_Stand: 2026-12-09 (Drag-Rennen mit Wette; Polizei nach Sternen; Karten-Umbau) · wird nach jeder Session aktualisiert_
+_Stand: 2026-12-09 (Straßenrennen, Drift-Wertung, Drag-Rennen; Polizei nach Sternen; Karten-Umbau) · wird nach jeder Session aktualisiert_
 
 ## In einem Satz
 Ein Handyspiel in einer Welt aus Voxeln (3D-Pixeln), in dem man in einer Stadt lebt, Autos tunt und driftet, mit Jobs Geld verdient und damit Auto und Garage hochrüstet – legal oder kriminell.
@@ -42,8 +42,9 @@ Ein Handyspiel in einer Welt aus Voxeln (3D-Pixeln), in dem man in einer Stadt l
 - Verkehr auch über die Highway-Rampen fahren lassen; mehr Gebäudedichte in der Innenstadt; Schilder mit echtem Text.
 - Modelle aus Datenbanken (.vox / MagicaVoxel) importieren, sobald Julius sie anbindet.
 - Fahrverhalten am echten Handy feinjustieren (Lenkrad-Empfindlichkeit, Drift-Assistent).
+- Straßenrennen und Drift-Wertung (2026-12-09): grüne Kreise mit Zielflagge = Rennen gegen 2–3 Gegner quer durch die Stadt um Einsätze; lila Kreise mit Kurvenstraße = 60-s-Drift-Wertung mit Medaillen und Bestwert.
 - Drag-Rennen (2026-12-09): Tuner-Treff am Drag Club, Rennen um eine Wette gegen drei Gegner-Stufen, Startampel, Frühstart = verloren.
-- Geplant (Julius, 2026-12-08): Baustellen-Aufträge (max. 2, nicht auf der Karte; mit Bauarbeiter reden, Material im Baumarkt abholen, Haus wird danach schöner), in allen Verkehrsautos sitzen Menschen, lila Drift-Flaggen, grüne Straßenrennen-Flaggen.
+- Geplant (Julius, 2026-12-08): Baustellen-Aufträge (max. 2, nicht auf der Karte; mit Bauarbeiter reden, Material im Baumarkt abholen, Haus wird danach schöner), in allen Verkehrsautos sitzen Menschen.
 - Schadensmodell (Beulen, abfallende Teile) auf die neue Stoßphysik aufsetzen; Leben/Schaden für den Spieler bei Explosionen.
 - Schießen ausbauen: Zielen nach oben/unten, Polizei schießt zurück, Fußgänger reagieren auf Schüsse, Krankenhaus/Heilung kaufen.
 - Wetter aufs Fahren wirken lassen (Schnee/Regen = weniger Grip), Events je Jahreszeit (z. B. Winter-Drift).

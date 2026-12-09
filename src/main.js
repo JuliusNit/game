@@ -31,6 +31,8 @@ import { Holo, buildHoloPart } from './holo.js';
 import { icon, iconURL } from './icons.js';
 import { WEAPONS, weaponById, buildWeaponModel } from './weapons.js';
 import { DragRace } from './dragrace.js';
+import { StreetRaces } from './streetrace.js';
+import { buildMarkerIcon } from './markericon.js';
 import { buildTankModel, buildArmyTruckModel, buildHeliModel, TANK, ARMY, LOOKS } from './military.js';
 
 const $ = (id) => document.getElementById(id);
@@ -87,7 +89,7 @@ city.add(sun, sun.target);
 
 const garage = new Garage();
 let spawnPool = [];
-let world, worldMesh, minimapBg, lights, railway, train, cacti, peds, nav, drag;
+let world, worldMesh, minimapBg, lights, railway, train, cacti, peds, nav, drag, races;
 let mode = 'garage';
 let stats = computeStats(state);
 let player, playerModel;
@@ -628,17 +630,19 @@ city.add(flame);
 
 // ---------- Marker (Läden, Jobs) ----------
 const markers = [];
-function makeBeacon(color) {
+const FLOAT_ICON = { street: 1, drift: 1, drag: 1, finish: 1 };
+function makeBeacon(color, kind) {
   const g = new THREE.Group();
   const beam = new THREE.Mesh(new THREE.CylinderGeometry(2.6, 2.6, 40, 8, 1, true), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.18, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
   beam.position.y = 20;
   const ring = new THREE.Mesh(new THREE.TorusGeometry(2.8, 0.25, 4, 8), new THREE.MeshBasicMaterial({ color }));
   ring.rotation.x = Math.PI / 2; ring.position.y = 0.3;
   g.add(beam, ring);
+  if (FLOAT_ICON[kind]) { const ic = buildMarkerIcon(ICON_ART[kind === 'finish' ? 'street' : kind], color); ic.position.y = 3.6; g.add(ic); g.userData.icon = ic; }
   return g;
 }
 function addMarker(m) {
-  m.mesh = makeBeacon(m.color);
+  m.mesh = makeBeacon(m.color, m.kind);
   if (m.y === undefined) m.y = world.topAt(m.x, m.z, -100);
   m.mesh.position.set(m.x, m.y, m.z);
   city.add(m.mesh);
@@ -708,6 +712,10 @@ function init() {
   drag = new DragRace({ city, world, get player() { return player; }, Car, buildCarModel, buildPerson, animatePerson, computeStats, defaultState, PARTS, PAINTS, audio, toast, fmt, state, saveState,
     setDialog: (v) => { game.dialog = v; }, playerStats: () => stats, wanted: () => game.wanted, resetCamera: () => { camState.init = false; } });
   addMarker({ kind: 'drag', x: drag.spot.x, z: drag.spot.z, color: 0xb06bff });
+  nav = new Nav(world);
+  races = new StreetRaces({ city, world, nav, traffic, get player() { return player; }, Car, buildCarModel, computeStats, defaultState, PARTS, PAINTS, audio, toast, fmt, state, saveState,
+    setDialog: (v) => { game.dialog = v; }, playerStats: () => stats, wanted: () => game.wanted, resetCamera: () => { camState.init = false; }, addMarker, removeMarker });
+  for (const m of races.markers()) addMarker(m);
   new Barriers(city, world);
   new RoadMarks(city, world);
   new Landmarks(city, world);
@@ -715,7 +723,6 @@ function init() {
   train = new Train(city, world);
   cacti = new Cacti(city, world);
   peds = new Pedestrians(city, world, 26);
-  nav = new Nav(world);
   // Spawnpunkte für Polizei überall im Straßennetz
   spawnPool = [...world.roadPoints];
   for (const e of world.graph.edges) for (let s = 15; s < e.len - 15; s += 30) { const q = e.path.pts[Math.min(e.path.pts.length - 1, Math.round(s * 2))]; if (world.isRoad(q.x, q.z, q.y) && !world.isWater(q.x, q.z)) spawnPool.push({ x: q.x, z: q.z, y: world.topAt(q.x, q.z, q.y + 0.5) }); }
@@ -769,6 +776,7 @@ function enterGarage(first = false) {
   endFoot();
   clearPolice();
   if (drag) drag.cleanup();
+  if (races) races.cleanup();
   if (game.job) { failJob('Auftrag abgebrochen'); }
   rebuildPlayerModel(); // Klapphaube: zu, öffnet sich beim Motor-Tuning
   playerModel.headlight.visible = true;
@@ -1908,7 +1916,7 @@ function worldVel(c) {
   return { x: c.vx * s + c.vy * co, z: c.vx * co - c.vy * s };
 }
 function carCollisions() {
-  const cars = [player, ...police.map((p) => p.car)];
+  const cars = [player, ...police.map((p) => p.car), ...(races ? races.cars() : [])];
   for (let i = 0; i < cars.length; i++) for (let j = i + 1; j < cars.length; j++) {
     const a = cars[i], b = cars[j];
     if (Math.abs(b.x - a.x) > 6 || Math.abs(b.z - a.z) > 6 || Math.abs(b.y - a.y) > 2) continue;
@@ -1952,6 +1960,7 @@ function endDrift(lost = false) {
   $('drift').classList.add('hidden');
 }
 function updateDrift(dt) {
+  if (races && races.drifting) { if (game.driftActive) { game.drift = 0; endDrift(); } return; } // Drift-Wertung zählt selbst
   if (player.drifting) {
     game.driftActive = true;
     game.driftIdle = 0;
@@ -2088,9 +2097,10 @@ const routeDots = new THREE.InstancedMesh(new THREE.BoxGeometry(0.75, 0.06, 0.75
 routeDots.frustumCulled = false; routeDots.count = 0;
 city.add(routeDots);
 function updateRoute(dt, force = false) {
-  const tgt = game.waypoint || (game.job && game.job.marker);
+  const rt = races && races.navTarget();
+  const tgt = rt || game.waypoint || (game.job && game.job.marker);
   if (!tgt) { game.route = null; routeDots.count = 0; return; }
-  game.routeColor = game.waypoint ? '#b06bff' : game.job.crime ? '#ff4d4d' : '#2ecc71';
+  game.routeColor = rt ? '#2ecc71' : game.waypoint ? '#b06bff' : game.job.crime ? '#ff4d4d' : '#2ecc71';
   game.routeT = (game.routeT || 0) - dt;
   // Abstand zur Route prüfen
   let off = 1e9, bi = 0;
@@ -2130,9 +2140,12 @@ const ICON_ART = {
   legal: ['................', '.....######.....', '.....#....#.....', '################', '#..............#', '#..............#', '#......##......#', '################', '#......##......#', '#..............#', '#..............#', '#..............#', '################', '................', '................', '................'],
   crime: ['................', '................', '....########....', '..############..', '.##############.', '.##############.', '.###...##...###.', '.###...##...###.', '.##############.', '.##############.', '..############..', '....###..###....', '.....######.....', '................', '................', '................'],
   target: ['................', '.#..............', '.##########.....', '.###########....', '.############...', '.###########....', '.##########.....', '.#..............', '.#..............', '.#..............', '.#..............', '.#..............', '.#..............', '.#..............', '###.............', '................'],
-  drag: ['................', '.##.##.##.......', '.#.##.##.#......', '.##.##.##.......', '.#.##.##.#......', '.##.##.##.......', '.#..............', '.#..............', '.#..............', '.#..............', '.#..............', '.#..............', '.#..............', '.#..............', '###.............', '................'],
+  drag: ['................', '.....######.....', '.....#....#.....', '.....######.....', '......#..#......', '.....##..##.....', '.....##..##.....', '.......##.......', '.....##..##.....', '.....##..##.....', '.......##.......', '.....##..##.....', '.....##..##.....', '.......##.......', '.....######.....', '................'],
+  street: ['..#.............', '..#####....####.', '..#..######..##.', '..###....####...', '..###..##..##...', '..#..####....##.', '..#..##..##..##.', '..###....####...', '..#######..####.', '..#....####.....', '..#.............', '..#.............', '..#.............', '..#.............', '..#.............', '.###............'],
+  drift: ['......##.##.....', '.......#####....', '........#####...', '.........##.##..', '.........##.##..', '........#####...', '.......#####....', '......##.##.....', '.....##.##......', '....#####.......', '...#####........', '..##.##.........', '..##.##.........', '...#####........', '....#####.......', '.....##.##......'],
   waypoint: ['................', '.....######.....', '....########....', '...###....###...', '...##......##...', '...##......##...', '...###....###...', '....########....', '.....######.....', '......####......', '......####......', '.......##.......', '.......##.......', '................', '................', '................'],
 };
+ICON_ART.finish = ICON_ART.street;
 const iconCache = {};
 // Weißes Pixel-Symbol ohne Hintergrund: jedes Kunst-Pixel wird p×p groß und um p−1 nach rechts/unten
 // verdickt (dicke Striche, Lücken bleiben 1 px); dazu eine schmale schwarze Kontur direkt am Symbol.
@@ -2314,7 +2327,8 @@ function updateCity(dt, t) {
   controls.update(dt, player);
   // beim Aus-/Einsteigen steht das Auto mit angezogener Handbremse (kein Rückwärtsrollen mehr)
   const inp0 = game.walk || game.foot ? { throttle: 0, brake: 0, handbrake: true, steer: 0 } : controls.input();
-  const inp = drag && !game.foot ? drag.input(inp0) : inp0; // Drag-Rennen: vor Grün steht das Auto
+  let inp = drag && !game.foot ? drag.input(inp0) : inp0; // Drag-Rennen: vor Grün steht das Auto
+  if (races && !game.foot) inp = races.input(inp);          // Straßenrennen/Drift: Countdown
   inp.nitro = !!(controls.keys.KeyN || nosBtn.held) && !game.walk && !game.foot;
   if (game.walk) updateWalk(dt, t);
   if (game.foot) updateFoot(dt, t);
@@ -2333,6 +2347,7 @@ function updateCity(dt, t) {
   }
   updatePolice(dt, t);
   if (drag) drag.update(dt, t);
+  if (races) races.update(dt);
   updateShooting(dt);
   carCollisions();
   lights.update(dt);
@@ -2408,6 +2423,8 @@ function updateCity(dt, t) {
   game.nearMarker = null;
   for (const m of [...markers]) {
     m.mesh.children[1].rotation.z += dt;
+    const ic = m.mesh.userData.icon;
+    if (ic) { ic.rotation.y = Math.atan2(camera.position.x - m.x, camera.position.z - m.z); ic.position.y = 3.6 + Math.sin(t * 2 + m.x) * 0.15; }
     m.mesh.children[0].visible = Math.hypot(m.x - player.x, m.z - player.z) > 22;
     const d = Math.hypot(m.x - player.x, m.z - player.z) + (Math.abs((m.y ?? player.y) - player.y) > 3 ? 99 : 0);
     if (m.kind === 'target' && d < 4.6 && game.job && game.job.marker === m) { completeJob(); continue; }
@@ -2418,7 +2435,8 @@ function updateCity(dt, t) {
       if (player.speed > 9) continue;
       if (SHOPS[m.kind]) continue; // Knopf „Aussteigen“
       if ((m.kind === 'legal' || m.kind === 'crime') && !game.job) { startJob(m); continue; }
-      if (m.kind === 'drag' && drag && !drag.active) { game.ignoreMarker = m; drag.offer(); continue; }
+      if (m.kind === 'drag' && drag && !drag.active && !races.active) { game.ignoreMarker = m; drag.offer(); continue; }
+      if ((m.kind === 'street' || m.kind === 'drift') && !races.active && !(drag && drag.active)) { game.ignoreMarker = m; races.offer(m); continue; }
       if (m.kind === 'target' && game.job && game.job.marker === m) { completeJob(); continue; }
     }
   }
@@ -2433,7 +2451,7 @@ function updateCity(dt, t) {
     if (door) act = { type: 'door', place: door, text: '🚪 Betreten: ' + SHOPS[door.type] };
     else if (Math.hypot(player.x - f.x, player.z - f.z) < 3.6) act = { type: 'car', text: '🚗 Einsteigen' };
   } else if (nm && SHOPS[nm.kind] && player.speed < 2.5 && !game.walk) act = { type: 'marker', marker: nm, text: '🚶 Aussteigen: ' + SHOPS[nm.kind] };
-  else if (!game.walk && !(drag && drag.active)) {
+  else if (!game.walk && !(drag && drag.active) && !(races && races.active)) {
     game.stillT = player.speed < 0.6 ? (game.stillT || 0) + dt : 0;
     if (game.stillT > 1) act = { type: 'exit', text: '🚶 Aussteigen' };
   }
@@ -2684,4 +2702,4 @@ setTimeout(() => {
 }, 50);
 
 // Debug-Zugriff für Tests
-window.__game = { renderer, audio, city, garage, get clouds() { return clouds; }, get sky() { return sky; }, get player() { return player; }, get state() { return state; }, get mode() { return mode; }, leaveGarage, enterGarage, setNight, skipDayNight, skipSeason, clock, get tod() { return tod; }, get season() { return seasonSt; }, openShop, closeShop, rebuildPlayerModel, switchCar, get playerModel() { return playerModel; }, camera, world: () => world, game, police, setWanted, officers, get heli() { return heli; }, get traffic() { return traffic; }, controls, fx, exitCar, enterCar, get interior() { return interior; }, step: (n = 1, dt = 1 / 60) => { for (let i = 0; i < n; i++) { t += dt; updateCity(dt, t); } } };
+window.__game = { renderer, audio, city, garage, get clouds() { return clouds; }, get sky() { return sky; }, get player() { return player; }, get state() { return state; }, get mode() { return mode; }, leaveGarage, enterGarage, setNight, skipDayNight, skipSeason, clock, get tod() { return tod; }, get season() { return seasonSt; }, openShop, closeShop, rebuildPlayerModel, switchCar, get playerModel() { return playerModel; }, camera, world: () => world, game, police, setWanted, officers, get heli() { return heli; }, get traffic() { return traffic; }, get races() { return races; }, get drag() { return drag; }, controls, fx, exitCar, enterCar, get interior() { return interior; }, step: (n = 1, dt = 1 / 60) => { for (let i = 0; i < n; i++) { t += dt; updateCity(dt, t); } } };
