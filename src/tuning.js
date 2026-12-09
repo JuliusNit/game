@@ -174,6 +174,10 @@ export const PARTS = {
       { name: 'Carbon-Haube', price: 1400, tool: 2, hood: 'carbon', kg: -9, desc: 'Sichtcarbon, 9 kg leichter.' },
       { name: 'Haube mit Kiemen', price: 1100, tool: 2, hood: 'vents', kg: -3, desc: 'Zwei Reihen Lüftungsschlitze, die Hitze kann raus.' },
       { name: 'Haube mit Ram-Air-Hutze', price: 1300, tool: 2, hood: 'scoop', tq: 1.01, drag: 1.01, desc: 'Offene Hutze in der Mitte drückt Luft in die Ansaugung.' },
+      { name: 'Cowl-Induction-Haube', price: 1500, tool: 2, hood: 'cowl', tq: 1.01, desc: 'Buckel zur Scheibe hin, hinten offen: saugt die kühle Stauluft vor der Frontscheibe an.' },
+      { name: 'Haube mit NACA-Einlässen', price: 1200, tool: 2, hood: 'naca', tq: 1.005, desc: 'Zwei flache NACA-Einlässe: holen Luft, ohne Luftwiderstand zu machen.' },
+      { name: 'GT-Haube mit Entlüfter', price: 1700, tool: 2, hood: 'gt', kg: -4, desc: 'Großes Lamellenfeld in der Mitte und Kiemen über den Rädern: heiße Luft aus dem Motorraum raus, mehr Abtrieb vorn.' },
+      { name: 'Haube mit Doppelhutze', price: 1400, tool: 2, hood: 'dual', tq: 1.01, drag: 1.01, desc: 'Zwei kleine, vorn offene Hutzen links und rechts.' },
     ],
   },
   lights: {

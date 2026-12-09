@@ -1,13 +1,14 @@
 # Objekte nach Auflösung – und was im echten Leben variiert
 
-Stand: 2026-12-08 (Läden und Welt angeglichen).
+Stand: 2026-12-09 (Spielerautos 24, Motorteile 32, Felgen 48 Voxel/m).
 
 ## Regel (fest, steht auch in `CLAUDE.md`)
 
 - **Alle Gegenstände haben die Auflösung des Spielerautos: 16 Voxel pro Meter (0,0625 m).**
 - **Große Flächen** (Wände, Boden, Straßen, Fassaden) bekommen **Pixel-Texturen in genau dieser Auflösung**: 1 Pixel = 0,0625 m, also 16 Pixel pro Meter.
 - **Gröber nur als Detailstufe (LOD) in der Ferne**, nie in Kameranähe.
-- **Ausnahme (von Julius erlaubt, 2026-12-08):** Räder/Felgen der Spielerautos haben 48 Voxel/m (0,0208 m), weil eine Felge bei 16 Voxel/m nur etwa 6×6 Voxel groß ist und keine Speichen zeigen kann. Verkehr und Polizei bleiben bei ihrer Auflösung.
+- **Spielerautos feiner (Julius, 2026-12-09):** Karosserie samt allem, was an ihr hängt oder in Wagenfarbe ist (Bodykit, Schweller, Kotflügel, Flügel, Hauben): **24 Voxel/m** (0,0417 m, `VS` in `src/carModel.js`). Eigenständige Bauteile (Motor, Turbo, Kompressor, Ansaugung, Auspuff, Nitro, Fahrwerk, Getriebe; `src/partsModel.js`): **32 Voxel/m** (0,03125 m). Grund: Zwischen 24er Karosserie und 32er Teilen sieht man keinen Bruch (getrennte Teile mit eigenen Farben); Teile in Wagenfarbe bleiben bei 24, sonst sähe man an der Karosserie zwei Stufengrößen.
+- **Räder/Felgen der Spielerautos (2026-12-08): 48 Voxel/m** (0,0208 m), sonst keine Speichen möglich.
 - Was noch abweicht, steht unten unter „Abweichungen“ und wird beim Angleichen abgehakt.
 
 ## Abweichungen (noch nicht nach Regel)
@@ -29,6 +30,8 @@ Stand: 2026-12-08 (Läden und Welt angeglichen).
 | Hängebrücke: Seile, Hänger, Träger, Pfeilerköpfe | `src/landmarks.js` | glatte Kästen (keine Voxel) | Voxel 0,0625 m | offen: als Voxel-Modelle mit Nieten/Fachwerk bauen |
 | Ampel-Lampen | `src/worldfx.js` | glatte Leuchtkästen 0,28 m | Voxel 0,0625 m | offen (schalten Farbe, daher eigene Meshes) |
 | Lkw, Tanklaster | `src/trucks.js` | 0,0625 m | 0,0625 m | schon richtig |
+| Verkehr nah + Polizei | `src/traffic.js`, `src/main.js` | 0,0625 m | 24 Voxel/m wie Spielerauto? | offen: bleibt vorerst 16 (Bauzeit 24er Auto ~0,2 s würde beim Nachladen ruckeln) |
+| Teile im Laden-Hologramm | `src/holo.js` | eigene 0,0625-m-Modelle | 32 Voxel/m | offen: Hologramme für Felgen/Flügel/Lippe noch 16 |
 
 Die Tabellen weiter unten sind die ursprüngliche Bestandsaufnahme (was im echten Leben variiert).
 

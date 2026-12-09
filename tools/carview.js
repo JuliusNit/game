@@ -28,7 +28,8 @@ window.setCar = (car = 's14', parts = {}, show = false, zoom = null, only = null
   }
   const st = computeStats(s);
   if (model) scene.remove(model.group);
-  model = buildCarModel(st, { showcase: show, rimRes: window.rimRes });
+  model = buildCarModel(st, { showcase: show, rimRes: window.rimRes, hinge: window.hood != null });
+  if (window.hood != null) model.hood?.set(window.hood);
   scene.add(model.group); window.model = model; window.redraw = draw;
   window.zoom = zoom;
   document.getElementById('info').textContent = `${st.carName}  ${JSON.stringify(parts)}${show ? '  (Kofferraum offen)' : ''}`;
@@ -38,7 +39,7 @@ window.setCar = (car = 's14', parts = {}, show = false, zoom = null, only = null
 function draw() {
   const L = model.dims.L, cols = window.only != null ? 1 : 3, rows = window.only != null ? 1 : 2, w = W / cols, h = H / rows;
   const z = window.zoom, focus = z === 'wheel' ? model.dims.front - 0.95 : z === 'front' ? model.dims.front - 0.4 : z === 'rear' ? model.dims.rear + 0.4 : 0;
-  const dist = z === 'part' ? 2.6 : z === 'wheel' ? 2.2 : z === 'low' ? L * 1.7 + 1.2 : z ? 3.2 : L * 1.9 + 1.6, camY = z === 'part' ? 1.0 : z === 'wheel' ? 0.32 : z === 'low' ? 0.28 : z ? 0.9 : 1.4, lookY = z === 'part' ? 0.5 : z === 'wheel' ? 0.3 : z === 'low' ? 0.3 : 0.55;
+  const dist = z === 'bay' ? 2.4 : z === 'part' ? 2.6 : z === 'wheel' ? 2.2 : z === 'low' ? L * 1.7 + 1.2 : z ? 3.2 : L * 1.9 + 1.6, camY = z === 'bay' ? 1.9 : z === 'part' ? 1.0 : z === 'wheel' ? 0.32 : z === 'low' ? 0.28 : z ? 0.9 : 1.4, lookY = z === 'bay' ? 0.45 : z === 'part' ? 0.5 : z === 'wheel' ? 0.3 : z === 'low' ? 0.3 : 0.55;
   VIEWS.forEach(([name, a0], i0) => {
     if (window.only != null && i0 !== window.only) return;
     const i = window.only != null ? 0 : i0;
@@ -67,4 +68,17 @@ window.showPart = (kind, i, car = 's14') => {
   scene.add(group); window.zoom = 'part';
   document.getElementById('info').textContent = `${PARTS[kind].name}: ${PARTS[kind].items[i].name}`;
   draw();
+};
+
+// Freie Kameras: shots([[winkel, höhe, abstand], …], fokusZ, fokusY) – z. B. Motorraum: shots([[0.6,1.2,2.2],[-0.6,1.2,2.2]], model.dims.front - 0.9)
+window.shots = (views, fz = 0, fy = 0.5, cols = 3) => {
+  const rows = Math.ceil(views.length / cols), w = W / cols, h = H / rows;
+  renderer.setScissorTest(true); renderer.setViewport(0, 0, W, H); renderer.setScissor(0, 0, W, H); renderer.clear();
+  views.forEach(([a, el, dist], i) => {
+    const cam = new THREE.PerspectiveCamera(34, w / h, 0.05, 100);
+    cam.position.set(Math.sin(a) * dist * Math.cos(el), fy + Math.sin(el) * dist, fz + Math.cos(a) * dist * Math.cos(el));
+    cam.lookAt(0, fy, fz);
+    const x = (i % cols) * w, y = H - (Math.floor(i / cols) + 1) * h;
+    renderer.setViewport(x, y, w - 2, h - 2); renderer.setScissor(x, y, w - 2, h - 2); renderer.render(scene, cam);
+  });
 };
