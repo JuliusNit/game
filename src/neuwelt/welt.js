@@ -6,11 +6,16 @@ import * as THREE from 'three';
 import { hash3, meshVoxels, geometriesToGroup, MATERIALS } from '../voxel.js';
 import { B, PALETTE } from '../blocks.js';
 import * as L from './layout.js';
+import { lampGeos } from '../props.js';
 
 const { SIZE: N, H, G, WATER_Y, HWY, RAIL_EL } = L;
 export const CH = 32;
 const NC = N / CH;
 const STEP = 0.5;
+const RF = 7, RW = 3;       // Eckenradius Fahrbahn / Gehweg-Außenkante an Einmündungen
+const SEG = 2;              // Flächenraster: Straßenstücke à 1 m
+// runde Vereinigung zweier Abstandsfelder (Ecken mit Radius r ausgerundet)
+const ru = (a, b, r) => Math.max(r, Math.min(a, b)) - Math.hypot(Math.max(r - a, 0), Math.max(r - b, 0));
 const smooth = (e0, e1, x) => { const t = Math.min(1, Math.max(0, (x - e0) / (e1 - e0))); return t * t * (3 - 2 * t); };
 const lerp = (a, b, t) => a + (b - a) * t;
 
@@ -85,6 +90,27 @@ class Buf {
     for (const q of v) { this.pos.push(q[0], q[1], q[2]); this.nor.push(n[0] / l, n[1] / l, n[2] / l); this.col.push(this.c.r * shade, this.c.g * shade, this.c.b * shade); this.tile.push(p.tile || 0); }
     this.idx.push(base, base + 1, base + 2, base, base + 2, base + 3);
   }
+  // konvexes Vieleck (Fächer)
+  poly(v, want, id, shade = 1) {
+    if (v.length === 4) return this.quad(v, want, id, shade);
+    const e1 = [v[1][0] - v[0][0], v[1][1] - v[0][1], v[1][2] - v[0][2]], e2 = [v[2][0] - v[0][0], v[2][1] - v[0][1], v[2][2] - v[0][2]];
+    let n = [e1[1] * e2[2] - e1[2] * e2[1], e1[2] * e2[0] - e1[0] * e2[2], e1[0] * e2[1] - e1[1] * e2[0]];
+    if (n[0] * want[0] + n[1] * want[1] + n[2] * want[2] < 0) { v = v.slice().reverse(); n = [-n[0], -n[1], -n[2]]; }
+    const l = Math.hypot(n[0], n[1], n[2]) || 1, p = PALETTE[id]; this.c.setHex(p.color);
+    const base = this.pos.length / 3;
+    for (const q of v) { this.pos.push(q[0], q[1], q[2]); this.nor.push(n[0] / l, n[1] / l, n[2] / l); this.col.push(this.c.r * shade, this.c.g * shade, this.c.b * shade); this.tile.push(p.tile || 0); }
+    for (let k = 1; k < v.length - 1; k++) this.idx.push(base, base + k, base + k + 1);
+  }
+  // senkrechtes Prisma aus einem konvexen Grundriss [[x, z], …] mit Deckel
+  prism(ring, y0, y1, id, shade = 1) {
+    if (y1 - y0 < 0.01) return;
+    let cx = 0, cz = 0; for (const p of ring) { cx += p[0]; cz += p[1]; } cx /= ring.length; cz /= ring.length;
+    for (let k = 0; k < ring.length; k++) {
+      const a = ring[k], b = ring[(k + 1) % ring.length];
+      this.quad([[a[0], y0, a[1]], [b[0], y0, b[1]], [b[0], y1, b[1]], [a[0], y1, a[1]]], [(a[0] + b[0]) / 2 - cx, 0, (a[1] + b[1]) / 2 - cz], id, shade);
+    }
+    this.poly(ring.map((p) => [p[0], y1, p[1]]), [0, 1, 0], id, shade);
+  }
   geometry() {
     if (!this.pos.length) return null;
     const g = new THREE.BufferGeometry();
@@ -106,14 +132,28 @@ const STYLE = {
   concrete: { thick: 1.5, sp: 30, arch: false, slab: B.BRIDGE, wall: B.GUARD },
 };
 
+// eigene Materialien für Straßenflächen (Tiefenversatz gegen Flimmern mit dem Gelände)
+let RMc = null;
+function roadMats() {
+  if (RMc) return RMc;
+  const mk = (f, u) => {
+    const m = MATERIALS.solid.clone();
+    m.onBeforeCompile = MATERIALS.solid.onBeforeCompile; m.customProgramCacheKey = MATERIALS.solid.customProgramCacheKey;
+    m.polygonOffset = true; m.polygonOffsetFactor = f; m.polygonOffsetUnits = u; return m;
+  };
+  return (RMc = { surf: mk(-1, -2), mark: mk(-2, -6) });
+}
+
 export class NeuWelt {
   constructor() {
     const t0 = performance.now();
     this.terrain();
     this.buildRoads();
     this.heights();
+    this.harmonize();
     this.stamp();
     this.supports();
+    this.lampSpots();
     this.buckets();
     this.check();
     this.chunks = new Map();
@@ -292,7 +332,7 @@ export class NeuWelt {
           const sg = md(ang(X) - a1) < d ? -1 : 1, sweep = sg > 0 ? d : 2 * Math.PI - d;
           const tan = (a) => [-Math.sin(a) * sg, Math.cos(a) * sg];
           const t1 = tan(a1), t2 = tan(a1 + sg * sweep);
-          const p1 = has('loop', -su, sv), p2 = has('loop', su, -sv);
+          const p1 = has('loop', -su, sv), p2 = false;   // jede Schleife mündet selbst in den Boulevard
           const len1 = Math.abs(dot([T1[0] - O[0], T1[1] - O[1]], t)) + (p1 ? DB + R : 40);
           const toO = dot([O[0] - T2[0], O[1] - T2[1]], t2), term = Math.hypot(Bv.x[0] - O[0], Bv.z[0] - O[1]) < 30 || Math.hypot(Bv.x[Bv.n - 1] - O[0], Bv.z[Bv.n - 1] - O[1]) < 30;
           const len2 = term ? toO - DH - 6 : toO + (p2 ? DH + R : 40);
@@ -317,7 +357,7 @@ export class NeuWelt {
           for (let th = -Math.PI / 2; th >= -Math.PI; th -= 1 / r1) pts.push([Lx + r1 + Math.cos(th) * r1, DH + r1 + Math.sin(th) * r1]);
           for (let b = DH + r1; b < cb; b += 1) pts.push([Lx, b]);
           for (let th = 0; th <= Math.PI / 2; th += 1 / Ro) pts.push([ca + Math.cos(th) * Ro, cb + Math.sin(th) * Ro]);
-          const bE = cb + Ro, em = dot(ea, m), aEnd = (su * 14 - bE * dot(eb, m)) / em;
+          const bE = cb + Ro, em = dot(ea, m), aEnd = (su * 6 - bE * dot(eb, m)) / em;
           for (let a = ca - 1; a > aEnd; a -= 1) pts.push([a, bE]);
           let sacc = 0; const sK = 80, ws = pts.map((p, i) => { if (i) sacc += Math.hypot(p[0] - pts[i - 1][0], p[1] - pts[i - 1][1]); return [p, sacc]; });
           for (const [p, sv2] of ws) {
@@ -328,6 +368,31 @@ export class NeuWelt {
         }
         const Rr = this.makeRoad({ id: 'R' + roads.length, name: ic.name, cls: 'ramp', style: 'concrete' }, P3);
         this.path(Rr); roads.push(Rr);
+      }
+    }
+    // Rampen-Enden am Boden bis in die Fahrbahn der Zielstraße verlängern (sonst enden sie im Gras)
+    const tgt = roads.filter((R) => !['highway', 'rail', 'ramp'].includes(R.spec.cls));
+    for (const R of roads) {
+      if (R.spec.cls !== 'ramp' || !R.fy) continue;
+      for (const end of [0, 1]) {
+        const e = end ? R.n - 1 : 0;
+        if (R.fy[e] > G + 0.01) continue;
+        let Q = null, bd = 1e9;
+        for (const T of tgt) { const [, d] = this.nearest(T, R.x[e], R.z[e]); if (d - T.half < bd) { bd = d - T.half; Q = T; } }
+        if (!Q || bd < -2.5) continue;
+        const s = end ? 1 : -1, add = [];
+        let px = R.x[e], pz = R.z[e], dx = R.tx[e] * s, dz = R.tz[e] * s;
+        for (let k = 0; k < 80; k++) {
+          const [qj, d] = this.nearest(Q, px, pz); if (d - Q.half < -2.5) break;
+          const qx = Q.x[qj] - px, qz = Q.z[qj] - pz, ql = Math.hypot(qx, qz) || 1;
+          dx += (qx / ql - dx) * 0.08; dz += (qz / ql - dz) * 0.08;
+          const dl = Math.hypot(dx, dz); dx /= dl; dz /= dl; px += dx * STEP; pz += dz * STEP; add.push([px, pz]);
+        }
+        const cat = (a, b) => { const o = new Float32Array(a.length + b.length); o.set(a); o.set(b, a.length); return o; };
+        const ax = add.map((p) => p[0]), az = add.map((p) => p[1]), ay = new Float32Array(add.length).fill(G);
+        if (end) { R.x = cat(R.x, ax); R.z = cat(R.z, az); R.fy = cat(R.fy, ay); }
+        else { R.x = cat(ax.reverse(), R.x); R.z = cat(az.reverse(), R.z); R.fy = cat(ay, R.fy); }
+        this.tangents(R);
       }
     }
     roads.forEach((R, i) => (R.idx = i));
@@ -343,11 +408,14 @@ export class NeuWelt {
       else if (sp.fixedY != null) y.fill(sp.fixedY);
       else if (sp.cls === 'rail') {
         const at = (x, z) => this.nearest(R, x, z)[0];
-        const a = at(205, 382), b = at(205, 300), c = at(905, 805), d = at(1060, 805);
-        for (let i = 0; i < n; i++) y[i] = i < b ? lerp(G, RAIL_EL, smooth(a, b, i)) : i < c ? RAIL_EL : lerp(RAIL_EL, G, smooth(c, d, i));
+        // ab x 860 gleichmäßig (~4,4 %) hinunter: über F8 (x 890) genug Luft, unter dem Highway (x 955) durch
+        const a = at(205, 382), b = at(205, 300), c = at(860, 805), d = at(1040, 805);
+        for (let i = 0; i < n; i++) y[i] = i < b ? lerp(G, RAIL_EL, smooth(a, b, i)) : i < c ? RAIL_EL : lerp(RAIL_EL, G, Math.min(1, (i - c) / (d - c)));
       } else if (sp.tunnel) {
-        const sb = this.nearest(R, 602, 170)[0];
-        for (let i = 0; i < n; i++) y[i] = G - (G - 6) * smooth(sb + 20, sb + 180, i) * smooth(n - 1, n - 181, i);
+        // hinter N560 mit 10 % hinab, ab dem Knick (602,170) ganz im Tunnel (8 m tief), am Ende 10 % hinauf zur 10
+        const L = R.s[n - 1], kn = R.s[this.nearest(R, 602, 170)[0]];
+        const cl = (v) => Math.max(0, Math.min(1, v));
+        for (let i = 0; i < n; i++) y[i] = G - 8 * Math.min(cl((R.s[i] - (kn - 36)) / 80), cl((L - 10 - R.s[i]) / 80));
       } else {
         for (let i = 0; i < n; i++) y[i] = this.land[cell(i)];
         // Brücken: wo die Straße über Wasser oder die Böschung führt
@@ -377,12 +445,50 @@ export class NeuWelt {
     }
   }
 
+  // ---------- Höhen an Kreuzungen angleichen ----------
+  // Straßen nach Rang: trifft eine Straße auf eine schon gesetzte (ranghöhere) Bodenstraße, übernimmt sie dort
+  // deren Höhe und läuft über 15 m weich in ihr eigenes Profil zurück. So stoßen Fahrbahnen ohne Stufe aneinander.
+  harmonize() {
+    const pr = { boulevard: 0, ring: 1, avenue: 2, gallery: 3, street: 4, lane: 5, country: 6, ramp: 7 };
+    const list = this.roads.filter((R) => pr[R.spec.cls] != null).sort((a, b) => pr[a.spec.cls] - pr[b.spec.cls]);
+    const hm = new Float32Array(N * N).fill(NaN), ho = new Uint16Array(N * N), LB = 30;
+    for (const R of list) {
+      const n = R.n, own = R.idx + 1;
+      if (R.spec.fixedY == null) {
+        const dv = new Float32Array(n).fill(NaN);
+        for (let i = 0; i < n; i++) {
+          if (R.type[i] !== 0) continue;
+          const c = this.c(R.x[i], R.z[i]);
+          if (!isNaN(hm[c]) && ho[c] !== own) dv[i] = hm[c] - R.y[i];
+        }
+        const near = new Float32Array(n), dist = new Float32Array(n).fill(1e9);
+        let li = -1;
+        for (let i = 0; i < n; i++) { if (!isNaN(dv[i])) li = i; if (li >= 0) { dist[i] = i - li; near[i] = dv[li]; } }
+        li = -1;
+        for (let i = n - 1; i >= 0; i--) { if (!isNaN(dv[i])) li = i; if (li >= 0 && li - i < dist[i]) { dist[i] = li - i; near[i] = dv[li]; } }
+        for (let i = 0; i < n; i++) if (dist[i] <= LB) R.y[i] += near[i] * (1 - smooth(0, LB, dist[i]));
+      }
+      for (let i = 0; i < n; i++) {
+        if (R.type[i] !== 0) continue;
+        for (let off = -R.half; off <= R.half; off += 0.5) {
+          const c = this.c(R.x[i] - R.tz[i] * off, R.z[i] + R.tx[i] * off);
+          if (isNaN(hm[c])) { hm[c] = R.y[i]; ho[c] = own; }
+        }
+      }
+    }
+    for (const R of this.roads) for (let i = 0; i < R.n; i++) {
+      const h = R.y[i] - this.base[this.c(R.x[i], R.z[i])];
+      R.type[i] = h < -2 ? -1 : h >= 2.5 ? 1 : 0;
+    }
+  }
+
   // ---------- Straßen ins Gelände stempeln, Flächenraster ----------
   stamp() {
     const NN = N * N;
     this.th = this.base.slice();
     this.gid = new Uint16Array(NN); this.gcnt = new Uint8Array(NN); this.gy = new Float32Array(NN);
     this.did = new Uint16Array(NN); this.dcnt = new Uint8Array(NN); this.foot = new Uint8Array(NN);
+    this.dyLo = new Float32Array(NN).fill(1e9); this.dyLoId = new Uint16Array(NN); this.dyD = new Float32Array(NN);   // tiefstes Brückendeck je Zelle
     const done = new Uint8Array(NN);
     for (const R of this.roads) {
       const id = R.idx + 1, W = R.half + R.walk;
@@ -396,7 +502,8 @@ export class NeuWelt {
           if (x < 0 || z < 0 || x >= N || z >= N) continue;
           const c = x + N * z, a = Math.abs(off);
           if (t === 1) {
-            if (a <= R.half) { if (this.did[c] !== id) { this.dcnt[c]++; this.did[c] = id; } }
+            if (a <= R.half) { if (this.did[c] !== id) { this.dcnt[c]++; this.did[c] = id; } this.dyD[c] = y; }
+            if (a <= W + 0.5 && y < this.dyLo[c]) { this.dyLo[c] = y; this.dyLoId[c] = id; }
             continue;
           }
           if (a <= W) {
@@ -418,18 +525,21 @@ export class NeuWelt {
     this.piers = [];
     for (const R of this.roads) {
       R.under = new Float32Array(R.n);
-      const st = R.style, W = R.half + R.walk;
+      const st = R.style, W = R.half + R.walk, own = R.idx + 1;
       for (let i = 0; i < R.n; i++) R.under[i] = R.y[i] - st.thick;
+      const pw = st.arch ? Math.max(2.5, st.sp * 0.15) : 3.6;
       let i = 0;
       while (i < R.n) {
         if (R.type[i] !== 1) { i++; continue; }
         let j = i; while (j + 1 < R.n && R.type[j + 1] === 1) j++;
-        // Pfeiler im Abstand sp, nicht auf Straßen darunter
+        // Pfeiler im Abstand sp, nicht auf Straßen, Gehwegen oder tieferen Brücken darunter
         const sup = [i], spn = Math.round(st.sp / STEP);
         for (let k = i + spn; k < j - spn * 0.4; k += spn) {
-          if (this.pierBlocked(R, k, W)) continue;
-          sup.push(k);
-          this.addPier(R, k);
+          let kk = -1;
+          for (const dk of [0, -4, 4, -8, 8, -12, 12]) if (k + dk > i + 8 && k + dk < j - 8 && !this.pierBlocked(R, k + dk, W, pw)) { kk = k + dk; break; }
+          if (kk < 0) continue;
+          sup.push(kk);
+          this.piers.push({ R, k: kk, w: pw });
         }
         sup.push(j);
         if (st.arch) {
@@ -439,8 +549,12 @@ export class NeuWelt {
             for (let k = a; k <= b; k++) {
               const crown = R.y[k] - st.thick, u = (k - mid) * STEP / Lh;
               let un = crown - spring < 2 ? this.base[this.c(R.x[k], R.z[k])] : spring + (crown - spring) * Math.sqrt(Math.max(0, 1 - u * u));
-              const c = this.c(R.x[k], R.z[k]);
-              if (this.foot[c] && this.gcnt[c]) un = Math.max(un, Math.min(crown, this.gy[c] + 4.7));
+              // über Straßen und tieferen Brücken genug Durchfahrtshöhe lassen
+              for (let off = -W; off <= W; off += 1) {
+                const c = this.c(R.x[k] - R.tz[k] * off, R.z[k] + R.tx[k] * off);
+                if (this.foot[c] && this.gcnt[c]) un = Math.max(un, Math.min(crown, this.gy[c] + 4.7));
+                if (this.dyLoId[c] && this.dyLoId[c] !== own && this.dyLo[c] < R.y[k] - 3) un = Math.max(un, Math.min(crown, this.dyLo[c] + 5.2));
+              }
               R.under[k] = Math.min(crown, un);
             }
           }
@@ -449,61 +563,98 @@ export class NeuWelt {
       }
     }
   }
-  pierBlocked(R, k, W) {
-    for (let al = -3; al <= 3; al += 1) for (let off = -W; off <= W; off += 1) {
-      const i = Math.max(0, Math.min(R.n - 1, k + al * 2));
+  pierBlocked(R, k, W, w) {
+    const own = R.idx + 1, h = Math.ceil(w / 2 / STEP) + 2;
+    for (let al = -h; al <= h; al += 1) for (let off = -W - 0.5; off <= W + 0.5; off += 0.5) {
+      const i = Math.max(0, Math.min(R.n - 1, k + al));
       const c = this.c(R.x[i] - R.tz[i] * off, R.z[i] + R.tx[i] * off);
-      if (this.foot[c] && this.gid[c] !== R.idx + 1) return true;
+      if (this.foot[c] && this.gid[c] !== own) return true;
+      if (this.dyLoId[c] && this.dyLoId[c] !== own && this.dyLo[c] < R.y[k] - 1) return true;
     }
     return false;
   }
-  addPier(R, k) {
-    const st = R.style, W = R.half + R.walk, yTop = R.y[k] - st.thick;
-    if (st.arch) this.piers.push({ R, k, w: Math.max(2.5, st.sp * 0.15), lat: [[-W - 0.5, W + 0.5]], y0: 0, y1: yTop, mat: st.slab });
-    else {
-      const cols = R.half > 6 ? [-(R.half - 3.5), R.half - 3.5] : [0];
-      this.piers.push({ R, k, w: 2.4, lat: cols.map((c) => [c - 1.2, c + 1.2]), y0: 0, y1: yTop - 1.2, mat: B.CONCRETE });
-      this.piers.push({ R, k, w: 2, lat: [[-R.half + 0.5, R.half - 0.5]], y0: yTop - 1.2, y1: yTop, mat: B.CONCRETE });
+  girders(R) {
+    const g = Math.max(2, Math.round(2 * R.half / 3.2)), a = -R.half + 1.2, b = R.half - 1.2;
+    return Array.from({ length: g }, (_, q) => a + (b - a) * q / (g - 1));
+  }
+
+  // ---------- Laternen: an Straßen mit Gehweg, nicht an Highway, Rampen, Landstraßen ----------
+  lampSpots() {
+    this.lamps = [];
+    const use = { boulevard: 22, avenue: 24, street: 26, lane: 26 };
+    for (const R of this.roads) {
+      const sp = use[R.spec.cls]; if (!sp) continue;
+      const own = R.idx + 1, both = R.spec.cls === 'boulevard' || R.spec.cls === 'avenue';
+      let side = 1;
+      for (let s = 9; s < R.s[R.n - 1] - 9; s += both ? sp : sp / 2) {
+        let i = Math.min(R.n - 1, Math.round(s / STEP)); while (i < R.n - 1 && R.s[i] < s) i++;
+        side = -side;
+        if (R.type[i] === -1) continue;
+        for (const sg of both ? [-1, 1] : [side]) {
+          const off = sg * (R.half + 0.7), x = R.x[i] - R.tz[i] * off, z = R.z[i] + R.tx[i] * off;
+          if (!this.lampFree(x, z, own, R.type[i], R.y[i])) continue;
+          this.lamps.push({ x, z, y: R.y[i] + 0.15, rot: Math.atan2(R.tz[i] * sg, -R.tx[i] * sg) });
+        }
+      }
     }
+  }
+  lampFree(x, z, own, t, y) {
+    for (let dz = -8; dz <= 8; dz++) for (let dx = -8; dx <= 8; dx++) {
+      if (dx * dx + dz * dz > 64) continue;
+      const c = this.c(x + dx, z + dz);
+      if (t === 0 && this.gcnt[c] && (this.gid[c] !== own || this.gcnt[c] > 1)) return false;   // Einmündung/Kreuzung
+      if (t === 1 && this.dcnt[c] > 1) return false;
+      if (dx * dx + dz * dz <= 4 && this.dyLoId[c] && this.dyLoId[c] !== own && this.dyLo[c] > y) return false;   // unter einer Brücke
+    }
+    return t === 1 || this.foot[this.c(x, z)] === 1;
   }
 
   // ---------- Kachel-Zuordnung ----------
   buckets() {
-    this.sb = new Map(); this.pb = new Map(); this.rb = new Map();
+    this.sb = new Map(); this.pb = new Map(); this.rb = new Map(); this.gb = new Map(); this.lb = new Map();
     const put = (m, k, v) => { let a = m.get(k); if (!a) m.set(k, (a = [])); a.push(v); };
     const reg = (m, x0, z0, x1, z1, v) => {
       for (let j = Math.max(0, Math.floor((z0 - 1) / CH)); j <= Math.min(NC - 1, Math.floor((z1 + 1) / CH)); j++)
         for (let i = Math.max(0, Math.floor((x0 - 1) / CH)); i <= Math.min(NC - 1, Math.floor((x1 + 1) / CH)); i++) put(m, i + NC * j, v);
     };
+    const one = (m, x, z, v) => { const ci = Math.floor(x / CH), cj = Math.floor(z / CH); if (ci >= 0 && cj >= 0 && ci < NC && cj < NC) put(m, ci + NC * cj, v); };
     for (const R of this.roads) {
-      const reach = R.half + R.walk + 3;
+      const reach = R.half + R.walk + 3, sr = R.half + R.walk + RF + 1.5;
       for (let i = 0; i < R.n; i++) {
-        if (R.type[i] !== 0) reg(this.sb, R.x[i] - reach, R.z[i] - reach, R.x[i] + reach, R.z[i] + reach, i * 4096 + R.idx);
-        if (i % 2 === 0 && (i < R.n - 1 || R.closed)) {
-          const ci = Math.floor(R.x[i] / CH), cj = Math.floor(R.z[i] / CH);
-          if (ci >= 0 && cj >= 0 && ci < NC && cj < NC) put(this.rb, ci + NC * cj, i * 4096 + R.idx);
+        if (R.type[i] === -1) reg(this.sb, R.x[i] - reach, R.z[i] - reach, R.x[i] + reach, R.z[i] + reach, i * 4096 + R.idx);
+        if (i % 2 === 0 && (i < R.n - 1 || R.closed)) one(this.rb, R.x[i], R.z[i], i * 4096 + R.idx);
+        // Flächenraster: Bodenstücke à SEG Abtastpunkte
+        if (!R.cls.rail && i % SEG === 0 && R.type[i] === 0 && (i < R.n - 1 || R.closed)) {
+          const j = R.closed ? (i + SEG) % R.n : Math.min(R.n - 1, i + SEG);
+          reg(this.gb, Math.min(R.x[i], R.x[j]) - sr, Math.min(R.z[i], R.z[j]) - sr, Math.max(R.x[i], R.x[j]) + sr, Math.max(R.z[i], R.z[j]) + sr, i * 4096 + R.idx);
         }
       }
     }
-    for (const p of this.piers) {
-      const r = Math.max(...p.lat.map((l) => Math.max(Math.abs(l[0]), Math.abs(l[1])))) + p.w;
-      reg(this.pb, p.R.x[p.k] - r, p.R.z[p.k] - r, p.R.x[p.k] + r, p.R.z[p.k] + r, p);
-    }
+    for (const p of this.piers) one(this.pb, p.R.x[p.k], p.R.z[p.k], p);
+    for (const l of this.lamps) one(this.lb, l.x, l.z, l);
   }
 
-  // ---------- Prüfung: Durchfahrtshöhe unter Brücken ----------
+  // ---------- Prüfung: Durchfahrtshöhe unter Brücken (über Straßen und über tieferen Brücken) ----------
   check() {
     this.warnings = [];
     const seen = new Set();
+    const warn = (R, other, cl, i) => {
+      const key = R.spec.id + '/' + other.spec.id;
+      if (!seen.has(key)) { seen.add(key); this.warnings.push(`${R.spec.name || R.spec.id} über ${other.spec.name || other.spec.id}: ${cl.toFixed(1)} m bei ${R.x[i] | 0},${R.z[i] | 0}`); }
+    };
     for (const R of this.roads) for (let i = 0; i < R.n; i += 4) {
-      if (R.type[i] !== 1) continue;
       const c = this.c(R.x[i], R.z[i]);
-      if (!this.gcnt[c] || this.gid[c] === R.idx + 1) continue;
-      const cl = R.under[i] - this.gy[c];
-      const other = this.roads[this.gid[c] - 1];
-      if (cl < 4.2 && R.y[i] - this.gy[c] > 2.5) {
-        const key = R.spec.id + '/' + other.spec.id;
-        if (!seen.has(key)) { seen.add(key); this.warnings.push(`${R.spec.name || R.spec.id} über ${other.spec.name || other.spec.id}: ${cl.toFixed(1)} m bei ${R.x[i] | 0},${R.z[i] | 0}`); }
+      // Bodenstraße quer über einem offenen Tunnel-Einschnitt
+      if (R.type[i] === -1 && this.base[c] - Math.floor(R.y[i] + 1e-3) < 6 && this.gcnt[c] && this.gid[c] !== R.idx + 1) { const o = this.roads[this.gid[c] - 1], key = o.spec.id + "/" + R.spec.id; if (!seen.has(key)) { seen.add(key); this.warnings.push(`${o.spec.name || o.spec.id} quer über offenen Einschnitt ${R.spec.name}: ${(this.base[c] - R.y[i]).toFixed(1)} m tief bei ${R.x[i] | 0},${R.z[i] | 0}`); } }
+      if (R.type[i] !== 1) continue;
+      if (this.gcnt[c] && this.gid[c] !== R.idx + 1) {
+        const cl = R.under[i] - this.gy[c], other = this.roads[this.gid[c] - 1];
+        if (cl < 4.2 && R.y[i] - this.gy[c] > 2.5) warn(R, other, cl, i);
+      }
+      const lo = this.dyLo[c], id = this.dyLoId[c];
+      if (id && id !== R.idx + 1 && R.y[i] - lo > 1.5) {
+        const other = this.roads[id - 1], cl = R.under[i] - lo;
+        if (cl < (other.cls.rail ? 5 : 4.2)) warn(R, other, cl, i);
       }
     }
   }
@@ -511,72 +662,154 @@ export class NeuWelt {
   // ---------- eine Kachel bauen ----------
   buildChunk(ci, cj) {
     const cx = ci * CH, cz = cj * CH, P = CH + 2, ox = cx - 1, oz = cz - 1;
+    const buf = new Buf();
+    const sbuf = new Buf(), mbuf = new Buf();
+    const tops = this.surface(sbuf, ci, cj);
     const vox = new Uint8Array(P * H * P);
     const set = (x, y, z, v) => { if (x < ox || z < oz || x >= ox + P || z >= oz + P || y < 0 || y >= H) return; vox[(x - ox) + P * (y + H * (z - oz))] = v; };
     for (let z = oz; z < oz + P; z++) for (let x = ox; x < ox + P; x++) {
       if (x < 0 || z < 0 || x >= N || z >= N) continue;
-      const c = x + N * z, top = Math.max(1, Math.floor(this.th[c] + 1e-3)), base = (x - ox) + P * H * (z - oz);
+      const c = x + N * z, top = tops[(x - ox) + P * (z - oz)], base = (x - ox) + P * H * (z - oz);
       if (this.quay[c]) { for (let y = 0; y < top; y++) vox[base + P * y] = B.QUAY; continue; }
       const s = this.surf[c];
       for (let y = 0; y < top; y++) vox[base + P * y] = y === top - 1 ? s : y > top - 4 && s !== B.SAND && s !== B.PLAZA ? B.DIRT : B.STONE;
       if (this.wat[c]) for (let y = top; y < WATER_Y; y++) vox[base + P * y] = B.WATER;
     }
-    for (const v of this.sb.get(ci + NC * cj) || []) this.stampStruct(set, this.roads[v % 4096], (v / 4096) | 0);
-    for (const p of this.pb.get(ci + NC * cj) || []) this.stampPier(set, p);
+    for (const v of this.sb.get(ci + NC * cj) || []) this.stampTunnel(set, this.roads[v % 4096], (v / 4096) | 0);
     const get = (x, y, z) => { if (y < 0) return B.STONE; if (y >= H || x < ox || z < oz || x >= ox + P || z >= oz + P) return 0; return vox[(x - ox) + P * (y + H * (z - oz))]; };
     const g = geometriesToGroup(meshVoxels({ x0: cx, y0: 0, z0: cz, x1: cx + CH, y1: H, z1: cz + CH, get, palette: PALETTE }));
-    const rg = this.ribbons(ci, cj);
-    if (rg) { const m = new THREE.Mesh(rg, MATERIALS.solid); m.receiveShadow = true; m.castShadow = true; g.add(m); }
+    this.ribbons(buf, ci, cj, mbuf);
+    for (const p of this.pb.get(ci + NC * cj) || []) this.pierMesh(buf, p);
+    // Straßenflächen und Markierungen mit Tiefenversatz: liegen sie fast auf Höhe des Rasens, gewinnen trotzdem sie
+    const RMt = roadMats();
+    for (const [b, mat, cast] of [[buf, MATERIALS.solid, true], [sbuf, RMt.surf, false], [mbuf, RMt.mark, false]]) {
+      const rg = b.geometry(); if (!rg) continue;
+      const m = new THREE.Mesh(rg, mat); m.receiveShadow = true; m.castShadow = cast; g.add(m);
+    }
+    const ls = this.lb.get(ci + NC * cj);
+    if (ls) {
+      const geos = lampGeos(), M = new THREE.Matrix4(), Q = new THREE.Quaternion(), Y = new THREE.Vector3(0, 1, 0), S1 = new THREE.Vector3(1, 1, 1);
+      for (const key of Object.keys(geos)) {
+        const m = new THREE.InstancedMesh(geos[key], MATERIALS[key], ls.length);
+        ls.forEach((l, q) => m.setMatrixAt(q, M.compose(new THREE.Vector3(l.x, l.y, l.z), Q.setFromAxisAngle(Y, l.rot), S1)));
+        m.userData.shared = true; m.castShadow = key !== 'glow'; m.receiveShadow = true;
+        if (m.computeBoundingSphere) m.computeBoundingSphere(); else m.frustumCulled = false;
+        g.add(m);
+      }
+    }
     return g;
   }
 
-  stampStruct(set, R, i) {
-    const t = R.type[i], x0 = R.x[i], z0 = R.z[i], nx = -R.tz[i], nz = R.tx[i], y = R.y[i], st = R.style;
-    const fl = Math.floor(y + 1e-3);
-    if (t === 1) {
-      const W = R.half + R.walk, slabBot = Math.floor(y - st.thick), un = Math.ceil(R.under[i]);
-      for (let off = -(W + 1); off <= W + 1; off += 0.5) {
-        const x = Math.floor(x0 + nx * off), z = Math.floor(z0 + nz * off), a = Math.abs(off);
-        if (st.arch) for (let yy = un; yy < slabBot; yy++) set(x, yy, z, st.slab);
-        for (let yy = slabBot; yy < fl; yy++) set(x, yy, z, st.slab);
-        if (a > W) {
-          const c = this.c(x, z);
-          if (this.dcnt[c] && this.did[c] !== R.idx + 1) continue;   // Einmündung einer Rampe: keine Brüstung
-          set(x, fl, z, st.wall);
-        }
-      }
-    } else if (t === -1) {
-      const tb = this.base[this.c(x0, z0)], covered = tb - fl >= 7, Wt = R.half + 1.5;
-      const pillar = (R.s[i] % 9) < 1.2;
-      for (let off = -(Wt + 1); off <= Wt + 1; off += 0.5) {
-        const x = Math.floor(x0 + nx * off), z = Math.floor(z0 + nz * off), a = Math.abs(off);
-        const open = R.spec.open && Math.sign(off) === R.spec.open;
-        if (a <= Wt || (open && covered)) {
-          set(x, fl - 1, z, B.CONCRETE);
-          const solid = a > Wt && pillar;
-          for (let yy = fl; yy <= (covered ? fl + 5 : H - 1); yy++) set(x, yy, z, solid ? B.CONCRETE : 0);
-          if (covered) set(x, fl + 6, z, B.CONCRETE);
-        } else if (!open) {
-          for (let yy = fl - 1; yy <= (covered ? fl + 6 : Math.floor(tb)); yy++) set(x, yy, z, B.CONCRETE);
-        }
-      }
-    }
-  }
-  stampPier(set, p) {
-    const R = p.R, k = p.k, nx = -R.tz[k], nz = R.tx[k];
-    for (let al = -p.w / 2; al <= p.w / 2; al += 0.5) {
-      const i = Math.max(0, Math.min(R.n - 1, k + Math.round(al / STEP)));
-      for (const [lo, hi] of p.lat) for (let off = lo; off <= hi; off += 0.5) {
-        const x = Math.floor(R.x[i] + nx * off), z = Math.floor(R.z[i] + nz * off);
-        for (let y = p.y0; y < Math.floor(p.y1); y++) set(x, y, z, p.mat);
-      }
+  // Tunnel/Galerie: Voxel aushöhlen (Wände, Decke und Portale sind glatte Flächen, siehe tunnelBody)
+  stampTunnel(set, R, i) {
+    if (R.type[i] !== -1) return;
+    const x0 = R.x[i], z0 = R.z[i], nx = -R.tz[i], nz = R.tx[i], fl = Math.floor(R.y[i] + 1e-3);
+    const covered = this.base[this.c(x0, z0)] - fl >= 6, Wt = R.half + 1.5;
+    for (let off = -(Wt + 1); off <= Wt + 1; off += 0.5) {
+      const x = Math.floor(x0 + nx * off), z = Math.floor(z0 + nz * off);
+      set(x, fl - 1, z, B.CONCRETE);
+      for (let yy = fl; yy <= (covered ? fl + 5 : H - 1); yy++) set(x, yy, z, 0);
     }
   }
 
-  // ---------- Straßenbänder einer Kachel ----------
-  ribbons(ci, cj) {
-    const list = this.rb.get(ci + NC * cj); if (!list) return null;
-    const buf = new Buf(), UP = [0, 1, 0];
+  // ---------- Straßenflächen (Boden): Raster mit runden Ecken ----------
+  // Je Straße ein Abstandsfeld (Abstand zur Fahrbahnkante); Fahrbahnen werden mit Radius RF rund vereinigt,
+  // Gehwege mit RW. Gitter 1 m, Ränder per Clipping auf das Feld (glatte Kurven), Höhe von der nächsten Straße.
+  // Gibt die Säulenhöhen der Kachel zurück: unter Fahrbahn/Gehweg nie höher als die Fläche.
+  surface(buf, ci, cj) {
+    const x0 = ci * CH - 1, z0 = cj * CH - 1, GW = CH + 3, P = CH + 2;
+    const tops = new Int16Array(P * P);
+    for (let z = 0; z < P; z++) for (let x = 0; x < P; x++) {
+      const wx = x0 + x, wz = z0 + z;
+      tops[x + P * z] = wx < 0 || wz < 0 || wx >= N || wz >= N ? 0 : Math.max(1, Math.floor(this.th[wx + N * wz] + 1e-3));
+    }
+    const segs = this.gb.get(ci + NC * cj); if (!segs) return tops;
+    const NG = GW * GW;
+    const U = new Float32Array(NG).fill(1e9), Wf = new Float32Array(NG).fill(1e9), Fb = new Float32Array(NG).fill(1e9), Hh = new Float32Array(NG).fill(NaN);
+    const fi = new Float32Array(NG), hi = new Float32Array(NG);
+    const byRoad = new Map();
+    for (const v of segs) { const R = this.roads[v % 4096]; let a = byRoad.get(R); if (!a) byRoad.set(R, (a = [])); a.push((v / 4096) | 0); }
+    for (const [R, list] of byRoad) {
+      fi.fill(1e9);
+      const reach = R.half + R.walk + RF + 1.5, n = R.n;
+      for (const i of list) {
+        const j = R.closed ? (i + SEG) % n : Math.min(n - 1, i + SEG);
+        if (j === i) continue;
+        const ax = R.x[i], az = R.z[i], dx = R.x[j] - ax, dz = R.z[j] - az, L2 = dx * dx + dz * dz || 1e-9;
+        const prev = R.closed ? (i - 1 + n) % n : i - 1;
+        const cutA = prev >= 0 && R.type[prev] !== 0, cutB = R.type[j] !== 0;   // flach enden, wo Brücke/Tunnel anschließt
+        const gx0 = Math.max(0, Math.floor(Math.min(ax, ax + dx) - reach - x0)), gx1 = Math.min(GW - 1, Math.ceil(Math.max(ax, ax + dx) + reach - x0));
+        const gz0 = Math.max(0, Math.floor(Math.min(az, az + dz) - reach - z0)), gz1 = Math.min(GW - 1, Math.ceil(Math.max(az, az + dz) + reach - z0));
+        for (let gz = gz0; gz <= gz1; gz++) for (let gx = gx0; gx <= gx1; gx++) {
+          const px = x0 + gx - ax, pz = z0 + gz - az;
+          let t = (px * dx + pz * dz) / L2;
+          if (t < 0) { if (cutA) continue; t = 0; } else if (t > 1) { if (cutB) continue; t = 1; }
+          const d = Math.hypot(px - dx * t, pz - dz * t) - R.half, k = gx + GW * gz;
+          if (d < fi[k]) { fi[k] = d; hi[k] = R.y[i] + (R.y[j] - R.y[i]) * t; }
+        }
+      }
+      for (let k = 0; k < NG; k++) {
+        const f = fi[k]; if (f > 1e8) continue;
+        // nur Straßen auf gleicher Höhe rund verbinden; sonst bleiben sie getrennt
+        const same = isNaN(Hh[k]) || Math.abs(hi[k] - Hh[k]) < 0.5;
+        U[k] = same ? ru(U[k], f, RF) : Math.min(U[k], f);
+        Wf[k] = Math.min(U[k], same ? ru(Wf[k], f - R.walk, RW) : Math.min(Wf[k], f - R.walk));
+        if (f < Fb[k]) { Fb[k] = f; Hh[k] = hi[k]; }
+      }
+    }
+    // Säulen unter der Fläche absenken
+    for (let z = 0; z < P; z++) for (let x = 0; x < P; x++) {
+      const k = x + GW * z;
+      let wmin = 1e9, hmin = 1e9;
+      for (const q of [k, k + 1, k + GW, k + GW + 1]) { if (Wf[q] < wmin) wmin = Wf[q]; if (Hh[q] < hmin) hmin = Hh[q]; }
+      if (wmin <= 0.05 && hmin < 1e8) { const t = x + P * z, cap = Math.max(1, Math.floor(hmin + 1e-3)); if (cap < tops[t]) tops[t] = cap; }
+    }
+    const AS = 0.02, SW = 0.15, UP = [0, 1, 0];
+    const topAt = (wx, wz) => { const x = Math.floor(wx) - x0, z = Math.floor(wz) - z0; return x < 0 || z < 0 || x >= P || z >= P ? -1 : tops[x + P * z]; };
+    const flat = (poly, dy, id) => buf.poly(poly.map((p) => [p[0], p[4] + dy, p[1]]), UP, id);
+    const wall = (p, q, d0, d1, id, want) => buf.quad([[p[0], p[4] + d0, p[1]], [q[0], q[4] + d0, q[1]], [q[0], q[4] + d1, q[1]], [p[0], p[4] + d1, p[1]]], want, id);
+    const edgeDown = (p, q, d, want) => {
+      const tb = topAt((p[0] + q[0]) / 2 - want[0] * 0.05, (p[1] + q[1]) / 2 - want[2] * 0.05);
+      if (tb < 0 || Math.min(p[4], q[4]) + d - tb < 0.03) return;
+      buf.quad([[p[0], p[4] + d, p[1]], [q[0], q[4] + d, q[1]], [q[0], tb, q[1]], [p[0], tb, p[1]]], want, B.CURB);
+    };
+    const hs = [0, 0, 0, 0];
+    for (let gz = 1; gz <= CH; gz++) for (let gx = 1; gx <= CH; gx++) {
+      const k = gx + GW * gz, K = [k, k + 1, k + 1 + GW, k + GW];
+      let wmin = 1e9, wmax = -1e9, umin = 1e9, umax = -1e9, hsum = 0, hn = 0;
+      for (let q = 0; q < 4; q++) {
+        const u = U[K[q]], w = Wf[K[q]], h = Hh[K[q]];
+        if (w < wmin) wmin = w; if (w > wmax) wmax = w; if (u < umin) umin = u; if (u > umax) umax = u;
+        if (!isNaN(h)) { hsum += h; hn++; }
+      }
+      if (wmin > 0 || !hn) continue;
+      for (let q = 0; q < 4; q++) hs[q] = isNaN(Hh[K[q]]) ? hsum / hn : Hh[K[q]];
+      const X = x0 + gx, Z = z0 + gz;
+      const sq = [[X, Z, U[K[0]], Wf[K[0]], hs[0]], [X + 1, Z, U[K[1]], Wf[K[1]], hs[1]], [X + 1, Z + 1, U[K[2]], Wf[K[2]], hs[2]], [X, Z + 1, U[K[3]], Wf[K[3]], hs[3]]];
+      if (umax <= 0) { flat(sq, AS, B.ASPHALT); continue; }
+      if (umin > 0 && wmax <= 0) { flat(sq, SW, B.SIDEWALK); continue; }
+      const gu = [(U[K[1]] - U[K[0]] + U[K[2]] - U[K[3]]) / 2, 0, (U[K[3]] - U[K[0]] + U[K[2]] - U[K[1]]) / 2];
+      const gw = [(Wf[K[1]] - Wf[K[0]] + Wf[K[2]] - Wf[K[3]]) / 2, 0, (Wf[K[3]] - Wf[K[0]] + Wf[K[2]] - Wf[K[1]]) / 2];
+      const A = clipF(sq, 2, 1);
+      if (A.out.length >= 3) flat(A.out, AS, B.ASPHALT);
+      for (const [p, q] of A.cuts) {
+        if ((p[3] + q[3]) / 2 < -0.05) wall(p, q, AS, SW, B.CURB, [-gu[0], 0, -gu[2]]);   // Bordstein
+        else edgeDown(p, q, AS, gu);                                                       // Fahrbahnrand ohne Gehweg
+      }
+      const S1 = clipF(sq, 2, -1);
+      if (S1.out.length >= 3) {
+        const S2 = clipF(S1.out, 3, 1);
+        if (S2.out.length >= 3) flat(S2.out, SW, B.SIDEWALK);
+        for (const [p, q] of S2.cuts) edgeDown(p, q, SW, gw);                               // Gehweg-Außenkante
+      }
+    }
+    return tops;
+  }
+
+  // ---------- Straßenbänder einer Kachel (Markierungen; Fahrbahn auf Brücken und in Tunneln) ----------
+  ribbons(buf, ci, cj, mbuf) {
+    const list = this.rb.get(ci + NC * cj); if (!list) return;
+    const UP = [0, 1, 0];
     for (const v of list) {
       const R = this.roads[v % 4096], i = (v / 4096) | 0, j = R.closed ? (i + 2) % R.n : Math.min(R.n - 1, i + 2);
       if (j === i) continue;
@@ -587,39 +820,155 @@ export class NeuWelt {
       const wall = (off, d0, d1, id, out) => buf.quad([P(i, off, d0), P(j, off, d0), P(j, off, d1), P(i, off, d1)], [-R.tz[i] * out, 0, R.tx[i] * out], id);
       const cellAt = (off) => this.c(R.x[i] - R.tz[i] * off, R.z[i] + R.tx[i] * off);
       const cnt = (off) => { const c = cellAt(off); return t === 1 ? this.dcnt[c] : t === 0 ? this.gcnt[c] : 1; };
-      const other = (off) => { const c = cellAt(off); return t === 1 ? this.dcnt[c] && this.did[c] !== own : t === 0 ? this.gcnt[c] && this.gid[c] !== own : false; };
+      const other = (off) => { const c = cellAt(off); return t === 1 ? this.dcnt[c] && this.did[c] !== own && Math.abs(this.dyD[c] - R.y[i]) < 1.5 : t === 0 ? this.gcnt[c] && this.gid[c] !== own : false; };
       const sMid = R.s[i];
       if (cls.rail) {
         band(-2.3, 2.3, 0.02, B.GRAVEL, 1);
         for (let q = 0; q < 2; q++) { const o = q * 1; const k0 = i, k1 = j; buf.quad([lerpP(P(k0, -1.3, 0.12), P(k1, -1.3, 0.12), o * 0.5 + 0.1), lerpP(P(k0, 1.3, 0.12), P(k1, 1.3, 0.12), o * 0.5 + 0.1), lerpP(P(k0, 1.3, 0.12), P(k1, 1.3, 0.12), o * 0.5 + 0.35), lerpP(P(k0, -1.3, 0.12), P(k1, -1.3, 0.12), o * 0.5 + 0.35)], UP, B.WOOD); }
         for (const r of [-0.72, 0.72]) { band(r - 0.05, r + 0.05, 0.28, B.STEEL, 1); wall(r - 0.05, 0.12, 0.28, B.STEEL, -1); wall(r + 0.05, 0.12, 0.28, B.STEEL, 1); }
+        if (t === 1) this.bridgeBody(buf, R, i, j, other);
         continue;
       }
-      band(-R.half, R.half, 0.02, B.ASPHALT, 1);
+      if (t !== 0) band(-R.half, R.half, 0.02, B.ASPHALT, 1);
       // Markierungen
       const dash = sMid % 6 < 3;
-      const mark = (off, w, id, dashed) => { if ((!dashed || dash) && cnt(off) < 2) band(off - w, off + w, 0.035, id, 1); };
+      const mark = (off, w, id, dashed) => { if ((!dashed || dash) && cnt(off) < 2) mbuf.quad([P(i, off - w, 0.035), P(i, off + w, 0.035), P(j, off + w, 0.035), P(j, off - w, 0.035)], UP, id); };
       if (cls.center === 'dash') mark(0, 0.08, B.LINE_W, true);
       if (cls.center === 'double') { mark(-0.16, 0.06, B.LINE, false); mark(0.16, 0.06, B.LINE, false); }
       if (R.spec.cls === 'gallery') { mark(-1.83, 0.08, B.LINE, false); mark(1.83, 0.08, B.LINE_W, true); }
       if (cls.lanes && R.spec.cls !== 'gallery') for (const l of cls.lanes) { mark(l, 0.08, B.LINE_W, true); mark(-l, 0.08, B.LINE_W, true); }
       if (cls.edge) { mark(R.half - 0.4, 0.08, B.LINE_W, false); mark(-R.half + 0.4, 0.08, B.LINE_W, false); if (cls.barrier) { mark(1.0, 0.08, B.LINE_W, false); mark(-1.0, 0.08, B.LINE_W, false); } }
       if (cls.barrier) { band(-0.4, 0.4, 0.9, B.CONCRETE, 1); wall(-0.4, 0.02, 0.9, B.CONCRETE, -1); wall(0.4, 0.02, 0.9, B.CONCRETE, 1); }
-      if (cls.median && cnt(0) < 2) { band(-cls.median, cls.median, 0.15, B.MEDIAN, 1); wall(-cls.median, 0.02, 0.15, B.CURB, -1); wall(cls.median, 0.02, 0.15, B.CURB, 1); }
-      // Gehwege mit Bordstein
+      if (cls.median && cnt(0) < 2 && cnt(-cls.median - 1) < 2 && cnt(cls.median + 1) < 2) { band(-cls.median, cls.median, 0.15, B.MEDIAN, 1); wall(-cls.median, 0.02, 0.15, B.CURB, -1); wall(cls.median, 0.02, 0.15, B.CURB, 1); }
+      if (t === 0) continue;   // Fahrbahn, Gehweg und Ränder am Boden macht surface()
+      // Gehwege mit Bordstein (Brücke, Tunnel)
       const walk = t === -1 ? 1.5 : R.walk;
       if (walk > 0) for (const sg of [-1, 1]) {
         if (other(sg * (R.half + walk / 2))) continue;
         band(sg * R.half, sg * (R.half + walk), 0.15, B.SIDEWALK, 1);
         wall(sg * R.half, 0.02, 0.15, B.CURB, -sg);
       }
-      // Kante zum Gelände (Fahrbahn liegt höher als der Voxelboden darunter)
-      if (t === 0) {
-        const W = R.half + walk, d = Math.max(yA - Math.floor(yA + 1e-3), yB - Math.floor(yB + 1e-3));
-        if (d > 0.04) for (const sg of [-1, 1]) if (!other(sg * (W + 0.5)) && !this.foot[cellAt(sg * (W + 0.7))]) buf.quad([P(i, sg * W, walk ? 0.15 : 0.02), P(j, sg * W, walk ? 0.15 : 0.02), [R.x[j] - R.tz[j] * sg * W, Math.floor(yB + 1e-3), R.z[j] + R.tx[j] * sg * W], [R.x[i] - R.tz[i] * sg * W, Math.floor(yA + 1e-3), R.z[i] + R.tx[i] * sg * W]], [-R.tz[i] * sg, 0, R.tx[i] * sg], B.CURB);
+      if (t === 1) this.bridgeBody(buf, R, i, j, other);
+      else this.tunnelBody(buf, R, i, j);
+    }
+  }
+
+  // Brückenkörper als glatte Flächen: Untersicht/Bogenleibung, Ansichtsflächen, Brüstung mit Abdeckplatte,
+  // Gesims und Bogenring (Stein/Ziegel) bzw. Betonschutzwand, Randbalken und Längsträger (Beton/Balken)
+  bridgeBody(buf, R, i, j, other) {
+    const st = R.style, W = R.half + R.walk, E = W + 0.5;
+    const yi = R.y[i], yj = R.y[j], ui = R.under[i], uj = R.under[j], bi = yi - st.thick, bj = yj - st.thick;
+    const P = (k, off, y) => [R.x[k] - R.tz[k] * off, y, R.z[k] + R.tx[k] * off];
+    const Q = (o0, y0i, y0j, o1, y1i, y1j, want, id, sh = 1) => buf.quad([P(i, o0, y0i), P(j, o0, y0j), P(j, o1, y1j), P(i, o1, y1i)], want, id, sh);
+    const nrm = (s) => [-R.tz[i] * s, 0, R.tx[i] * s], UP = [0, 1, 0], DN = [0, -1, 0];
+    Q(-E, ui, uj, E, ui, uj, DN, st.slab, 0.8);                                             // Untersicht / Leibung
+    if (!st.arch) for (const go of this.girders(R)) {                                         // Längsträger
+      Q(go - 0.3, bi - 0.9, bj - 0.9, go - 0.3, bi, bj, nrm(-1), st.slab, 0.85);
+      Q(go + 0.3, bi - 0.9, bj - 0.9, go + 0.3, bi, bj, nrm(1), st.slab, 0.85);
+      Q(go - 0.3, bi - 0.9, bj - 0.9, go + 0.3, bi - 0.9, bj - 0.9, DN, st.slab, 0.75);
+    }
+    for (const s of [-1, 1]) {
+      if (other(s * (W + 0.7))) continue;                                                     // hier schließt eine Fahrbahn an
+      const n = nrm(s), ni = nrm(-s), yb = R.walk ? 0.15 : 0.02;
+      if (st.arch) {
+        const pt = R.cls.rail ? 0.8 : 1.05;
+        Q(s * W, yi + yb, yj + yb, s * W, yi + pt, yj + pt, ni, st.wall);                     // Brüstung innen
+        Q(s * (W - 0.08), yi + pt, yj + pt, s * (E + 0.1), yi + pt, yj + pt, UP, st.wall, 1.1); // Abdeckplatte
+        Q(s * (W - 0.08), yi + pt - 0.14, yj + pt - 0.14, s * (W - 0.08), yi + pt, yj + pt, ni, st.wall, 1.1);
+        Q(s * (E + 0.1), yi + pt - 0.14, yj + pt - 0.14, s * (E + 0.1), yi + pt, yj + pt, n, st.wall, 1.1);
+        Q(s * E, ui, uj, s * E, yi + pt - 0.14, yj + pt - 0.14, n, st.slab);                  // Ansichtsfläche
+        Q(s * (E + 0.2), bi - 0.05, bj - 0.05, s * (E + 0.2), bi + 0.3, bj + 0.3, n, st.slab, 0.94);   // Gesims
+        Q(s * E, bi - 0.05, bj - 0.05, s * (E + 0.2), bi - 0.05, bj - 0.05, DN, st.slab, 0.85);
+        Q(s * E, bi + 0.3, bj + 0.3, s * (E + 0.2), bi + 0.3, bj + 0.3, UP, st.slab, 0.94);
+        if (ui < bi - 0.6 && uj < bj - 0.6) {                                                  // Bogenring
+          Q(s * (E + 0.12), ui, uj, s * (E + 0.12), Math.min(ui + 0.75, bi - 0.05), Math.min(uj + 0.75, bj - 0.05), n, st.slab, 0.86);
+          Q(s * E, ui, uj, s * (E + 0.12), ui, uj, DN, st.slab, 0.86);
+        }
+      } else {
+        Q(s * W, yi + yb, yj + yb, s * (W + 0.18), yi + 0.34, yj + 0.34, ni, B.GUARD);          // Schutzwand: geneigter Fuß
+        Q(s * (W + 0.18), yi + 0.34, yj + 0.34, s * (W + 0.25), yi + 0.92, yj + 0.92, ni, B.GUARD);
+        Q(s * (W + 0.25), yi + 0.92, yj + 0.92, s * E, yi + 0.92, yj + 0.92, UP, B.GUARD, 1.05);
+        Q(s * E, bi - 0.35, bj - 0.35, s * E, yi + 0.92, yj + 0.92, n, st.slab);              // Randbalken außen
+        Q(s * (E - 0.6), bi - 0.35, bj - 0.35, s * E, bi - 0.35, bj - 0.35, DN, st.slab, 0.8);
+        Q(s * (E - 0.6), bi - 0.35, bj - 0.35, s * (E - 0.6), bi, bj, ni, st.slab, 0.85);
       }
     }
-    return buf.geometry();
+  }
+
+  // Tunnel und Galerie: Wände, Decke mit Leuchten, Abdeckung der Einschnittkante, Portale, Galerie-Stützen
+  tunnelBody(buf, R, i, j) {
+    const Wt = R.half + 1.5, yi = R.y[i], yj = R.y[j];
+    const P = (k, off, y) => [R.x[k] - R.tz[k] * off, y, R.z[k] + R.tx[k] * off];
+    const Q = (o0, y0i, y0j, o1, y1i, y1j, want, id, sh = 1) => buf.quad([P(i, o0, y0i), P(j, o0, y0j), P(j, o1, y1j), P(i, o1, y1i)], want, id, sh);
+    const nrm = (s) => [-R.tz[i] * s, 0, R.tx[i] * s], UP = [0, 1, 0], DN = [0, -1, 0];
+    const cov = (k) => this.base[this.c(R.x[k], R.z[k])] - Math.floor(R.y[k] + 1e-3) >= 6;
+    const tAt = (k, off) => Math.max(1, Math.floor(this.th[this.c(R.x[k] - R.tz[k] * off, R.z[k] + R.tx[k] * off)] + 1e-3));
+    const ci = cov(i), cj = cov(j);
+    for (const s of [-1, 1]) {
+      const n = nrm(s), ni = nrm(-s);
+      if (R.spec.open === s && ci) {                                                          // Galerie: zur Seite offen
+        if (R.s[i] % 9 < 1.01) buf.prism([[-0.4, Wt + 0.1], [0.4, Wt + 0.1], [0.4, Wt + 0.9], [-0.4, Wt + 0.9]].map(([a, o]) => [R.x[i] + R.tx[i] * a - R.tz[i] * o * s, R.z[i] + R.tz[i] * a + R.tx[i] * o * s]), yi - 0.2, yi + 5, B.CONCRETE, 0.95);
+        Q(s * Wt, yi + 5, yj + 5, s * (Wt + 1), yi + 5, yj + 5, DN, B.CONCRETE, 1.35);
+        Q(s * (Wt + 1), yi + 4.4, yj + 4.4, s * (Wt + 1), yi + 6.4, yj + 6.4, n, B.CONCRETE);
+        Q(s * Wt, yi + 4.4, yj + 4.4, s * (Wt + 1), yi + 4.4, yj + 4.4, DN, B.CONCRETE, 0.8);
+        continue;
+      }
+      // Wandkrone glatt: Geländehöhe ohne Stufen (base) + 0,9 m Brüstung
+      const gi = tAt(i, s * (Wt + 2.5)), gj = tAt(j, s * (Wt + 2.5));
+      const bi = this.base[this.c(R.x[i], R.z[i])], bj = this.base[this.c(R.x[j], R.z[j])];
+      const ti = ci ? yi + 5 : Math.max(yi + 1, bi + 0.9), tj = ci ? yj + 5 : Math.max(yj + 1, bj + 0.9);
+      Q(s * Wt, yi - 0.1, yj - 0.1, s * Wt, ti, tj, ni, B.CONCRETE);                          // Wand
+      if (!ci) {
+        Q(s * Wt, ti, tj, s * (Wt + 1.6), ti, tj, UP, B.CONCRETE, 1.05);                        // Abdeckung der Kante
+        Q(s * (Wt + 1.6), Math.min(gi, ti), Math.min(gj, tj), s * (Wt + 1.6), ti, tj, n, B.CONCRETE);
+      }
+    }
+    if (ci) {
+      Q(-Wt, yi + 5, yj + 5, Wt, yi + 5, yj + 5, DN, B.CONCRETE, 1.35);                         // Decke
+      if (R.s[i] % 8 < 1.01) Q(-0.35, yi + 4.97, yj + 4.97, 0.35, yi + 4.97, yj + 4.97, DN, B.LAMP, 1.3);
+    }
+    if (ci !== cj) {                                                                            // Portal
+      const k = ci ? i : j, sg = ci ? 1 : -1, y = R.y[k];
+      const top = Math.max(y + 6.2, Math.floor(this.base[this.c(R.x[k], R.z[k])] + 1e-3) + 0.9);
+      const want = [R.tx[k] * sg, 0, R.tz[k] * sg], a = [R.tx[k] * sg * 0.6, R.tz[k] * sg * 0.6];
+      const p = (off, yy, d = 0) => [R.x[k] - R.tz[k] * off + a[0] * d, yy, R.z[k] + R.tx[k] * off + a[1] * d];
+      buf.quad([p(-(Wt + 1.6), y + 5, 2.5), p(Wt + 1.6, y + 5, 2.5), p(Wt + 1.6, top, 2.5), p(-(Wt + 1.6), top, 2.5)], want, B.CONCRETE);
+      buf.quad([p(-(Wt + 1.6), y + 5, 0), p(Wt + 1.6, y + 5, 0), p(Wt + 1.6, y + 5, 2.5), p(-(Wt + 1.6), y + 5, 2.5)], [0, -1, 0], B.CONCRETE, 0.8);
+      buf.quad([p(-(Wt + 1.6), top, 0), p(Wt + 1.6, top, 0), p(Wt + 1.6, top, 2.5), p(-(Wt + 1.6), top, 2.5)], [0, 1, 0], B.CONCRETE, 1.05);
+    }
+  }
+
+  // Pfeiler als glatte Körper. Stein/Ziegel: Sockel, Pfeiler mit Wellenbrechern im Wasser, Kämpfergesims.
+  // Beton: Fundament, achteckige Stützen, Hammerkopf-Querträger, Lager unter den Längsträgern.
+  pierMesh(buf, p) {
+    const R = p.R, k = p.k, st = R.style, O = [R.x[k], R.z[k]], t = [R.tx[k], R.tz[k]], nn = [-R.tz[k], R.tx[k]];
+    const ring = (pts) => pts.map(([a, o]) => [O[0] + t[0] * a + nn[0] * o, O[1] + t[1] * a + nn[1] * o]);
+    const box = (a0, a1, o0, o1) => ring([[a0, o0], [a1, o0], [a1, o1], [a0, o1]]);
+    const c = this.c(O[0], O[1]), g = Math.max(1, Math.floor(this.th[c] + 1e-3)), wet = this.wat[c], y0 = g - 1.5;
+    const W = R.half + R.walk, E = W + 0.5;
+    if (st.arch) {
+      if (R.under[k] < g + 1.5 && !wet) return;   // niedrige Stelle: die Ansichtsfläche reicht ohnehin bis zum Boden
+      const hw = p.w / 2, top = Math.max(R.under[k] + 0.35, g + 0.8);
+      const shape = (e) => wet
+        ? ring([[-hw - e, -E - e], [0, -E - hw - e], [hw + e, -E - e], [hw + e, E + e], [0, E + hw + e], [-hw - e, E + e]])
+        : box(-hw - e, hw + e, -E - e, E + e);
+      buf.prism(shape(0.35), y0, (wet ? WATER_Y : g) + 0.6, st.slab, 0.82);                    // Sockel
+      buf.prism(shape(0), y0, top - 0.3, st.slab, 1);                                         // Pfeiler (im Wasser mit Wellenbrechern)
+      buf.prism(shape(0.15), top - 0.3, top, st.slab, 0.9);                                   // Kämpfergesims
+    } else {
+      const capT = R.y[k] - st.thick - 1.05, cols = R.half > 6 ? [-(R.half - 3.5), R.half - 3.5] : [0], rc = R.half > 6 ? 0.9 : 1.1;
+      const span = Math.max(...cols.map(Math.abs)), hw = R.half - 0.6;
+      if (capT - 1.4 > g + 0.3) {
+        buf.prism(box(-1.8, 1.8, -span - 1.8, span + 1.8), y0, g + 0.3, B.CONCRETE, 0.88);   // Fundament
+        for (const co of cols) {
+          const oct = []; for (let q = 0; q < 8; q++) { const a = (q + 0.5) * Math.PI / 4; oct.push([Math.cos(a) * rc, co + Math.sin(a) * rc]); }
+          buf.prism(ring(oct), g + 0.3, capT - 1.3, B.CONCRETE, 1);                            // Stütze
+        }
+      }
+      buf.prism(box(-0.75, 0.75, -span - 1.3, span + 1.3), Math.max(g, capT - 1.4), capT - 0.6, B.CONCRETE, 0.94);   // Querträger unten
+      buf.prism(box(-1.0, 1.0, -hw, hw), Math.max(g, capT - 0.6), capT, B.CONCRETE, 0.97);                           // Querträger oben
+      for (const go of this.girders(R)) buf.prism(box(-0.4, 0.4, go - 0.4, go + 0.4), capT, capT + 0.15, B.STEEL, 0.55);   // Lager
+    }
   }
 
   // ---------- Streaming ----------
@@ -627,7 +976,7 @@ export class NeuWelt {
     const keep = r + 48, need = [];
     const d = (cx, cz) => Math.hypot(Math.max(cx - x, 0, x - cx - CH), Math.max(cz - z, 0, z - cz - CH));
     for (const [k, c] of this.chunks) if (d(c.cx, c.cz) > keep) {
-      group.remove(c.g); c.g.traverse((o) => o.geometry && o.geometry.dispose()); this.chunks.delete(k);
+      group.remove(c.g); c.g.traverse((o) => o.geometry && !o.userData.shared && o.geometry.dispose()); this.chunks.delete(k);
     }
     const i0 = Math.max(0, Math.floor((x - r) / CH)), i1 = Math.min(NC - 1, Math.floor((x + r) / CH));
     const j0 = Math.max(0, Math.floor((z - r) / CH)), j1 = Math.min(NC - 1, Math.floor((z + r) / CH));
@@ -661,6 +1010,23 @@ export class NeuWelt {
   }
 }
 
+// Polygon (Ecken [x, z, U, W, h]) auf die Seite Feld[idx]·sg ≤ 0 beschneiden; liefert auch die Schnittkanten
+function clipF(poly, idx, sg) {
+  const out = [], cuts = [], n = poly.length;
+  let exitP = null, firstEnter = null;
+  for (let q = 0; q < n; q++) {
+    const A = poly[q], Bv = poly[(q + 1) % n], a = A[idx] * sg, b = Bv[idx] * sg, inA = a <= 0, inB = b <= 0;
+    if (inA !== inB) {
+      const t = a / (a - b), I = A.map((v, r) => v + (Bv[r] - v) * t);
+      I[idx] = 0; out.push(I);
+      if (inA) exitP = I;
+      else if (exitP) { cuts.push([exitP, I]); exitP = null; } else firstEnter = I;
+    }
+    if (inB) out.push(Bv);
+  }
+  if (exitP && firstEnter) cuts.push([exitP, firstEnter]);
+  return { out, cuts };
+}
 function segX(a, b, c, d) {
   const r = [b[0] - a[0], b[1] - a[1]], s = [d[0] - c[0], d[1] - c[1]], den = r[0] * s[1] - r[1] * s[0];
   if (Math.abs(den) < 1e-9) return null;

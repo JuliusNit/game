@@ -104,3 +104,26 @@ setTimeout(() => {
   window.welt = welt; window.cam = cam; window.look = look; window.VIEWS = VIEWS;
 }, 30);
 window.three = { renderer, scene, camera };
+
+// Prüfhilfe (Regel 6/9): mehrere Ansichten [x,y,z, tx,ty,tz] in ein Raster rendern und als Overlay zeigen
+window.shots = (list, cols = 2, w = 640, h = 400) => {
+  const rows = Math.ceil(list.length / cols), out = document.createElement('canvas');
+  out.width = cols * w; out.height = rows * h;
+  const ctx = out.getContext('2d'), cam2 = new THREE.PerspectiveCamera(60, w / h, 0.3, FAR + 10);
+  const old = renderer.getSize(new THREE.Vector2());
+  renderer.setPixelRatio(1); renderer.setSize(w, h, false);
+  list.forEach((v, n) => {
+    const [x, y, z, tx, ty, tz] = v;
+    welt.updateStreaming(group, x, z, 260, 1e9);
+    cam2.position.set(x, y, z); cam2.lookAt(tx, ty, tz);
+    sun.position.set(x + 80, y + 160, z + 50); sun.target.position.set(tx, ty, tz);
+    renderer.render(scene, cam2);
+    ctx.drawImage(cv, (n % cols) * w, Math.floor(n / cols) * h);
+    ctx.fillStyle = '#ff0'; ctx.font = '16px sans-serif'; ctx.fillText(v[6] || `${n}`, (n % cols) * w + 6, Math.floor(n / cols) * h + 18);
+  });
+  renderer.setPixelRatio(Math.min(2, devicePixelRatio)); renderer.setSize(old.x, old.y, false);
+  let ov = document.getElementById('shots');
+  if (!ov) { ov = document.createElement('img'); ov.id = 'shots'; ov.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;object-fit:contain;background:#000;z-index:99'; ov.onclick = () => ov.remove(); document.body.appendChild(ov); }
+  ov.src = out.toDataURL('image/jpeg', 0.85);
+  return 'ok';
+};

@@ -105,7 +105,7 @@ export const ROADS = [
   S('31d', 'Dach 31', 'street', [[298, 423], [484, 423]]),            // Straße auf dem Galeriedach
   S('NB', 'Uferstraße Nord', 'street', bankLine(515, 1170, -1, 22)),
   S('SB', 'Uferstraße Süd', 'street', bankLine(228, 1170, 1, 28)),
-  S('32', 'Straße 32', 'street', [[560, 440], [645, 530]]),
+  S('32', 'Straße 32', 'street', [[560, 425], [560, 535]]),        // gerade (quer) über den Fluss
 
   // Hafen
   S('HO', 'Hafenstraße', 'street', [[228, 370], [228, 700]], { deck: G + 1, span: 12 }),

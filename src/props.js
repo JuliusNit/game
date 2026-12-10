@@ -64,6 +64,10 @@ function cyl(g, cx, cz, r, y0, y1, id, rin = -1) {
   }
 }
 
+// Laternen-Geometrie einmal bauen und teilen (auch für die neue Welt)
+let lampCache = null;
+export function lampGeos() { return lampCache || (lampCache = lampModel()); }
+
 // Laterne (16 Voxel/m): achteckiger Sockel, runder Mast mit Verjüngung, gebogener Ausleger, Leuchtenkopf
 function lampModel() {
   const g = new VoxGrid(12, 96, 34);
