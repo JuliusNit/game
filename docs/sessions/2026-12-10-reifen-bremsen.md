@@ -9,4 +9,6 @@
 - `tools/carview.js`: `wheelShots(list, winkel, auto, drehung, abstand)` für Rad-Nahaufnahmen; `_spin` je Zeile.
 - `C.CALIPER` (Batteriepol, Nitro-Etiketten) ist jetzt fest rot und hängt nicht mehr an der Sattelfarbe.
 
+**Nachtrag:** Reifenschulter abgerundet: bei Serie/Sport/Semislick fehlt an beiden Kanten die äußerste Pixelreihe (Drift bleibt kantig und ganz schwarz).
+
 **Offen:** Gegner in Straßen-/Drag-Rennen bekommen noch keine zufälligen Bremsen/Sattelfarben. Bremskraft ist ein einfacher Faktor (über dem Grip-Limit unrealistisch, spielerisch gewollt).

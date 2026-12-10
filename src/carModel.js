@@ -1494,6 +1494,7 @@ export function buildCarModel(st, opts = {}) {
           continue;
         }
         let id = C.TIRE;
+        if (!coarse && tLook !== 'drift' && d > WR - r && (ix === 0 || ix === w - 1)) continue; // Schulter abgerundet (äußerste Pixelreihe weg)
         if (d > WR - rOuter * 1.05) {                                  // Lauffläche
           if (tLook === 'serie') id = Math.floor((ang + Math.PI) * 18 / Math.PI) % 2 ? C.TIRE : C.TIRE2;
           else if (tLook === 'sport') id = Math.floor((ang + Math.PI) * 30 / Math.PI + ix * 0.5) % 2 ? C.TIRE : C.TIRE2;
