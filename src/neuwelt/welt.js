@@ -125,7 +125,7 @@ export class NeuWelt {
     const NN = N * N;
     this.base = new Float32Array(NN); this.land = new Float32Array(NN);
     this.wat = new Uint8Array(NN); this.surf = new Uint8Array(NN); this.quay = new Uint8Array(NN);
-    const P = L.PLATEAU, Bs = L.BASIN, Hb = L.HARBOR;
+    const P = L.PLATEAU, Bs = L.BASIN;
     for (let z = 0; z < N; z++) {
       const cxz = coastX(z + 0.5);
       for (let x = 0; x < N; x++) {
@@ -149,7 +149,7 @@ export class NeuWelt {
         // Hafenbecken mit Kaimauern
         const inB = px >= Bs.x0 && px < Bs.x1 && pz >= Bs.z0 && pz < Bs.z1;
         if (inB) { h = 2; water = true; surf = B.GRAVEL; }
-        else if (px >= Hb.x0 && px < Hb.x1 && pz >= Hb.z0 && pz < Hb.z1 && !water) surf = B.PLAZA;
+        else if (!water && L.inHarbor(px, pz)) surf = B.PLAZA;
         // Fluss und Seitenarm (Kanal-V)
         if (!inB && pz > 380 && pz < 600 && px > 190) {
           const [d, hf] = polyDist(L.RIVER, px, pz); const ch = channel(d, hf);
@@ -251,6 +251,35 @@ export class NeuWelt {
       let m = [-w[1], w[0]]; if (dot(m, t) < 0) m = [-m[0], -m[1]];
       const R = ic.R, det = n[0] * m[1] - n[1] * m[0];
       const solve = (p, q) => [O[0] + (p * m[1] - q * n[1]) / det, O[1] + (n[0] * q - m[0] * p) / det]; // (X-O)·n = p, (X-O)·m = q
+      if (ic.trumpet) {
+        // Trompete: Boulevard endet unter dem Highway in einer Gabel; Schleife (270°) zur einen Richtung,
+        // äußere Rampe in großem Bogen um die Schleife herum zur anderen. Ortskoordinaten a (entlang Highway), b (zur Glocke hin).
+        const far = Math.hypot(Bv.x[0] - O[0], Bv.z[0] - O[1]) > Math.hypot(Bv.x[Bv.n - 1] - O[0], Bv.z[Bv.n - 1] - O[1]) ? 0 : Bv.n - 1;
+        const sf = dot([Bv.x[far] - O[0], Bv.z[far] - O[1]], n) > 0 ? -1 : 1, su = ic.trumpet;
+        const W = (a, b) => [O[0] + a * su * t[0] + b * sf * n[0], O[1] + a * su * t[1] + b * sf * n[1]];
+        const ca = R + 5, cb = DH + R, Ro = R + 14, r1 = R - 4;
+        const mk = (P2, yAt) => {
+          let acc = 0; const L3 = P2.map((p, i) => { if (i) acc += Math.hypot(p[0] - P2[i - 1][0], p[1] - P2[i - 1][1]); return [p, acc]; });
+          const pts = L3.map(([p, s2]) => { const q = W(p[0], p[1]); return [q[0], q[1], yAt(s2, acc)]; });
+          const Rr = this.makeRoad({ id: 'R' + roads.length, name: ic.name, cls: 'ramp', style: 'concrete' }, pts);
+          this.path(Rr); roads.push(Rr);
+        };
+        // Schleife
+        const A = [], arcL = 1.5 * Math.PI * R;
+        for (let u = 0; u <= arcL; u += 1) { const th = Math.PI - u / R; A.push([ca + R * Math.cos(th), cb + R * Math.sin(th)]); }
+        for (let a = ca - 1; a >= -70; a -= 1) A.push([a, DH - (DH - HM) * smooth(-30, -70, a)]);
+        mk(A, (s2) => G + (HWY - G) * smooth(0, arcL, s2));
+        // äußere Rampe
+        const Bp = [];
+        for (let th = Math.PI; th >= 0; th -= 1 / Ro) Bp.push([ca + Ro * Math.cos(th), cb + Ro * Math.sin(th)]);
+        for (let b = cb - 1; b > DH + r1; b -= 1) Bp.push([ca + Ro, b]);
+        for (let th = Math.PI; th <= 1.5 * Math.PI; th += 1 / r1) Bp.push([ca + Ro + r1 + r1 * Math.cos(th), DH + r1 + r1 * Math.sin(th)]);
+        const a0 = ca + Ro + r1;
+        for (let a = a0 + 1; a <= a0 + 75; a += 1) Bp.push([a, DH - (DH - HM) * smooth(a0 + 35, a0 + 75, a)]);
+        let climb = 0; for (let i = 1; i < Bp.length && Bp[i][0] < a0 + 0.5; i++) climb += Math.hypot(Bp[i][0] - Bp[i - 1][0], Bp[i][1] - Bp[i - 1][1]);
+        mk(Bp, (s2) => G + (HWY - G) * smooth(0, climb, s2));
+        continue;
+      }
       const has = (k, su, sv) => ic.parts.some((p) => p[0] === k && p[1] === su && p[2] === sv);
       for (const [kind, su, sv] of ic.parts) {
         const P3 = [];

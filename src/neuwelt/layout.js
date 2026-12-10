@@ -30,7 +30,15 @@ export const CLS = {
 export const COAST = [[0, 132], [150, 130], [300, 128], [405, 125], [540, 118], [640, 112], [760, 105], [860, 95], [940, 78], [1010, 55], [1080, 25], [1140, 0], [1280, -60]];
 // Hafenbecken (Industriebecken mit Betonkaimauern), nach Westen offen zum Meer
 export const BASIN = { x0: 118, x1: 215, z0: 405, z1: 530 };
-export const HARBOR = { x0: 118, x1: 228, z0: 365, z1: 565 };   // Kaiflächen rund ums Becken
+export const HARBOR = [[100, 365], [200, 285], [252, 285], [252, 615], [100, 615]];   // Kaiflächen (Julius' grüne Linien)
+export function inHarbor(x, z) {
+  let inside = false;
+  for (let i = 0, j = HARBOR.length - 1; i < HARBOR.length; j = i++) {
+    const [xi, zi] = HARBOR[i], [xj, zj] = HARBOR[j];
+    if ((zi > z) !== (zj > z) && x < ((xj - xi) * (z - zi)) / (zj - zi) + xi) inside = !inside;
+  }
+  return inside;
+}
 // Fluss: Mittellinie mit halber Breite [x, z, half] – natürliches Kanal-V
 export const RIVER = [[200, 488, 22], [260, 482, 20], [340, 474, 18], [420, 470, 18], [500, 474, 17], [580, 480, 17], [660, 486, 17], [740, 492, 17], [820, 496, 16], [900, 498, 16], [980, 495, 16], [1060, 489, 15], [1140, 484, 15], [1220, 480, 15], [1290, 478, 15]];
 export const BRANCH = [[770, 490, 14], [776, 560, 14], [772, 650, 14], [766, 760, 14], [778, 880, 14], [800, 990, 14], [828, 1100, 14], [856, 1180, 14], [892, 1290, 14]];
@@ -80,11 +88,11 @@ export const ROADS = [
   // Boulevards (rot) – nur sie haben Auffahrten auf den Highway
   S('5n', 'Boulevard 17', 'boulevard', [[484, 0], [484, 268]]),
   S('5', 'Boulevard 5', 'boulevard', [[484, 268], [484, 700]], { style: 'stoneBig', deck: PLAT + 1, span: 28 }),
-  S('7', 'Boulevard 7', 'boulevard', [[484, 268], [790, 101], [850, 64]]),
+  S('7', 'Boulevard 7', 'boulevard', [[484, 268], [790, 101], [824.3, 74.2]]),
   S('12', 'Boulevard 12', 'boulevard', [[228, 700], [484, 700]]),
   S('4', 'Boulevard 4', 'boulevard', [[484, 700], [642, 700]]),
   S('8', 'Boulevard 8', 'boulevard', [[642, 700], [1170, 700]]),
-  S('6', 'Boulevard 6', 'boulevard', [[228, 700], [228, 850], [360, 850], [360, 944]]),
+  S('6', 'Boulevard 6', 'boulevard', [[228, 700], [228, 850], [360, 850], [360, 987.5]]),
   S('19', 'Boulevard 19/26', 'boulevard', [[642, 700], [642, 1170]]),
 
   // Alleen (gelb)
@@ -108,10 +116,13 @@ export const ROADS = [
   // Nordwesten
   S('18', 'Straße 18', 'street', [[172, 0], [172, 370]]),
   S('11', 'Straße 11', 'street', [[298, 0], [298, 810]], { deck: PLAT + 1, span: 18 }),
-  S('N390', 'Plateaustraße', 'street', [[390, 0], [390, 428]]),
+  S('N390', 'Plateaustraße', 'street', [[390, 75], [390, 428]]),
+  S('N390n', '', 'street', [[390, 0], [390, 75]]),
+  S('D1', 'Diagonale', 'lane', [[172, 268], [235, 220], [298, 190]], { r: 30 }),
   S('14', 'Straße 14', 'street', [[172, 268], [484, 268]]),
-  S('N75', '', 'street', [[172, 75], [484, 75]]),
-  S('N150', '', 'street', [[172, 150], [484, 150]]),
+  S('N75', '', 'street', [[172, 75], [390, 75]]),
+  S('N75b', '', 'street', [[390, 75], [484, 75]]),
+  S('N150', 'Bogenstraße', 'street', [[172, 165], [235, 140], [298, 128], [390, 140], [484, 168]], { r: 70 }),
   S('N220', '', 'street', [[172, 220], [484, 220]]),
 
   // Norden Mitte / Nordosten
@@ -121,7 +132,7 @@ export const ROADS = [
   S('13', 'Straße 13', 'street', [[720, 64], [720, 700]]),
   S('N240', '', 'street', [[568, 240], [720, 240]]),
   S('N330', '', 'street', [[560, 330], [1170, 330]]),
-  S('23', 'Straße 23', 'street', [[850, 64], [1060, 240], [1170, 240], [1170, 700]]),
+  S('23', 'Straße 23', 'street', [[930, 0], [1060, 110], [1060, 240], [1170, 240], [1170, 700]], { r: 40 }),
   S('N1060', '', 'street', [[1060, 240], [1060, 456]]),
 
   // Süden Mitte
@@ -136,7 +147,7 @@ export const ROADS = [
   S('W700', '', 'street', [[160, 700], [228, 700]]),
 
   // Süden (unterhalb des Highways)
-  S('6s', 'Straße 6 Süd', 'street', [[312, 944], [390, 1022], [390, 1100]]),
+  S('6s', 'Straße 6 Süd', 'street', [[390, 1045], [390, 1100]]),
   S('30', 'Straße 30', 'street', [[480, 875], [480, 1100]]),
   S('28', 'Straße 28', 'street', [[745, 875], [745, 1100]]),
   S('S1045', '', 'street', [[390, 1045], [642, 1045]]),
@@ -144,7 +155,7 @@ export const ROADS = [
 
   // Gassen zwischen den großen Straßen (Blöcke bleiben mindestens 2 × 2 Häuser groß)
   S('G1', 'Gasse', 'lane', [[235, 0], [235, 268]]),
-  S('G2', 'Gasse', 'lane', [[437, 0], [437, 268]]),
+  S('G2', 'Gasse', 'lane', [[437, 168], [437, 268]]),
   S('G3', 'Gasse', 'lane', [[298, 345], [484, 345]]),
   S('G4', 'Gasse', 'lane', [[484, 380], [560, 380]]),
   S('G5', 'Gasse', 'lane', [[560, 400], [720, 400]]),
@@ -158,6 +169,15 @@ export const ROADS = [
   S('G13', 'Gasse', 'lane', [[167, 625], [228, 625]]),
   S('G14', 'Gasse', 'lane', [[1115, 620], [1115, 875]]),
 
+  // zwischen 13 und Highway (auch gebogen)
+  S('F1', 'Bogen Ost', 'street', [[720, 195], [800, 195], [880, 265], [880, 330]], { r: 55 }),
+  S('F2', 'Gasse', 'lane', [[765, 121], [765, 330]]),
+  S('F3', '', 'street', [[720, 275], [880, 275]]),
+  S('F4', '', 'street', [[960, 175], [1060, 175]]),
+  S('F5', 'Straße am Arm', 'street', [[831, 540], [1060, 540]]),
+  S('F6', 'Gasse', 'lane', [[831, 470], [880, 470], [905, 500], [905, 540]], { r: 30 }),
+  S('F7', 'Gasse', 'lane', [[1000, 330], [1000, 456]]),
+
   // Landstraßen (rund) mit Feldern dazwischen
   S('33', 'Landstraße 33', 'country', [[766, 1100], [1000, 1100], [1300, 935]], { r: [0, 90, 0], style: 'beam' }),
   S('34', 'Landstraße 34', 'country', [[1110, 1040], [1300, 1290]]),
@@ -168,6 +188,7 @@ export const ROADS = [
 
 // Kreisverkehre (Mittelpunkt, Radius der Fahrbahnmitte)
 export const RINGS = [
+  { id: 'K6', name: 'Kreisel Nordwest', x: 390, z: 75, r: 14 },
   { id: 'K1', name: 'Kreisel 7/5', x: 484, z: 268, r: 24 },
   { id: 'K2', name: 'Kreisel 4/5', x: 484, z: 700, r: 30 },
   { id: 'K3', name: 'Kreisel 4/19', x: 642, z: 700, r: 24 },
@@ -179,10 +200,10 @@ export const RINGS = [
 // [Art, dd, sg] – loop = Schleife (270°), outer = äußere Rampe; dd = Richtung entlang des Highways
 // (+1 = in Laufrichtung Nord→Süd→West), sg = Seite (+1 = Highway-Normale n = (-tz, tx)). R = Schleifenradius.
 export const INTERCHANGES = [
-  { name: 'Trompete 7', at: [790, 101], R: 28, parts: [['loop', 1, 1], ['outer', -1, 1]] },
+  { name: 'Trompete 7', at: [790, 101], R: 26, trumpet: 1 },
   { name: 'Kleeblatt 8', at: [955, 700], R: 26, parts: [['loop', -1, 1], ['outer', -1, 1], ['loop', -1, -1], ['outer', -1, -1]] },
   { name: 'Kleeblatt 26', at: [642, 940], R: 28, parts: [['loop', -1, -1], ['outer', -1, -1], ['loop', 1, -1]] },
-  { name: 'Trompete 6', at: [360, 944], R: 26, parts: [['loop', 1, 1], ['outer', -1, 1]] },
+  { name: 'Trompete 6', at: [360, 944], R: 26, trumpet: -1 },
 ];
 
 // Sprungpunkte für die Flug-Ansicht: [Name, Kamera x,y,z, Blickziel x,y,z]
@@ -192,11 +213,11 @@ export const VIEWS = [
   ['Galerie 31', 400, 12, 500, 400, 16, 428],
   ['Dach 31', 350, 30, 400, 420, 21, 430],
   ['Tunnel 16', 560, 30, 120, 680, 10, 250],
-  ['Hafen', 300, 60, 600, 170, 8, 460],
+  ['Hafen', 330, 90, 470, 180, 10, 440],
   ['Kleeblatt 26', 560, 80, 1110, 642, 16, 980],
   ['Kleeblatt 8', 1070, 80, 560, 955, 16, 650],
   ['Trompete 6', 470, 90, 830, 360, 16, 925],
-  ['Trompete 7', 700, 70, 230, 790, 16, 120],
+  ['Trompete 7', 700, 110, 230, 820, 16, 110],
   ['Plateau', 390, 70, 200, 400, 18, 380],
   ['Kreisel 7/5', 430, 50, 360, 484, 14, 290],
   ['Bahn am Fluss', 680, 30, 560, 620, 20, 470],
