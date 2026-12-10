@@ -109,6 +109,7 @@ city.add(sun, sun.target);
 
 const garage = new Garage();
 let spawnPool = [];
+let streamWarm = false;
 let world, worldMesh, minimapBg, lights, railway, train, cacti, peds, nav, drag, races;
 let mode = 'garage';
 let stats = computeStats(state);
@@ -2886,6 +2887,8 @@ function frame(now) {
     // also dort aufhören zu zeichnen (spart die Stadtteile dahinter)
     const far = Math.ceil(city.fog.far + 6);
     if (camera.far !== far) { camera.far = far; camera.updateProjectionMatrix(); }
+    // Welt-Kacheln nur im Umkreis der Sichtweite (Streaming); beim ersten Bild alles Sichtbare auf einmal
+    world.updateStreaming(camera.position.x, camera.position.z, far + 16, streamWarm ? 4 : Infinity); streamWarm = true;
     if (isTouch) setShadowRes(game.foot ? 2048 : 1024);
     renderer.render(city, camera);
   }

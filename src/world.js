@@ -22,6 +22,8 @@ export const HW_Y = HWY;
 
 const edgeDist = (x, z) => Math.min(x, z, N - 1 - x, N - 1 - z);
 
+const CHUNK = 32;   // Kantenlänge einer Mesh-Kachel in m
+
 export class World {
   constructor() {
     this.d = new Uint8Array(N * H * N);
@@ -908,22 +910,13 @@ export class World {
     }
   }
 
+  // Welt-Mesh: feste Teile (Hänge, Fahrbahndecks, Bordsteine, Dächer) gleich, die Voxel-Kacheln
+  // (32 × 32 m) per Streaming: nur im Umkreis der Kamera gebaut, weit entfernte wieder freigegeben.
+  // So hängen Ladezeit und Grafikspeicher an der Sichtweite statt an der Kartengröße.
   buildMeshes() {
     const group = new THREE.Group();
-    const CH = 32;
-    for (let cz = 0; cz < N; cz += CH) for (let cx = 0; cx < N; cx += CH) {
-      let maxY = 0, minY = H;
-      for (let z = Math.max(0, cz - 1); z < Math.min(N, cz + CH + 1); z++) for (let x = Math.max(0, cx - 1); x < Math.min(N, cx + CH + 1); x++) {
-        const t = this.top[x + N * z];
-        // Höhe nach dem höchsten echten Block: top ist die Boden-Ebene und lässt Bauteile über der
-        // Fahrbahn (Start-/Zielbrücke, Portale) weg – die würden sonst abgeschnitten
-        if (z >= cz && z < cz + CH && x >= cx && x < cx + CH) maxY = Math.max(maxY, t + 1, this.hi[x + N * z], this.viaduct[x + N * z] ? Math.round(RAIL_EL) + 7 : 0);
-        minY = Math.min(minY, t);
-      }
-      const geos = meshVoxels({ x0: cx, y0: Math.max(0, Math.min(minY, WATER_Y) - 3), z0: cz, x1: cx + CH, y1: Math.min(H, maxY + 1), z1: cz + CH,
-        get: (x, y, z) => this.get(x, y, z), palette: PALETTE });
-      group.add(geometriesToGroup(geos));
-    }
+    this.chunkGroup = new THREE.Group(); group.add(this.chunkGroup);
+    this.chunks = new Map();
     const sg = this.buildSlopeMesh();
     if (sg) group.add(geometriesToGroup({ solid: sg }));
     const dg = this.buildDeckMesh();
@@ -933,6 +926,48 @@ export class World {
     const rg = buildRoofMesh(this.roofs);
     if (rg) group.add(geometriesToGroup({ solid: rg }));
     return group;
+  }
+
+  buildChunk(cx, cz) {
+    const CH = CHUNK;
+    let maxY = 0, minY = H;
+    for (let z = Math.max(0, cz - 1); z < Math.min(N, cz + CH + 1); z++) for (let x = Math.max(0, cx - 1); x < Math.min(N, cx + CH + 1); x++) {
+      const t = this.top[x + N * z];
+      // Höhe nach dem höchsten echten Block: top ist die Boden-Ebene und lässt Bauteile über der
+      // Fahrbahn (Start-/Zielbrücke, Portale) weg – die würden sonst abgeschnitten
+      if (z >= cz && z < cz + CH && x >= cx && x < cx + CH) maxY = Math.max(maxY, t + 1, this.hi[x + N * z], this.viaduct[x + N * z] ? Math.round(RAIL_EL) + 7 : 0);
+      minY = Math.min(minY, t);
+    }
+    const geos = meshVoxels({ x0: cx, y0: Math.max(0, Math.min(minY, WATER_Y) - 3), z0: cz, x1: cx + CH, y1: Math.min(H, maxY + 1), z1: cz + CH,
+      get: (x, y, z) => this.get(x, y, z), palette: PALETTE });
+    return geometriesToGroup(geos);
+  }
+
+  // Kacheln im Umkreis r um (x, z) bauen (nächste zuerst), Kacheln weiter als r + 48 m freigeben.
+  // Nahe Kacheln (< 64 m) sofort, der Rest mit Zeitbudget je Bild, damit es nicht ruckelt.
+  updateStreaming(x, z, r, budgetMs = 4) {
+    const CH = CHUNK, keep = r + 48, need = [];
+    const d = (cx, cz) => Math.hypot(Math.max(cx - x, 0, x - cx - CH), Math.max(cz - z, 0, z - cz - CH));
+    for (const [k, c] of this.chunks) if (d(c.cx, c.cz) > keep) {
+      this.chunkGroup.remove(c.g);
+      c.g.traverse((o) => o.geometry && o.geometry.dispose());
+      this.chunks.delete(k);
+    }
+    const i0 = Math.max(0, Math.floor((x - r) / CH)), i1 = Math.min(N / CH - 1, Math.floor((x + r) / CH));
+    const j0 = Math.max(0, Math.floor((z - r) / CH)), j1 = Math.min(N / CH - 1, Math.floor((z + r) / CH));
+    for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
+      const cx = i * CH, cz = j * CH, dd = d(cx, cz);
+      if (dd <= r && !this.chunks.has(i + ',' + j)) need.push([dd, i, j]);
+    }
+    if (!need.length) return 0;
+    need.sort((a, b) => a[0] - b[0]);
+    const t0 = performance.now(); let n = 0;
+    for (const [dd, i, j] of need) {
+      if (dd > 64 && n && performance.now() - t0 > budgetMs) break;
+      const g = this.buildChunk(i * CH, j * CH);
+      this.chunkGroup.add(g); this.chunks.set(i + ',' + j, { cx: i * CH, cz: j * CH, g }); n++;
+    }
+    return n;
   }
 
   // Gerade Kante zwischen Fahrbahn und Gehweg (bzw. Mittelstreifen) auch an schrägen und gebogenen

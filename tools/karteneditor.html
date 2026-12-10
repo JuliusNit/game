@@ -1,0 +1,568 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Karten-Editor – Voxel Drift City</title>
+<style>
+  :root { --bg: #1d1f24; --panel: #2a2d34; --line: #3a3e47; --text: #e8e8ea; --mute: #9aa0aa; --acc: #4da3ff; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text); font: 13px/1.35 system-ui, sans-serif; overflow: hidden; }
+  #wrap { position: fixed; inset: 0; display: flex; flex-direction: column; }
+  #bar { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; padding: 6px 8px; background: var(--panel); border-bottom: 1px solid var(--line); }
+  .grp { display: flex; flex-wrap: wrap; gap: 3px; align-items: center; padding-right: 8px; margin-right: 2px; border-right: 1px solid var(--line); }
+  .grp:last-child { border-right: 0; }
+  .lbl { color: var(--mute); font-size: 11px; margin-right: 2px; }
+  button, select, input[type=text], input[type=number] { font: inherit; color: var(--text); background: #353943; border: 1px solid #454a55; border-radius: 6px; padding: 4px 8px; }
+  button { cursor: pointer; white-space: nowrap; }
+  button:hover { background: #40454f; }
+  button.on { background: var(--acc); border-color: var(--acc); color: #06121f; font-weight: 600; }
+  .sw { display: inline-block; width: 12px; height: 12px; border-radius: 3px; margin-right: 5px; vertical-align: -1px; border: 1px solid #0006; }
+  #main { flex: 1; position: relative; min-height: 0; }
+  canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; display: block; }
+  #info { position: absolute; left: 8px; bottom: 8px; background: #000a; padding: 4px 8px; border-radius: 6px; pointer-events: none; font-variant-numeric: tabular-nums; }
+  #sel { position: absolute; right: 8px; top: 8px; width: 240px; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 10px; display: none; }
+  #sel h3 { margin: 0 0 8px; font-size: 14px; }
+  #sel label { display: block; color: var(--mute); font-size: 11px; margin: 6px 0 2px; }
+  #sel select, #sel input { width: 100%; }
+  #sel .row { display: flex; gap: 6px; margin-top: 10px; }
+  #drawbtns { position: absolute; left: 50%; bottom: 10px; transform: translateX(-50%); display: none; gap: 6px; }
+  #drawbtns button { padding: 8px 14px; background: #2a2d34ee; }
+  #toast { position: absolute; left: 50%; top: 10px; transform: translateX(-50%); background: #000c; padding: 6px 12px; border-radius: 6px; display: none; }
+  #help { position: absolute; left: 8px; top: 8px; width: 330px; max-height: calc(100% - 60px); overflow: auto; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; display: none; }
+  #help h3 { margin: 0 0 6px; }
+  #help ul { margin: 4px 0; padding-left: 18px; }
+  #help b { color: #fff; }
+</style>
+</head>
+<body>
+<div id="wrap">
+  <div id="bar">
+    <div class="grp"><span class="lbl">Werkzeug</span>
+      <button data-tool="line" title="Gerade Linien: klicken setzt Punkte, Doppelklick/Enter beendet (L)">Linie</button>
+      <button data-tool="brush" title="Freihand zeichnen (B)">Pinsel</button>
+      <button data-tool="select" title="Linie anklicken, Punkte verschieben (V)">Auswahl</button>
+    </div>
+    <div class="grp" id="kinds"><span class="lbl">Was</span></div>
+    <div class="grp"><span class="lbl">Pinsel</span>
+      <input id="bsize" type="range" min="2" max="80" value="16" style="width:90px">
+      <span id="bsizeV">16 m</span>
+    </div>
+    <div class="grp"><span class="lbl">Ansicht</span>
+      <button id="snapBtn" class="on" title="Auf 5-m-Raster einrasten (G)">Raster</button>
+      <button id="oldBtn" title="Alte Karte (640 m) zur Orientierung einblenden">Alte Karte</button>
+      <button id="idsBtn" class="on" title="Nummern der Linien zeigen">Nummern</button>
+      <button id="fitBtn" title="Ganze Fläche zeigen (F)">Ganz</button>
+    </div>
+    <div class="grp">
+      <button id="undoBtn" title="Rückgängig (Strg+Z)">↶</button>
+      <button id="redoBtn" title="Wiederholen (Strg+Y)">↷</button>
+      <button id="saveBtn" title="Im Projekt speichern (docs/karte/layout.json, nur mit npm run dev)">Speichern</button>
+      <button id="expBtn" title="Als Datei herunterladen">Export</button>
+      <button id="impBtn" title="Datei laden">Import</button>
+      <button id="helpBtn">?</button>
+      <input id="impFile" type="file" accept=".json,application/json" style="display:none">
+    </div>
+  </div>
+  <div id="main">
+    <canvas id="cv"></canvas>
+    <div id="info"></div>
+    <div id="sel">
+      <h3 id="selTitle">Linie</h3>
+      <label>Art</label><select id="selKind"></select>
+      <label>Form</label>
+      <select id="selShape"><option value="gerade">gerade Stücke (Ecken bleiben Ecken)</option><option value="kurve">Kurve (wird geglättet)</option></select>
+      <label>Ebene</label>
+      <input id="selLevel" type="text" list="levels" placeholder="z. B. Boden, Brücke, Tunnel …">
+      <datalist id="levels"><option value="Boden"><option value="Brücke"><option value="Hochstraße"><option value="Damm"><option value="Graben"><option value="Tunnel"></datalist>
+      <label>Notiz</label><input id="selNote" type="text" placeholder="frei">
+      <div id="selLen" style="margin-top:8px;color:var(--mute)"></div>
+      <div class="row"><button id="selDel" style="flex:1">Löschen (Entf)</button><button id="selClose">Schließen</button></div>
+      <div style="margin-top:8px;color:var(--mute);font-size:11px">Punkte ziehen zum Verschieben. Doppelklick auf die Linie fügt einen Punkt ein, Doppelklick auf einen Punkt entfernt ihn.</div>
+    </div>
+    <div id="drawbtns"><button id="dbBack">↶ Punkt</button><button id="dbDone">✓ Fertig</button><button id="dbCancel">✕</button></div>
+    <div id="toast"></div>
+    <div id="help">
+      <h3>Karten-Editor</h3>
+      Fläche: <b>1280 × 1280 m</b> (4× die alte Karte). Raster: dünn 10 m, dick 50 m, beschriftet alle 100 m. Oben ist Norden.
+      <ul>
+        <li><b>Linie</b>: klicken setzt Punkte (gerade Stücke). Doppelklick, Enter oder Rechtsklick beendet. Shift hält 15°-Winkel. Rücktaste nimmt den letzten Punkt zurück, Esc bricht ab.</li>
+        <li><b>Pinsel</b>: frei zeichnen. Straßen und Gleise werden danach vereinfacht und als Kurve gespeichert. Wasser wird in der Pinselgröße gemalt.</li>
+        <li><b>Radierer</b>: wischt Wasser weg. Ein Klick auf eine Linie löscht sie.</li>
+        <li><b>Auswahl</b>: Linie anklicken, dann Art, Ebene und Notiz ändern oder Punkte ziehen.</li>
+        <li>Anfang und Ende rasten an vorhandenen Punkten und Linien ein (für Kreuzungen und Einmündungen).</li>
+        <li>Verschieben: mittlere oder rechte Maustaste, Leertaste + Ziehen oder zwei Finger. Zoom: Mausrad oder zwei Finger.</li>
+        <li>Alles wird automatisch im Browser gespeichert. <b>Speichern</b> schreibt die Datei ins Projekt (nur lokal mit <code>npm run dev</code>), sonst <b>Export</b> und Claude die Datei geben.</li>
+      </ul>
+      Straßen-Hierarchie (breit → schmal): Highway › Boulevard › Allee › Straße › Gasse; Landstraße außerhalb.
+    </div>
+  </div>
+</div>
+<script>
+(() => {
+  'use strict';
+  const SIZE = 1280;             // Kantenlänge der Fläche in m
+  const WC = 2, WN = SIZE / WC;  // Wasser-Raster: 2 m pro Zelle
+  const OLD = { src: '../docs/karte.png', px: 2, margin: 40, n: 640, at: 320 }; // alte Karte mittig
+  const KINDS = [
+    { k: 'highway', name: 'Highway', half: 12, color: '#e8862a', rank: 6 },
+    { k: 'boulevard', name: 'Boulevard', half: 10, color: '#d94a4a', rank: 5 },
+    { k: 'avenue', name: 'Allee', half: 7, color: '#f2c230', rank: 4 },
+    { k: 'street', name: 'Straße', half: 4.5, color: '#fafafa', rank: 3 },
+    { k: 'lane', name: 'Gasse', half: 3.5, color: '#b9b9b9', rank: 2 },
+    { k: 'country', name: 'Landstraße', half: 4.5, color: '#c79a62', rank: 1 },
+    { k: 'rail', name: 'Zug', half: 2.5, color: '#7b4fa8', rank: 7 },
+    { k: 'water', name: 'Wasser', color: '#2f7fd0', area: true },
+    { k: 'erase', name: 'Radierer', color: '#ffffff00', area: true },
+  ];
+  const KIND = Object.fromEntries(KINDS.map((d) => [d.k, d]));
+  const STORE = 'vdc-karte-v1';
+
+  // ---------- Zustand ----------
+  let lines = [], water = new Uint8Array(WN * WN), nextId = 1;
+  let tool = 'line', kind = 'street', bsize = 16, snapGrid = true, showOld = false, showIds = true;
+  let sel = null;          // ausgewählte Linie
+  let drawing = null;      // { pts: [] } aktuelle Linie im Linien-Werkzeug
+  let stroke = null;       // Pinselstrich { pts, kind }
+  let drag = null;         // Punkt ziehen { line, i }
+  let pan = null;          // { x, y, ox, oz }
+  let cursor = null;       // Weltkoordinate unter dem Zeiger
+  let snapHint = null;
+  let savedAt = 0;
+  const undo = [], redo = [];
+
+  // ---------- Ansicht ----------
+  const cv = document.getElementById('cv'), ctx = cv.getContext('2d');
+  let dpr = 1, W = 0, H = 0;
+  const view = { ox: 0, oz: 0, s: 1 }; // Welt-Koordinate links oben, Pixel pro Meter
+  const toW = (x, y) => [view.ox + x / view.s, view.oz + y / view.s];
+  const toS = (x, z) => [(x - view.ox) * view.s, (z - view.oz) * view.s];
+  function resize() {
+    dpr = window.devicePixelRatio || 1;
+    const r = cv.getBoundingClientRect(); W = r.width; H = r.height;
+    cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
+    draw();
+  }
+  function fit() {
+    const pad = 30; view.s = Math.min((W - pad * 2) / SIZE, (H - pad * 2) / SIZE);
+    view.ox = -(W / view.s - SIZE) / 2; view.oz = -(H / view.s - SIZE) / 2; draw();
+  }
+  function zoomAt(sx, sy, f) {
+    const [wx, wz] = toW(sx, sy);
+    view.s = Math.min(40, Math.max(0.15, view.s * f));
+    view.ox = wx - sx / view.s; view.oz = wz - sy / view.s; draw();
+  }
+
+  // ---------- Wasser-Raster ----------
+  const wcv = document.createElement('canvas'); wcv.width = WN; wcv.height = WN;
+  const wctx = wcv.getContext('2d'); const wimg = wctx.createImageData(WN, WN);
+  function waterRedraw(x0 = 0, z0 = 0, x1 = WN - 1, z1 = WN - 1) {
+    const d = wimg.data;
+    for (let z = z0; z <= z1; z++) for (let x = x0; x <= x1; x++) {
+      const i = x + z * WN, o = i * 4;
+      if (water[i]) { d[o] = 47; d[o + 1] = 127; d[o + 2] = 208; d[o + 3] = 235; } else d[o + 3] = 0;
+    }
+    wctx.putImageData(wimg, 0, 0, x0, z0, x1 - x0 + 1, z1 - z0 + 1);
+  }
+  function paintDisc(x, z, r, v) {
+    const cx = x / WC, cz = z / WC, rr = r / WC;
+    const x0 = Math.max(0, Math.floor(cx - rr)), x1 = Math.min(WN - 1, Math.ceil(cx + rr));
+    const z0 = Math.max(0, Math.floor(cz - rr)), z1 = Math.min(WN - 1, Math.ceil(cz + rr));
+    if (x0 > x1 || z0 > z1) return;
+    for (let j = z0; j <= z1; j++) for (let i = x0; i <= x1; i++) {
+      if ((i + 0.5 - cx) ** 2 + (j + 0.5 - cz) ** 2 <= rr * rr) water[i + j * WN] = v;
+    }
+    waterRedraw(x0, z0, x1, z1);
+  }
+  function paintSeg(a, b, r, v) {
+    const L = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.max(1, Math.ceil(L / Math.max(1, r * 0.4)));
+    for (let i = 0; i <= n; i++) paintDisc(a[0] + (b[0] - a[0]) * i / n, a[1] + (b[1] - a[1]) * i / n, r, v);
+  }
+
+  // ---------- Speichern / Laden ----------
+  function rle(a) { const out = []; let v = a[0], n = 0; for (let i = 0; i < a.length; i++) { if (a[i] === v) n++; else { out.push(v, n); v = a[i]; n = 1; } } out.push(v, n); return out; }
+  function unrle(r, len) { const a = new Uint8Array(len); let p = 0; for (let i = 0; i < r.length; i += 2) { a.fill(r[i], p, p + r[i + 1]); p += r[i + 1]; } return a; }
+  function serialize() {
+    return {
+      format: 'vdc-karte', version: 1, size: SIZE, savedAt: Date.now(),
+      hinweis: 'x nach Osten, z nach Süden, in Metern. half = halbe Breite. water: 2-m-Raster als Lauflänge [wert, anzahl, …] zeilenweise (z), 640 × 640.',
+      lines: lines.map((l) => ({ id: l.id, kind: l.kind, half: KIND[l.kind].half, shape: l.shape, level: l.level || '', note: l.note || '', pts: l.pts.map((p) => [round(p[0]), round(p[1])]) })),
+      water: { cell: WC, n: WN, rle: rle(water) },
+    };
+  }
+  const round = (v) => Math.round(v * 10) / 10;
+  function load(o) {
+    if (!o || o.format !== 'vdc-karte') throw new Error('keine Karten-Datei');
+    lines = (o.lines || []).filter((l) => KIND[l.kind]).map((l) => ({ id: l.id, kind: l.kind, shape: l.shape || 'gerade', level: l.level || '', note: l.note || '', pts: l.pts.map((p) => [p[0], p[1]]) }));
+    nextId = lines.reduce((m, l) => Math.max(m, l.id), 0) + 1;
+    water = o.water ? unrle(o.water.rle, WN * WN) : new Uint8Array(WN * WN);
+    savedAt = o.savedAt || 0; sel = null; drawing = null; waterRedraw(); showSel(); draw();
+  }
+  let saveT = 0;
+  function changed() { clearTimeout(saveT); saveT = setTimeout(() => { try { localStorage.setItem(STORE, JSON.stringify(serialize())); } catch (e) { toast('Browser-Speicher voll: bitte Export'); } }, 300); draw(); }
+  function snapshot() { undo.push({ l: JSON.stringify(lines), w: water.slice(), n: nextId }); if (undo.length > 60) undo.shift(); redo.length = 0; }
+  function restore(st) { lines = JSON.parse(st.l); water = st.w; nextId = st.n; sel = sel && lines.find((l) => l.id === sel.id) || null; waterRedraw(); showSel(); changed(); }
+  function doUndo() { if (!undo.length) return; redo.push({ l: JSON.stringify(lines), w: water.slice(), n: nextId }); restore(undo.pop()); }
+  function doRedo() { if (!redo.length) return; undo.push({ l: JSON.stringify(lines), w: water.slice(), n: nextId }); restore(redo.pop()); }
+  async function saveProject() {
+    try {
+      const r = await fetch('/__karte', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(serialize()) });
+      if (!r.ok) throw 0; toast('Im Projekt gespeichert: docs/karte/layout.json');
+    } catch { toast('Projekt-Speichern geht nur mit npm run dev. Nimm Export.'); }
+  }
+  function exportFile() {
+    const b = new Blob([JSON.stringify(serialize())], { type: 'application/json' });
+    const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = 'karte-layout.json'; a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  }
+  async function initialLoad() {
+    let local = null, proj = null;
+    try { local = JSON.parse(localStorage.getItem(STORE) || 'null'); } catch {}
+    try { const r = await fetch('/__karte'); if (r.ok) proj = await r.json(); } catch {}
+    const pick = [local, proj].filter((o) => o && o.format === 'vdc-karte').sort((a, b) => (b.savedAt || 0) - (a.savedAt || 0))[0];
+    if (pick) load(pick);
+  }
+
+  // ---------- Geometrie ----------
+  const dist2 = (a, b) => (a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2;
+  function segProj(p, a, b) {
+    const dx = b[0] - a[0], dz = b[1] - a[1], L = dx * dx + dz * dz;
+    const t = L ? Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dz) / L)) : 0;
+    return [a[0] + dx * t, a[1] + dz * t, t];
+  }
+  function lineLen(pts) { let s = 0; for (let i = 1; i < pts.length; i++) s += Math.sqrt(dist2(pts[i - 1], pts[i])); return s; }
+  function rdp(pts, eps) {
+    if (pts.length < 3) return pts.slice();
+    let md = 0, mi = 0;
+    for (let i = 1; i < pts.length - 1; i++) { const q = segProj(pts[i], pts[0], pts[pts.length - 1]); const d = dist2(pts[i], q); if (d > md) { md = d; mi = i; } }
+    if (md <= eps * eps) return [pts[0], pts[pts.length - 1]];
+    const a = rdp(pts.slice(0, mi + 1), eps), b = rdp(pts.slice(mi), eps);
+    return a.slice(0, -1).concat(b);
+  }
+  const clampW = (p) => [Math.max(0, Math.min(SIZE, p[0])), Math.max(0, Math.min(SIZE, p[1]))];
+  // Einrasten: Punkt anderer Linien > Linie > Raster
+  function snap(p, exclude, allowGrid = true) {
+    const rv = 12 / view.s, rl = 8 / view.s;
+    let best = null, bd = rv * rv;
+    for (const l of lines) {
+      if (KIND[l.kind].area) continue;
+      for (let i = 0; i < l.pts.length; i++) { if (exclude && exclude.line === l && exclude.i === i) continue; const d = dist2(p, l.pts[i]); if (d < bd) { bd = d; best = { p: l.pts[i].slice(), type: 'punkt' }; } }
+    }
+    if (best) return best;
+    bd = rl * rl;
+    for (const l of lines) {
+      if (exclude && exclude.line === l) continue;
+      for (let i = 1; i < l.pts.length; i++) { const q = segProj(p, l.pts[i - 1], l.pts[i]); const d = dist2(p, q); if (d < bd) { bd = d; best = { p: [q[0], q[1]], type: 'linie' }; } }
+    }
+    if (best) return best;
+    if (snapGrid && allowGrid) return { p: [Math.round(p[0] / 5) * 5, Math.round(p[1] / 5) * 5], type: 'raster' };
+    return { p: p.slice(), type: null };
+  }
+  function angleLock(a, p) {
+    const dx = p[0] - a[0], dz = p[1] - a[1], L = Math.hypot(dx, dz);
+    const ang = Math.round(Math.atan2(dz, dx) / (Math.PI / 12)) * (Math.PI / 12);
+    return [a[0] + Math.cos(ang) * L, a[1] + Math.sin(ang) * L];
+  }
+  function pickLine(p) {
+    const r = Math.max(8 / view.s, 0); let best = null, bd = Infinity;
+    for (const l of lines) {
+      const tol = Math.max(r, (KIND[l.kind].half || 0));
+      for (let i = 1; i < l.pts.length; i++) { const q = segProj(p, l.pts[i - 1], l.pts[i]); const d = Math.sqrt(dist2(p, q)); if (d < tol && d < bd) { bd = d; best = { line: l, seg: i, q }; } }
+    }
+    return best;
+  }
+  function pickVertex(l, p) {
+    const r2 = (10 / view.s) ** 2;
+    let bi = -1, bd = r2;
+    l.pts.forEach((q, i) => { const d = dist2(p, q); if (d < bd) { bd = d; bi = i; } });
+    return bi;
+  }
+
+  // ---------- Zeichnen ----------
+  let oldImg = null;
+  function draw() { if (!raf) raf = requestAnimationFrame(render); }
+  let raf = 0;
+  function render() {
+    raf = 0;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.fillStyle = '#15171b'; ctx.fillRect(0, 0, W, H);
+    const [sx0, sz0] = toS(0, 0), wpx = SIZE * view.s;
+    ctx.fillStyle = '#e4d6b6'; ctx.fillRect(sx0, sz0, wpx, wpx);
+    if (showOld && oldImg && oldImg.complete && oldImg.naturalWidth) {
+      ctx.globalAlpha = 0.55; ctx.imageSmoothingEnabled = view.s < 2;
+      const [ax, az] = toS(OLD.at, OLD.at);
+      ctx.drawImage(oldImg, OLD.margin, OLD.margin, OLD.n * OLD.px, OLD.n * OLD.px, ax, az, OLD.n * view.s, OLD.n * view.s);
+      ctx.globalAlpha = 1;
+    }
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(wcv, sx0, sz0, wpx, wpx);
+    // Raster
+    const vx0 = Math.max(0, view.ox), vz0 = Math.max(0, view.oz), vx1 = Math.min(SIZE, view.ox + W / view.s), vz1 = Math.min(SIZE, view.oz + H / view.s);
+    const gridLines = (step, col, lw) => {
+      ctx.strokeStyle = col; ctx.lineWidth = lw; ctx.beginPath();
+      for (let x = Math.ceil(vx0 / step) * step; x <= vx1; x += step) { const [a] = toS(x, 0); ctx.moveTo(Math.round(a) + 0.5, Math.max(0, sz0)); ctx.lineTo(Math.round(a) + 0.5, Math.min(H, sz0 + wpx)); }
+      for (let z = Math.ceil(vz0 / step) * step; z <= vz1; z += step) { const [, b] = toS(0, z); ctx.moveTo(Math.max(0, sx0), Math.round(b) + 0.5); ctx.lineTo(Math.min(W, sx0 + wpx), Math.round(b) + 0.5); }
+      ctx.stroke();
+    };
+    if (view.s >= 1.2) gridLines(10, '#0000000f', 1);
+    gridLines(50, '#00000024', 1);
+    gridLines(100, '#00000040', 1);
+    // Linien nach Rang (schmal zuerst, Zug oben)
+    const order = lines.slice().sort((a, b) => (KIND[a.kind].rank || 0) - (KIND[b.kind].rank || 0));
+    for (const l of order) drawLine(l.pts, l.kind, l === sel);
+    if (drawing && drawing.pts.length) {
+      const pts = drawing.pts.concat(cursor && drawing.preview ? [drawing.preview] : []);
+      if (KIND[kind].area) drawAreaStroke(pts); else drawLine(pts, kind, false, true);
+    }
+    if (stroke && !KIND[stroke.kind].area) drawLine(stroke.pts, stroke.kind, false, true);
+    // Nummern
+    if (showIds && view.s > 0.35) {
+      ctx.font = '600 11px system-ui'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      for (const l of lines) {
+        const m = midPoint(l.pts); const [x, y] = toS(m[0], m[1]); const t = String(l.id);
+        const w = ctx.measureText(t).width + 8;
+        ctx.fillStyle = '#000000b0'; ctx.fillRect(x - w / 2, y - 8, w, 16);
+        ctx.fillStyle = '#fff'; ctx.fillText(t, x, y + 0.5);
+      }
+    }
+    // Punkte der Auswahl
+    if (sel) for (const p of sel.pts) { const [x, y] = toS(p[0], p[1]); ctx.fillStyle = '#fff'; ctx.strokeStyle = '#000'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(x, y, 5, 0, 7); ctx.fill(); ctx.stroke(); }
+    // Rand, Achsen, Norden
+    ctx.strokeStyle = '#000'; ctx.lineWidth = 2; ctx.strokeRect(sx0, sz0, wpx, wpx);
+    ctx.fillStyle = '#cfd3da'; ctx.font = '11px system-ui'; ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
+    const lab = view.s * 100 >= 34 ? 100 : 200;
+    for (let m = 0; m <= SIZE; m += lab) { const [x] = toS(m, 0); if (x > -20 && x < W + 20) ctx.fillText(m, x, Math.max(14, sz0 - 3)); }
+    ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
+    for (let m = 0; m <= SIZE; m += lab) { const [, y] = toS(0, m); if (y > -20 && y < H + 20) ctx.fillText(m, Math.max(30, sx0 - 4), y); }
+    ctx.textAlign = 'center'; ctx.font = '700 14px system-ui'; ctx.fillStyle = '#fff'; ctx.fillText('N ↑', W - 28, 18);
+    // Pinsel-Kreis und Einrast-Hinweis
+    if (cursor && (KIND[kind].area) && tool !== 'select') { const [x, y] = toS(cursor[0], cursor[1]); ctx.strokeStyle = kind === 'erase' ? '#c33' : '#fff'; ctx.lineWidth = 1.5; ctx.setLineDash([4, 3]); ctx.beginPath(); ctx.arc(x, y, bsize * view.s, 0, 7); ctx.stroke(); ctx.setLineDash([]); }
+    if (snapHint && snapHint.type && snapHint.type !== 'raster') { const [x, y] = toS(snapHint.p[0], snapHint.p[1]); ctx.strokeStyle = snapHint.type === 'punkt' ? '#3f3' : '#3cf'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(x, y, 8, 0, 7); ctx.stroke(); }
+    // Maßstab
+    const sb = [10, 20, 50, 100, 200, 500].find((m) => m * view.s >= 70) || 500;
+    ctx.fillStyle = '#fff'; ctx.fillRect(W - 20 - sb * view.s, H - 18, sb * view.s, 3); ctx.textAlign = 'right'; ctx.textBaseline = 'bottom'; ctx.font = '11px system-ui'; ctx.fillText(sb + ' m', W - 20, H - 21);
+    updInfo();
+  }
+  function midPoint(pts) {
+    const L = lineLen(pts) / 2; let s = 0;
+    for (let i = 1; i < pts.length; i++) { const d = Math.sqrt(dist2(pts[i - 1], pts[i])); if (s + d >= L) { const t = d ? (L - s) / d : 0; return [pts[i - 1][0] + (pts[i][0] - pts[i - 1][0]) * t, pts[i - 1][1] + (pts[i][1] - pts[i - 1][1]) * t]; } s += d; }
+    return pts[0];
+  }
+  function pathOf(pts) { ctx.beginPath(); pts.forEach((p, i) => { const [x, y] = toS(p[0], p[1]); i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); }); }
+  function drawLine(pts, k, selected, preview) {
+    if (pts.length < 1) return;
+    const d = KIND[k], w = Math.max(2, d.half * 2 * view.s);
+    ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+    pathOf(pts);
+    if (selected) { ctx.strokeStyle = '#4da3ff'; ctx.lineWidth = w + 8; ctx.stroke(); }
+    ctx.strokeStyle = '#1b1b1b'; ctx.lineWidth = w + 2; ctx.stroke();
+    ctx.strokeStyle = d.color; ctx.lineWidth = w; ctx.globalAlpha = preview ? 0.75 : 1; ctx.stroke(); ctx.globalAlpha = 1;
+    if (k === 'rail') { ctx.strokeStyle = '#e9e2f2'; ctx.lineWidth = Math.max(1, w * 0.35); ctx.setLineDash([Math.max(3, 3 * view.s), Math.max(3, 3 * view.s)]); ctx.stroke(); ctx.setLineDash([]); }
+    if (k === 'highway' || k === 'boulevard') { ctx.strokeStyle = '#ffffffaa'; ctx.lineWidth = Math.max(1, w * 0.08); ctx.stroke(); }
+  }
+  function drawAreaStroke(pts) {
+    ctx.lineJoin = 'round'; ctx.lineCap = 'round'; pathOf(pts);
+    ctx.strokeStyle = kind === 'erase' ? '#c3333366' : '#2f7fd088'; ctx.lineWidth = bsize * 2 * view.s; ctx.stroke();
+  }
+  const info = document.getElementById('info');
+  function updInfo() {
+    let t = cursor ? `x ${cursor[0].toFixed(0)} m · z ${cursor[1].toFixed(0)} m` : '';
+    if (drawing && drawing.pts.length) { const pts = drawing.pts.concat(drawing.preview ? [drawing.preview] : []); t += ` · Länge ${lineLen(pts).toFixed(0)} m`; }
+    t += ` · ${lines.length} Linien`;
+    info.textContent = t;
+  }
+
+  // ---------- Bearbeiten ----------
+  function addLine(pts, k, shape) {
+    const clean = [];
+    for (const p of pts) if (!clean.length || dist2(clean[clean.length - 1], p) > 0.25) clean.push(clampW(p));
+    if (clean.length < 2 || lineLen(clean) < 3) return null;
+    snapshot();
+    const l = { id: nextId++, kind: k, shape, level: '', note: '', pts: clean };
+    lines.push(l); changed(); return l;
+  }
+  function finishDrawing() {
+    if (!drawing) return;
+    if (KIND[kind].area) { drawing = null; changed(); }
+    else addLine(drawing.pts, kind, 'gerade');
+    drawing = null; showDrawBtns(); draw();
+  }
+  function cancelDrawing() { drawing = null; showDrawBtns(); draw(); }
+  function deleteLine(l) { snapshot(); lines = lines.filter((x) => x !== l); if (sel === l) sel = null; showSel(); changed(); }
+
+  // ---------- Eingabe ----------
+  const pointers = new Map(); let pinch = null, spaceDown = false, lastTap = { t: 0, x: 0, y: 0 };
+  const evW = (e) => { const r = cv.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
+  cv.addEventListener('contextmenu', (e) => e.preventDefault());
+  cv.addEventListener('pointerdown', (e) => {
+    cv.setPointerCapture(e.pointerId);
+    const [sx, sy] = evW(e); pointers.set(e.pointerId, [sx, sy]);
+    if (pointers.size === 2) {           // zwei Finger: verschieben und zoomen
+      stroke = null; drag = null; pan = null;
+      const [a, b] = [...pointers.values()];
+      pinch = { d: Math.hypot(a[0] - b[0], a[1] - b[1]), m: [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2] };
+      draw(); return;
+    }
+    if (pointers.size > 2) return;
+    if (e.button === 1 || e.button === 2 || spaceDown) { pan = { x: sx, y: sy, ox: view.ox, oz: view.oz, moved: 0, btn: e.button }; return; }
+    if (e.button !== 0) return;
+    const raw = toW(sx, sy);
+    const now = performance.now(), dbl = now - lastTap.t < 350 && Math.hypot(sx - lastTap.x, sy - lastTap.y) < 8;
+    lastTap = { t: now, x: sx, y: sy };
+    if (tool === 'select') {
+      if (sel) {
+        const vi = pickVertex(sel, raw);
+        if (dbl && vi >= 0 && sel.pts.length > 2) { snapshot(); sel.pts.splice(vi, 1); changed(); return; }
+        if (vi >= 0) { snapshot(); drag = { line: sel, i: vi }; return; }
+        const hit = pickLine(raw);
+        if (dbl && hit && hit.line === sel) { snapshot(); sel.pts.splice(hit.seg, 0, [hit.q[0], hit.q[1]]); changed(); drag = { line: sel, i: hit.seg }; return; }
+      }
+      const hit = pickLine(raw); sel = hit ? hit.line : null; showSel(); draw(); return;
+    }
+    if (tool === 'line') {
+      if (KIND[kind].area) {          // Wasser/Radierer mit geraden Stücken
+        const p = snapGrid ? [Math.round(raw[0] / 5) * 5, Math.round(raw[1] / 5) * 5] : raw;
+        if (kind === 'erase' && !drawing) { const hit = pickLine(raw); if (hit) { deleteLine(hit.line); return; } }
+        if (!drawing) { snapshot(); drawing = { pts: [p] }; paintDisc(p[0], p[1], bsize, kind === 'water' ? 1 : 0); }
+        else { const a = drawing.pts[drawing.pts.length - 1]; if (dbl || dist2(a, p) < 0.25) { finishDrawing(); return; } paintSeg(a, p, bsize, kind === 'water' ? 1 : 0); drawing.pts.push(p); }
+        showDrawBtns(); changed(); return;
+      }
+      let p = snap(raw).p;
+      if (drawing && e.shiftKey && snap(raw, null, false).type === null) p = angleLock(drawing.pts[drawing.pts.length - 1], raw);
+      if (!drawing) drawing = { pts: [p] };
+      else {
+        const a = drawing.pts[drawing.pts.length - 1];
+        if (dbl || dist2(a, p) < 0.25) { finishDrawing(); return; }
+        drawing.pts.push(p);
+      }
+      showDrawBtns(); draw(); return;
+    }
+    if (tool === 'brush') {
+      if (kind === 'erase') { const hit = pickLine(raw); if (hit) { deleteLine(hit.line); return; } }
+      if (KIND[kind].area) { snapshot(); paintDisc(raw[0], raw[1], bsize, kind === 'water' ? 1 : 0); stroke = { pts: [raw], kind }; draw(); return; }
+      stroke = { pts: [snap(raw, null, false).p], kind }; draw();
+    }
+  });
+  cv.addEventListener('pointermove', (e) => {
+    const [sx, sy] = evW(e);
+    if (pointers.has(e.pointerId)) pointers.set(e.pointerId, [sx, sy]);
+    if (pinch && pointers.size === 2) {
+      const [a, b] = [...pointers.values()];
+      const d = Math.hypot(a[0] - b[0], a[1] - b[1]), m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+      view.ox -= (m[0] - pinch.m[0]) / view.s; view.oz -= (m[1] - pinch.m[1]) / view.s;
+      zoomAt(m[0], m[1], d / pinch.d); pinch = { d, m }; return;
+    }
+    const raw = toW(sx, sy); cursor = raw;
+    if (pan) { pan.moved += Math.abs(e.movementX || 0) + Math.abs(e.movementY || 0); view.ox = pan.ox - (sx - pan.x) / view.s; view.oz = pan.oz - (sy - pan.y) / view.s; draw(); return; }
+    if (drag) { const s = snap(raw, drag); snapHint = s; drag.line.pts[drag.i] = clampW(s.p); draw(); return; }
+    if (stroke) {
+      const last = stroke.pts[stroke.pts.length - 1];
+      if (dist2(last, raw) >= (KIND[stroke.kind].area ? 0.5 : 1)) {
+        if (KIND[stroke.kind].area) paintSeg(last, raw, bsize, stroke.kind === 'water' ? 1 : 0);
+        stroke.pts.push(raw);
+      }
+      if (!KIND[stroke.kind].area) snapHint = snap(raw, null, false);
+      draw(); return;
+    }
+    if (tool === 'line') {
+      if (KIND[kind].area) { snapHint = null; if (drawing) drawing.preview = snapGrid ? [Math.round(raw[0] / 5) * 5, Math.round(raw[1] / 5) * 5] : raw; }
+      else {
+        const s = snap(raw); snapHint = s;
+        if (drawing) drawing.preview = e.shiftKey && snap(raw, null, false).type === null ? angleLock(drawing.pts[drawing.pts.length - 1], raw) : s.p;
+      }
+    } else if (tool === 'brush' && !KIND[kind].area) snapHint = snap(raw, null, false); else snapHint = null;
+    draw();
+  });
+  const up = (e) => {
+    pointers.delete(e.pointerId);
+    if (pinch) { if (pointers.size < 2) pinch = null; return; }
+    if (pan) { const p = pan; pan = null; if (p.btn === 2 && p.moved < 6 && drawing) finishDrawing(); return; }
+    if (drag) { drag = null; snapHint = null; changed(); return; }
+    if (stroke) {
+      const s = stroke; stroke = null;
+      if (KIND[s.kind].area) { changed(); return; }
+      let pts = rdp(s.pts, 1.5);
+      if (pts.length >= 2) { pts[0] = snap(pts[0], null, false).p; pts[pts.length - 1] = snap(pts[pts.length - 1], null, false).p; }
+      addLine(pts, s.kind, 'kurve'); snapHint = null; draw();
+    }
+  };
+  cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
+  cv.addEventListener('pointerleave', () => { cursor = null; snapHint = null; draw(); });
+  cv.addEventListener('wheel', (e) => { e.preventDefault(); const [sx, sy] = evW(e); zoomAt(sx, sy, Math.exp(-e.deltaY * (e.deltaMode ? 0.05 : 0.0015))); }, { passive: false });
+  window.addEventListener('keydown', (e) => {
+    if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') return;
+    if (e.code === 'Space') { spaceDown = true; e.preventDefault(); }
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); e.shiftKey ? doRedo() : doUndo(); return; }
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'y') { e.preventDefault(); doRedo(); return; }
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') { e.preventDefault(); saveProject(); return; }
+    if (e.key === 'Enter') finishDrawing();
+    else if (e.key === 'Escape') { if (drawing) cancelDrawing(); else { sel = null; showSel(); draw(); } }
+    else if (e.key === 'Backspace' && drawing) { e.preventDefault(); drawing.pts.pop(); if (!drawing.pts.length) drawing = null; showDrawBtns(); draw(); }
+    else if ((e.key === 'Delete' || e.key === 'Backspace') && sel) deleteLine(sel);
+    else if (e.key === 'l' || e.key === 'L') setTool('line');
+    else if (e.key === 'b' || e.key === 'B') setTool('brush');
+    else if (e.key === 'v' || e.key === 'V') setTool('select');
+    else if (e.key === 'g' || e.key === 'G') toggle('snap');
+    else if (e.key === 'f' || e.key === 'F') fit();
+    else if (e.key === '+') zoomAt(W / 2, H / 2, 1.25); else if (e.key === '-') zoomAt(W / 2, H / 2, 0.8);
+  });
+  window.addEventListener('keyup', (e) => { if (e.code === 'Space') spaceDown = false; });
+
+  // ---------- Oberfläche ----------
+  const $ = (id) => document.getElementById(id);
+  const kindsEl = $('kinds');
+  for (const d of KINDS) {
+    const b = document.createElement('button'); b.dataset.kind = d.k;
+    b.innerHTML = d.k === 'erase' ? '⌫ Radierer' : `<span class="sw" style="background:${d.color}"></span>${d.name}`;
+    b.onclick = () => setKind(d.k); kindsEl.appendChild(b);
+    if (!d.area) { const o = document.createElement('option'); o.value = d.k; o.textContent = d.name; $('selKind').appendChild(o); }
+  }
+  function setKind(k) { if (drawing) finishDrawing(); kind = k; if (tool === 'select') setTool('line'); updBar(); draw(); }
+  function setTool(t) { if (drawing) finishDrawing(); tool = t; if (t !== 'select') { sel = null; showSel(); } updBar(); draw(); }
+  document.querySelectorAll('[data-tool]').forEach((b) => (b.onclick = () => setTool(b.dataset.tool)));
+  function updBar() {
+    document.querySelectorAll('[data-tool]').forEach((b) => b.classList.toggle('on', b.dataset.tool === tool));
+    document.querySelectorAll('[data-kind]').forEach((b) => b.classList.toggle('on', b.dataset.kind === kind && tool !== 'select'));
+    $('snapBtn').classList.toggle('on', snapGrid); $('oldBtn').classList.toggle('on', showOld); $('idsBtn').classList.toggle('on', showIds);
+    cv.style.cursor = tool === 'select' ? 'default' : 'crosshair';
+  }
+  function toggle(w) {
+    if (w === 'snap') snapGrid = !snapGrid;
+    if (w === 'old') { showOld = !showOld; if (showOld && !oldImg) { oldImg = new Image(); oldImg.onload = draw; oldImg.onerror = () => toast('Alte Karte nicht gefunden'); oldImg.src = window.OLD_MAP_DATA || OLD.src; } }
+    if (w === 'ids') showIds = !showIds;
+    updBar(); draw();
+  }
+  $('snapBtn').onclick = () => toggle('snap'); $('oldBtn').onclick = () => toggle('old'); $('idsBtn').onclick = () => toggle('ids');
+  $('fitBtn').onclick = fit; $('undoBtn').onclick = doUndo; $('redoBtn').onclick = doRedo;
+  $('saveBtn').onclick = saveProject; $('expBtn').onclick = exportFile; $('impBtn').onclick = () => $('impFile').click();
+  $('impFile').onchange = async (e) => { const f = e.target.files[0]; if (!f) return; try { snapshot(); load(JSON.parse(await f.text())); changed(); toast('Geladen'); } catch (err) { toast('Datei passt nicht: ' + err.message); } e.target.value = ''; };
+  $('helpBtn').onclick = () => { const h = $('help'); h.style.display = h.style.display === 'block' ? 'none' : 'block'; };
+  const bs = $('bsize'); bs.oninput = () => { bsize = +bs.value; $('bsizeV').textContent = bsize + ' m'; draw(); };
+  function showSel() {
+    const p = $('sel');
+    if (!sel) { p.style.display = 'none'; return; }
+    p.style.display = 'block';
+    $('selTitle').textContent = `Linie ${sel.id}`;
+    $('selKind').value = sel.kind; $('selShape').value = sel.shape || 'gerade'; $('selLevel').value = sel.level || ''; $('selNote').value = sel.note || '';
+    $('selLen').textContent = `Länge ${lineLen(sel.pts).toFixed(0)} m · ${sel.pts.length} Punkte · Breite ${(KIND[sel.kind].half * 2).toFixed(0)} m`;
+  }
+  const selEdit = (f) => () => { if (!sel) return; snapshot(); f(); showSel(); changed(); };
+  $('selKind').onchange = selEdit(() => (sel.kind = $('selKind').value));
+  $('selShape').onchange = selEdit(() => (sel.shape = $('selShape').value));
+  $('selLevel').onchange = selEdit(() => (sel.level = $('selLevel').value.trim()));
+  $('selNote').onchange = selEdit(() => (sel.note = $('selNote').value.trim()));
+  $('selDel').onclick = () => sel && deleteLine(sel);
+  $('selClose').onclick = () => { sel = null; showSel(); draw(); };
+  function showDrawBtns() { $('drawbtns').style.display = drawing ? 'flex' : 'none'; }
+  $('dbDone').onclick = finishDrawing; $('dbCancel').onclick = () => { if (KIND[kind].area) finishDrawing(); else cancelDrawing(); };
+  $('dbBack').onclick = () => { if (!drawing || KIND[kind].area) return; drawing.pts.pop(); if (!drawing.pts.length) drawing = null; showDrawBtns(); draw(); };
+  let toastT = 0;
+  function toast(t) { const el = $('toast'); el.textContent = t; el.style.display = 'block'; clearTimeout(toastT); toastT = setTimeout(() => (el.style.display = 'none'), 2600); }
+
+  window.addEventListener('resize', resize);
+  resize(); fit(); updBar(); waterRedraw(); initialLoad();
+  window.__karte = { serialize, load, get lines() { return lines; } }; // für Tests
+})();
+</script>
+</body>
+</html>
