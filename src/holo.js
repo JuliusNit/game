@@ -23,22 +23,27 @@ function coilover(item) {
   }
   return vox(g, pal);
 }
+// Sprühdose in 32 Voxel/m (Teile-Auflösung): Dose mit Falz oben/unten, Schulter, Ventilkappe, Sprühkopf mit Düse
 function sprayCan(color) {
-  const g = new VoxGrid(8, 18, 8), c = 3.5;
-  const pal = [, { color, jitter: 0.02 }, { color: 0xc4c8ce, jitter: 0.03 }, { color: 0x1c1d20, jitter: 0.02 }];
-  for (let y = 0; y < 18; y++) for (let x = 0; x < 8; x++) for (let z = 0; z < 8; z++) {
+  const F = 1 / 32, g = new VoxGrid(16, 36, 16), c = 7.5;
+  const pal = [, { color, jitter: 0.02 }, { color: 0xc4c8ce, jitter: 0.03 }, { color: 0x1c1d20, jitter: 0.02 }, { color: 0xeeeeee, jitter: 0.02 }];
+  for (let y = 0; y < 36; y++) for (let x = 0; x < 16; x++) for (let z = 0; z < 16; z++) {
     const d = Math.hypot(x - c, z - c);
-    if (y < 13 && d < 3.3) g.set(x, y, z, y < 1 || y === 12 ? 2 : 1);
-    else if (y < 15 && d < 2.2) g.set(x, y, z, 2);
-    else if (y < 17 && d < 1.2) g.set(x, y, z, 3);
+    if (y < 25 && d < 6.6) g.set(x, y, z, y < 1 || y === 24 ? 2 : y >= 10 && y <= 13 ? 4 : 1); // Dose, Falze, weißes Etikett-Band
+    else if (y < 28 && d < 6.6 - (y - 24) * 1.4) g.set(x, y, z, 2);                          // Schulter
+    else if (y < 32 && d < 2.6) g.set(x, y, z, 3);                                            // Ventilkappe
+    else if (y < 35 && d < 1.6) g.set(x, y, z, 2);                                            // Sprühkopf
   }
-  return vox(g, pal);
+  g.set(10, 33, 7, 3); g.set(10, 33, 8, 3);                                                   // Düse
+  return geometriesToGroup(g.mesh(pal, F, [-8 * F, 0, -8 * F]), { receiveShadow: false });
 }
+// Neon-Leiste in 24 Voxel/m wie die Leiste am Auto: schwarzes Profil, leuchtende Röhre unten, Halteclips
 function neonStrip(color) {
-  const g = new VoxGrid(24, 3, 4);
-  const pal = [, { color: 0x1c1d20, jitter: 0.02 }, { color, group: 'glow', jitter: 0 }];
-  g.box(0, 1, 0, 23, 2, 3, 1); g.box(0, 0, 1, 23, 0, 2, 2);
-  const m = vox(g, pal); m.rotation.x = 0.5; return m;
+  const F = 1 / 24, g = new VoxGrid(36, 3, 4);
+  const pal = [, { color: 0x1c1d20, jitter: 0.02 }, { color, group: 'glow', jitter: 0 }, { color: 0xc4c8ce, jitter: 0.03 }];
+  g.box(0, 1, 0, 35, 2, 3, 1); g.box(0, 0, 1, 35, 0, 2, 2);
+  for (const x of [3, 17, 32]) g.box(x, 2, 0, x, 2, 3, 3);
+  const m = geometriesToGroup(g.mesh(pal, F, [-18 * F, 0, -2 * F]), { receiveShadow: false }); m.rotation.x = 0.5; return m;
 }
 function lamp(item) {
   const g = new VoxGrid(10, 10, 6), c = 4.5;
@@ -54,6 +59,7 @@ export function buildHoloPart(k, item, st, model) {
   if (k === 'paint') return sprayCan(PAINTS[item].color);
   if (k === 'neon') return neonStrip(NEONS[item]);
   if (k === 'suspension') return buildPartModel(k, item, st) || coilover(item); // Federn in ihrer Farbe
+  if (k === 'lights' && model) return model;                     // Scheinwerfer aus dem Auto ausgeschnitten (wie am Auto)
   if (k === 'lights') return item.underglow ? (() => { const gg = new THREE.Group(); const a = lamp(item); a.position.y = 0.25; gg.add(a); const b = neonStrip(NEONS[st.neonIdx ?? 0] ?? 0x00e5ff); gg.add(b); return gg; })() : lamp(item);
   // Karosserie-Teile: model ist schon das Teil selbst, aus dem Auto ausgeschnitten (buildCarPartModel, 24 Voxel/m wie am Auto)
   if (['front', 'side', 'rear', 'fender', 'wing'].includes(k)) return model || null;

@@ -542,27 +542,94 @@ function finishFine(g, pal, ox, oz, centerX = null) {
 }
 
 // Nitro-Flasche liegend (Achse x): blau, weißes Etikett mit rotem Streifen, Schellen, Ventil
+// Nitro-Flasche fein (32 Voxel/m), Achse x, Mitte (cx, cy, cz) in Fein-Zellen (Zellgrenzen), Boden bei y = 0:
+// gewölbte Böden, Etikett mit rotem Streifen, zwei Halteschellen mit Füßen, Heizmanschette, Ventil mit rotem Handrad,
+// Manometer und Leitung. Gleiche Maße wie im Kofferraum: 13/18 cm Ø, 42/53/68 cm lang.
 function nosBottle(g, cx, cy, cz, lb, heater) {
-  const R = lb <= 5 ? 1.05 : 1.42, len = lb <= 5 ? 7 : lb <= 10 ? 8 : 11; // 13/18 cm Ø, 42/53/68 cm lang
-  const x0 = cx - Math.floor(len / 2);
-  for (let i = 0; i < len; i++) {
-    const end = i === 0 || i === len - 1;
-    discX(g, x0 + i, cy, cz, end ? R - 0.5 : R, P.NOS);
-    const mid = Math.floor(len / 2);
-    if (i === mid - 1 || i === mid) discX(g, x0 + i, cy, cz, R, P.LABEL);              // weißes Etikett, 2 Lagen breit
-    if (i === mid + 1) discX(g, x0 + i, cy, cz, R, P.RED);                             // roter Streifen daneben
-    if (heater && (i === 2 || i === 3)) discX(g, x0 + i, cy, cz, R + 0.3, P.BLACK);   // Heizmanschette
-    if (i === 1 || i === len - 2) discX(g, x0 + i, cy, cz, R + 0.35, P.BLACK);       // Halteschellen
+  const R = (lb <= 5 ? 0.133 : 0.178) / 2 / H, LB = (lb <= 5 ? 0.42 : lb <= 10 ? 0.53 : 0.68) / H, hl = LB / 2;
+  for (let x = Math.floor(cx - hl); x < cx + hl; x++) for (let y = Math.floor(cy - R - 1); y <= cy + R; y++) for (let z = Math.floor(cz - R - 1); z <= cz + R; z++) {
+    const px = x + 0.5 - cx, d = Math.hypot(y + 0.5 - cy, z + 0.5 - cz), e = Math.abs(px) - (hl - R * 0.6);
+    const Rr = e > 0 ? Math.sqrt(Math.max(0, R * R - (e / 0.6) ** 2)) : R;                      // gewölbte Böden
+    if (d > Rr + 0.1) continue;
+    let id = P.NOS;
+    if (Math.abs(px + 0.6) < 2) id = Math.abs(y + 0.5 - cy) < 0.7 ? P.RED : P.LABEL;            // Etikett mit rotem Streifen
+    if (Math.abs(Math.abs(px) - hl * 0.6) < 0.5 && d > Rr - 1) id = P.BLACK;                     // Halteschellen
+    if (heater && Math.abs(px + hl * 0.44) < 1.6) id = Math.abs(z + 0.5 - cz) < 0.7 && y + 0.5 > cy ? P.RED : P.BLACK; // Heizmanschette
+    g.fset(x, y, z, id);
   }
-  const Ri = Math.round(R), xe = x0 + len;
-  if (heater) { g.set(x0 + 2, cy + Ri + 1, cz, P.RED); for (let y = 0; y <= cy; y++) g.set(x0 + 3, y, cz - Ri - 1, P.BLACK); } // Kontroll-LED + Kabel
-  g.set(xe, cy, cz, P.STEEL);                                                         // Flaschenhals
-  g.set(xe + 1, cy, cz, P.CHROME); g.set(xe + 1, cy + 1, cz, P.CHROME);               // Ventilkörper
-  for (const [dx, dz] of [[0, 0], [-1, 0], [1, 0], [0, -1], [0, 1]]) g.set(xe + 1 + dx, cy + 2, cz + dz, P.RED); // Handrad oben
-  g.set(xe + 1, cy, cz + 1, P.LABEL); g.set(xe + 1, cy, cz + 2, P.BLACK);             // Manometer (weißes Ziffernblatt, schwarzer Rand)
-  g.set(xe + 2, cy, cz, P.ANOD);                                                      // blauer Anschluss
-  for (let y = cy; y >= 1; y--) g.set(xe + 3, y, cz, y % 2 ? P.STEEL : P.CHROME);    // Stahlflex-Leitung nach unten
-  for (const i of [1, len - 2]) { for (let y = 0; y < cy - Math.ceil(R); y++) g.set(x0 + i, y, cz, P.BLACK); g.set(x0 + i, 0, cz + 1, P.CHROME); g.set(x0 + i, 0, cz - 1, P.CHROME); } // Halter + Schrauben
+  for (const sx of [-hl * 0.6, hl * 0.6]) for (let y = 0; y < cy - R + 0.5; y++) for (const dz of [-1, 0]) g.fset(Math.floor(cx + sx), y, Math.floor(cz) + dz, P.BLACK); // Schellenfüße
+  const xe = Math.floor(cx + hl), yc = Math.floor(cy), zc = Math.floor(cz);
+  for (let x = xe; x <= xe + 2; x++) for (const [a, b] of [[0, 0], [-1, 0], [0, -1], [-1, -1]]) g.fset(x, yc + a, zc + b, x === xe ? P.STEEL : P.CHROME); // Hals + Ventilkörper
+  for (let a = -3; a <= 2; a++) for (let b = -3; b <= 2; b++) if (Math.hypot(a + 0.5, b + 0.5) < 2.6) g.fset(xe + 1 + a, yc + 2, zc + b, Math.hypot(a + 0.5, b + 0.5) < 1 ? P.CHROME : P.RED); // rotes Handrad oben
+  g.fset(xe + 1, yc + 1, zc, P.CHROME); g.fset(xe + 1, yc + 1, zc - 1, P.CHROME);
+  for (const [a, b] of [[0, 0], [1, 0], [0, 1], [1, 1], [-1, 0], [-1, 1], [0, -1], [1, -1], [2, 0], [2, 1], [0, 2], [1, 2]]) g.fset(xe + a, yc + b - 1, zc + 2, a >= 0 && a <= 1 && b >= 0 && b <= 1 ? P.LABEL : P.BLACK); // Manometer
+  for (let x = xe + 3; x <= xe + 5; x++) g.fset(x, yc, zc, P.CHROME);                            // Leitung
+  if (heater) { g.fset(Math.floor(cx - hl * 0.44), Math.floor(cy + R) + 1, zc, P.RED); for (let y = 0; y < cy; y++) g.fset(Math.floor(cx - hl * 0.44), y, Math.floor(cz - R) - 1, P.BLACK); } // LED + Kabel
+}
+
+// ---- Gemeinsame Teile: Auto und Hologramm bauen mit derselben Funktion (Regel: Hologramm = Auto) ----
+const meshFG = (g, pal, ox, oy, oz) => geometriesToGroup(g.f.mesh(pal, H, [ox, oy, oz]), { receiveShadow: false });
+// Nitro-Flasche liegend (Achse x), Ursprung: Boden unter der Flaschenmitte
+export function nitroBottleMesh(lb, heater) {
+  const R = (lb <= 5 ? 0.133 : 0.178) / 2 / H, cx = 14, cz = 6, cy = R + 1.3, g = new FG(17, 7, 6);
+  nosBottle(g, cx, cy, cz, lb, heater);
+  return meshFG(g, palette(ENGINES.jz2.col), -cx * H, 0, -cz * H);
+}
+// Federbein stehend, Höhe hM (Meter), Ursprung: unten Mitte. o: { air, adj, stiff, spring }
+export function strutMesh(o, hM) {
+  const h = Math.max(10, Math.round(hM / H)), c = 4, g = new FG(4, Math.ceil(h / 2) + 2, 4);
+  strut(g, c, c, 0, h, o);
+  return meshFG(g, palette(ENGINES.jz2.col, { spring: o.spring ?? 0x6e7378 }), -c * H, 0, -c * H);
+}
+// Federbein in Fein-Zellen: Auge mit Bolzen, Dämpfer (Gewinde: blau mit Alu/Stahl-Hülse), Kolbenstange,
+// Federteller, Schraubenfeder in Teilefarbe bzw. Luftbalg mit Ringen, Domlager mit Stehbolzen (Härte-Rad rot)
+function strut(g, cu, cv, y0, h, o) {
+  const y1 = y0 + h - 1, at = (u) => y0 + Math.round(u * (h - 1));
+  fcyl(g, 'y', y0, y0 + 1, cu, cv, 1.2, P.CHROME);                                              // Auge
+  fcyl(g, 'x', cu - 2, cu + 1, y0 + 1, cv, 0.6, P.STEEL);                                      // Bolzen
+  fcyl(g, 'y', y0 + 2, at(0.55), cu, cv, 1.25, o.adj ? P.ANOD : P.DAMPER);                      // Dämpferkörper
+  if (o.adj) for (let y = y0 + 3; y <= at(0.35); y++) fcyl(g, 'y', y, y, cu, cv, 1.5, y % 2 ? P.ALU : P.STEEL); // Gewindehülse
+  fcyl(g, 'y', at(0.55) + 1, y1 - 2, cu, cv, 0.6, P.CHROME);                                   // Kolbenstange
+  if (o.air) {
+    for (let y = at(0.45); y <= y1 - 2; y++) fcyl(g, 'y', y, y, cu, cv, (y - at(0.45)) % 3 === 0 ? 2.0 : 2.4, (y - at(0.45)) % 3 === 0 ? P.BLACK : P.BAG);
+    fb(g, cu + 2, y1 - 3, cv - 1, cu + 3, y1 - 3, cv, P.ANOD);                                  // Luftanschluss
+  } else {
+    const yp = at(0.12);
+    fcyl(g, 'y', yp, yp, cu, cv, 2.5, o.adj ? P.RED : P.STEEL);                                 // unterer Federteller
+    fcyl(g, 'y', yp + 1, y1 - 2, cu, cv, 2.2, (d, ang, y) => (d >= 1.5 && ((ang / (2 * Math.PI) + 1) + (y - yp) / 4.5) % 1 < 0.5 ? P.SPRING : 0));
+  }
+  fcyl(g, 'y', y1 - 1, y1, cu, cv, 2.5, o.stiff ? P.GOLD : P.STEEL);                            // Domlager
+  for (const a of [0, 2.1, 4.2]) g.fset(Math.floor(cu + Math.cos(a) * 1.8), y1 + 1, Math.floor(cv + Math.sin(a) * 1.8), P.CHROME); // Stehbolzen
+  if (o.stiff) g.fset(cu, y1 + 1, cv, P.RED);                                                   // Härte-Stellrad
+}
+
+// Getriebe liegend (Achse z, Glocke vorn = +z), Länge lenM, Ursprung: unten Mitte. o: { n (Gänge), lsd, clip (nur bis zu dieser Höhe in m, fürs Auto) }
+export function gearboxMesh(lenM, o = {}) {
+  const L = Math.max(8, Math.round(lenM / H)), cu = 6, cv = 5, z0 = 3, g = new FG(6, 12, Math.ceil(L / 2) + 4);
+  gearbox(g, cu, cv, z0, L, o);
+  // Auto: Unterkante = Gehäuse-Unterseite (Glocke unten flach), oben bei clip abschneiden (darüber ist Karosserie)
+  const yb = o.clip != null ? 2 : 0;
+  if (o.clip != null) { const f = g.f, yMax = yb + Math.round(o.clip / H); for (let z = 0; z < f.sz; z++) for (let y = 0; y < f.sy; y++) if (y < yb || y >= yMax) for (let x = 0; x < f.sx; x++) f.d[x + f.sx * (y + f.sy * z)] = 0; }
+  return meshFG(g, palette(ENGINES.jz2.col), -cu * H, -yb * H, -(z0 + L / 2) * H);
+}
+// Getriebe in Fein-Zellen: Kupplungsglocke mit Schraubenkranz, Gehäuse mit Rippen, Ölablass, Endgehäuse mit Abtriebsflansch,
+// Schaltmanschette + Knauf oben (sequenziell: roter Kugelknauf), optional Sperrdifferenzial hinten
+function gearbox(g, cu, cv, z0, L, o) {
+  for (let k = 0; k < L; k++) {
+    const u = k / (L - 1), z = z0 + k, bell = u > 0.68, R = bell ? 4.5 - (1 - u) * 1.5 : u > 0.22 ? 3.4 : 2.3;
+    const rib = !bell && u > 0.22 && k % 4 === 0;
+    fcyl(g, 'z', z, z, cu, cv, R + (rib ? 0.5 : 0), (d, ang) => (k === L - 1 && d > R - 1.2 && Math.cos(ang * 8) > 0.85 ? P.CHROME : rib ? P.ALT : P.GBOX));
+  }
+  fcyl(g, 'z', z0 - 2, z0 - 1, cu, cv, 1.6, (d) => (d < 0.6 ? P.STEEL : P.CHROME));            // Abtriebsflansch
+  const zm = z0 + Math.round(L * 0.45);
+  g.fset(Math.floor(cu), 2, zm, P.GOLD); g.fset(Math.floor(cu) - 1, 2, zm, P.GOLD);                  // Ölablassschraube (Unterseite)
+  if (o.clip == null) {
+    fcyl(g, 'y', Math.ceil(cv + 3.4), Math.ceil(cv + 3.4) + 1, cu, zm, 1.6, P.RUBBER);       // Schaltmanschette
+    fcyl(g, 'y', Math.ceil(cv + 3.4) + 2, Math.ceil(cv + 3.4) + 6, cu, zm, 0.75, P.CHROME);  // Hebel (2×2)
+    const yk = Math.ceil(cv + 3.4) + 7;
+    if (o.n === 6) fcyl(g, 'y', yk, yk + 2, cu, zm, 1.3, P.FILTER); else { fcyl(g, 'y', yk, yk + 1, cu, zm, 1.2, P.BLACK); fcyl(g, 'y', yk + 2, yk + 2, cu, zm, 0.8, P.LABEL); }
+    if (o.lsd) { fcyl(g, 'z', z0 - 8, z0 - 3, cu, cv, 3.6, (d, a, z) => (z === z0 - 8 && d > 2.6 && Math.cos(a * 8) > 0.8 ? P.CHROME : o.lsd > 1 ? P.RED : P.ALT)); }
+  }
 }
 
 // Einzelteile für den Ausstellungsständer im Laden
@@ -590,26 +657,15 @@ export function buildPartModel(kind, item, st) {
     intakeParts(g, fake, info, item.intake);
   } else if (kind === 'nitro') {
     if (!item.bottles) return null;
-    const [lb, n] = item.bottles[0];
-    for (let k = 0; k < n; k++) nosBottle(g, 12, 3, n === 2 ? 8 + k * 6 : 11, lb, item.heater);
-    if (item.purge) for (let x = 4; x <= 9; x++) g.set(x, 1, 18, P.CHROME);
+    // gleiche Bau-Funktion wie im Kofferraum (nitroBottleMesh), gleicher Abstand bei zwei Flaschen
+    const [lb, n] = item.bottles[0], D = lb <= 5 ? 0.133 : 0.178, grp = new THREE.Group();
+    for (let k = 0; k < n; k++) { const m = nitroBottleMesh(lb, item.heater); m.position.z = n === 2 ? (k - 0.5) * (D + 0.06) : 0; grp.add(m); }
+    return grp;
   } else if (kind === 'suspension') {
-    // Federbein: Dämpfer + Feder in Teilefarbe bzw. Luftbalg
-    pal = palette(ENGINES.jz2.col, { spring: item.spring ?? 0x6e7378 });
-    for (const cx of [7, 17]) {
-      // Dämpferkörper: Serie schwarz, Gewinde mit Gewindehülse (Alu/Stahl gestreift) und farbigem Körper
-      const dBody = item.adj ? P.ANOD : P.DAMPER; // blau eloxiert, hebt sich von jeder Federfarbe ab
-      cylY(g, cx, 12, 1, 1, 13, dBody);
-      if (item.adj) for (let y = 2; y <= 7; y++) cylY(g, cx, 12, 1, y, y, y % 2 ? P.ALU : P.STEEL);
-      g.set(cx, 0, 12, P.CHROME); g.set(cx, 0, 11, P.CHROME); g.set(cx, 0, 13, P.CHROME); // Auge unten mit Bolzen
-      if (item.air) { cylY(g, cx, 12, 2, 1, 6, P.CHROME); for (let y = 7; y <= 13; y++) cylY(g, cx, 12, y % 3 === 0 ? 2 : 3, y, y, P.BAG); g.set(cx + 3, 13, 12, P.ANOD); g.set(cx + 4, 13, 12, P.BLACK); } // Luftanschluss
-      else for (let y = 4; y <= 13; y++) if (y % 2) cylY(g, cx, 12, 2, y, y, P.SPRING);
-      if (!item.air) cylY(g, cx, 12, 2, 3, 3, item.adj ? P.RED : P.STEEL);                   // unterer Federteller
-      g.set(cx, 14, 12, P.RUBBER);                                                           // Anschlagpuffer
-      cylY(g, cx, 12, 3, 14, 14, item.stiff ? P.GOLD : P.STEEL);                            // Domlager (Gewinde: Stellrad)
-      for (const [a, b] of [[2, 0], [-1, 2], [-1, -2]]) g.set(cx + a, 15, 12 + b, P.CHROME); // drei Stehbolzen
-      if (item.stiff) g.set(cx, 15, 12, P.RED);                                               // Härte-Stellrad oben
-    }
+    // zwei Federbeine, gleiche Bau-Funktion wie am Auto (strutMesh), Höhe wie im Radhaus
+    const grp = new THREE.Group(), o = { air: item.air, adj: !!item.adj, stiff: item.stiff, spring: item.spring };
+    for (const x of [-0.16, 0.16]) { const m = strutMesh(o, 0.42); m.position.x = x; grp.add(m); }
+    return grp;
   } else if (kind === 'arms') {
     if (!item.camber && item.lock === 1) return null;
     for (let x = 3; x <= 20; x++) g.set(x, 4, 12, P.BLACK);                       // Querlenker
@@ -675,18 +731,8 @@ export function buildPartModel(kind, item, st) {
       }
     } else tip(12, 1.28, () => P.STEEL, 1, 3, P.STEEL);
   } else if (kind === 'gearbox') {
-    for (let z = 4; z <= 18; z++) for (let x = 8; x <= 16; x++) for (let y = 2; y <= 9; y++) {
-      const r = z < 8 ? 4.5 : 3.2;
-      if (Math.hypot(x - 12, y - 5.5) <= r) g.set(x, y, z, (z % 4 === 0) ? P.ALT : P.GBOX);
-    }
-    // Schraubenkranz an der Kupplungsglocke, Ablassschraube, Schaltmanschette + Knauf
-    for (let a = 0; a < 12; a++) { const t = a / 12 * Math.PI * 2; g.set(Math.round(12 + Math.cos(t) * 4.6), Math.round(5.5 + Math.sin(t) * 4.6), 3, P.CHROME); }
-    g.set(12, 1, 12, P.GOLD);
-    for (let x = 11; x <= 13; x++) for (let z = 13; z <= 15; z++) g.set(x, 10, z, P.RUBBER);
-    for (let y = 11; y <= 14; y++) g.set(12, y, 14, P.CHROME);
-    if (item.n === 6) { for (const [a, b] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]]) g.set(12 + a, 15, 14 + b, P.FILTER); g.set(12, 16, 14, P.FILTER); } // sequenziell: roter Kugelknauf
-    else { g.set(12, 15, 14, P.BLACK); g.set(12, 16, 14, P.LABEL); }                                  // schwarzer Knauf mit Schaltschema
-    if (item.lsd) for (let z = 19; z <= 21; z++) cylZ(g, 12, 5, 2, z, z, item.lsd > 1 ? P.RED : P.ALT); // Sperrdifferenzial
+    // gleiche Bau-Funktion wie unter dem Auto (gearboxMesh), hier ganz mit Schaltknauf
+    return gearboxMesh(0.62, { n: item.n, lsd: item.lsd });
   } else return null;
   return geometriesToGroup(g.f.mesh(pal, H, [-12 * VS, 0, -12 * VS]), { receiveShadow: false });
 }
