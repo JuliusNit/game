@@ -34,7 +34,7 @@ Stand: 2026-12-09 (Spielerautos 24, Motorteile 32, Felgen 48 Voxel/m).
 | Verkehr nah + Polizei | `src/traffic.js`, `src/main.js` | 0,0625 m | 24 Voxel/m wie Spielerauto? | offen: bleibt vorerst 16 (Bauzeit 24er Auto ~0,2 s würde beim Nachladen ruckeln) |
 | ~~Teile im Laden-Hologramm~~ | `src/holo.js` | ~~eigene 0,0625-m-Modelle~~ | wie am Auto | erledigt 2026-12-09: Karosserie-Teile aus dem Auto ausgeschnitten (24), Felgen/Haube = Kopie vom Auto; Endrohre, Nitro, Federbeine am Auto jetzt 32 |
 | Licht-Hologramm (Scheinwerfer, Neon-Leiste, Sprühdose) | `src/holo.js` | 0,0625 m | 32 Voxel/m | offen |
-| Unterboden (Ölwanne, Getriebe, Kardanwelle, Tank, Auspuffleitung) | `src/carModel.js` | 24 Voxel/m (Auto-Raster) | 32 Voxel/m | offen |
+| Unterboden (Ölwanne, Getriebe, Kardanwelle, Tank) | `src/carModel.js` | 24 Voxel/m (Auto-Raster) | 32 Voxel/m | offen (Auspuffleitung, Kat und Töpfe sind seit 2026-12-10 in 32 Voxel/m) |
 
 Die Tabellen weiter unten sind die ursprüngliche Bestandsaufnahme (was im echten Leben variiert).
 

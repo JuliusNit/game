@@ -70,6 +70,7 @@ Doku: [Kernidee](docs/kernidee.md) · [Sessions](docs/sessions/)
 
 ## Änderungen
 
+- 2026-12-10 – **Auspuff am Auto wie im Hologramm (32 Voxel/m):** Endrohre am Auto und im Hologramm haben jetzt dieselben Maße und denselben Aufbau (polierter Rand, Rohr, Spannschelle, hohl mit Ruß, Kanone gold→lila→blau). Vorher waren sie am Auto nur 8–10 cm dick, bei 32 Voxel/m ein Klotz ohne Loch. Die Leitung unter dem Auto (rundes Rohr mit Schweißnähten, am Krümmer angelaufen, Kat, ovale Töpfe mit Naht und Etikett) ist jetzt auch 32 Voxel/m statt einer flachen 24er-Platte; Bodenfreiheit unverändert.
 - 2026-12-09 – **Kofferraum geht bei Nitro auf:** Wählt man in der Garage Nitro, klappt der Kofferraumdeckel (samt Flügel/Spoiler) wie die Motorhaube auf und man sieht die Flaschen; beim Verlassen geht er wieder zu. Pickup unverändert (Flaschen auf der Ladefläche).
 - 2026-12-09 – Einstellungen (Fahrwerk-Feineinstellung) haben im Tuning einen eigenen Knopf „Einstellen“ neben Leistung / Fahrwerk / Optik. Im Garage-Menü und unter Fahrwerk sind sie raus. Zurück führt aus den Einstellungen wieder ins Tuning.
 - 2026-12-09 – **Motoren fein nachgebaut, Turbo + Kompressor = „Aufladung“, Bodykit in Einzelteilen, Hologramme wie am Auto:**

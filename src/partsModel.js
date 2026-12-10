@@ -566,12 +566,15 @@ export function buildPartModel(kind, item, st) {
   } else if (kind === 'exhaust') {
     const pipe = item.pipe || 'serie', serie = pipe === 'serie';
     // Rohre sind hohl: Ring aus Voxeln, offenes Ende innen mit Ruß in der Tiefe
-    const ringZ = (x, y, z, r, id) => fineDisc(g, 'z', z, z, x, y, r + 0.65, (d) => (d >= r - 0.1 ? id : 0));
     const ringX = (x, y, z, r, id) => fineDisc(g, 'x', x, x, y, z, r + 0.65, (d) => (d >= r - 0.1 ? id : 0));
     const crossZ = (x, y, z, id) => fineDisc(g, 'z', z, z, x, y, 1.3, () => id);
-    const sootZ = (x, y, z, r) => fineDisc(g, 'z', z, z, x, y, r - 0.1, () => P.SOOT);
     // Endrohr: Körper, polierter Rand außen, Spannschelle innen, Ruß im Rohr
-    const tip = (x, r, col, zA = 1, zB = 3, rim = P.CHROME) => { for (let z = zA; z <= zB; z++) ringZ(x, 4, z, r, z === zA ? rim : z === zB ? P.STEEL : col(z)); sootZ(x, 4, zB, r); };
+    // Außenradius R in Grob-Voxeln (1/16 m), gleiche Maße wie am Auto (carModel tipSet): Wand 1 Fein-Voxel
+    const tip = (x, R, col, zA = 1, zB = 3, rim = P.CHROME) => fineDisc(g, 'z', zA, zB, x, 4, R, (d, a, fa) => {
+      const k = fa - zA * 2;                                          // Lage ab der Öffnung
+      if (d < R - 0.5) return k >= 4 ? P.SOOT : 0;                    // innen hohl, Ruß in der Tiefe
+      return k === 0 ? rim : k === 4 ? P.STEEL : col(fa >> 1);
+    });
     const bodyC = pipe === 'cannon' ? (z) => (z % 5 < 2 ? P.TI2 : P.TI1) : serie ? () => P.IRON : () => P.STEEL;
     if (pipe !== 'zoomies') {
       // Hauptrohr mit Schweißnähten, am Krümmer-Ende angelaufen (Gold → Bronze → Blau)
@@ -591,10 +594,10 @@ export function buildPartModel(kind, item, st) {
       if (serie) for (const [x, y, z] of [[10, 5, 9], [14, 3, 11], [11, 2, 10], [13, 6, 8]]) g.set(x, y, z, P.IRON);
       else for (const x of [9, 15]) for (let y = 3; y <= 5; y++) for (let z = 9; z <= 11; z++) g.set(x, y, z, y === 4 && z === 10 ? P.RED : P.LABEL);
     }
-    if (pipe === 'dual') { tip(9, 1, () => P.CHROME); tip(15, 1, () => P.CHROME); for (let x = 9; x <= 15; x++) crossZ(x, 4, 4, P.STEEL); }
-    else if (pipe === 'quad') { for (const x of [5, 9, 15, 19]) tip(x, 1, () => P.CHROME); for (let x = 5; x <= 19; x++) crossZ(x, 4, 4, P.STEEL); }
-    else if (pipe === 'center') { tip(10, 1, () => P.CHROME, 1, 3, P.ALU); tip(14, 1, () => P.CHROME, 1, 3, P.ALU); for (let x = 10; x <= 14; x++) crossZ(x, 4, 4, P.STEEL); }
-    else if (pipe === 'cannon') tip(12, 2, (z) => (z <= 1 ? P.BRONZE : z <= 2 ? P.TI2 : P.TI1), 0, 4, P.GOLD);
+    if (pipe === 'dual') { tip(9, 1.52, () => P.CHROME); tip(15, 1.52, () => P.CHROME); for (let x = 9; x <= 15; x++) crossZ(x, 4, 4, P.STEEL); }
+    else if (pipe === 'quad') { for (const x of [5, 9, 15, 19]) tip(x, 1.36, () => P.CHROME); for (let x = 5; x <= 19; x++) crossZ(x, 4, 4, P.STEEL); }
+    else if (pipe === 'center') { tip(10, 1.44, () => P.CHROME, 1, 3, P.ALU); tip(14, 1.44, () => P.CHROME, 1, 3, P.ALU); for (let x = 10; x <= 14; x++) crossZ(x, 4, 4, P.STEEL); }
+    else if (pipe === 'cannon') tip(12, 1.92, (z) => (z <= 1 ? P.GOLD : z <= 2 ? P.TI2 : P.TI1), 0, 4, P.GOLD);
     else if (pipe === 'side') {
       // Knick nach außen, offenes Rohr seitlich, Ende blau angelaufen
       for (let x = 12; x <= 17; x++) crossZ(x, 4, 4, P.STEEL); crossZ(12, 4, 5, P.WELD);
@@ -616,7 +619,7 @@ export function buildPartModel(kind, item, st) {
         if (k < 6) { g.set(8 + k, 2 + k, z, col); g.set(8 + k, 3 + k, z, col); g.set(8 + k, 2 + k, z - 1, col); g.set(8 + k, 2 + k, z + 1, col); }
         else { for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) g.set(8 + k, 2 + k + a, z + b, P.TI1); g.set(8 + k, 2 + k, z, P.SOOT); }
       }
-    } else tip(12, 1, () => P.STEEL, 1, 3, P.STEEL);
+    } else tip(12, 1.28, () => P.STEEL, 1, 3, P.STEEL);
   } else if (kind === 'gearbox') {
     for (let z = 4; z <= 18; z++) for (let x = 8; x <= 16; x++) for (let y = 2; y <= 9; y++) {
       const r = z < 8 ? 4.5 : 3.2;
