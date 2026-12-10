@@ -1029,12 +1029,17 @@ export class NeuWelt {
   // Detailstufen: nah 24 Voxel/m, Mitte 8, fern 4 (Regel 5: gröber nur in der Ferne).
   // Mit Workern (initWorkers) bauen Hintergrund-Threads; ohne (oder budgetMs ≥ 1e8, z. B. für Prüfbilder) baut der Hauptthread.
   initWorkers(make, count) {
-    this.pool = [];
-    for (let q = 0; q < count; q++) {
-      const wk = make(); wk.busy = false;
-      wk.onmessage = (e) => { wk.busy = false; this.applyChunk(e.data); };
-      this.pool.push(wk);
-    }
+    // Fällt ein Worker aus (z. B. von der Seite verboten), baut wieder der Hauptthread
+    const fail = () => { if (!this.pool) return; for (const w of this.pool) w.terminate(); this.pool = null; for (const c of this.chunks.values()) c.req = 0; };
+    try {
+      this.pool = [];
+      for (let q = 0; q < count; q++) {
+        const wk = make(); wk.busy = false;
+        wk.onmessage = (e) => { wk.busy = false; this.applyChunk(e.data); };
+        wk.onerror = fail;
+        this.pool.push(wk);
+      }
+    } catch (e) { this.pool = null; }
   }
   applyChunk(d) {
     const key = d.ci + NC * d.cj, rec = this.chunks.get(key);
