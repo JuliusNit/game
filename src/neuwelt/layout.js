@@ -118,11 +118,10 @@ export const ROADS = [
   S('11', 'Straße 11', 'street', [[298, 0], [298, 810]], { deck: PLAT + 1, span: 18 }),
   S('N390', 'Plateaustraße', 'street', [[390, 75], [390, 428]]),
   S('N390n', '', 'street', [[390, 0], [390, 75]]),
-  S('D1', 'Diagonale', 'lane', [[172, 268], [235, 220], [298, 190]], { r: 30 }),
   S('14', 'Straße 14', 'street', [[172, 268], [484, 268]]),
   S('N75', '', 'street', [[172, 75], [390, 75]]),
   S('N75b', '', 'street', [[390, 75], [484, 75]]),
-  S('N150', 'Bogenstraße', 'street', [[172, 165], [235, 140], [298, 128], [390, 140], [484, 168]], { r: 70 }),
+  S('D2', 'Diagonale', 'street', [[172, 220], [484, 100]]),
   S('N220', '', 'street', [[172, 220], [484, 220]]),
 
   // Norden Mitte / Nordosten
@@ -155,7 +154,6 @@ export const ROADS = [
 
   // Gassen zwischen den großen Straßen (Blöcke bleiben mindestens 2 × 2 Häuser groß)
   S('G1', 'Gasse', 'lane', [[235, 0], [235, 268]]),
-  S('G2', 'Gasse', 'lane', [[437, 168], [437, 268]]),
   S('G3', 'Gasse', 'lane', [[298, 345], [484, 345]]),
   S('G4', 'Gasse', 'lane', [[484, 380], [560, 380]]),
   S('G5', 'Gasse', 'lane', [[560, 400], [720, 400]]),
@@ -177,6 +175,7 @@ export const ROADS = [
   S('F5', 'Straße am Arm', 'street', [[831, 540], [1060, 540]]),
   S('F6', 'Gasse', 'lane', [[831, 470], [880, 470], [905, 500], [905, 540]], { r: 30 }),
   S('F7', 'Gasse', 'lane', [[1000, 330], [1000, 456]]),
+  S('F8', '', 'street', [[890, 700], [890, 875]]),
 
   // Landstraßen (rund) mit Feldern dazwischen
   S('33', 'Landstraße 33', 'country', [[766, 1100], [1000, 1100], [1300, 935]], { r: [0, 90, 0], style: 'beam' }),

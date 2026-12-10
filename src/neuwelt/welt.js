@@ -343,7 +343,7 @@ export class NeuWelt {
       else if (sp.fixedY != null) y.fill(sp.fixedY);
       else if (sp.cls === 'rail') {
         const at = (x, z) => this.nearest(R, x, z)[0];
-        const a = at(205, 382), b = at(205, 300), c = at(760, 805), d = at(1060, 805);
+        const a = at(205, 382), b = at(205, 300), c = at(905, 805), d = at(1060, 805);
         for (let i = 0; i < n; i++) y[i] = i < b ? lerp(G, RAIL_EL, smooth(a, b, i)) : i < c ? RAIL_EL : lerp(RAIL_EL, G, smooth(c, d, i));
       } else if (sp.tunnel) {
         const sb = this.nearest(R, 602, 170)[0];
