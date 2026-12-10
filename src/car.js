@@ -244,7 +244,7 @@ export class Car {
       }
       // Bremse (Fußbremse wenn vorwärts rollend und nicht Rückwärtsgang)
       let Fb = 0;
-      if (brake > 0 && !this.reverse) Fb = -Math.sign(this.vx) * Math.min(m * G * 0.95 * brake * grip, Math.abs(this.vx) * m / h);
+      if (brake > 0 && !this.reverse) Fb = -Math.sign(this.vx) * Math.min(m * G * 0.95 * brake * grip * (st.brakeF || 1), Math.abs(this.vx) * m / h);
       if (throttle > 0 && this.vx < -0.5) Fb = Math.min(m * G * 0.9 * throttle, Math.abs(this.vx) * m / h);
       // Widerstände
       const drag = -st.drag * this.vx * Math.abs(this.vx) - Math.sign(this.vx) * Math.min(Math.abs(this.vx) * m / h, m * 0.12 * (throttle > 0 ? 1 : 2.2));

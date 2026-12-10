@@ -101,10 +101,19 @@ export const PARTS = {
   },
   tires: {
     name: 'Reifen', group: 'fahrwerk', items: [
-      { name: 'Serienreifen', price: 0, tool: 1, front: 0.95, rear: 0.95, desc: 'Ausgewogen.' },
-      { name: 'Sportreifen', price: 800, tool: 1, front: 1.12, rear: 1.12, desc: 'Mehr Grip überall.' },
-      { name: 'Drift-Reifen', price: 900, tool: 1, front: 1.12, rear: 0.86, desc: 'Vorne Grip, hinten rutschig.' },
-      { name: 'Semislicks', price: 4000, tool: 3, front: 1.3, rear: 1.28, desc: 'Kleben am Asphalt.' },
+      { name: 'Serienreifen', price: 0, tool: 1, front: 0.95, rear: 0.95, look: 'serie', desc: 'Ausgewogen. Grobes Profil, grauer Ring an der Flanke.' },
+      { name: 'Sportreifen', price: 800, tool: 1, front: 1.12, rear: 1.12, look: 'sport', desc: 'Mehr Grip überall. Feines Pfeilprofil, weiße Flankenschrift.' },
+      { name: 'Drift-Reifen', price: 900, tool: 1, front: 1.12, rear: 0.86, look: 'drift', desc: 'Vorne Grip, hinten rutschig. Komplett schwarz, glatt.' },
+      { name: 'Semislicks', price: 4000, tool: 3, front: 1.3, rear: 1.28, look: 'semi', desc: 'Kleben am Asphalt. Fast glatt, zwei Rillen, gelbe Flankenschrift.' },
+    ],
+  },
+  brakes: {
+    // Sattel steht still (hängt am Achsschenkel), die Scheibe dreht mit. Größere Anlage = mehr Bremskraft.
+    name: 'Bremsen', group: 'fahrwerk', items: [
+      { name: 'Serienbremse', price: 0, tool: 1, kind: 0, brake: 1.0, color: 0x5e6266, desc: 'Kleiner 1-Kolben-Schwimmsattel, unlackiert.' },
+      { name: 'Sportbremse (4 Kolben)', price: 900, tool: 1, kind: 1, brake: 1.08, color: 0xd32f2f, desc: 'Festsattel mit vier Kolben, größere Scheibe. Ab Werk rot.' },
+      { name: 'Rennbremse (6 Kolben)', price: 2400, tool: 2, kind: 2, brake: 1.16, color: 0xf2c014, desc: 'Großer 6-Kolben-Sattel, geschlitzte Scheibe. Ab Werk gelb.' },
+      { name: 'Big Brake Kit (8 Kolben)', price: 5200, tool: 3, kind: 3, brake: 1.25, color: 0xff6a13, desc: 'Riesiger 8-Kolben-Sattel, gelochte Scheibe bis an die Felge. Ab Werk orange.' },
     ],
   },
   rims: {
@@ -259,6 +268,12 @@ export const RIM_COLORS = [
   { name: 'Weiß', color: 0xeeeeee }, { name: 'Gold', color: 0xd4af37 }, { name: 'Bronze', color: 0xa8743a }, { name: 'Chrom', color: 0xe1e5ea, chrome: true },
   { name: 'Rot', color: 0xc0392b }, { name: 'Blau', color: 0x2e6fd8 }, { name: 'Neongrün', color: 0x7cff3a }, { name: 'Orange', color: 0xff8a1f }, { name: 'Pink', color: 0xff4fb0 },
 ];
+// Bremssattel-Farbe (0 = Farbe, die der Sattel ab Werk hat)
+export const CALIPER_COLORS = [
+  { name: 'Wie ab Werk', color: null }, { name: 'Rot', color: 0xd32f2f }, { name: 'Gelb', color: 0xf2c014 }, { name: 'Orange', color: 0xff6a13 },
+  { name: 'Blau', color: 0x2e6fd8 }, { name: 'Grün', color: 0x2fae4a }, { name: 'Neongrün', color: 0x7cff3a }, { name: 'Pink', color: 0xff4fb0 },
+  { name: 'Lila', color: 0x8e44ad }, { name: 'Gold', color: 0xd4af37 }, { name: 'Silber', color: 0xc2c7cf }, { name: 'Weiß', color: 0xeeeeee }, { name: 'Schwarz', color: 0x1e1f22 },
+];
 export const TUNE_DEFAULT = { height: null, stiff: 0.5, camberF: 0, camberR: 0, track: 0, wb: 0 };
 
 export const PAINTS = [
@@ -315,7 +330,7 @@ export function defaultState() {
   const decor = {}, decorOwned = {};
   for (const k of Object.keys(DECOR)) { decor[k] = 0; decorOwned[k] = [0]; }
   return { money: 2000, bank: 0, rep: 0, owned, installed, paint: 0, paintsOwned: [0], neon: 0, decor, decorOwned, night: false, quality: 'auto', car: 'mx5', cars: [], setups: {}, starterPending: true, v: 4, weapons: ['pistole'], weapon: 'pistole', mag: {}, ammo: {},
-    tune: { ...TUNE_DEFAULT }, finish: 0, finishesOwned: [0], livery: 0, liveriesOwned: [0], accent: 1, rimColor: 0 };
+    tune: { ...TUNE_DEFAULT }, finish: 0, finishesOwned: [0], livery: 0, liveriesOwned: [0], accent: 1, rimColor: 0, caliperColor: 0 };
 }
 
 // Teile-Stand v2 → v3: Indizes umrechnen, altes Bodykit auf die neuen Einzelteile verteilen
@@ -381,7 +396,7 @@ export function loadState() {
   return s;
 }
 // Auto wechseln: Einbau, Lack, Folie und Regler des aktuellen Autos merken, die des neuen laden
-const PER_CAR = ['paint', 'neon', 'finish', 'livery', 'accent', 'rimColor'];
+const PER_CAR = ['paint', 'neon', 'finish', 'livery', 'accent', 'rimColor', 'caliperColor'];
 export function switchCar(s, id) {
   if (s.cars.includes(s.car)) s.setups[s.car] = { installed: { ...s.installed }, tune: { ...s.tune }, ...Object.fromEntries(PER_CAR.map((k) => [k, s[k]])) };
   const su = s.setups[id];
@@ -389,7 +404,7 @@ export function switchCar(s, id) {
   if (su) { s.installed = { ...su.installed }; s.tune = { ...TUNE_DEFAULT, ...(su.tune || {}) }; for (const k of PER_CAR) if (su[k] !== undefined) s[k] = su[k]; }
   else {
     for (const k of Object.keys(s.installed)) s.installed[k] = 0;
-    s.tune = { ...TUNE_DEFAULT }; s.finish = 0; s.livery = 0; s.rimColor = 0;
+    s.tune = { ...TUNE_DEFAULT }; s.finish = 0; s.livery = 0; s.rimColor = 0; s.caliperColor = 0;
     s.paint = carById(id).paint ?? 0;
     if (!s.paintsOwned.includes(s.paint)) s.paintsOwned.push(s.paint);
   }
@@ -432,7 +447,7 @@ const camberGrip = (deg, opt) => clampT(1 + 0.06 * (1 - ((deg - opt) / opt) ** 2
 export function computeStats(s) {
   const I = (k) => PARTS[k].items[s.installed[k]] || PARTS[k].items[0];
   const car = carById(s.car);
-  const e = I('engine'), g = I('gearbox'), t = I('turbo'), ex = I('exhaust'), su = I('suspension'), ti = I('tires'), l = I('lights'), rm = I('rims'), hd = I('hood');
+  const e = I('engine'), g = I('gearbox'), t = I('turbo'), ex = I('exhaust'), su = I('suspension'), ti = I('tires'), l = I('lights'), rm = I('rims'), hd = I('hood'), bk = I('brakes');
   const ik = I('intake'), nx = I('nitro'), ar = I('arms'), fr = I('front'), sd = I('side'), rr = I('rear'), fe = I('fender'), wg = I('wing');
   const tune = { ...TUNE_DEFAULT, ...(s.tune || {}) }, rng = tuneRanges(s);
   const tv = (k, def) => (rng[k] ? clampT(tune[k] ?? def, rng[k].min, rng[k].max) : def);
@@ -465,7 +480,7 @@ export function computeStats(s) {
   const base = susGrip * aero * car.grip * trackGrip;
   return {
     mass, body: car.body, carName: car.name, carId: car.id, engineId: e.swap || car.engine, engineStage: e.stage || 0, stockEngine: car.engine, swapIds: PARTS.engine.items.filter((x) => x.swap).map((x) => x.swap),
-    rim: rm.rim, rimColor: (RIM_COLORS[s.rimColor || 0] || RIM_COLORS[0]).color ?? rm.color, rimChrome: !!(RIM_COLORS[s.rimColor || 0] || {}).chrome, caliper: s.installed.tires > 0 ? 0xd32f2f : 0x5e6266,
+    rim: rm.rim, rimColor: (RIM_COLORS[s.rimColor || 0] || RIM_COLORS[0]).color ?? rm.color, rimChrome: !!(RIM_COLORS[s.rimColor || 0] || {}).chrome, caliper: (CALIPER_COLORS[s.caliperColor || 0] || CALIPER_COLORS[0]).color ?? bk.color, brakeKind: bk.kind || 0, brakeF: bk.brake || 1, tireLook: ti.look || 'serie',
     torque: Math.round(nm), maxRpm, cyl: eng.cyl, layout: eng.layout,
     ratios, final: finalStock * g.final, shiftTime: g.shift, eff: cal.eff, lsd: g.lsd || 0,
     boost: t.boost, lag: t.lag, turbo: t.boost > 0 || eng.turbos > 0, turboKind: t.turbo || null, stockTurbos: eng.turbos,

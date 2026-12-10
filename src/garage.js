@@ -29,7 +29,7 @@ export class Garage {
     this.scene.add(this.carSlot);
     this.time = 0;
     this.model = null; this.lift = null; this.anim = null;
-    this.carZ = CAR_Z; this.liftE = 0; this.liftT = 0; this.swingE = 1; this.hoodE = 0; this.hoodT = 0; this.trunkE = 0; this.trunkT = 0; this.gateE = 0; this.shiftE = 0; this.shiftT = 0;
+    this.carZ = CAR_Z; this.liftE = 0; this.liftT = 0; this.swingE = 1; this.hoodE = 0; this.hoodT = 0; this.trunkE = 0; this.trunkT = 0; this.gateE = 0; this.shiftE = 0; this.shiftT = 0; this.steerE = 1;
     this.view = 'home'; this.uYaw = this.uYawT = 0; this.uPitch = this.uPitchT = 0; this.uZoom = this.uZoomT = 1;
     const p0 = this.viewPose('home'); this.camPos = p0.pos.clone(); this.camLook = p0.look.clone();
     this.buildGate();
@@ -360,7 +360,10 @@ export class Garage {
   }
 
   // Einfahren (Ladebild): Tor auf, Auto fährt vorwärts auf die Bühne, Tor zu
-  playEnter(done) { this.anim = { kind: 'enter', t: 0, done }; this.carZ = -9; this.liftE = 0; this.swingE = 0; this.gateE = 1; this.view = 'home'; }
+  // Räder stehen dabei gerade (kein Einschlag), damit das Auto nicht schräg wirkt; erst auf dem Stand schlagen sie zur Schau ein
+  playEnter(done) { this.anim = { kind: 'enter', t: 0, done }; this.carZ = -9; this.liftE = 0; this.liftT = 0; this.swingE = 0; this.gateE = 1; this.steerE = 0; this.view = 'home'; if (this.model) for (const w of this.model.wheels) if (w.front) w.pivot.rotation.y = 0; }
+  // Ohne Animation direkt auf den Stand (Spielstart, Neustart nach Tod): nie draußen vor dem Tor stehen lassen
+  parkNow() { this.anim = null; this.carZ = CAR_Z; this.liftE = 0; this.liftT = 0; this.swingE = 1; this.gateE = 0; this.steerE = 1; this.place(); }
   // Rausfahren: Arme weg, Tor auf, Auto rollt rückwärts raus
   playLeave(done) { this.anim = { kind: 'leave', t: 0, done }; this.liftT = 0; this.hoodT = 0; this.trunkT = 0; this.view = 'home'; }
   skipAnim() { if (!this.anim) return; this.anim.t = 99; }
@@ -392,8 +395,15 @@ export class Garage {
         }
       }
       if (this.model && roll) for (const w of this.model.wheels) w.spin.rotation.x += roll / 0.33;
+      if (this.anim && this.anim.kind === 'leave') this.steerE = Math.max(0, this.steerE - dt * 2.5);
     } else {
       this.liftE += (this.liftT - this.liftE) * Math.min(1, dt * 0.9) + Math.sign(this.liftT - this.liftE) * Math.min(Math.abs(this.liftT - this.liftE), dt * 0.25);
+    }
+    // Lenkeinschlag der Vorderräder: beim Fahren gerade, erst auf dem Stand zur Schau eingeschlagen
+    if (this.model) {
+      if (!this.anim || (this.anim.kind === 'enter' && this.carZ >= CAR_Z - 0.01)) this.steerE = Math.min(1, this.steerE + dt * 1.2);
+      const st = Math.min(0.35, this.model.steerVis ?? 0.35) * ease(cl(this.steerE));
+      for (const w of this.model.wheels) if (w.front) w.pivot.rotation.y = st;
     }
     this.hoodE += (this.hoodT - this.hoodE) * Math.min(1, dt * 2.5);
     if (this.model?.hood) this.model.hood.set(ease(cl(this.hoodE)));

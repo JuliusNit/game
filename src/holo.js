@@ -57,7 +57,7 @@ export function buildHoloPart(k, item, st, model) {
   if (k === 'lights') return item.underglow ? (() => { const gg = new THREE.Group(); const a = lamp(item); a.position.y = 0.25; gg.add(a); const b = neonStrip(NEONS[st.neonIdx ?? 0] ?? 0x00e5ff); gg.add(b); return gg; })() : lamp(item);
   // Karosserie-Teile: model ist schon das Teil selbst, aus dem Auto ausgeschnitten (buildCarPartModel, 24 Voxel/m wie am Auto)
   if (['front', 'side', 'rear', 'fender', 'wing'].includes(k)) return model || null;
-  if ((k === 'rims' || k === 'tires') && model) { const w = model.wheels.find((w) => w.front) || model.wheels[0]; const s = w.spin.clone(); const g = new THREE.Group(); s.rotation.set(0, Math.PI / 2, 0); s.position.y = 0.45; g.add(s); return g; }
+  if ((k === 'rims' || k === 'tires' || k === 'brakes') && model) { const w = model.wheels.find((w) => w.front) || model.wheels[0]; const s = new THREE.Group(); s.add(w.spin.clone()); if (w.cal) s.add(w.cal.clone()); const g = new THREE.Group(); s.rotation.set(0, Math.PI / 2, 0); s.position.y = 0.45; g.add(s); return g; }
   if (k === 'kit') return model && item.kit ? model.group.clone(true) : null; // ganzes Auto mit dem Set als Hologramm (Kopie, das Garagen-Auto bleibt stehen)
   if (k === 'hood') { if (item.off || !model?.hood) return null; const h = model.hood.pivot.children[0].clone(); const g = new THREE.Group(); const box = new THREE.Box3().setFromObject(h); const c = box.getCenter(new THREE.Vector3()); h.position.sub(c); h.position.y += (box.max.y - box.min.y) / 2; g.add(h); return g; }
   return buildPartModel(k, item, st);
@@ -67,7 +67,7 @@ export function buildHoloPart(k, item, st, model) {
 // Auspuff von hinten auf die Endrohre, sonst leicht schräg von vorne. LEAD: Start 20° davor, damit
 // die Direktansicht erst kurz nach dem Start kommt (Drehung läuft mit +y)
 const LEAD = 20 * Math.PI / 180;
-const HOLO_START = { default: 0.5, rims: Math.PI - LEAD, tires: Math.PI - LEAD, exhaust: Math.PI - LEAD };
+const HOLO_START = { default: 0.5, rims: Math.PI - LEAD, tires: Math.PI - LEAD, brakes: Math.PI - LEAD, exhaust: Math.PI - LEAD };
 
 export class Holo {
   constructor() {
