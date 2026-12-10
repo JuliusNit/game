@@ -70,6 +70,7 @@ Doku: [Kernidee](docs/kernidee.md) · [Sessions](docs/sessions/)
 
 ## Änderungen
 
+- 2026-12-10 – **Handy schneller und stabiler:** Die Kamera zeichnet nur noch bis zum Nebelende (dahinter war eh alles Nebelfarbe), Wolken bleiben trotzdem sichtbar. Auf Touch-Geräten im Auto Schattenkarte 1024 statt 2048, zu Fuß volle 2048. Absturzschutz: verliert das Handy die Grafik, wird gewartet und notfalls nach 4 s mit gesichertem Spielstand neu geladen statt schwarz zu hängen.
 - 2026-12-10 – Reifen runder: bei allen Reifen außer Drift fehlt an beiden Schulterkanten die äußerste Pixelreihe.
 - 2026-12-10 – **Auspuff am Auto wie im Hologramm (32 Voxel/m):** Endrohre am Auto und im Hologramm haben jetzt dieselben Maße und denselben Aufbau (polierter Rand, Rohr, Spannschelle, hohl mit Ruß, Kanone gold→lila→blau). Vorher waren sie am Auto nur 8–10 cm dick, bei 32 Voxel/m ein Klotz ohne Loch. Die Leitung unter dem Auto (rundes Rohr mit Schweißnähten, am Krümmer angelaufen, Kat, ovale Töpfe mit Naht und Etikett) ist jetzt auch 32 Voxel/m statt einer flachen 24er-Platte; Bodenfreiheit unverändert.
 - 2026-12-10 – **Reifen sehen je Sorte anders aus, Felgenrand abgesetzt, Bremssättel als Tuning:**

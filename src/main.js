@@ -53,6 +53,18 @@ const spend = (p) => { if (!canAfford(p)) return false; if (!state.infinite) sta
 const moneyText = () => (state.infinite ? '∞ €' : fmt(state.money));
 if (!['pixel', 'sharp', 'fast'].includes(state.quality)) state.quality = 'pixel';
 const renderer = new THREE.WebGLRenderer({ canvas: $('game'), antialias: false, powerPreference: 'high-performance' });
+// Absturzschutz: verliert das Handy die Grafik (Speicher, Hitze, App-Wechsel), nicht hängen
+// bleiben, sondern auf die Rückgabe warten; Three.js baut dann alles neu auf.
+// Kommt sie nicht wieder, Spielstand sichern und die Seite neu laden.
+{
+  const cv = $('game'); let lostT = 0;
+  cv.addEventListener('webglcontextlost', (e) => {
+    e.preventDefault();
+    try { saveState(state); } catch (_) {}
+    clearTimeout(lostT); lostT = setTimeout(() => location.reload(), 4000);
+  });
+  cv.addEventListener('webglcontextrestored', () => clearTimeout(lostT));
+}
 renderer.shadowMap.type = THREE.PCFShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.15;
@@ -84,6 +96,13 @@ const hemi = new THREE.HemisphereLight(0xcfe8ff, 0x6a5a3a, 1.2);
 city.add(hemi);
 const sun = new THREE.DirectionalLight(0xfff2d6, 2.2);
 sun.shadow.mapSize.set(2048, 2048);
+// Handy: Schattenkarte im Auto kleiner (schnell unterwegs, Details fallen nicht auf),
+// zu Fuß volle Größe. Wechsel nur beim Ein-/Aussteigen (neue Karte anlegen).
+function setShadowRes(n) {
+  if (sun.shadow.mapSize.x === n) return;
+  sun.shadow.mapSize.set(n, n);
+  if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; }
+}
 const sc = sun.shadow.camera; sc.left = -45; sc.right = 45; sc.top = 45; sc.bottom = -45; sc.near = 1; sc.far = 200;
 sun.shadow.bias = -0.0008;
 city.add(sun, sun.target);
@@ -2862,6 +2881,11 @@ function frame(now) {
     }
   } else {
     updateCity(dt, t);
+    // Sichtweite nur so weit wie nötig: hinter dem Nebelende ist alles schon Nebelfarbe,
+    // also dort aufhören zu zeichnen (spart die Stadtteile dahinter)
+    const far = Math.ceil(city.fog.far + 6);
+    if (camera.far !== far) { camera.far = far; camera.updateProjectionMatrix(); }
+    if (isTouch) setShadowRes(game.foot ? 2048 : 1024);
     renderer.render(city, camera);
   }
 }

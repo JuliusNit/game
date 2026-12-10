@@ -173,6 +173,11 @@ export class Clouds {
     }
     this.glow = { uSunDir: { value: new THREE.Vector3(1, 0, 0) }, uGlowCol: { value: new THREE.Color(0xff4a20) }, uGlow: { value: 0 } };
     this.mat = new THREE.MeshLambertMaterial({ color: 0xffffff, emissive: 0x9aa8b8, transparent: true, opacity: 0.92, fog: false });
+    // Wolken liegen oft hinter der Sichtweite der Kamera (die endet am Nebel): Tiefe auf die
+    // Fernebene klemmen, damit sie trotzdem gezeichnet werden (wie der Himmel)
+    this.mat.onBeforeCompile = (sh) => {
+      sh.vertexShader = sh.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n  gl_Position.z = min(gl_Position.z, gl_Position.w);');
+    };
     this.mat.onBeforeCompile = (sh) => {
       Object.assign(sh.uniforms, this.glow);
       sh.vertexShader = 'varying vec3 vCloudW;\n' + sh.vertexShader.replace('#include <project_vertex>', `#include <project_vertex>
