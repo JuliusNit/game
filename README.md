@@ -70,6 +70,7 @@ Doku: [Kernidee](docs/kernidee.md) · [Sessions](docs/sessions/)
 
 ## Änderungen
 
+- 2026-12-10 – **Garage: Auto fährt immer gerade vorwärts rein und steht genau auf dem Stand.** Beim Einfahren stehen die Vorderräder gerade (der Schau-Lenkeinschlag kommt erst, wenn das Auto steht, beim Rausfahren gehen sie wieder gerade). Nach einem Neustart in der Garage (Tod bei Verfolgung, Spielstart) stand das Auto bisher draußen vor dem Tor, weil die Position vom letzten Rausfahren übrig blieb; jetzt wird es immer auf die Bühne gesetzt.
 - 2026-12-09 – **Kofferraum geht bei Nitro auf:** Wählt man in der Garage Nitro, klappt der Kofferraumdeckel (samt Flügel/Spoiler) wie die Motorhaube auf und man sieht die Flaschen; beim Verlassen geht er wieder zu. Pickup unverändert (Flaschen auf der Ladefläche).
 - 2026-12-09 – Einstellungen (Fahrwerk-Feineinstellung) haben im Tuning einen eigenen Knopf „Einstellen“ neben Leistung / Fahrwerk / Optik. Im Garage-Menü und unter Fahrwerk sind sie raus. Zurück führt aus den Einstellungen wieder ins Tuning.
 - 2026-12-09 – **Motoren fein nachgebaut, Turbo + Kompressor = „Aufladung“, Bodykit in Einzelteilen, Hologramme wie am Auto:**
