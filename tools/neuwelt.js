@@ -1,0 +1,106 @@
+// Flug-Ansicht der neuen Welt (Regel 6: aus allen Winkeln ansehen). Frei fliegen, Sprungpunkte, Minikarte.
+import * as THREE from 'three';
+import '../src/textures.js';
+import { NeuWelt } from '../src/neuwelt/welt.js';
+import { VIEWS, SIZE } from '../src/neuwelt/layout.js';
+
+const touch = matchMedia('(pointer: coarse)').matches;
+const cv = document.getElementById('v');
+const renderer = new THREE.WebGLRenderer({ canvas: cv, antialias: !touch, preserveDrawingBuffer: true });
+renderer.setPixelRatio(Math.min(2, devicePixelRatio));
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+const scene = new THREE.Scene();
+const SKY = 0x9ccbea;
+scene.background = new THREE.Color(SKY);
+const FAR = touch ? 300 : 460;
+scene.fog = new THREE.Fog(SKY, FAR * 0.45, FAR);
+const camera = new THREE.PerspectiveCamera(60, 1, 0.3, FAR + 10);
+scene.add(new THREE.HemisphereLight(0xcfe8ff, 0x6a5a3a, 1.2));
+const sun = new THREE.DirectionalLight(0xfff2d6, 2.2);
+sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -0.0008;
+Object.assign(sun.shadow.camera, { left: -110, right: 110, top: 110, bottom: -110, near: 1, far: 400 });
+scene.add(sun, sun.target);
+const group = new THREE.Group(); scene.add(group);
+
+function resize() { renderer.setSize(innerWidth, innerHeight, false); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); }
+addEventListener('resize', resize); resize();
+
+// Welt erzeugen (nach dem ersten Bild, damit "lädt" sichtbar ist)
+let welt = null;
+const cam = { x: 640, y: 420, z: 1250, yaw: 0, pitch: -0.5, speed: 40 };
+function look(v) {
+  const [, x, y, z, tx, ty, tz] = v;
+  Object.assign(cam, { x, y, z });
+  cam.yaw = Math.atan2(-(tx - x), -(tz - z)); cam.pitch = Math.atan2(ty - y, Math.hypot(tx - x, tz - z));
+}
+look(VIEWS[0]);
+const ui = document.getElementById('ui');
+for (const v of VIEWS) { const b = document.createElement('button'); b.textContent = v[0]; b.onclick = () => look(v); ui.appendChild(b); }
+
+// Minikarte
+const mini = document.getElementById('mini'), mctx = mini.getContext('2d');
+let miniImg = null;
+function drawMini() {
+  if (!miniImg) return;
+  mctx.putImageData(miniImg, 0, 0);
+  const s = mini.width / SIZE, x = cam.x * s, z = cam.z * s;
+  mctx.strokeStyle = '#ff0'; mctx.lineWidth = 4; mctx.beginPath(); mctx.arc(x, z, 8, 0, 7); mctx.stroke();
+  mctx.beginPath(); mctx.moveTo(x, z); mctx.lineTo(x - Math.sin(cam.yaw) * 30, z - Math.cos(cam.yaw) * 30); mctx.stroke();
+}
+mini.addEventListener('pointerdown', (e) => {
+  const r = mini.getBoundingClientRect(), x = (e.clientX - r.left) / r.width * SIZE, z = (e.clientY - r.top) / r.height * SIZE;
+  cam.x = x; cam.z = z + 90; cam.y = Math.max(cam.y, 60); cam.yaw = 0; cam.pitch = -0.55; e.stopPropagation();
+});
+
+// Steuerung
+const keys = new Set();
+addEventListener('keydown', (e) => { keys.add(e.code); if (e.code === 'Space') e.preventDefault(); });
+addEventListener('keyup', (e) => keys.delete(e.code));
+addEventListener('wheel', (e) => { cam.speed = Math.min(300, Math.max(5, cam.speed * Math.exp(-e.deltaY * 0.001))); }, { passive: true });
+const ptr = new Map();
+cv.addEventListener('pointerdown', (e) => { cv.setPointerCapture(e.pointerId); ptr.set(e.pointerId, { x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, move: touch && e.clientX < innerWidth / 2 }); });
+cv.addEventListener('pointermove', (e) => {
+  const p = ptr.get(e.pointerId); if (!p) return;
+  if (!p.move) { cam.yaw -= (e.clientX - p.x) * 0.004; cam.pitch = Math.max(-1.55, Math.min(1.55, cam.pitch - (e.clientY - p.y) * 0.004)); }
+  p.x = e.clientX; p.y = e.clientY;
+});
+const up = (e) => ptr.delete(e.pointerId);
+cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
+let padUp = 0;
+for (const [id, v] of [['up', 1], ['dn', -1]]) { const b = document.getElementById(id); b.onpointerdown = () => (padUp = v); b.onpointerup = b.onpointerleave = () => (padUp = 0); }
+
+const info = document.getElementById('info');
+let last = performance.now(), fps = 60;
+function frame(now) {
+  requestAnimationFrame(frame);
+  const dt = Math.min(0.1, (now - last) / 1000); last = now; fps = fps * 0.95 + (1 / Math.max(dt, 1e-3)) * 0.05;
+  const k = (c) => keys.has(c);
+  let f = (k('KeyW') || k('ArrowUp') ? 1 : 0) - (k('KeyS') || k('ArrowDown') ? 1 : 0);
+  let s = (k('KeyD') || k('ArrowRight') ? 1 : 0) - (k('KeyA') || k('ArrowLeft') ? 1 : 0);
+  let u = (k('Space') || k('KeyE') ? 1 : 0) - (k('KeyQ') || k('KeyC') ? 1 : 0) + padUp;
+  for (const p of ptr.values()) if (p.move) { f -= (p.y - p.sy) / 60; s += (p.x - p.sx) / 60; }
+  const v = cam.speed * (k('ShiftLeft') || k('ShiftRight') ? 4 : 1) * dt;
+  const fx = -Math.sin(cam.yaw) * Math.cos(cam.pitch), fz = -Math.cos(cam.yaw) * Math.cos(cam.pitch), fy = Math.sin(cam.pitch);
+  cam.x += (fx * f + Math.cos(cam.yaw) * s) * v; cam.z += (fz * f - Math.sin(cam.yaw) * s) * v; cam.y += (fy * f + u) * v;
+  cam.y = Math.max(1.5, Math.min(800, cam.y));
+  camera.position.set(cam.x, cam.y, cam.z);
+  camera.rotation.set(cam.pitch, cam.yaw, 0, 'YXZ');
+  if (welt) {
+    const todo = welt.updateStreaming(group, cam.x, cam.z, FAR + 20, 8);
+    const ground = Math.max(0, cam.y - 14);
+    sun.position.set(cam.x + 80, cam.y + 160, cam.z + 50); sun.target.position.set(cam.x - Math.sin(cam.yaw) * ground * 0.5, 14, cam.z - Math.cos(cam.yaw) * ground * 0.5);
+    info.textContent = `x ${cam.x | 0}  y ${cam.y | 0}  z ${cam.z | 0}  ·  ${fps | 0} fps  ·  ${welt.chunks.size} Kacheln${todo ? ` (+${todo})` : ''}  ·  Tempo ${cam.speed | 0}`;
+    drawMini();
+  }
+  renderer.render(scene, camera);
+}
+requestAnimationFrame(frame);
+setTimeout(() => {
+  welt = new NeuWelt();
+  const m = welt.minimap(); miniImg = new ImageData(m.data, m.w, m.h);
+  document.getElementById('load').remove();
+  console.log('Neue Welt erzeugt in', welt.genMs, 'ms;', welt.roads.length, 'Straßen;', welt.warnings.length, 'Warnungen');
+  for (const w of welt.warnings) console.warn(w);
+  window.welt = welt; window.cam = cam; window.look = look; window.VIEWS = VIEWS;
+}, 30);
+window.three = { renderer, scene, camera };
