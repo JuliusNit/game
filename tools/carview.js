@@ -33,7 +33,7 @@ window.setCar = (car = 's14', parts = {}, show = false, zoom = null, only = null
   scene.add(model.group); window.model = model; window.redraw = draw;
   window.zoom = zoom;
   document.getElementById('info').textContent = `${st.carName}  ${JSON.stringify(parts)}${show ? '  (Kofferraum offen)' : ''}`;
-  draw();
+  if (!window.noDraw) draw();
   return st;
 };
 function draw() {
@@ -80,5 +80,23 @@ window.shots = (views, fz = 0, fy = 0.5, cols = 3) => {
     cam.lookAt(0, fy, fz);
     const x = (i % cols) * w, y = H - (Math.floor(i / cols) + 1) * h;
     renderer.setViewport(x, y, w - 2, h - 2); renderer.setScissor(x, y, w - 2, h - 2); renderer.render(scene, cam);
+  });
+};
+
+// Rad-Nahaufnahmen: wheelShots([{ tires: 2, brakes: 3 }, …], [Winkel…]) – Zeile je Aufbau, Spalte je Winkel
+// (Winkel um die Radachse von außen gesehen, 0 = gerade drauf). spin = Raddrehung (Sattel muss stehen bleiben).
+window.wheelShots = (list, angs = [0, 0.6, -0.6], car = 's14', spin = 0, dist = 1.5) => {
+  const rows = list.length, cols = angs.length, w = W / cols, h = H / rows;
+  renderer.setScissorTest(true);
+  list.forEach(({ _spin = spin, ...parts }, ri) => {
+    window.noDraw = true; window.setCar(car, parts, false, null); window.noDraw = false;
+    const wh = model.wheels[0]; wh.spin.rotation.x = _spin;
+    const p = new THREE.Vector3(); wh.pivot.getWorldPosition(p);
+    angs.forEach((a, ci) => {
+      const cam = new THREE.PerspectiveCamera(30, w / h, 0.05, 50);
+      cam.position.set(p.x + Math.cos(a) * dist, p.y + dist * 0.1, p.z + Math.sin(a) * dist); cam.lookAt(p);
+      const x = ci * w, y = H - (ri + 1) * h;
+      renderer.setViewport(x, y, w, h); renderer.setScissor(x, y, w, h); renderer.render(scene, cam);
+    });
   });
 };

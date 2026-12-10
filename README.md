@@ -70,6 +70,11 @@ Doku: [Kernidee](docs/kernidee.md) · [Sessions](docs/sessions/)
 
 ## Änderungen
 
+- 2026-12-10 – **Reifen sehen je Sorte anders aus, Felgenrand abgesetzt, Bremssättel als Tuning:**
+  - Reifen: Serie grobes Profil + grauer Flankenring, Sport feines Pfeilprofil + weiße Flankenschrift, Drift komplett schwarz und glatt, Semislicks fast glatt mit zwei Rillen + gelber Flankenschrift.
+  - Felgen: der äußerste Felgenring sitzt einen Pixel tiefer als Felgenfront und Reifenflanke, dadurch ist klar, wo die Felge aufhört. Hinter der Front sieht man das Felgenbett.
+  - Neues Teil „Bremsen“ (Fahrwerk): Serie (1 Kolben, grau), Sport (4 Kolben, rot, +8 % Bremskraft), Rennsport (6 Kolben, gelb, geschlitzte Scheibe, +16 %), Big Brake Kit (8 Kolben, orange, gelochte Scheibe, +25 %). „Sattelfarbe“ mit 13 Farben, kostenlos. Der Sattel hängt am Achsschenkel: lenkt mit, dreht aber nicht mit; die Scheibe dreht mit. Sichtbar durch die Felge, mit Schriftzug ab Sport.
+  - Prüfansicht: `wheelShots([...])` in tools/carview.js rendert Rad-Nahaufnahmen (auch gedreht).
 - 2026-12-10 – **Garage: Auto fährt immer gerade vorwärts rein und steht genau auf dem Stand.** Beim Einfahren stehen die Vorderräder gerade (der Schau-Lenkeinschlag kommt erst, wenn das Auto steht, beim Rausfahren gehen sie wieder gerade). Nach einem Neustart in der Garage (Tod bei Verfolgung, Spielstart) stand das Auto bisher draußen vor dem Tor, weil die Position vom letzten Rausfahren übrig blieb; jetzt wird es immer auf die Bühne gesetzt.
 - 2026-12-09 – **Kofferraum geht bei Nitro auf:** Wählt man in der Garage Nitro, klappt der Kofferraumdeckel (samt Flügel/Spoiler) wie die Motorhaube auf und man sieht die Flaschen; beim Verlassen geht er wieder zu. Pickup unverändert (Flaschen auf der Ladefläche).
 - 2026-12-09 – Einstellungen (Fahrwerk-Feineinstellung) haben im Tuning einen eigenen Knopf „Einstellen“ neben Leistung / Fahrwerk / Optik. Im Garage-Menü und unter Fahrwerk sind sie raus. Zurück führt aus den Einstellungen wieder ins Tuning.

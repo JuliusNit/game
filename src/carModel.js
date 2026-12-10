@@ -102,7 +102,7 @@ export const KIT_SETS = {
 const C = { PAINT: 1, TRIM: 2, GLASS: 3, HEAD: 4, TAIL: 5, GRILLE: 6, CHROME: 7, WHITE: 8, BLUE: 9, RED: 10,
   TIRE: 11, RIM: 12, HUB: 13, PAINT2: 14, BLINK: 15, PLATE: 16, INTERIOR: 17, TAIL2: 18, CARBON: 19, SEAT: 40, DASH: 41, HOUSING: 42, INTAKE: 43, LENSG: 44,
   GAP: 20, DISC: 21, CALIPER: 22, LED: 23, NEON: 24, TIRE2: 25, LENS: 26, PLATETXT: 27, REVERSE: 28, TITAN: 29, TITAN2: 30, CANVAS: 31,
-  SPRING: 45, AIRBAG: 46, IC: 47, LIV: 48, LIV2: 49, BOTTLE: 50, LABEL: 51, GOLD: 52, HEATER: 53, CARBON2: 54, DAMPER: 55, BLOWER: 56, FILTER: 57, HOSE: 58, TURBC: 59, TURBH: 60, LAMPL: 61 };
+  SPRING: 45, AIRBAG: 46, IC: 47, LIV: 48, LIV2: 49, BOTTLE: 50, LABEL: 51, GOLD: 52, HEATER: 53, CARBON2: 54, DAMPER: 55, BLOWER: 56, FILTER: 57, HOSE: 58, TURBC: 59, TURBH: 60, LAMPL: 61, CALS: 62, CALT: 63, TIRELET: 64 };
 
 function shade(hex, f) { const c = new THREE.Color(hex); c.multiplyScalar(f); return c.getHex(); }
 const lerp = (a, b, t) => a + (b - a) * t;
@@ -203,12 +203,18 @@ export function buildCarModel(st, opts = {}) {
   pal[C.PLATETXT] = { color: 0x22252a, jitter: 0.02 };
   pal[C.BLUE] = { color: 0x1e6bff, group: 'glow', jitter: 0 };
   pal[C.RED] = { color: 0xff2020, group: 'glow', jitter: 0 };
-  pal[C.TIRE] = { color: 0x151515, jitter: 0.05 };
-  pal[C.TIRE2] = { color: 0x2a2a2a, jitter: 0.05 };
+  // Reifen je Sorte: Drift ganz schwarz ohne Muster, Serie mit Profil + grauem Ring, Sport mit weißer, Semislick mit gelber Flankenschrift
+  const tLook = police || traffic ? 'serie' : st.tireLook || 'serie';
+  pal[C.TIRE] = { color: tLook === 'drift' ? 0x090909 : tLook === 'semi' ? 0x1c1c1d : 0x151515, jitter: tLook === 'drift' ? 0.02 : 0.05 };
+  pal[C.TIRE2] = { color: tLook === 'drift' ? 0x090909 : tLook === 'sport' ? 0x232323 : 0x2a2a2a, jitter: tLook === 'drift' ? 0.02 : 0.05 };
+  pal[C.TIRELET] = { color: tLook === 'semi' ? 0xf2c014 : 0xdcdcdc, jitter: 0.03 };
   pal[C.RIM] = { color: st.rimColor ?? b.rimColor ?? 0xc2c7cf, jitter: 0.04, group: st.rimChrome ? 'chrome' : undefined };
   pal[C.HUB] = { color: 0x55595f, jitter: 0.05 };
   pal[C.DISC] = { color: 0x7d8084, jitter: 0.08 };
-  pal[C.CALIPER] = { color: st.caliper ?? 0xd32f2f, jitter: 0.04 };
+  pal[C.CALIPER] = { color: 0xd32f2f, jitter: 0.04 };                                // rote Kleinteile (Batteriepol, Etiketten)
+  const calCol = police || traffic ? 0x5e6266 : st.caliper ?? 0x5e6266;
+  pal[C.CALS] = { color: calCol, jitter: 0.03 };                                      // Bremssattel (Tuning-Farbe)
+  pal[C.CALT] = { color: new THREE.Color(calCol).getHSL({}).l > 0.6 ? 0x1b1d20 : 0xf2f2f2, jitter: 0 }; // Schriftzug auf dem Sattel
   pal[C.NEON] = { color: st.neon ?? 0x00e5ff, group: 'glow', jitter: 0 };
   pal[C.TITAN] = { color: 0x4f63b0, jitter: 0.08 };
   pal[C.TITAN2] = { color: 0x8a5ca8, jitter: 0.08 };
@@ -1450,12 +1456,23 @@ export function buildCarModel(st, opts = {}) {
   // Ausnahme von der 16-Voxel-Regel (Julius, 2026-12-08): Räder der Spielerautos 3× feiner (48 Voxel/m), damit Felgen
   // feine, symmetrische Speichen haben können. Verkehr/Polizei bleiben grob. Tiefe der Felgenfront bleibt 1 Auto-Voxel.
   const rOuter = r, rW = opts.rimRes || (fine && !police && !traffic ? 1 / 48 : r);
-  const wheelGeo = (outerSide) => {
+  // Bremse je Tuning: Sattel (r0..r1 vom Radmittelpunkt, Bogenlänge span), Scheibe (Radius disc), Scheibenbild
+  const BRK = [
+    { r0: 0.15, r1: 0.215, span: 0.55, disc: 0.2, logo: false, face: 'plain' },    // Serie: 1-Kolben-Schwimmsattel
+    { r0: 0.135, r1: 0.235, span: 0.8, disc: 0.215, logo: true, face: 'plain' },   // Sport: 4 Kolben
+    { r0: 0.125, r1: 0.25, span: 1.05, disc: 0.23, logo: true, face: 'slot' },     // Rennsport: 6 Kolben, geschlitzt
+    { r0: 0.12, r1: 0.262, span: 1.3, disc: 0.245, logo: true, face: 'drill' },    // Big Brake Kit: 8 Kolben, gelocht
+  ][police || traffic ? 0 : st.brakeKind || 0];
+  const CAL_A = 1.0;                                                     // Sattel sitzt oben vorn und dreht nicht mit
+  const wheelW = Math.max(2, Math.round(tireW / rW)), wheelK = Math.max(1, Math.round(rOuter / rW));
+  const coarse = wheelW < 6 * wheelK;                                    // grobe Räder (Verkehr/Polizei): einfache Bauweise
+  const wheelGeo = (outerSide, part = 'spin') => {                       // part 'cal' = nur der Bremssattel
     const r = rW;
-    const n = Math.ceil(WR * 2 / r), w = Math.max(2, Math.round(tireW / r));
+    const n = Math.ceil(WR * 2 / r), w = wheelW;
     const wg = new VoxGrid(w, n, n);
     const c = n / 2;
     const rimR = 0.29, lip = 0.255, q = WHEEL_R / WR; // Felgenmaße auf Rad 0,4375 bezogen
+    const px = r * q;                                                    // ein Rad-Voxel in Felgenmaß
     for (let iy = 0; iy < n; iy++) for (let iz = 0; iz < n; iz++) {
       const dy = (iy + 0.5 - c) * r, dz = (iz + 0.5 - c) * r;
       const d = Math.hypot(dy, dz);
@@ -1464,10 +1481,24 @@ export function buildCarModel(st, opts = {}) {
       for (let ix = 0; ix < w; ix++) {
         const dep = (outerSide ? w - 1 - ix : ix) * r;                 // Abstand von der Außenseite
         const outer = dep < rOuter - 1e-6, second = !outer && dep < 2 * rOuter - 1e-6;
-        let id = C.TIRE;
+        const li = Math.floor(dep / rOuter + 1e-6);                    // Lage in Auto-Voxeln von außen
         const dd = d * q;
-        if (d > WR - rOuter * 1.05) id = Math.floor((ang + Math.PI) * 18 / Math.PI) % 2 ? C.TIRE : C.TIRE2;
-        else if (dd < rimR) {
+        if (part === 'cal') {                                          // Bremssattel: Lage 2 vor der Scheibe, Brücke um den Scheibenrand
+          const da = Math.abs(ang - CAL_A), hs = BRK.span / 2;
+          if (dd < BRK.r0 || dd > BRK.r1 || da > hs) continue;
+          if ((da * dd > (hs * dd) - px) && (dd < BRK.r0 + px || dd > BRK.r1 - px)) continue; // runde Ecken
+          let id = 0;
+          if (li === 2) id = BRK.logo && outer === false && dep < 2 * rOuter + r - 1e-6 && Math.abs(dd - (BRK.r0 + BRK.r1) / 2) < px * 0.75 && da < hs * 0.55 && Math.floor(da * dd / px) % 3 !== 2 ? C.CALT : C.CALS;
+          else if ((li === 3 || li === 4) && dd > BRK.disc + 0.012) id = C.CALS;
+          if (id) wg.set(ix, iy, iz, id);
+          continue;
+        }
+        let id = C.TIRE;
+        if (d > WR - rOuter * 1.05) {                                  // Lauffläche
+          if (tLook === 'serie') id = Math.floor((ang + Math.PI) * 18 / Math.PI) % 2 ? C.TIRE : C.TIRE2;
+          else if (tLook === 'sport') id = Math.floor((ang + Math.PI) * 30 / Math.PI + ix * 0.5) % 2 ? C.TIRE : C.TIRE2;
+          else if (tLook === 'semi') id = ix === Math.floor(w / 3) || ix === Math.floor(2 * w / 3) ? C.TIRE2 : C.TIRE; // zwei Längsrillen
+        } else if (dd < rimR && coarse) {
           const [face, deep] = rimFn(dd, Math.atan2(dz, dy), rimR, lip);
           if (outer) {
             id = face;
@@ -1475,15 +1506,41 @@ export function buildCarModel(st, opts = {}) {
           } else if (second && deep) id = deep;
           else if (second) {
             const calip = dd > 0.12 && dd < 0.24 && ang > 0.5 && ang < 1.5;
-            id = calip ? C.CALIPER : dd < 0.22 ? C.DISC : C.TRIM;
+            id = calip ? C.CALS : dd < 0.22 ? C.DISC : C.TRIM;
           } else id = C.TRIM;
-        } else if (outer && dd < rimR + 0.04) id = C.TIRE2;
+        } else if (dd < rimR) {
+          const edge = dd > rimR - px;                                 // äußerster Felgenring
+          if (li === 0) {
+            const [face] = rimFn(dd, Math.atan2(dz, dy), rimR, lip);
+            if (!face) continue;
+            if (edge && dep < r - 1e-6) continue;                      // Felgenrand einen Pixel nach innen versetzt
+            id = face;
+          } else if (edge) id = C.RIM;                                 // Felgenbett innen
+          else if (li === 1) { const [, deep] = rimFn(dd, Math.atan2(dz, dy), rimR, lip); if (!deep) continue; id = deep; }
+          else if (li === 3 && dd < BRK.disc) {                        // Bremsscheibe (dreht mit)
+            id = dd < 0.075 ? C.HUB : C.DISC;
+            if (dd > 0.11 && dd < BRK.disc - 0.015) {
+              if (BRK.face === 'slot' && (((ang * 6 / Math.PI + dd * 12) % 1) + 1) % 1 < 0.12) id = C.TRIM;
+              if (BRK.face === 'drill' && Math.abs(Math.cos(ang * 9 + (dd > 0.17 ? 0.35 : 0))) > 0.93 && (Math.abs(dd - 0.14) < px || Math.abs(dd - 0.2) < px)) id = C.TRIM;
+            }
+          } else if (dd < 0.07) id = C.HUB;                            // Nabe
+          else if (li >= 5) id = C.TRIM;                               // Ankerblech hinten
+          else continue;
+        } else if (outer && tLook === 'serie' && dd < rimR + 0.04) id = C.TIRE2;
+        else if (outer && (tLook === 'sport' || tLook === 'semi') && dep < r - 1e-6 && dd > 0.335 && dd < 0.385) {
+          const a = Math.atan2(dz, dy);                                // Flankenschrift oben und unten
+          if (Math.abs(Math.cos(a)) > 0.72) {
+            const col = Math.floor((a + Math.PI) * dd / px), row = Math.floor((dd - 0.335) / px);
+            if (col % 4 !== 3 && (col * 7 + row * 3) % 5 !== 0) id = C.TIRELET;
+          }
+        }
         wg.set(ix, iy, iz, id);
       }
     }
     return wg.mesh(pal, r, [-w / 2 * r, -c * r, -c * r]);
   };
   const geoL = wheelGeo(true), geoR = wheelGeo(false);
+  const calL = coarse ? null : wheelGeo(true, 'cal'), calR = coarse ? null : wheelGeo(false, 'cal');
   const wheels = [];
   const wheelX = W2 + flare - 0.03 - tireW / 2 + (police || traffic ? 0 : st.track || 0); // Spurplatten schieben die Räder raus
   for (const [wz, front] of [[zF, true], [zR, false]]) for (const side of [1, -1]) {
@@ -1493,7 +1550,9 @@ export function buildCarModel(st, opts = {}) {
     const spin = geometriesToGroup(side > 0 ? geoL : geoR, { receiveShadow: false });
     pivot.add(spin);
     group.add(pivot);
-    wheels.push({ pivot, spin, front });
+    let cal = null;                                                       // Bremssattel hängt am Achsschenkel: lenkt mit, dreht nicht mit
+    if (calL) { cal = geometriesToGroup(side > 0 ? calL : calR, { receiveShadow: false }); pivot.add(cal); }
+    wheels.push({ pivot, spin, front, cal });
   }
   // Größter sichtbarer Lenkeinschlag: der Vorderreifen (echte Reifen-Voxel) darf bei keiner Karosserie-Neigung wie im
   // Spiel (car.js: Wanken + Nicken zusammen ≤ 2,5 cm an der Radecke) durch die Außenhaut stoßen. Tiefe Autos lenken
