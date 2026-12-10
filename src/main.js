@@ -24,7 +24,7 @@ import { Controls } from './controls.js';
 import { Garage } from './garage.js';
 import { Audio } from './audio.js';
 import { Music } from './music.js';
-import { PARTS, RIM_COLORS, CALIPER_COLORS, FINISHES, LIVERIES, tuneRanges, PAINTS, NEONS, DECOR, CARS, ENGINES, carById, switchCar, loadState, saveState, computeStats, toolLevel, repTitle, defaultState, partPrice, carPrice, carRating, engineOf, grantKit, withPart } from './tuning.js';
+import { PARTS, RIM_COLORS, FINISHES, LIVERIES, tuneRanges, PAINTS, NEONS, DECOR, CARS, ENGINES, carById, switchCar, loadState, saveState, computeStats, toolLevel, repTitle, defaultState, partPrice, carPrice, carRating, engineOf, grantKit, withPart } from './tuning.js';
 import { measure, BAR_SCALE } from './perf.js';
 import { buildPartModel } from './partsModel.js';
 import { Holo, buildHoloPart } from './holo.js';
@@ -841,19 +841,19 @@ function leaveGarage(first = false) {
 // Unterkategorie: [Teil-Schlüssel, Name, Icon, Kamera-Ansicht]
 const TUNE = [
   { id: 'perf', name: 'Leistung', icon: 'perf', subs: [['engine', 'Motor', 'engine', 'engine'], ['intake', 'Luftfilter', 'engine', 'engine'], ['turbo', 'Aufladung', 'boost', 'engine'], ['nitro', 'Nitro', 'turbo', 'rear'], ['exhaust', 'Auspuff', 'exhaust', 'rear'], ['gearbox', 'Getriebe', 'gearbox', 'under']] },
-  { id: 'chassis', name: 'Fahrwerk', icon: 'chassis', subs: [['suspension', 'Federung', 'suspension', 'side'], ['arms', 'Achse', 'suspension', 'wheel'], ['tires', 'Reifen', 'tires', 'wheel'], ['rims', 'Felgen', 'rims', 'wheel'], ['rimColor', 'Felgenfarbe', 'rims', 'wheel'], ['brakes', 'Bremsen', 'rims', 'wheel'], ['caliperColor', 'Sattelfarbe', 'rims', 'wheel']] },
+  { id: 'chassis', name: 'Fahrwerk', icon: 'chassis', subs: [['suspension', 'Federung', 'suspension', 'side'], ['arms', 'Achse', 'suspension', 'wheel'], ['tires', 'Reifen', 'tires', 'wheel'], ['rims', 'Felgen', 'rims', 'wheel'], ['rimColor', 'Felgenfarbe', 'rims', 'wheel']] },
   { id: 'look', name: 'Optik', icon: 'look', subs: [['paint', 'Lack', 'paint', 'over'], ['finish', 'Lackart', 'paint', 'over'], ['livery', 'Folie', 'paint', 'over'], ['accent', 'Akzentfarbe', 'paint', 'over'], ['kit', 'Bodykit-Set', 'bodykit', 'over'], ['front', 'Front', 'bodykit', 'front'], ['side', 'Schweller', 'bodykit', 'side'], ['rear', 'Heck', 'bodykit', 'rear'], ['fender', 'Kotflügel', 'bodykit', 'wheel'], ['wing', 'Flügel', 'bodykit', 'rear'], ['hood', 'Motorhaube', 'hood', 'front'], ['lights', 'Licht', 'lights', 'front'], ['neon', 'Neon-Farbe', 'neon', 'under']] },
 ];
 const gv = { state: 'off', cat: null, sub: null, sel: null };
-const COSMETIC = ['finish', 'livery', 'accent', 'rimColor', 'caliperColor']; // Lack-Einträge, die direkt im Spielstand stehen (nicht in installed)
+const COSMETIC = ['finish', 'livery', 'accent', 'rimColor']; // Lack-Einträge, die direkt im Spielstand stehen (nicht in installed)
 // Was das Hologramm zeigt: Lack-Sachen als Sprühdose in Lack- bzw. Akzentfarbe
-const holoOf = (k, i) => k === 'paint' || k === 'neon' ? [k, i] : k === 'accent' ? ['paint', i] : k === 'rimColor' ? ['rims', PARTS.rims.items[state.installed.rims]] : k === 'caliperColor' ? ['brakes', PARTS.brakes.items[state.installed.brakes]] : COSMETIC.includes(k) ? ['paint', state.paint] : [k, PARTS[k].items[i]];
+const holoOf = (k, i) => k === 'paint' || k === 'neon' ? [k, i] : k === 'accent' ? ['paint', i] : k === 'rimColor' ? ['rims', PARTS.rims.items[state.installed.rims]] : COSMETIC.includes(k) ? ['paint', state.paint] : [k, PARTS[k].items[i]];
 const holo = new Holo();
 // Karosserie-Teile im Hologramm: genau die Voxel, die das Teil am Auto ändert (gleiche Auflösung wie am Auto)
 const BODY_PARTS = ['front', 'side', 'rear', 'fender', 'wing'];
 function holoModel(k, i, st2) {
   if (BODY_PARTS.includes(k)) return i ? buildCarPartModel(st2, computeStats(withPart(state, k, 0))) : null;
-  return ['rims', 'tires', 'brakes', 'caliperColor', 'hood', 'rimColor', 'kit'].includes(k) ? buildCarModel(st2, { hinge: true }) : null;
+  return ['rims', 'tires', 'hood', 'rimColor', 'kit'].includes(k) ? buildCarModel(st2, { hinge: true }) : null;
 }
 $('gv-back').innerHTML = icon('back');
 $('gv-lock').style.background = `url(${iconURL('lock')}) center / contain no-repeat`;
@@ -881,7 +881,6 @@ function gvItems(k) {
   if (k === 'paint') return PAINTS.map((p, i) => ({ i, name: p.name, owned: state.paintsOwned.includes(i), inst: state.paint === i, price: p.price, swatch: p.color }));
   if (k === 'neon') return NEONS.map((c, i) => ({ i, name: 'Neon ' + (i + 1), owned: true, inst: state.neon === i, price: 0, swatch: c }));
   if (k === 'rimColor') return RIM_COLORS.map((c, i) => ({ i, name: c.name, owned: true, inst: (state.rimColor || 0) === i, price: 0, swatch: c.color ?? undefined, desc: 'Farbe für die eingebaute Felge. Kostet nichts, wird in der Garage gewechselt.' }));
-  if (k === 'caliperColor') return CALIPER_COLORS.map((c, i) => ({ i, name: c.name, owned: true, inst: (state.caliperColor || 0) === i, price: 0, swatch: c.color ?? PARTS.brakes.items[state.installed.brakes].color, desc: 'Farbe für die eingebauten Bremssättel. Kostet nichts, wird in der Garage gewechselt.' }));
   if (k === 'accent') return PAINTS.map((p, i) => ({ i, name: p.name, owned: true, inst: state.accent === i, price: 0, swatch: p.color, desc: 'Zweite Farbe für Folien (Streifen, Flammen, zweifarbig, Tarnung).' }));
   if (k === 'finish' || k === 'livery') { const list = k === 'finish' ? FINISHES : LIVERIES, own = state[k === 'finish' ? 'finishesOwned' : 'liveriesOwned']; return list.map((f, i) => ({ i, name: f.name, desc: f.desc, owned: own.includes(i), inst: state[k] === i, price: f.price })); }
   return PARTS[k].items.map((it, i) => ({ i, it, name: i === 0 && k === 'engine' ? `Serie (${ENGINES[car.engine].name})` : it.name, desc: it.desc, owned: state.owned[k].includes(i), inst: state.installed[k] === i, price: partPrice(state, k, i), tool: it.tool > tl ? it.tool : 0 }))
