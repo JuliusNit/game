@@ -3,7 +3,7 @@
 // Aufbau: einmal globale 2D-Raster (Höhe, Wasser, Straßenflächen), dann jede 32-m-Kachel erst bei
 // Bedarf als Voxel (Gelände, Brücken, Tunnelwände) plus glatte Straßenbänder (Streaming).
 import * as THREE from 'three';
-import { hash3, meshVoxels, geometriesToGroup, MATERIALS } from '../voxel.js';
+import { hash3, MATERIALS } from '../voxel.js';
 import { B, PALETTE } from '../blocks.js';
 import * as L from './layout.js';
 import { lampGeos } from '../props.js';
@@ -543,11 +543,16 @@ export class NeuWelt {
         }
         sup.push(j);
         if (st.arch) {
+          // Bögen spannen von Pfeilerfläche zu Pfeilerfläche; an Land beginnen sie über dem Boden (Pfeiler sichtbar)
+          const ph = Math.round(pw / 2 / STEP);
           for (let q = 1; q < sup.length; q++) {
-            const a = sup[q - 1], b = sup[q], Lh = (b - a) * STEP / 2, mid = (a + b) / 2;
-            const spring = Math.max(WATER_Y + 0.5, Math.min(this.base[this.c(R.x[a], R.z[a])], this.base[this.c(R.x[b], R.z[b])]));
+            const a = sup[q - 1], b = sup[q], aa = a + (q > 1 ? ph : 0), bb = b - (q < sup.length - 1 ? ph : 0);
+            const Lh = Math.max(1, (bb - aa) * STEP / 2), mid = (aa + bb) / 2;
+            const ga = this.base[this.c(R.x[a], R.z[a])], gb = this.base[this.c(R.x[b], R.z[b])], low = Math.min(ga, gb);
+            const crown0 = Math.min(R.y[a], R.y[b]) - st.thick;
+            const spring = low < G - 1.5 ? Math.max(WATER_Y + 0.5, low) : low + Math.max(1.2, (crown0 - low) * 0.3);
             for (let k = a; k <= b; k++) {
-              const crown = R.y[k] - st.thick, u = (k - mid) * STEP / Lh;
+              const crown = R.y[k] - st.thick, u = Math.min(1, Math.abs(k - mid) * STEP / Lh);
               let un = crown - spring < 2 ? this.base[this.c(R.x[k], R.z[k])] : spring + (crown - spring) * Math.sqrt(Math.max(0, 1 - u * u));
               // über Straßen und tieferen Brücken genug Durchfahrtshöhe lassen
               for (let off = -W; off <= W; off += 1) {
@@ -661,28 +666,17 @@ export class NeuWelt {
 
   // ---------- eine Kachel bauen ----------
   buildChunk(ci, cj) {
-    const cx = ci * CH, cz = cj * CH, P = CH + 2, ox = cx - 1, oz = cz - 1;
-    const buf = new Buf();
-    const sbuf = new Buf(), mbuf = new Buf();
-    const tops = this.surface(sbuf, ci, cj);
-    const vox = new Uint8Array(P * H * P);
-    const set = (x, y, z, v) => { if (x < ox || z < oz || x >= ox + P || z >= oz + P || y < 0 || y >= H) return; vox[(x - ox) + P * (y + H * (z - oz))] = v; };
-    for (let z = oz; z < oz + P; z++) for (let x = ox; x < ox + P; x++) {
-      if (x < 0 || z < 0 || x >= N || z >= N) continue;
-      const c = x + N * z, top = tops[(x - ox) + P * (z - oz)], base = (x - ox) + P * H * (z - oz);
-      if (this.quay[c]) { for (let y = 0; y < top; y++) vox[base + P * y] = B.QUAY; continue; }
-      const s = this.surf[c];
-      for (let y = 0; y < top; y++) vox[base + P * y] = y === top - 1 ? s : y > top - 4 && s !== B.SAND && s !== B.PLAZA ? B.DIRT : B.STONE;
-      if (this.wat[c]) for (let y = top; y < WATER_Y; y++) vox[base + P * y] = B.WATER;
-    }
-    for (const v of this.sb.get(ci + NC * cj) || []) this.stampTunnel(set, this.roads[v % 4096], (v / 4096) | 0);
-    const get = (x, y, z) => { if (y < 0) return B.STONE; if (y >= H || x < ox || z < oz || x >= ox + P || z >= oz + P) return 0; return vox[(x - ox) + P * (y + H * (z - oz))]; };
-    const g = geometriesToGroup(meshVoxels({ x0: cx, y0: 0, z0: cz, x1: cx + CH, y1: H, z1: cz + CH, get, palette: PALETTE }));
+    const buf = new Buf(), sbuf = new Buf(), mbuf = new Buf(), wbuf = new Buf();
+    const F = this.fields(ci, cj);
+    const T = this.terrainGrid(ci, cj, F);
+    this.terrainMesh(buf, wbuf, ci, cj, T);
+    if (F) this.surface(sbuf, ci, cj, F, T);
     this.ribbons(buf, ci, cj, mbuf);
     for (const p of this.pb.get(ci + NC * cj) || []) this.pierMesh(buf, p);
+    const g = new THREE.Group();
     // Straßenflächen und Markierungen mit Tiefenversatz: liegen sie fast auf Höhe des Rasens, gewinnen trotzdem sie
     const RMt = roadMats();
-    for (const [b, mat, cast] of [[buf, MATERIALS.solid, true], [sbuf, RMt.surf, false], [mbuf, RMt.mark, false]]) {
+    for (const [b, mat, cast] of [[buf, MATERIALS.solid, true], [sbuf, RMt.surf, false], [mbuf, RMt.mark, false], [wbuf, MATERIALS.water, false]]) {
       const rg = b.geometry(); if (!rg) continue;
       const m = new THREE.Mesh(rg, mat); m.receiveShadow = true; m.castShadow = cast; g.add(m);
     }
@@ -700,30 +694,85 @@ export class NeuWelt {
     return g;
   }
 
-  // Tunnel/Galerie: Voxel aushöhlen (Wände, Decke und Portale sind glatte Flächen, siehe tunnelBody)
-  stampTunnel(set, R, i) {
-    if (R.type[i] !== -1) return;
-    const x0 = R.x[i], z0 = R.z[i], nx = -R.tz[i], nz = R.tx[i], fl = Math.floor(R.y[i] + 1e-3);
-    const covered = this.base[this.c(x0, z0)] - fl >= 6, Wt = R.half + 1.5;
-    for (let off = -(Wt + 1); off <= Wt + 1; off += 0.5) {
-      const x = Math.floor(x0 + nx * off), z = Math.floor(z0 + nz * off);
-      set(x, fl - 1, z, B.CONCRETE);
-      for (let yy = fl; yy <= (covered ? fl + 5 : H - 1); yy++) set(x, yy, z, 0);
+  // ---------- Gelände fein (Höhen in 1/24 m) ----------
+  // Jede 1-m-Zelle hat eigene Eckhöhen: gemittelt mit den Nachbarzellen, die höchstens 2,5 m abweichen
+  // (sanfte Hänge ohne Stufen); bei größerem Sprung (Kaimauer, Galerie-Kante) bleibt eine senkrechte Wand.
+  // Unter Fahrbahn und Gehweg liegt das Gelände knapp unter der Fläche. Tunnel-Einschnitte sind Löcher.
+  terrainGrid(ci, cj, F) {
+    const cx = ci * CH, cz = cj * CH, P = CH + 2, x0 = cx - 1, z0 = cz - 1, GW = CH + 3;
+    const h = new Float32Array(P * P * 4), hole = new Uint8Array(P * P), ceil = new Float32Array(P * P).fill(-1e9), floor = new Float32Array(P * P).fill(1e9);
+    const th = (x, z) => this.th[Math.max(0, Math.min(N - 1, x)) + N * Math.max(0, Math.min(N - 1, z))];
+    const Q24 = (v) => Math.round(v * 24) / 24;
+    // Tunnel: offene Einschnitte als Loch, überdeckte Stellen mit Deckenhöhe (Wände darunter enden dort)
+    for (const v of this.sb.get(ci + NC * cj) || []) {
+      const R = this.roads[v % 4096], i = (v / 4096) | 0;
+      if (R.type[i] !== -1) continue;
+      const fl = Math.floor(R.y[i] + 1e-3), covered = this.base[this.c(R.x[i], R.z[i])] - fl >= 6, Wt = R.half + 1.5;
+      for (let off = -(Wt + 1); off <= Wt + 1; off += 0.5) {
+        const x = Math.floor(R.x[i] - R.tz[i] * off) - x0, z = Math.floor(R.z[i] + R.tx[i] * off) - z0;
+        if (x < 0 || z < 0 || x >= P || z >= P) continue;
+        if (covered) { ceil[x + P * z] = Math.max(ceil[x + P * z], R.y[i] + 5); floor[x + P * z] = Math.min(floor[x + P * z], R.y[i]); } else hole[x + P * z] = 1;
+      }
+    }
+    for (let z = 0; z < P; z++) for (let x = 0; x < P; x++) {
+      const wx = x0 + x, wz = z0 + z, me = th(wx, wz);
+      for (let k = 0; k < 4; k++) {
+        const dx = k === 1 || k === 2 ? 1 : 0, dz = k >= 2 ? 1 : 0, X = wx + dx, Z = wz + dz;
+        let s = 0, n = 0;
+        for (const [ax, az] of [[X - 1, Z - 1], [X, Z - 1], [X - 1, Z], [X, Z]]) { const t = th(ax, az); if (Math.abs(t - me) <= 2.5) { s += t; n++; } }
+        let v = Q24(s / n);
+        if (F) {
+          const gk = (X - x0) + GW * (Z - z0), w = F.Wf[gk], hh = F.Hh[gk];
+          if (!isNaN(hh) && w <= 0.3) v = w <= 0 ? Math.floor((hh - 0.04) * 24) / 24 : Math.min(v, Math.floor((hh - 0.04) * 24) / 24);
+        }
+        // unter der Galerie-/Tunneldecke (offene Seite): Boden auf Fahrbahnhöhe statt Böschung
+        if (ceil[x + P * z] > -1e8 && me < ceil[x + P * z] - 0.5) v = Math.floor((floor[x + P * z] - 0.05) * 24) / 24;
+        h[(x + P * z) * 4 + k] = v;
+      }
+    }
+    // Höhe an einem Punkt (bilinear in seiner Zelle)
+    const at = (px, pz) => {
+      const x = Math.floor(px) - x0, z = Math.floor(pz) - z0;
+      if (x < 0 || z < 0 || x >= P || z >= P) return -1;
+      const o = (x + P * z) * 4, u = px - Math.floor(px), w = pz - Math.floor(pz);
+      return (h[o] * (1 - u) + h[o + 1] * u) * (1 - w) + (h[o + 3] * (1 - u) + h[o + 2] * u) * w;
+    };
+    return { h, hole, ceil, P, x0, z0, at };
+  }
+  terrainMesh(buf, wbuf, ci, cj, T) {
+    const { h, hole, ceil, P, x0, z0 } = T, UP = [0, 1, 0];
+    for (let z = 1; z <= CH; z++) for (let x = 1; x <= CH; x++) {
+      const wx = x0 + x, wz = z0 + z;
+      if (wx < 0 || wz < 0 || wx >= N || wz >= N) continue;
+      const c = wx + N * wz, o = (x + P * z) * 4, q = this.quay[c], s = q ? B.QUAY : this.surf[c];
+      const pal = PALETTE[s], shade = 1 + (hash3(wx, 3, wz) - 0.5) * 2 * (pal.jitter || 0);
+      const cy = [h[o], h[o + 1], h[o + 2], h[o + 3]];
+      const pt = (k) => [wx + (k === 1 || k === 2 ? 1 : 0), cy[k], wz + (k >= 2 ? 1 : 0)];
+      if (!hole[x + P * z]) buf.quad([pt(0), pt(1), pt(2), pt(3)], UP, s, shade);
+      // Wasserfläche, wo das Gelände unter dem Wasserspiegel liegt
+      if (this.wat[c] || Math.min(...cy) < WATER_Y - 0.02) wbuf.quad([[wx, WATER_Y, wz], [wx + 1, WATER_Y, wz], [wx + 1, WATER_Y, wz + 1], [wx, WATER_Y, wz + 1]], UP, B.WATER);
+      if (hole[x + P * z]) continue;
+      // senkrechte Wände zu tieferen Nachbarn (jede Kante zeichnet die höhere Zelle)
+      const lo = ceil[x + P * z];
+      for (const [nx, nz, a, b, na, nb, out] of [[1, 0, 1, 2, 0, 3, [1, 0, 0]], [-1, 0, 3, 0, 2, 1, [-1, 0, 0]], [0, 1, 2, 3, 1, 0, [0, 0, 1]], [0, -1, 0, 1, 3, 2, [0, 0, -1]]]) {
+        const X = x + nx, Z = z + nz, wn = wx + nx, wzn = wz + nz;
+        if (wn < 0 || wzn < 0 || wn >= N || wzn >= N || hole[X + P * Z]) continue;
+        const on = (X + P * Z) * 4, ya = cy[a], yb = cy[b];
+        const la = Math.min(ya, Math.max(h[on + na], lo)), lb = Math.min(yb, Math.max(h[on + nb], lo));
+        if (ya - la < 0.01 && yb - lb < 0.01) continue;
+        const p = (k, y) => [wx + (k === 1 || k === 2 ? 1 : 0), y, wz + (k >= 2 ? 1 : 0)];
+        const tall = Math.max(ya - la, yb - lb), id = q || this.foot[c] ? B.QUAY : s === B.SAND ? B.SAND : tall > 2.5 ? B.STONE : B.DIRT;   // unter Straßen: Stützmauer
+        buf.quad([p(a, la), p(b, lb), p(b, yb), p(a, ya)], out, id, 0.92);
+      }
     }
   }
 
   // ---------- Straßenflächen (Boden): Raster mit runden Ecken ----------
   // Je Straße ein Abstandsfeld (Abstand zur Fahrbahnkante); Fahrbahnen werden mit Radius RF rund vereinigt,
   // Gehwege mit RW. Gitter 1 m, Ränder per Clipping auf das Feld (glatte Kurven), Höhe von der nächsten Straße.
-  // Gibt die Säulenhöhen der Kachel zurück: unter Fahrbahn/Gehweg nie höher als die Fläche.
-  surface(buf, ci, cj) {
-    const x0 = ci * CH - 1, z0 = cj * CH - 1, GW = CH + 3, P = CH + 2;
-    const tops = new Int16Array(P * P);
-    for (let z = 0; z < P; z++) for (let x = 0; x < P; x++) {
-      const wx = x0 + x, wz = z0 + z;
-      tops[x + P * z] = wx < 0 || wz < 0 || wx >= N || wz >= N ? 0 : Math.max(1, Math.floor(this.th[wx + N * wz] + 1e-3));
-    }
-    const segs = this.gb.get(ci + NC * cj); if (!segs) return tops;
+  fields(ci, cj) {
+    const x0 = ci * CH - 1, z0 = cj * CH - 1, GW = CH + 3;
+    const segs = this.gb.get(ci + NC * cj); if (!segs) return null;
     const NG = GW * GW;
     const U = new Float32Array(NG).fill(1e9), Wf = new Float32Array(NG).fill(1e9), Fb = new Float32Array(NG).fill(1e9), Hh = new Float32Array(NG).fill(NaN);
     const fi = new Float32Array(NG), hi = new Float32Array(NG);
@@ -757,19 +806,15 @@ export class NeuWelt {
         if (f < Fb[k]) { Fb[k] = f; Hh[k] = hi[k]; }
       }
     }
-    // Säulen unter der Fläche absenken
-    for (let z = 0; z < P; z++) for (let x = 0; x < P; x++) {
-      const k = x + GW * z;
-      let wmin = 1e9, hmin = 1e9;
-      for (const q of [k, k + 1, k + GW, k + GW + 1]) { if (Wf[q] < wmin) wmin = Wf[q]; if (Hh[q] < hmin) hmin = Hh[q]; }
-      if (wmin <= 0.05 && hmin < 1e8) { const t = x + P * z, cap = Math.max(1, Math.floor(hmin + 1e-3)); if (cap < tops[t]) tops[t] = cap; }
-    }
+    return { U, Wf, Hh };
+  }
+  surface(buf, ci, cj, F, T) {
+    const { U, Wf, Hh } = F, x0 = ci * CH - 1, z0 = cj * CH - 1, GW = CH + 3;
     const AS = 0.02, SW = 0.15, UP = [0, 1, 0];
-    const topAt = (wx, wz) => { const x = Math.floor(wx) - x0, z = Math.floor(wz) - z0; return x < 0 || z < 0 || x >= P || z >= P ? -1 : tops[x + P * z]; };
     const flat = (poly, dy, id) => buf.poly(poly.map((p) => [p[0], p[4] + dy, p[1]]), UP, id);
     const wall = (p, q, d0, d1, id, want) => buf.quad([[p[0], p[4] + d0, p[1]], [q[0], q[4] + d0, q[1]], [q[0], q[4] + d1, q[1]], [p[0], p[4] + d1, p[1]]], want, id);
     const edgeDown = (p, q, d, want) => {
-      const tb = topAt((p[0] + q[0]) / 2 - want[0] * 0.05, (p[1] + q[1]) / 2 - want[2] * 0.05);
+      const tb = T.at((p[0] + q[0]) / 2 - want[0] * 0.05, (p[1] + q[1]) / 2 - want[2] * 0.05);
       if (tb < 0 || Math.min(p[4], q[4]) + d - tb < 0.03) return;
       buf.quad([[p[0], p[4] + d, p[1]], [q[0], q[4] + d, q[1]], [q[0], tb, q[1]], [p[0], tb, p[1]]], want, B.CURB);
     };
@@ -803,7 +848,6 @@ export class NeuWelt {
         for (const [p, q] of S2.cuts) edgeDown(p, q, SW, gw);                               // Gehweg-Außenkante
       }
     }
-    return tops;
   }
 
   // ---------- Straßenbänder einer Kachel (Markierungen; Fahrbahn auf Brücken und in Tunneln) ----------
@@ -902,7 +946,7 @@ export class NeuWelt {
     const Q = (o0, y0i, y0j, o1, y1i, y1j, want, id, sh = 1) => buf.quad([P(i, o0, y0i), P(j, o0, y0j), P(j, o1, y1j), P(i, o1, y1i)], want, id, sh);
     const nrm = (s) => [-R.tz[i] * s, 0, R.tx[i] * s], UP = [0, 1, 0], DN = [0, -1, 0];
     const cov = (k) => this.base[this.c(R.x[k], R.z[k])] - Math.floor(R.y[k] + 1e-3) >= 6;
-    const tAt = (k, off) => Math.max(1, Math.floor(this.th[this.c(R.x[k] - R.tz[k] * off, R.z[k] + R.tx[k] * off)] + 1e-3));
+    const tAt = (k, off) => this.th[this.c(R.x[k] - R.tz[k] * off, R.z[k] + R.tx[k] * off)];
     const ci = cov(i), cj = cov(j);
     for (const s of [-1, 1]) {
       const n = nrm(s), ni = nrm(-s);
@@ -944,7 +988,7 @@ export class NeuWelt {
     const R = p.R, k = p.k, st = R.style, O = [R.x[k], R.z[k]], t = [R.tx[k], R.tz[k]], nn = [-R.tz[k], R.tx[k]];
     const ring = (pts) => pts.map(([a, o]) => [O[0] + t[0] * a + nn[0] * o, O[1] + t[1] * a + nn[1] * o]);
     const box = (a0, a1, o0, o1) => ring([[a0, o0], [a1, o0], [a1, o1], [a0, o1]]);
-    const c = this.c(O[0], O[1]), g = Math.max(1, Math.floor(this.th[c] + 1e-3)), wet = this.wat[c], y0 = g - 1.5;
+    const c = this.c(O[0], O[1]), g = this.th[c], wet = this.wat[c], y0 = g - 1.5;
     const W = R.half + R.walk, E = W + 0.5;
     if (st.arch) {
       if (R.under[k] < g + 1.5 && !wet) return;   // niedrige Stelle: die Ansichtsfläche reicht ohnehin bis zum Boden

@@ -24,3 +24,9 @@ Die neue Karte kosmetisch fertig machen: kein Gelände mehr, das sich mit Straß
 - Gehwege auf Brücken und in Tunneln sind noch gerade Bänder (keine runden Ecken nötig, aber bei einmündenden Rampen eckig).
 - Laternen leuchten in der Flug-Ansicht nachts nicht (keine Nacht dort).
 - Welt noch nicht im Spiel (Verkehr, Navi, Kollision mit den neuen glatten Brücken fehlen).
+
+## Runde 2 (Julius: „alles schön machen, warum nicht in 24 Voxels alles?“, Bilder: Blockstufen am Ufer, Viadukt-Bögen laufen an Land spitz zusammen)
+- Gelände (`terrainGrid()`, `terrainMesh()`): statt 1-m-Voxelsäulen eine feine Fläche, Höhen auf 1/24 m gerundet. Jede Zelle mittelt ihre Eckhöhen mit Nachbarn, die höchstens 2,5 m abweichen (glatte Hänge), größere Sprünge bleiben senkrechte Wände (Kaimauer, Galerie-Kante), unter Straßen als Steinmauer. Unter Fahrbahn/Gehweg liegt das Gelände 4 cm unter der Fläche. Offene Tunnel-Einschnitte sind Löcher, unter Galerie-/Tunneldecken enden Wände an der Decke; auf der offenen Galerieseite Boden auf Fahrbahnhöhe. Wasser als eigene Fläche (durchsichtig).
+- Ein echtes 24er-Voxelgitter für 1280 × 1280 m wäre ~1 Mrd. Säulen, deshalb die feine Fläche. Pixel-Texturen bleiben 16 px/m (wären eine Umstellung fürs ganze Spiel).
+- Bögen spannen von Pfeilerfläche zu Pfeilerfläche; an Land beginnen sie ≥ 1,2 m (30 % der Höhe) über dem Boden, Pfeiler werden dort gezeichnet.
+- Kachel baut jetzt ~5 ms (vorher ~8 ms).
