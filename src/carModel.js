@@ -347,7 +347,7 @@ export function buildCarModel(st, opts = {}) {
   const put = (x, y, z, id) => { const ix = cell(x + GX * r / 2), iy = cell(y), iz = cell(z + PAD); if (inG(ix, iy, iz)) reg[I(ix, iy, iz)] = 100 + id; };
   // Eigenständige Teile am Auto (Endrohre, Nitro-Flaschen, Federbeine) in Teile-Auflösung 32 Voxel/m – genau wie im
   // Laden und im Hologramm (Regel 5). Bei groben Detailstufen (LOD) bleiben sie im Karosserie-Raster.
-  const FR = 1 / 32, fineV = new Map();
+  const FR = 1 / 32, fineV = new Map(), fineU = new Map(); let fineUy = 0; // fineU: Unterboden-Auspuff mit eigener Raster-Unterkante
   const fput = (x, y, z, id) => { fineV.set(Math.floor(x / FR) + ',' + Math.floor(y / FR) + ',' + Math.floor(z / FR), id); };
   const tS = fine ? FR : r, tput = fine ? fput : put;
   const cellsIn = (a, b2) => { const out = []; for (let i = Math.floor(a / tS); (i + 0.5) * tS < b2; i++) out.push((i + 0.5) * tS); return out; };
@@ -812,28 +812,31 @@ export function buildCarModel(st, opts = {}) {
   }
   // E) Auspuff: Serie je Auto (b.tips) oder Tuning-Anlage (st.exhaust)
   const tipStyle = st.exhaust || b.tips || (st.cyl === 8 ? 'v8' : st.turbo ? 'turbo' : 'single');
-  const tipSet = { single: [[[0.5, 0.04]], [1]], dual1: [[[0.42, 0.035], [0.54, 0.035]], [1]], dual: [[[0.5, 0.05]], [1, -1]], titan: [[[0.48, 0.075]], [1]],
-    quad: [[[0.42, 0.045], [0.55, 0.045]], [1, -1]], cannon: [[[0.45, 0.075]], [1]], center: [[[0.075, 0.045]], [1, -1]],
-    v8: [[[0.42, 0.055], [0.56, 0.055]], [1, -1]], turbo: [[[0.5, 0.065]], [1, -1]], side: [[], []], stack: [[], []], zoomies: [[], []] }[tipStyle] || [[[0.5, 0.045]], [1]];
+  // Außenradien wie im Hologramm (partsModel, TIP_R): groß genug, dass das Rohr bei 32 Voxel/m rund und hohl ist
+  const tipSet = { single: [[[0.5, 0.08]], [1]], dual1: [[[0.36, 0.08], [0.56, 0.08]], [1]], dual: [[[0.5, 0.095]], [1, -1]], titan: [[[0.48, 0.11]], [1]],
+    quad: [[[0.36, 0.085], [0.56, 0.085]], [1, -1]], cannon: [[[0.45, 0.12]], [1]], center: [[[0.1, 0.09]], [1, -1]],
+    v8: [[[0.36, 0.09], [0.56, 0.09]], [1, -1]], turbo: [[[0.5, 0.1]], [1, -1]], side: [[], []], stack: [[], []], zoomies: [[], []] }[tipStyle] || [[[0.5, 0.08]], [1]];
+  const tipY = fine ? Math.round(0.13 / FR) * FR : 0.13, snapT = (v) => (fine ? Math.round(v / FR) * FR : v); // Mitte auf Voxelgrenze: Kreis symmetrisch
   const tipZ0 = (tipStyle === 'cannon' ? -0.24 : -0.09) - (KR ? Math.max(0, prof(KR.rear.prof, 0.13 / yTR) - kitNoseR) : 0);
   if (KR && KR.rear.tipCut) for (const [tx, tr] of tipSet[0]) for (const sd of tipSet[1]) { // Ausschnitt in der Stoßstange um jedes Endrohr
     const c = KR.rear.tipCut;
     bore('B', (ix, iy) => { const dx = X(ix) - sd * tx, dy = Y(iy) - 0.13; return (KR.rear.tipBox ? Math.max(Math.abs(dx), Math.abs(dy)) : Math.hypot(dx, dy)) < tr + c ? { d: 0.14, back: () => C.INTAKE } : null; });
   }
-  // Endrohre: dünne Wand (1 Voxel), gerollter Rand am Ende, innen hohl mit Ruß in der Tiefe
-  for (const [tx, tr] of tipSet[0]) for (const sd of tipSet[1]) for (const y of cellsIn(0.13 - tr - tS, 0.13 + tr + tS)) for (const x of cellsIn(sd * tx - tr - tS, sd * tx + tr + tS)) {
-    const d = Math.hypot(x - sd * tx, y - 0.13);
+  // Endrohre wie im Hologramm: Wand 1 Voxel, polierter Rand an der Öffnung, Rohr, Spannschelle, innen hohl mit Ruß in der Tiefe
+  const serieTip = tipStyle === 'single' || tipStyle === 'dual1';
+  for (const [tx0, tr] of tipSet[0]) for (const sd of tipSet[1]) { const tx = snapT(tx0); for (const y of cellsIn(tipY - tr, tipY + tr)) for (const x of cellsIn(sd * tx - tr, sd * tx + tr)) {
+    const d = Math.hypot(x - sd * tx, y - tipY);
     if (d > tr + 0.004) continue;
+    const wall = d > tr - tS * 1.05 || !fine;
     for (const z of cellsIn(tipZ0, 0.06)) {
-      const end = z < tipZ0 + tS, shell = d > tr - tS * (end ? 1.6 : 1.05) || !fine;
-      if (!shell && end) continue;                                   // Öffnung: erste Lage innen frei
-      let id = shell ? C.CHROME : C.TRIM;
-      if (shell && tipStyle === 'cannon') id = z < tipZ0 + 0.07 ? C.GOLD : z < tipZ0 + 0.15 ? C.TITAN2 : C.TITAN; // angelaufenes Titan: blau → lila → gold
-      if (shell && tipStyle === 'titan') id = z < -0.03 ? C.TITAN2 : C.TITAN;
-      if (!shell && tipStyle === 'cannon' && z < tipZ0 + 0.1) id = C.TITAN; // Innenrohr glänzt ein Stück hinein
+      const k = Math.floor((z - tipZ0) / tS + 1e-6);                  // Lage ab der Öffnung
+      if (!wall) { if (k >= 4) tput(x, y, z, C.TRIM); continue; }     // innen hohl, Ruß ab der 5. Lage
+      let id = k === 0 ? (serieTip ? C.DISC : C.CHROME) : k === 4 ? C.HUB : serieTip ? C.DISC : C.CHROME;
+      if (tipStyle === 'cannon') id = k === 0 ? C.GOLD : z < tipZ0 + 0.07 ? C.GOLD : z < tipZ0 + 0.15 ? C.TITAN2 : C.TITAN; // angelaufenes Titan: gold → lila → blau
+      if (tipStyle === 'titan') id = k === 0 ? C.CHROME : z < -0.03 ? C.TITAN2 : C.TITAN;
       tput(x, y, z, id);
     }
-  }
+  } }
   if (tipStyle === 'side') { // Straight Pipe: Rohr kommt vor dem rechten Hinterrad seitlich raus
     const zs = zR + WR + 0.2, xs = planHW(b, zs) + 0.02 + flare * 0.7;
     for (const x of cellsIn(xs - 0.3, xs + 0.07)) for (const y of cellsIn(0.07, 0.17)) for (const z of cellsIn(zs - 0.05, zs + 0.05)) { const d = Math.hypot(y - 0.12, z - zs); if (d > 0.05) continue; tput(x, y, z, d < 0.05 - tS && x > xs ? C.TRIM : C.CHROME); }
@@ -1371,13 +1374,6 @@ export function buildCarModel(st, opts = {}) {
     }
   }
   body.add(geometriesToGroup(g.mesh(pal, r, offset, true, [0.38, 0.6, 0.8, 1.0]), { receiveShadow: false })); // kräftigere Schatten in Ecken/Vertiefungen
-  if (fineV.size) { // Teile in 32 Voxel/m
-    let x0 = 1e9, y0 = 1e9, z0 = 1e9, x1 = -1e9, y1 = -1e9, z1 = -1e9; const pts = [];
-    for (const [k, id] of fineV) { const [a, b2, c] = k.split(',').map(Number); pts.push(a, b2, c, id); x0 = Math.min(x0, a); x1 = Math.max(x1, a); y0 = Math.min(y0, b2); y1 = Math.max(y1, b2); z0 = Math.min(z0, c); z1 = Math.max(z1, c); }
-    const fg = new VoxGrid(x1 - x0 + 1, y1 - y0 + 1, z1 - z0 + 1);
-    for (let i = 0; i < pts.length; i += 4) fg.set(pts[i] - x0, pts[i + 1] - y0, pts[i + 2] - z0, pts[i + 3]);
-    body.add(geometriesToGroup(fg.mesh(pal, FR, [x0 * FR, y0 * FR, z0 * FR - zc]), { receiveShadow: false }));
-  }
   if (engFit) {
     // Motor im Motorraum (eingepasst, siehe oben)
     const eg = engFit.em.finish();
@@ -1407,30 +1403,54 @@ export function buildCarModel(st, opts = {}) {
       ub(0, 0.16, zR - 0.1, zR + 0.25, 0, 1, C.DISC);                                 // Getriebe/Differenzial-Block
       ub(0.25, 0.55, zF - 0.1, zF + 0.4, 1, 1, C.TRIM);                               // Tank vorn
     }
-    // Auspuff: Krümmer-Rohr → Kat → Mitteltopf → Endtopf, je nach Anlage
+    // Auspuff: Krümmer-Rohr → Kat → Endtopf, je nach Anlage – in Teile-Auflösung 32 Voxel/m wie im Hologramm
+    // (runde Rohre mit Schweißnähten, ab Stage angelaufen, ovale Töpfe mit Endkappen, Naht und Etikett).
+    // Alles bleibt in der alten Unterboden-Höhe (ugY … ugY + 2 Voxel), damit die Bodenfreiheit gleich bleibt.
     const pipe0 = st.exhaust || 'serie'; // neue Anlagen auf die Unterboden-Bauarten abbilden; Zoomies haben keine Leitung nach hinten
     const pipe = pipe0 === 'cannon' ? 'titan' : pipe0 === 'quad' ? 'dual' : pipe0 === 'center' || pipe0 === 'stack' ? 'single' : pipe0;
-    const col = pipe === 'titan' ? (z) => (Math.floor(z / 0.19) % 2 ? C.TITAN : C.TITAN2) : pipe === 'serie' ? () => C.DISC : () => C.CHROME;
-    const run = (x, za, zb) => { for (let z = za; z <= zb; z += r) ub(x, x, z, z, 1, 1, col(z), false); };
+    const serie = pipe === 'serie', yB = Math.max(-2 * r, MIN_CLEAR - rideRef), hU = 2 * r, PR = 0.034;
+    // eigenes Fein-Raster mit Unterkante genau auf yB (gleiche Bodenfreiheit wie vorher)
+    const cellsY = (a, b2) => { const out = []; for (let i = Math.floor((a - yB) / FR + 1e-6); yB + (i + 0.5) * FR < b2; i++) out.push(yB + (i + 0.5) * FR); return out; };
+    const fputU = (x, y, z, id) => fineU.set(Math.floor(x / FR) + ',' + Math.floor((y - yB) / FR) + ',' + Math.floor(z / FR), id); fineUy = yB;
     const xp = 0.32, zA = front ? zEng - 0.05 : zEng + 0.3, zEnd = 0.12;
+    const hot = (z) => { const u = Math.abs(z - zA); return serie ? null : u < 0.1 ? C.GOLD : u < 0.2 ? C.TITAN2 : u < 0.32 ? C.TITAN : null; }; // am Krümmer angelaufen
+    const pcol = (z) => (Math.abs(((z + 10) % 0.6) - 0.3) < FR * 0.6 ? C.HUB : hot(z) || (pipe === 'titan' ? (Math.floor(z / 0.19) % 2 ? C.TITAN : C.TITAN2) : serie ? C.DISC : C.CHROME));
+    const tubeZ = (x, za, zb) => { const yc = yB + PR; for (const z of cellsIn(Math.min(za, zb), Math.max(za, zb))) { const id = pcol(z);
+      for (const y of cellsY(yc - PR, yc + PR)) for (const xx of cellsIn(x - PR, x + PR)) if (Math.hypot(xx - x, y - yc) <= PR + 0.002) fputU(xx, y, z, id); } };
+    const tubeX = (xa, xb, z) => { const yc = yB + PR; for (const x of cellsIn(xa, xb)) for (const y of cellsY(yc - PR, yc + PR)) for (const zz of cellsIn(z - PR, z + PR)) if (Math.hypot(zz - z, y - yc) <= PR + 0.002) fputU(x, y, zz, serie ? C.DISC : C.CHROME); };
+    const pot = (xc, za, zb, rx, mant, cap, label = !serie) => { const ry = hU / 2, yc = yB + ry;   // ovaler Topf
+      for (const z of cellsIn(za, zb)) { const endc = z < za + FR || z > zb - FR;
+        for (const y of cellsY(yc - ry, yc + ry)) for (const x of cellsIn(xc - rx, xc + rx)) { const e = Math.hypot((x - xc) / rx, (y - yc) / ry); if (e > 1) continue;
+          let id = endc ? cap : mant;
+          if (!endc && Math.abs(x - xc) < FR * 0.6 && y > yc + ry * 0.6) id = C.HUB;                                             // Naht oben
+          if (label && !endc && e > 0.75 && Math.abs(y - yc) < ry * 0.5 && Math.abs(z - (za + zb) / 2) < (zb - za) * 0.25) id = Math.abs(z - (za + zb) / 2) < FR ? C.RED : C.LABEL; // Etikett
+          fputU(x, y, z, id); } } };
+    const mufM = pipe === 'titan' ? C.TITAN : serie ? C.DISC : C.CHROME, mufC = pipe === 'titan' ? C.TITAN2 : serie ? C.HOUSING : C.HUB;
     if (pipe === 'zoomies') { /* Rohre gehen direkt vom Krümmer durch die Haube */ }
     else if (front) {
-      run(xp, zR + 0.9, zA);
+      tubeZ(xp, zR + 0.9, zA);
       if (pipe !== 'side') {
-        ub(xp - 0.08, xp + 0.08, zF - 1.05, zF - 0.75, 0, 1, pipe === 'serie' ? C.HOUSING : C.CHROME, false); // Kat
-        if (pipe === 'serie') { ub(0.12, 0.62, zEnd, zEnd + 0.38, 0, 1, C.DISC); run(xp, zEnd, zR + 0.9); }        // großer Endtopf
-        else if (pipe === 'dual') { run(-xp, zEnd, zR + 0.9); run(xp, zEnd, zR + 0.9); ub(0.22, 0.42, zEnd, zEnd + 0.26, 0, 1, C.CHROME); } // zwei Töpfe
-        else { run(xp, zEnd, zR + 0.9); ub(0.2, 0.44, zEnd, zEnd + 0.3, 0, 1, pipe === 'titan' ? C.TITAN : C.CHROME); } // ein Topf (Titan bei der Kanone)
-      } else { const zs = zR + WR + 0.2; run(xp, zs, zR + 0.9); for (let x = xp; x <= planHW(b, zs) - 0.04; x += r) ub(x, x, zs, zs, 1, 1, C.CHROME, false); }
+        pot(xp, zF - 1.05, zF - 0.75, 0.08, serie ? C.HOUSING : C.CHROME, C.HUB, false);                                  // Kat
+        if (serie) { pot(0.37, zEnd, zEnd + 0.38, 0.25, mufM, mufC); pot(-0.37, zEnd, zEnd + 0.38, 0.25, mufM, mufC, false); tubeZ(xp, zEnd + 0.38, zR + 0.9); } // großer Endtopf
+        else if (pipe === 'dual') { tubeZ(-xp, zEnd + 0.26, zR + 0.9); tubeZ(xp, zEnd + 0.26, zR + 0.9); pot(0.32, zEnd, zEnd + 0.26, 0.1, mufM, mufC); pot(-0.32, zEnd, zEnd + 0.26, 0.1, mufM, mufC); } // zwei Töpfe
+        else { tubeZ(xp, zEnd + 0.3, zR + 0.9); pot(0.32, zEnd, zEnd + 0.3, 0.12, mufM, mufC); pot(-0.32, zEnd, zEnd + 0.3, 0.12, mufM, mufC); } // ein Topf (Titan bei der Kanone)
+      } else { const zs = zR + WR + 0.2; tubeZ(xp, zs, zR + 0.9); tubeX(xp, planHW(b, zs) - 0.04, zs); }
     } else {
       // Heck-/Mittelmotor: kurzer Weg vom Motor zum Topf hinter der Hinterachse
-      ub(0.1, 0.6, zEnd, zEnd + 0.3, 0, 1, pipe === 'titan' ? C.TITAN : pipe === 'serie' ? C.HOUSING : C.CHROME);
-      run(xp, zEnd + 0.3, zA);
+      pot(0.35, zEnd, zEnd + 0.3, 0.25, mufM, mufC); pot(-0.35, zEnd, zEnd + 0.3, 0.25, mufM, mufC, false);
+      tubeZ(xp, zEnd + 0.3, zA);
     }
     // Regel (Julius): nichts am Auto darf an den Boden, die Räder sind immer das Niedrigste.
     // Unterboden-Teile hängen höchstens bis 3 cm über dem Boden, bei tiefem Fahrwerk rücken sie in den Wagenboden hoch.
     const ugY = Math.max(-2 * r, MIN_CLEAR - rideRef);   // feste Lage an der Karosserie, das Fahrwerk bewegt nur die Räder
     body.add(geometriesToGroup(ug.mesh(pal, r, [offset[0], ugY, offset[2]]), { receiveShadow: false }));
+  }
+  for (const [fm, yo] of [[fineV, 0], [fineU, fineUy]]) if (fm.size) { // Teile in 32 Voxel/m
+    let x0 = 1e9, y0 = 1e9, z0 = 1e9, x1 = -1e9, y1 = -1e9, z1 = -1e9; const pts = [];
+    for (const [k, id] of fm) { const [a, b2, c] = k.split(',').map(Number); pts.push(a, b2, c, id); x0 = Math.min(x0, a); x1 = Math.max(x1, a); y0 = Math.min(y0, b2); y1 = Math.max(y1, b2); z0 = Math.min(z0, c); z1 = Math.max(z1, c); }
+    const fg = new VoxGrid(x1 - x0 + 1, y1 - y0 + 1, z1 - z0 + 1);
+    for (let i = 0; i < pts.length; i += 4) fg.set(pts[i] - x0, pts[i + 1] - y0, pts[i + 2] - z0, pts[i + 3]);
+    body.add(geometriesToGroup(fg.mesh(pal, FR, [x0 * FR, yo + y0 * FR, z0 * FR - zc]), { receiveShadow: false }));
   }
 
   // --- Räder: Reifen mit Profil, Felge je Tuning, Bremsscheibe + Sattel dahinter ---

@@ -71,6 +71,7 @@ Doku: [Kernidee](docs/kernidee.md) · [Sessions](docs/sessions/)
 ## Änderungen
 
 - 2026-12-10 – Reifen runder: bei allen Reifen außer Drift fehlt an beiden Schulterkanten die äußerste Pixelreihe.
+- 2026-12-10 – **Auspuff am Auto wie im Hologramm (32 Voxel/m):** Endrohre am Auto und im Hologramm haben jetzt dieselben Maße und denselben Aufbau (polierter Rand, Rohr, Spannschelle, hohl mit Ruß, Kanone gold→lila→blau). Vorher waren sie am Auto nur 8–10 cm dick, bei 32 Voxel/m ein Klotz ohne Loch. Die Leitung unter dem Auto (rundes Rohr mit Schweißnähten, am Krümmer angelaufen, Kat, ovale Töpfe mit Naht und Etikett) ist jetzt auch 32 Voxel/m statt einer flachen 24er-Platte; Bodenfreiheit unverändert.
 - 2026-12-10 – **Reifen sehen je Sorte anders aus, Felgenrand abgesetzt, Bremssättel als Tuning:**
   - Reifen: Serie grobes Profil + grauer Flankenring, Sport feines Pfeilprofil + weiße Flankenschrift, Drift komplett schwarz und glatt, Semislicks fast glatt mit zwei Rillen + gelber Flankenschrift.
   - Felgen: der äußerste Felgenring sitzt einen Pixel tiefer als Felgenfront und Reifenflanke, dadurch ist klar, wo die Felge aufhört. Hinter der Front sieht man das Felgenbett.
