@@ -100,3 +100,11 @@ window.wheelShots = (list, angs = [0, 0.6, -0.6], car = 's14', spin = 0, dist = 
     });
   });
 };
+
+// Mehrere Teile nebeneinander (Hologramm-Modelle): grid([['turbo', 8], ['intake', 2]], Spalten, Abstand)
+window.grid = (list, cols = 2, sp = 1.6) => {
+  showPart(list[0][0], list[0][1]);
+  const s = defaultState(); s.starterPending = false; const st = computeStats(s);
+  model.group.clear();
+  list.forEach(([k, i], n) => { const m = buildPartModel(k, PARTS[k].items[i], st); if (!m) return; const c = new THREE.Box3().setFromObject(m).getCenter(new THREE.Vector3()); m.position.set((n % cols - (cols - 1) / 2) * sp - c.x, 0.3 - c.y + 0.3, -Math.floor(n / cols) * sp - c.z); model.group.add(m); });
+};

@@ -490,7 +490,7 @@ export function computeStats(s) {
     rideHeight: Math.max(0.05, (car.ride ?? 0.14) + susH), roll,
     rideBase: Math.max(0.05, (car.ride ?? 0.14) + minH), // Karosserie-Bezug: tiefstes Fahrwerk
     rideStock: Math.max(0.05, car.ride ?? 0.14),           // Serienhöhe: Form des sichtbaren Radlaufs
-    springColor: su.spring ?? 0x6e7378, airRide: !!su.air,
+    springColor: su.spring ?? 0x6e7378, airRide: !!su.air, susAdj: !!su.adj, susStiff: !!su.stiff,
     camberF: camberF * Math.PI / 180, camberR: camberR * Math.PI / 180, track,
     steerLock: ar.lock || 1,
     muF: ti.front * base * camberGrip(camberF, -3), muR: ti.rear * base * camberGrip(camberR, -1.5),

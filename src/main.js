@@ -16,7 +16,7 @@ import { Barriers } from './barriers.js';
 import { RoadMarks } from './roadmarks.js';
 import { Landmarks } from './landmarks.js';
 import { Interior, buildPerson, animatePerson } from './interior.js';
-import { buildCarModel, buildCarPartModel } from './carModel.js';
+import { buildCarModel, buildCarPartModel, buildCarLampModel } from './carModel.js';
 import { Car } from './car.js';
 import { boxContact, resolve, carBody, writeCar, knock, rayBox } from './physics.js';
 import { Explosions } from './explosion.js';
@@ -872,6 +872,7 @@ const holo = new Holo();
 const BODY_PARTS = ['front', 'side', 'rear', 'fender', 'wing'];
 function holoModel(k, i, st2) {
   if (BODY_PARTS.includes(k)) return i ? buildCarPartModel(st2, computeStats(withPart(state, k, 0))) : null;
+  if (k === 'lights') return buildCarLampModel(st2);
   return ['rims', 'tires', 'brakes', 'caliperColor', 'hood', 'rimColor', 'kit'].includes(k) ? buildCarModel(st2, { hinge: true }) : null;
 }
 $('gv-back').innerHTML = icon('back');
@@ -997,7 +998,7 @@ function gvSelect(i) {
     renderGv(); return;
   }
   const { st2, m: m0 } = gvShowCar();
-  const m = BODY_PARTS.includes(gv.sub) ? holoModel(gv.sub, i, st2) : m0;
+  const m = BODY_PARTS.includes(gv.sub) || gv.sub === 'lights' ? holoModel(gv.sub, i, st2) : m0;
   const [hk, item] = holoOf(gv.sub, i);
   try { holo.set(buildHoloPart(hk, item, { ...st2, neonIdx: state.neon }, m), hk); } catch (e) { console.error(e); holo.set(null); }
   renderGv();

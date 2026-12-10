@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 import { VoxGrid, geometriesToGroup } from './voxel.js';
 import { vehicleLightPlanes } from './effects.js';
-import { prepareEngine } from './partsModel.js';
+import { prepareEngine, nitroBottleMesh, strutMesh, gearboxMesh } from './partsModel.js';
 import { ENGINES } from './cars.js';
 
 export const VS = 1 / 24; // Spielerautos: 24 Voxel pro Meter (Karosserie, Bodykit, Spoiler …)
@@ -347,6 +347,7 @@ export function buildCarModel(st, opts = {}) {
   const put = (x, y, z, id) => { const ix = cell(x + GX * r / 2), iy = cell(y), iz = cell(z + PAD); if (inG(ix, iy, iz)) reg[I(ix, iy, iz)] = 100 + id; };
   // Eigenständige Teile am Auto (Endrohre, Nitro-Flaschen, Federbeine) in Teile-Auflösung 32 Voxel/m – genau wie im
   // Laden und im Hologramm (Regel 5). Bei groben Detailstufen (LOD) bleiben sie im Karosserie-Raster.
+  const partMeshes = [];   // fertige Teile-Modelle aus partsModel (gleich wie im Hologramm): [mesh, x, y, z]
   const FR = 1 / 32, fineV = new Map(), fineU = new Map(); let fineUy = 0; // fineU: Unterboden-Auspuff mit eigener Raster-Unterkante
   const fput = (x, y, z, id) => { fineV.set(Math.floor(x / FR) + ',' + Math.floor(y / FR) + ',' + Math.floor(z / FR), id); };
   const tS = fine ? FR : r, tput = fine ? fput : put;
@@ -878,25 +879,8 @@ export function buildCarModel(st, opts = {}) {
         for (let iy = 0; iy < GY; iy++) { const y = Y(iy); if (y <= floorT) continue; for (let ix = 0; ix < GX; ix++) if (reg[I(ix, iy, iz)] === 1 && Math.abs(X(ix)) < hwz) reg[I(ix, iy, iz)] = 0; } }
       for (let iz = 0; iz < GZ; iz++) { const z = Zp(iz); if (z < tr[0] || z > tr[1]) continue; for (let ix = 0; ix < GX; ix++) { if (Math.abs(X(ix)) >= planHW(b, z) - 0.09) continue; for (let iy = GY - 1; iy >= 0; iy--) if (Y(iy) <= floorT && reg[I(ix, iy, iz)]) { reg[I(ix, iy, iz)] = 100 + C.TRIM; break; } } } // Teppich: oberste verbliebene Lage
     }
-    const cy = floorT + D / 2 + r;
-    for (let k = 0; k < cnt; k++) {
-      const cz = zc0 + (cnt === 2 ? (k - 0.5) * (D + 0.06) : 0);
-      for (const x of cellsIn(-LB / 2, LB / 2)) for (const y of cellsIn(cy - D / 2 - tS, cy + D / 2 + tS)) for (const z of cellsIn(cz - D / 2 - tS, cz + D / 2 + tS)) {
-        const d = Math.hypot(y - cy, z - cz), e = Math.abs(x) - (LB / 2 - D / 2 * 0.6), Rr = e > 0 ? Math.sqrt(Math.max(0, (D / 2) ** 2 - (e / 0.6) ** 2)) : D / 2; // gewölbte Böden
-        if (d > Rr + 0.004) continue;
-        let id = C.BOTTLE;
-        if (Math.abs(x + 0.02) < 0.06) id = Math.abs(y - cy) < 0.02 ? C.CALIPER : C.LABEL;               // Etikett
-        if (Math.abs(Math.abs(x) - LB * 0.3) <= tS * 0.6 && d > Rr - tS) id = C.TRIM;                    // Halteschellen
-        if (st.nitroHeater && Math.abs(x + LB * 0.22) < 0.05) id = (Math.abs(z - cz) < 0.02 && y > cy) ? C.CALIPER : C.HEATER; // Heizmanschette
-        tput(x, y, z, id);
-      }
-      for (const x of cellsIn(LB / 2, LB / 2 + 0.08)) for (const a of [-tS, 0, tS]) for (const c of [-tS, 0, tS]) if (!a || !c) tput(x, cy + a, cz + c, C.CHROME); // Ventilkörper
-      for (const a of [-2, -1, 0, 1, 2]) for (const c of [-2, -1, 0, 1, 2]) if (Math.hypot(a, c) < 2.4) tput(LB / 2 + 0.04 + a * tS, cy + 0.045, cz + c * tS, C.CALIPER); // rotes Handrad oben
-      tput(LB / 2 + 0.04, cy + 0.03, cz, C.CHROME);
-      for (const a of [-1, 0, 1]) for (const c of [-1, 0, 1]) tput(LB / 2 + 0.04 + a * tS, cy + c * tS, cz + 0.05, a || c ? C.TRIM : C.LABEL); // Manometer
-      for (const x of cellsIn(LB / 2 + 0.08, LB / 2 + 0.14)) tput(x, cy, cz, C.CHROME); // Leitung
-      for (const sx of [-LB * 0.3, LB * 0.3]) for (const y of cellsIn(floorT, cy - D / 2 + tS)) tput(sx, y, cz, C.TRIM); // Schellenfuß
-    }
+    // Flaschen aus derselben Bau-Funktion wie im Hologramm (partsModel.nitroBottleMesh), stehen auf dem Boden
+    for (let k = 0; k < cnt; k++) partMeshes.push([nitroBottleMesh(lb, st.nitroHeater), 0, floorT, zc0 + (cnt === 2 ? (k - 0.5) * (D + 0.06) : 0)]);
   }
   // G) Federn/Federbeine in den Radhäusern (Farbe je Fahrwerk), Luftbälge beim Luftfahrwerk
   if (kit && fine) {
@@ -905,17 +889,11 @@ export function buildCarModel(st, opts = {}) {
       const inner = wX - tW / 2 - 0.04 - Math.abs(Math.sin(cam)) * WR * 1.1, yW = WR - rideH;
       const yA = yW + 0.08, yB = yc + WR + AIR + 0.04;
       const cxS = inner - 0.06, czS = az - r / 2;
-      for (const y of cellsIn(yA, yB)) for (const x of cellsIn(cxS - 0.06, cxS + 0.06)) for (const z of cellsIn(czS - 0.06, czS + 0.06)) {
-        const u = (y - yA) / Math.max(0.05, yB - yA), d = Math.hypot(x - cxS, z - czS), iy2 = Math.floor(y / tS);
-        let id = 0;
-        if (st.airRide) id = u > 0.45 ? (d < 0.055 ? (iy2 % 3 === 0 ? C.TRIM : C.AIRBAG) : 0) : d < 0.022 ? C.CHROME : 0;
-        else { const coil = ((Math.atan2(z - czS, x - cxS) / (2 * Math.PI) + 1) + y / 0.045) % 1 < 0.5; id = d < 0.02 ? C.DAMPER : u > 0.12 && d > 0.038 && d < 0.055 && coil ? C.SPRING : 0; }
-        if (!id) continue;
-        // Federbein nur im Radhaus (Luft), nie durch Haube/Kotflügel: sonst stehen seine Köpfe aus der Haube und
-        // hinterlassen beim Tieferlegen Löcher
-        if (y > topAt(b, z) - 3 * r) continue;
-        for (const sx of [x, -x]) { const ix = cell(sx + GX * r / 2), iy = cell(y), iz = cell(z + PAD); if (inG(ix, iy, iz) && !reg[I(ix, iy, iz)]) tput(sx, y, z, id); }
-      }
+      // Federbein aus derselben Bau-Funktion wie im Hologramm (partsModel.strutMesh); oben nie durch Haube/Kotflügel
+      const yTop = Math.min(yB, topAt(b, czS) - 3 * r);
+      if (yTop - yA < 0.12) continue;
+      const so = { air: st.airRide, adj: st.susAdj, stiff: st.susStiff, spring: st.springColor };
+      for (const sx of [cxS, -cxS]) partMeshes.push([strutMesh(so, yTop - yA), sx, yA, czS]);
     }
   }
   if (police) { boxM(0.35, 0.42, 0.1, 0.5, b.L + 0.02, b.L + 0.1, C.TRIM); boxM(0, 0.42, 0.42, 0.48, b.L + 0.02, b.L + 0.1, C.TRIM); }
@@ -1304,6 +1282,12 @@ export function buildCarModel(st, opts = {}) {
     }
   }
   if (_grid) return { g, reg };
+  // Nur ausgewählte Voxel (Hologramm, z. B. Scheinwerfer): opts._pick(id, x, y, z, b) entscheidet je Voxel
+  if (opts._pick) {
+    let n = 0;
+    for (let iz = 0; iz < GZ; iz++) for (let iy = 0; iy < GY; iy++) for (let ix = 0; ix < GX; ix++) { const v = g.get(ix, iy, iz); if (!v) continue; if (opts._pick(v, X(ix), Y(iy), Zp(iz), b)) n++; else g.set(ix, iy, iz, 0); }
+    return n > 4 ? geometriesToGroup(g.mesh(pal, r, offset, true, [0.38, 0.6, 0.8, 1.0]), { receiveShadow: false }) : null;
+  }
   // Nur ein Karosserie-Teil (Hologramm): alles weg, was beim Vergleichs-Auto gleich ist
   if (opts._diff) {
     let n = 0;
@@ -1389,29 +1373,39 @@ export function buildCarModel(st, opts = {}) {
     const ub = (xa, xb, za, zb, ya, yb, id, sym = true) => { for (let a = ix(xa); a <= ix(xb); a++) for (let c = iz(za); c <= iz(zb); c++) for (let y = ya; y <= yb; y++) { ug.set(a, y, c, id); if (sym) ug.set(ix(-X(a)), y, c, id); } };
     const front = bayKind === 'front';
     const zEng = front ? zF + 0.15 : bayKind === 'rear' ? zR - 0.45 : zR + 0.55;  // Mitte Ölwanne
+    // Unterboden-Teile in 32 Voxel/m: eigenes Fein-Raster mit Unterkante genau auf yB (gleiche Bodenfreiheit wie vorher).
+    // Sichtbar ist nur die Unterseite; nach oben wird bei yB + hU + 1 Voxel abgeschnitten (darüber ist Karosserie).
+    const yB = Math.max(-2 * r, MIN_CLEAR - rideRef), hU = 2 * r, yTopU = yB + hU + FR;
+    const cellsY = (a, b2) => { const out = []; for (let i = Math.floor((a - yB) / FR + 1e-6); yB + (i + 0.5) * FR < Math.min(b2, yTopU); i++) out.push(yB + (i + 0.5) * FR); return out; };
+    const fputU = (x, y, z, id) => fineU.set(Math.floor(x / FR) + ',' + Math.floor((y - yB) / FR) + ',' + Math.floor(z / FR), id); fineUy = yB;
+    const boxU = (xa, xb, za, zb, ya, yb, fn, sym = true) => { for (const z of cellsIn(za, zb)) for (const y of cellsY(ya, yb)) for (const x of cellsIn(xa, xb)) { const id = fn(x, y, z); if (!id) continue; fputU(x, y, z, id); if (sym) fputU(-x, y, z, id); } };
+    const cylU = (x0, x1, yc, zc, R, fn) => { for (const x of cellsIn(x0, x1)) for (const y of cellsY(yc - R, yc + R)) for (const z of cellsIn(zc - R, zc + R)) { const d = Math.hypot(y - yc, z - zc); if (d <= R) { const id = fn(x, d); if (id) fputU(x, y, z, id); } } }; // Zylinder quer (Achse x)
+    const tubeU = (z0, z1, xc, yc, R, fn) => { for (const z of cellsIn(z0, z1)) for (const y of cellsY(yc - R, yc + R)) for (const x of cellsIn(xc - R, xc + R)) { const d = Math.hypot(y - yc, x - xc); if (d <= R) { const id = fn(z, d); if (id) fputU(x, y, z, id); } } };  // Achse z
     if (!engFit) {                                                                   // mit eingebautem Motor zeigt dessen eigene Ölwanne
-      ub(0, 0.22, zEng - 0.22, zEng + 0.22, 0, 1, C.HOUSING);                          // Ölwanne
-      for (let z = zEng - 0.18; z <= zEng + 0.18; z += 2 * r) ub(0, 0.2, z, z, 0, 0, C.DISC); // Kühlrippen
-      ub(0, 0.04, zEng + 0.23, zEng + 0.3, 0, 0, C.CHROME);                            // Ablassschraube
+      boxU(0, 0.22, zEng - 0.22, zEng + 0.22, yB, yB + hU, (x, y, z) => (y < yB + FR && Math.floor(z / FR) % 2 ? C.DISC : C.HOUSING)); // Ölwanne mit Kühlrippen
+      boxU(0, 0.04, zEng + 0.22, zEng + 0.28, yB + FR, yB + 2 * FR, () => C.CHROME, false); // Ablassschraube
     }
+    // Getriebe: dieselbe Bau-Funktion wie im Hologramm (partsModel.gearboxMesh), Glocke zum Motor, nur die Unterseite schaut raus
+    const gbx = front ? [zF - 0.75, zEng - 0.23] : [zR - 0.1, zR + 0.25];
+    const gb = gearboxMesh(gbx[1] - gbx[0], { clip: hU + FR, n: st.ratios?.length, lsd: 0 });
+    if (bayKind === 'rear') gb.rotation.y = Math.PI;
+    partMeshes.push([gb, 0, yB, (gbx[0] + gbx[1]) / 2]);
     if (front) {
-      ub(0, 0.13, zF - 0.75, zEng - 0.23, 1, 1, C.DISC);                              // Getriebe
-      ub(0, 0.0, zR + 0.25, zF - 0.76, 1, 1, C.TRIM, false);                           // Kardanwelle
-      ub(0, 0.18, zR - 0.12, zR + 0.24, 0, 1, C.HOUSING);                             // Differenzial
-      ub(0.3, 0.56, zR + 0.35, zR + 0.85, 1, 1, C.TRIM);                              // Tank
+      tubeU(zR + 0.3, zF - 0.76, 0, yB + 0.035, 0.035, (z) => (Math.abs(z - (zR + 0.3)) < 0.04 || Math.abs(z - (zF - 0.76)) < 0.04 ? C.CHROME : Math.abs(z - (zR + zF - 0.46) / 2) < 0.03 ? C.HOUSING : C.TRIM)); // Kardanwelle mit Gelenken und Mittellager
+      // Differenzial: runder Deckel mit Schraubenkranz, Achsrohre zu den Rädern
+      tubeU(zR - 0.1, zR + 0.26, 0, yB + 0.1, 0.1, (z, d) => (z < zR - 0.07 ? (d > 0.075 && Math.floor(d * 100) % 2 ? C.CHROME : C.HOUSING) : z > zR + 0.22 ? C.HOUSING : d > 0.09 && Math.floor(z / FR) % 2 ? C.DISC : C.HOUSING));
+      for (const s of [1, -1]) cylU(s > 0 ? 0.1 : -0.55, s > 0 ? 0.55 : -0.1, yB + 0.035, zR + 0.05, 0.03, () => C.TRIM);
+      // Tank: Kunststoffwanne mit zwei Spannbändern und Rippen
+      boxU(0.3, 0.56, zR + 0.35, zR + 0.85, yB + FR, yB + hU, (x, y, z) => (Math.abs(z - (zR + 0.47)) < FR || Math.abs(z - (zR + 0.73)) < FR ? C.DISC : y < yB + 2 * FR && Math.floor(x / FR) % 3 === 0 ? C.HOUSING : C.TRIM));
     } else {
-      ub(0, 0.16, zR - 0.1, zR + 0.25, 0, 1, C.DISC);                                 // Getriebe/Differenzial-Block
-      ub(0.25, 0.55, zF - 0.1, zF + 0.4, 1, 1, C.TRIM);                               // Tank vorn
+      boxU(0.25, 0.55, zF - 0.1, zF + 0.4, yB + FR, yB + hU, (x, y, z) => (Math.abs(z - zF) < FR || Math.abs(z - (zF + 0.3)) < FR ? C.DISC : y < yB + 2 * FR && Math.floor(x / FR) % 3 === 0 ? C.HOUSING : C.TRIM)); // Tank vorn
     }
     // Auspuff: Krümmer-Rohr → Kat → Endtopf, je nach Anlage – in Teile-Auflösung 32 Voxel/m wie im Hologramm
     // (runde Rohre mit Schweißnähten, ab Stage angelaufen, ovale Töpfe mit Endkappen, Naht und Etikett).
     // Alles bleibt in der alten Unterboden-Höhe (ugY … ugY + 2 Voxel), damit die Bodenfreiheit gleich bleibt.
     const pipe0 = st.exhaust || 'serie'; // neue Anlagen auf die Unterboden-Bauarten abbilden; Zoomies haben keine Leitung nach hinten
     const pipe = pipe0 === 'cannon' ? 'titan' : pipe0 === 'quad' ? 'dual' : pipe0 === 'center' || pipe0 === 'stack' ? 'single' : pipe0;
-    const serie = pipe === 'serie', yB = Math.max(-2 * r, MIN_CLEAR - rideRef), hU = 2 * r, PR = 0.034;
-    // eigenes Fein-Raster mit Unterkante genau auf yB (gleiche Bodenfreiheit wie vorher)
-    const cellsY = (a, b2) => { const out = []; for (let i = Math.floor((a - yB) / FR + 1e-6); yB + (i + 0.5) * FR < b2; i++) out.push(yB + (i + 0.5) * FR); return out; };
-    const fputU = (x, y, z, id) => fineU.set(Math.floor(x / FR) + ',' + Math.floor((y - yB) / FR) + ',' + Math.floor(z / FR), id); fineUy = yB;
+    const serie = pipe === 'serie', PR = 0.034;
     const xp = 0.32, zA = front ? zEng - 0.05 : zEng + 0.3, zEnd = 0.12;
     const hot = (z) => { const u = Math.abs(z - zA); return serie ? null : u < 0.1 ? C.GOLD : u < 0.2 ? C.TITAN2 : u < 0.32 ? C.TITAN : null; }; // am Krümmer angelaufen
     const pcol = (z) => (Math.abs(((z + 10) % 0.6) - 0.3) < FR * 0.6 ? C.HUB : hot(z) || (pipe === 'titan' ? (Math.floor(z / 0.19) % 2 ? C.TITAN : C.TITAN2) : serie ? C.DISC : C.CHROME));
@@ -1445,6 +1439,7 @@ export function buildCarModel(st, opts = {}) {
     const ugY = Math.max(-2 * r, MIN_CLEAR - rideRef);   // feste Lage an der Karosserie, das Fahrwerk bewegt nur die Räder
     body.add(geometriesToGroup(ug.mesh(pal, r, [offset[0], ugY, offset[2]]), { receiveShadow: false }));
   }
+  for (const [m, x, y, z] of partMeshes) { m.position.set(x, y, z - zc); body.add(m); }
   for (const [fm, yo] of [[fineV, 0], [fineU, fineUy]]) if (fm.size) { // Teile in 32 Voxel/m
     let x0 = 1e9, y0 = 1e9, z0 = 1e9, x1 = -1e9, y1 = -1e9, z1 = -1e9; const pts = [];
     for (const [k, id] of fm) { const [a, b2, c] = k.split(',').map(Number); pts.push(a, b2, c, id); x0 = Math.min(x0, a); x1 = Math.max(x1, a); y0 = Math.min(y0, b2); y1 = Math.max(y1, b2); z0 = Math.min(z0, c); z1 = Math.max(z1, c); }
@@ -1702,6 +1697,11 @@ function underglowTexture() {
 
 // Hologramm eines Karosserie-Teils (Front, Schweller, Heck, Kotflügel, Flügel): die Voxel, in denen sich das Auto mit
 // dem Teil (stA) vom Auto ohne das Teil (stB) unterscheidet – also genau das Teil, in derselben Auflösung wie am Auto.
+// Licht-Hologramm: die linke vordere Ecke des Autos (Scheinwerfer mit Glas, Stoßstange, Kotflügel, bei Unterboden-Neon
+// das vordere Stück der Leiste) – genau die Voxel vom Auto (24 Voxel/m)
+export function buildCarLampModel(st) {
+  return buildCarModel(st, { _noPoke: true, _pick: (v, x, y, z, b) => x > 0.05 && z > b.L - 0.6 && y > 0.02 });
+}
 export function buildCarPartModel(stA, stB) {
   const B = buildCarModel(stB, { _grid: true, _noPoke: true });
   return buildCarModel(stA, { _noPoke: true, _diff: B.g });
