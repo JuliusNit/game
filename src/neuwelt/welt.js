@@ -4,6 +4,7 @@
 // Bedarf als Voxel (Gelände, Brücken, Tunnelwände) plus glatte Straßenbänder (Streaming).
 import * as THREE from 'three';
 import { hash3, MATERIALS } from '../voxel.js';
+import { Cols } from './vox.js';
 import { B, PALETTE } from '../blocks.js';
 import * as L from './layout.js';
 import { lampGeos } from '../props.js';
@@ -13,6 +14,7 @@ export const CH = 32;
 const NC = N / CH;
 const STEP = 0.5;
 const RF = 7, RW = 3;       // Eckenradius Fahrbahn / Gehweg-Außenkante an Einmündungen
+const VX = 24;               // Voxel pro Meter (Gelände und Bauwerke)
 const SEG = 2;              // Flächenraster: Straßenstücke à 1 m
 // runde Vereinigung zweier Abstandsfelder (Ecken mit Radius r ausgerundet)
 const ru = (a, b, r) => Math.max(r, Math.min(a, b)) - Math.hypot(Math.max(r - a, 0), Math.max(r - b, 0));
@@ -111,17 +113,21 @@ class Buf {
     }
     this.poly(ring.map((p) => [p[0], y1, p[1]]), [0, 1, 0], id, shade);
   }
-  geometry() {
+  data() {
     if (!this.pos.length) return null;
-    const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.Float32BufferAttribute(this.pos, 3));
-    g.setAttribute('normal', new THREE.Float32BufferAttribute(this.nor, 3));
-    g.setAttribute('color', new THREE.Float32BufferAttribute(this.col, 3));
-    g.setAttribute('tile', new THREE.Float32BufferAttribute(this.tile, 1));
-    g.setIndex(new THREE.Uint32BufferAttribute(this.idx, 1));
-    g.computeBoundingSphere();
-    return g;
+    return { pos: new Float32Array(this.pos), nor: new Float32Array(this.nor), col: new Float32Array(this.col), tile: new Float32Array(this.tile), idx: new Uint32Array(this.idx) };
   }
+}
+function disposeG(g) { g.traverse((o) => o.geometry && !o.userData.shared && o.geometry.dispose()); }
+function geoFrom(d) {
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(d.pos, 3));
+  g.setAttribute('normal', new THREE.BufferAttribute(d.nor, 3));
+  g.setAttribute('color', new THREE.BufferAttribute(d.col, 3));
+  g.setAttribute('tile', new THREE.BufferAttribute(d.tile, 1));
+  g.setIndex(new THREE.BufferAttribute(d.idx, 1));
+  g.computeBoundingSphere();
+  return g;
 }
 
 const STYLE = {
@@ -616,7 +622,7 @@ export class NeuWelt {
 
   // ---------- Kachel-Zuordnung ----------
   buckets() {
-    this.sb = new Map(); this.pb = new Map(); this.rb = new Map(); this.gb = new Map(); this.lb = new Map();
+    this.sb = new Map(); this.pb = new Map(); this.vb = new Map(); this.rb = new Map(); this.gb = new Map(); this.lb = new Map();
     const put = (m, k, v) => { let a = m.get(k); if (!a) m.set(k, (a = [])); a.push(v); };
     const reg = (m, x0, z0, x1, z1, v) => {
       for (let j = Math.max(0, Math.floor((z0 - 1) / CH)); j <= Math.min(NC - 1, Math.floor((z1 + 1) / CH)); j++)
@@ -628,6 +634,7 @@ export class NeuWelt {
       for (let i = 0; i < R.n; i++) {
         if (R.type[i] === -1) reg(this.sb, R.x[i] - reach, R.z[i] - reach, R.x[i] + reach, R.z[i] + reach, i * 4096 + R.idx);
         if (i % 2 === 0 && (i < R.n - 1 || R.closed)) one(this.rb, R.x[i], R.z[i], i * 4096 + R.idx);
+        if (i % 2 === 0 && R.type[i] !== 0 && (i < R.n - 1 || R.closed)) { const r = R.half + R.walk + 5; reg(this.vb, R.x[i] - r, R.z[i] - r, R.x[i] + r, R.z[i] + r, i * 4096 + R.idx); }
         // Flächenraster: Bodenstücke à SEG Abtastpunkte
         if (!R.cls.rail && i % SEG === 0 && R.type[i] === 0 && (i < R.n - 1 || R.closed)) {
           const j = R.closed ? (i + SEG) % R.n : Math.min(R.n - 1, i + SEG);
@@ -665,23 +672,30 @@ export class NeuWelt {
   }
 
   // ---------- eine Kachel bauen ----------
-  buildChunk(ci, cj) {
+  // chunkData läuft auch im Worker (nur Zahlenfelder), chunkGroup macht daraus Three-Objekte
+  chunkData(ci, cj, V = VX) {
     const buf = new Buf(), sbuf = new Buf(), mbuf = new Buf(), wbuf = new Buf();
     const F = this.fields(ci, cj);
     const T = this.terrainGrid(ci, cj, F);
-    this.terrainMesh(buf, wbuf, ci, cj, T);
+    const C = new Cols(ci * CH - 1 / V, cj * CH - 1 / V, CH * V + 2, V);
+    this.terrainVox(C, wbuf, ci, cj, T);
+    this.structures(C, ci, cj);
+    C.mesh(buf);
     if (F) this.surface(sbuf, ci, cj, F, T);
     this.ribbons(buf, ci, cj, mbuf);
-    for (const p of this.pb.get(ci + NC * cj) || []) this.pierMesh(buf, p);
+    const lamps = (this.lb.get(ci + NC * cj) || []).map((l) => ({ x: l.x, y: l.y, z: l.z, rot: l.rot }));
+    return { ci, cj, V, b: [buf.data(), sbuf.data(), mbuf.data(), wbuf.data()], lamps };
+  }
+  chunkGroup(d) {
     const g = new THREE.Group();
     // Straßenflächen und Markierungen mit Tiefenversatz: liegen sie fast auf Höhe des Rasens, gewinnen trotzdem sie
-    const RMt = roadMats();
-    for (const [b, mat, cast] of [[buf, MATERIALS.solid, true], [sbuf, RMt.surf, false], [mbuf, RMt.mark, false], [wbuf, MATERIALS.water, false]]) {
-      const rg = b.geometry(); if (!rg) continue;
-      const m = new THREE.Mesh(rg, mat); m.receiveShadow = true; m.castShadow = cast; g.add(m);
-    }
-    const ls = this.lb.get(ci + NC * cj);
-    if (ls) {
+    const RMt = roadMats(), mats = [MATERIALS.solid, RMt.surf, RMt.mark, MATERIALS.water];
+    d.b.forEach((b, q) => {
+      if (!b) return;
+      const m = new THREE.Mesh(geoFrom(b), mats[q]); m.receiveShadow = true; m.castShadow = q === 0; g.add(m);
+    });
+    const ls = d.lamps;
+    if (ls.length) {
       const geos = lampGeos(), M = new THREE.Matrix4(), Q = new THREE.Quaternion(), Y = new THREE.Vector3(0, 1, 0), S1 = new THREE.Vector3(1, 1, 1);
       for (const key of Object.keys(geos)) {
         const m = new THREE.InstancedMesh(geos[key], MATERIALS[key], ls.length);
@@ -693,6 +707,7 @@ export class NeuWelt {
     }
     return g;
   }
+  buildChunk(ci, cj, V = VX) { return this.chunkGroup(this.chunkData(ci, cj, V)); }
 
   // ---------- Gelände fein (Höhen in 1/24 m) ----------
   // Jede 1-m-Zelle hat eigene Eckhöhen: gemittelt mit den Nachbarzellen, die höchstens 2,5 m abweichen
@@ -739,31 +754,21 @@ export class NeuWelt {
     };
     return { h, hole, ceil, P, x0, z0, at };
   }
-  terrainMesh(buf, wbuf, ci, cj, T) {
-    const { h, hole, ceil, P, x0, z0 } = T, UP = [0, 1, 0];
-    for (let z = 1; z <= CH; z++) for (let x = 1; x <= CH; x++) {
-      const wx = x0 + x, wz = z0 + z;
-      if (wx < 0 || wz < 0 || wx >= N || wz >= N) continue;
-      const c = wx + N * wz, o = (x + P * z) * 4, q = this.quay[c], s = q ? B.QUAY : this.surf[c];
-      const pal = PALETTE[s], shade = 1 + (hash3(wx, 3, wz) - 0.5) * 2 * (pal.jitter || 0);
-      const cy = [h[o], h[o + 1], h[o + 2], h[o + 3]];
-      const pt = (k) => [wx + (k === 1 || k === 2 ? 1 : 0), cy[k], wz + (k >= 2 ? 1 : 0)];
-      if (!hole[x + P * z]) buf.quad([pt(0), pt(1), pt(2), pt(3)], UP, s, shade);
-      // Wasserfläche, wo das Gelände unter dem Wasserspiegel liegt
-      if (this.wat[c] || Math.min(...cy) < WATER_Y - 0.02) wbuf.quad([[wx, WATER_Y, wz], [wx + 1, WATER_Y, wz], [wx + 1, WATER_Y, wz + 1], [wx, WATER_Y, wz + 1]], UP, B.WATER);
-      if (hole[x + P * z]) continue;
-      // senkrechte Wände zu tieferen Nachbarn (jede Kante zeichnet die höhere Zelle)
-      const lo = ceil[x + P * z];
-      for (const [nx, nz, a, b, na, nb, out] of [[1, 0, 1, 2, 0, 3, [1, 0, 0]], [-1, 0, 3, 0, 2, 1, [-1, 0, 0]], [0, 1, 2, 3, 1, 0, [0, 0, 1]], [0, -1, 0, 1, 3, 2, [0, 0, -1]]]) {
-        const X = x + nx, Z = z + nz, wn = wx + nx, wzn = wz + nz;
-        if (wn < 0 || wzn < 0 || wn >= N || wzn >= N || hole[X + P * Z]) continue;
-        const on = (X + P * Z) * 4, ya = cy[a], yb = cy[b];
-        const la = Math.min(ya, Math.max(h[on + na], lo)), lb = Math.min(yb, Math.max(h[on + nb], lo));
-        if (ya - la < 0.01 && yb - lb < 0.01) continue;
-        const p = (k, y) => [wx + (k === 1 || k === 2 ? 1 : 0), y, wz + (k >= 2 ? 1 : 0)];
-        const tall = Math.max(ya - la, yb - lb), id = q || this.foot[c] ? B.QUAY : s === B.SAND ? B.SAND : tall > 2.5 ? B.STONE : B.DIRT;   // unter Straßen: Stützmauer
-        buf.quad([p(a, la), p(b, lb), p(b, yb), p(a, ya)], out, id, 0.92);
-      }
+  // Gelände als 24er-Voxelsäulen; Wasser als Fläche
+  terrainVox(C, wbuf, ci, cj, T) {
+    const { n, V } = C, UPn = [0, 1, 0];
+    for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
+      const px = C.x0 + (i + 0.5) / V, pz = C.z0 + (j + 0.5) / V;
+      if (px < 0 || pz < 0 || px >= N || pz >= N) continue;
+      const c = Math.floor(px) + N * Math.floor(pz), k = i + n * j;
+      const edge = i === 0 || j === 0 || i === n - 1 || j === n - 1;
+      C.top[k] = Math.max(1, Math.round(T.at(px, pz) * V) - (edge ? Math.round(0.5 * V) : 0));
+      C.surf[k] = this.quay[c] ? B.QUAY : this.surf[c];
+    }
+    const cx = ci * CH, cz = cj * CH;
+    for (let z = cz; z < cz + CH; z++) for (let x = cx; x < cx + CH; x++) {
+      const o = ((x - T.x0) + T.P * (z - T.z0)) * 4, h = T.h;
+      if (this.wat[x + N * z] || Math.min(h[o], h[o + 1], h[o + 2], h[o + 3]) < WATER_Y - 0.02) wbuf.quad([[x, WATER_Y, z], [x + 1, WATER_Y, z], [x + 1, WATER_Y, z + 1], [x, WATER_Y, z + 1]], UPn, B.WATER);
     }
   }
 
@@ -870,7 +875,6 @@ export class NeuWelt {
         band(-2.3, 2.3, 0.02, B.GRAVEL, 1);
         for (let q = 0; q < 2; q++) { const o = q * 1; const k0 = i, k1 = j; buf.quad([lerpP(P(k0, -1.3, 0.12), P(k1, -1.3, 0.12), o * 0.5 + 0.1), lerpP(P(k0, 1.3, 0.12), P(k1, 1.3, 0.12), o * 0.5 + 0.1), lerpP(P(k0, 1.3, 0.12), P(k1, 1.3, 0.12), o * 0.5 + 0.35), lerpP(P(k0, -1.3, 0.12), P(k1, -1.3, 0.12), o * 0.5 + 0.35)], UP, B.WOOD); }
         for (const r of [-0.72, 0.72]) { band(r - 0.05, r + 0.05, 0.28, B.STEEL, 1); wall(r - 0.05, 0.12, 0.28, B.STEEL, -1); wall(r + 0.05, 0.12, 0.28, B.STEEL, 1); }
-        if (t === 1) this.bridgeBody(buf, R, i, j, other);
         continue;
       }
       if (t !== 0) band(-R.half, R.half, 0.02, B.ASPHALT, 1);
@@ -892,149 +896,186 @@ export class NeuWelt {
         band(sg * R.half, sg * (R.half + walk), 0.15, B.SIDEWALK, 1);
         wall(sg * R.half, 0.02, 0.15, B.CURB, -sg);
       }
-      if (t === 1) this.bridgeBody(buf, R, i, j, other);
-      else this.tunnelBody(buf, R, i, j);
     }
   }
 
-  // Brückenkörper als glatte Flächen: Untersicht/Bogenleibung, Ansichtsflächen, Brüstung mit Abdeckplatte,
-  // Gesims und Bogenring (Stein/Ziegel) bzw. Betonschutzwand, Randbalken und Längsträger (Beton/Balken)
-  bridgeBody(buf, R, i, j, other) {
-    const st = R.style, W = R.half + R.walk, E = W + 0.5;
-    const yi = R.y[i], yj = R.y[j], ui = R.under[i], uj = R.under[j], bi = yi - st.thick, bj = yj - st.thick;
-    const P = (k, off, y) => [R.x[k] - R.tz[k] * off, y, R.z[k] + R.tx[k] * off];
-    const Q = (o0, y0i, y0j, o1, y1i, y1j, want, id, sh = 1) => buf.quad([P(i, o0, y0i), P(j, o0, y0j), P(j, o1, y1j), P(i, o1, y1i)], want, id, sh);
-    const nrm = (s) => [-R.tz[i] * s, 0, R.tx[i] * s], UP = [0, 1, 0], DN = [0, -1, 0];
-    Q(-E, ui, uj, E, ui, uj, DN, st.slab, 0.8);                                             // Untersicht / Leibung
-    if (!st.arch) for (const go of this.girders(R)) {                                         // Längsträger
-      Q(go - 0.3, bi - 0.9, bj - 0.9, go - 0.3, bi, bj, nrm(-1), st.slab, 0.85);
-      Q(go + 0.3, bi - 0.9, bj - 0.9, go + 0.3, bi, bj, nrm(1), st.slab, 0.85);
-      Q(go - 0.3, bi - 0.9, bj - 0.9, go + 0.3, bi - 0.9, bj - 0.9, DN, st.slab, 0.75);
-    }
-    for (const s of [-1, 1]) {
-      if (other(s * (W + 0.7))) continue;                                                     // hier schließt eine Fahrbahn an
-      const n = nrm(s), ni = nrm(-s), yb = R.walk ? 0.15 : 0.02;
-      if (st.arch) {
-        const pt = R.cls.rail ? 0.8 : 1.05;
-        Q(s * W, yi + yb, yj + yb, s * W, yi + pt, yj + pt, ni, st.wall);                     // Brüstung innen
-        Q(s * (W - 0.08), yi + pt, yj + pt, s * (E + 0.1), yi + pt, yj + pt, UP, st.wall, 1.1); // Abdeckplatte
-        Q(s * (W - 0.08), yi + pt - 0.14, yj + pt - 0.14, s * (W - 0.08), yi + pt, yj + pt, ni, st.wall, 1.1);
-        Q(s * (E + 0.1), yi + pt - 0.14, yj + pt - 0.14, s * (E + 0.1), yi + pt, yj + pt, n, st.wall, 1.1);
-        Q(s * E, ui, uj, s * E, yi + pt - 0.14, yj + pt - 0.14, n, st.slab);                  // Ansichtsfläche
-        Q(s * (E + 0.2), bi - 0.05, bj - 0.05, s * (E + 0.2), bi + 0.3, bj + 0.3, n, st.slab, 0.94);   // Gesims
-        Q(s * E, bi - 0.05, bj - 0.05, s * (E + 0.2), bi - 0.05, bj - 0.05, DN, st.slab, 0.85);
-        Q(s * E, bi + 0.3, bj + 0.3, s * (E + 0.2), bi + 0.3, bj + 0.3, UP, st.slab, 0.94);
-        if (ui < bi - 0.6 && uj < bj - 0.6) {                                                  // Bogenring
-          Q(s * (E + 0.12), ui, uj, s * (E + 0.12), Math.min(ui + 0.75, bi - 0.05), Math.min(uj + 0.75, bj - 0.05), n, st.slab, 0.86);
-          Q(s * E, ui, uj, s * (E + 0.12), ui, uj, DN, st.slab, 0.86);
+  // ---------- Bauwerke als 24er-Voxel: Brücken, Tunnel/Galerien, Portale, Pfeiler ----------
+  structures(C, ci, cj) {
+    const V = C.V, U = (m) => Math.round(m * V), UP = (m) => Math.floor((m + 0.005) * V);
+    const segs = this.vb.get(ci + NC * cj) || [];
+    const byRoad = new Map();
+    for (const v of segs) { const R = this.roads[v % 4096]; let a = byRoad.get(R); if (!a) byRoad.set(R, (a = [])); a.push((v / 4096) | 0); }
+    const NN = C.n * C.n, best = new Float32Array(NN), mark = new Int32Array(NN), bseg = new Int32Array(NN), bt = new Float32Array(NN), bo = new Float32Array(NN);
+    const portals = [];
+    for (const [R, list] of byRoad) {
+      const st = R.style, W = R.half + R.walk, E = W + 0.5, Wt = R.half + 1.5;
+      const reach = Math.max(E + 0.3, Wt + 1.7), touched = [], tag = R.idx + 1;
+      const cellAt = (k, off) => this.c(R.x[k] - R.tz[k] * off, R.z[k] + R.tx[k] * off);
+      const cov = (k) => this.base[this.c(R.x[k], R.z[k])] - Math.floor(R.y[k] + 1e-3) >= 6;
+      const info = [], gs = st.arch ? [] : this.girders(R);
+      for (const i of list) {
+        const j = R.closed ? (i + 2) % R.n : Math.min(R.n - 1, i + 2);
+        if (j === i) continue;
+        const own = R.idx + 1, t = R.type[i];
+        const other = (s) => { const c = cellAt(i, s * (W + 0.7)); return !!(this.dcnt[c] && this.did[c] !== own && Math.abs(this.dyD[c] - R.y[i]) < 1.5); };
+        info[i] = ({ j, t, oth: t === 1 ? [other(-1), other(1)] : null, ci: t === -1 ? cov(i) : false, cj: t === -1 ? cov(j) : false });
+        if (t === -1 && cov(i) !== cov(j)) portals.push({ R, k: cov(i) ? i : j, sg: cov(i) ? 1 : -1 });
+        const ax = R.x[i], az = R.z[i], dx = R.x[j] - ax, dz = R.z[j] - az, L = Math.hypot(dx, dz) || 1e-9, ux = dx / L, uz = dz / L, nx = -R.tz[i], nz = R.tx[i];
+        // nur zur gleichen Bauart hin überlappen (an Brücken-/Tunnelenden glatt abschneiden)
+        const pi = R.closed ? (i - 2 + R.n) % R.n : i - 2;
+        const ea = pi >= 0 && R.type[pi] === t ? 0.4 : 0, eb = R.type[j] === t && (R.closed || j < R.n - 1) ? 0.4 : 0;
+        const poly = [[ax - ux * ea + nx * reach, az - uz * ea + nz * reach], [ax + dx + ux * eb + nx * reach, az + dz + uz * eb + nz * reach],
+          [ax + dx + ux * eb - nx * reach, az + dz + uz * eb - nz * reach], [ax - ux * ea - nx * reach, az - uz * ea - nz * reach]];
+        C.scan(poly, (k, px, pz) => {
+          const qx = px - ax, qz = pz - az, a = (qx * ux + qz * uz) / L, ex = a < 0 ? -a * L : a > 1 ? (a - 1) * L : 0;
+          if (mark[k] === tag) { if (ex >= best[k]) return; } else { mark[k] = tag; touched.push(k); }
+          best[k] = ex; bseg[k] = i; bt[k] = Math.min(1, Math.max(0, a)); bo[k] = qx * nx + qz * nz;
+        });
+      }
+      for (const k of touched) {
+        const i = bseg[k], f = info[i], j = f.j, t = bt[k], off = bo[k], a = Math.abs(off), s = off < 0 ? 0 : 1;
+        const y = R.y[i] + (R.y[j] - R.y[i]) * t;
+        if (f.t === 1) {
+          const u = st.arch ? R.under[i] + (R.under[j] - R.under[i]) * t : y - st.thick, b = y - st.thick, top = UP(y);
+          if (a <= W || (f.oth[s] && a <= E)) {
+            C.add(k, U(u), top, st.slab);
+            for (const go of gs) if (Math.abs(off - go) <= 0.3) C.add(k, U(b - 0.9), U(b), st.slab);
+            continue;
+          }
+          if (f.oth[s]) continue;
+          if (st.arch) {
+            const pt = R.cls.rail ? 0.8 : 1.05;
+            if (a <= E) { C.add(k, U(u), top, st.slab); C.add(k, top, U(y + pt - 0.14), st.wall); }
+            if (a <= E + 0.1) C.add(k, U(y + pt - 0.14), U(y + pt), st.wall);                       // Abdeckplatte
+            if (a > E && a <= E + 0.2) C.add(k, U(b - 0.05), U(b + 0.3), st.slab);                   // Gesims
+            if (a > E && a <= E + 0.14 && u < b - 0.6) C.add(k, U(u), U(Math.min(u + 0.75, b - 0.05)), st.slab);   // Bogenring
+          } else if (a <= E) {
+            C.add(k, U(a > E - 0.6 ? b - 0.35 : b), top, st.slab);                                   // Randbalken
+            const g = a - W, h = g < 0.18 ? 0.15 + g / 0.18 * 0.19 : g < 0.25 ? 0.34 + (g - 0.18) / 0.07 * 0.58 : 0.92;
+            C.add(k, top, U(y + h), B.GUARD);                                                          // Schutzwand
+          }
+          continue;
         }
-      } else {
-        Q(s * W, yi + yb, yj + yb, s * (W + 0.18), yi + 0.34, yj + 0.34, ni, B.GUARD);          // Schutzwand: geneigter Fuß
-        Q(s * (W + 0.18), yi + 0.34, yj + 0.34, s * (W + 0.25), yi + 0.92, yj + 0.92, ni, B.GUARD);
-        Q(s * (W + 0.25), yi + 0.92, yj + 0.92, s * E, yi + 0.92, yj + 0.92, UP, B.GUARD, 1.05);
-        Q(s * E, bi - 0.35, bj - 0.35, s * E, yi + 0.92, yj + 0.92, n, st.slab);              // Randbalken außen
-        Q(s * (E - 0.6), bi - 0.35, bj - 0.35, s * E, bi - 0.35, bj - 0.35, DN, st.slab, 0.8);
-        Q(s * (E - 0.6), bi - 0.35, bj - 0.35, s * (E - 0.6), bi, bj, ni, st.slab, 0.85);
+        // Tunnel / Galerie
+        const covd = t < 0.5 ? f.ci : f.cj, yF = UP(y), cU = U(y + 5), sAt = R.s[i] + (R.s[j] - R.s[i]) * t, sg = s ? 1 : -1;
+        if (a <= Wt) {
+          C.add(k, yF, covd ? cU : 8000, 0);
+          C.add(k, yF - U(0.5), yF, B.CONCRETE);
+          if (covd) { C.add(k, cU, U(y + 5.5), B.CONCRETE); if (a <= 0.35 && sAt % 8 < 1) C.add(k, cU, cU + 1, B.LAMP); }
+          continue;
+        }
+        if (R.spec.open === sg && covd) {                                                              // Galerie: zur Seite offen
+          if (a <= Wt + 1) { C.add(k, yF, cU, 0); C.add(k, yF - U(0.5), yF, B.CONCRETE); C.add(k, cU, U(y + 5.5), B.CONCRETE); }
+          if (a > Wt + 0.6 && a <= Wt + 1) C.add(k, U(y + 4.4), U(y + 6.4), B.CONCRETE);
+          const m = ((sAt % 9) + 9) % 9;
+          if (a >= Wt + 0.1 && a <= Wt + 0.9 && (m < 0.4 || m > 8.6)) C.add(k, U(y - 0.2), cU, B.CONCRETE);
+          continue;
+        }
+        if (covd) { if (a <= Wt + 0.5) C.add(k, yF - U(0.5), U(y + 5.5), B.CONCRETE); }
+        else if (a <= Wt + 1.6) {
+          const bs = this.base[this.c(R.x[i], R.z[i])];
+          C.add(k, yF - U(0.5), U(Math.max(y + 1, bs + 0.9)), B.CONCRETE);                            // Wand mit Abdeckung
+        }
       }
+    }
+    // Portale: Stirnwand über der Einfahrt
+    for (const { R, k, sg } of portals) {
+      const Wt = R.half + 1.5, y = R.y[k], top = Math.max(y + 6.2, Math.floor(this.base[this.c(R.x[k], R.z[k])] + 1e-3) + 0.9);
+      const tx = R.tx[k] * sg, tz = R.tz[k] * sg, nx = -R.tz[k], nz = R.tx[k], ox = R.x[k], oz = R.z[k], w = Wt + 1.6, d = 1.5;
+      C.scan([[ox - nx * w, oz - nz * w], [ox + tx * d - nx * w, oz + tz * d - nz * w], [ox + tx * d + nx * w, oz + tz * d + nz * w], [ox + nx * w, oz + nz * w]],
+        (kk) => C.add(kk, U(y + 5), U(top), B.CONCRETE));
+    }
+    // Pfeiler (auch die aus Nachbarkacheln, die hereinragen)
+    for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) {
+      const ii = ci + di, jj = cj + dj; if (ii < 0 || jj < 0 || ii >= NC || jj >= NC) continue;
+      for (const p of this.pb.get(ii + NC * jj) || []) this.pierVox(C, p, U);
     }
   }
 
-  // Tunnel und Galerie: Wände, Decke mit Leuchten, Abdeckung der Einschnittkante, Portale, Galerie-Stützen
-  tunnelBody(buf, R, i, j) {
-    const Wt = R.half + 1.5, yi = R.y[i], yj = R.y[j];
-    const P = (k, off, y) => [R.x[k] - R.tz[k] * off, y, R.z[k] + R.tx[k] * off];
-    const Q = (o0, y0i, y0j, o1, y1i, y1j, want, id, sh = 1) => buf.quad([P(i, o0, y0i), P(j, o0, y0j), P(j, o1, y1j), P(i, o1, y1i)], want, id, sh);
-    const nrm = (s) => [-R.tz[i] * s, 0, R.tx[i] * s], UP = [0, 1, 0], DN = [0, -1, 0];
-    const cov = (k) => this.base[this.c(R.x[k], R.z[k])] - Math.floor(R.y[k] + 1e-3) >= 6;
-    const tAt = (k, off) => this.th[this.c(R.x[k] - R.tz[k] * off, R.z[k] + R.tx[k] * off)];
-    const ci = cov(i), cj = cov(j);
-    for (const s of [-1, 1]) {
-      const n = nrm(s), ni = nrm(-s);
-      if (R.spec.open === s && ci) {                                                          // Galerie: zur Seite offen
-        if (R.s[i] % 9 < 1.01) buf.prism([[-0.4, Wt + 0.1], [0.4, Wt + 0.1], [0.4, Wt + 0.9], [-0.4, Wt + 0.9]].map(([a, o]) => [R.x[i] + R.tx[i] * a - R.tz[i] * o * s, R.z[i] + R.tz[i] * a + R.tx[i] * o * s]), yi - 0.2, yi + 5, B.CONCRETE, 0.95);
-        Q(s * Wt, yi + 5, yj + 5, s * (Wt + 1), yi + 5, yj + 5, DN, B.CONCRETE, 1.35);
-        Q(s * (Wt + 1), yi + 4.4, yj + 4.4, s * (Wt + 1), yi + 6.4, yj + 6.4, n, B.CONCRETE);
-        Q(s * Wt, yi + 4.4, yj + 4.4, s * (Wt + 1), yi + 4.4, yj + 4.4, DN, B.CONCRETE, 0.8);
-        continue;
-      }
-      // Wandkrone glatt: Geländehöhe ohne Stufen (base) + 0,9 m Brüstung
-      const gi = tAt(i, s * (Wt + 2.5)), gj = tAt(j, s * (Wt + 2.5));
-      const bi = this.base[this.c(R.x[i], R.z[i])], bj = this.base[this.c(R.x[j], R.z[j])];
-      const ti = ci ? yi + 5 : Math.max(yi + 1, bi + 0.9), tj = ci ? yj + 5 : Math.max(yj + 1, bj + 0.9);
-      Q(s * Wt, yi - 0.1, yj - 0.1, s * Wt, ti, tj, ni, B.CONCRETE);                          // Wand
-      if (!ci) {
-        Q(s * Wt, ti, tj, s * (Wt + 1.6), ti, tj, UP, B.CONCRETE, 1.05);                        // Abdeckung der Kante
-        Q(s * (Wt + 1.6), Math.min(gi, ti), Math.min(gj, tj), s * (Wt + 1.6), ti, tj, n, B.CONCRETE);
-      }
-    }
-    if (ci) {
-      Q(-Wt, yi + 5, yj + 5, Wt, yi + 5, yj + 5, DN, B.CONCRETE, 1.35);                         // Decke
-      if (R.s[i] % 8 < 1.01) Q(-0.35, yi + 4.97, yj + 4.97, 0.35, yi + 4.97, yj + 4.97, DN, B.LAMP, 1.3);
-    }
-    if (ci !== cj) {                                                                            // Portal
-      const k = ci ? i : j, sg = ci ? 1 : -1, y = R.y[k];
-      const top = Math.max(y + 6.2, Math.floor(this.base[this.c(R.x[k], R.z[k])] + 1e-3) + 0.9);
-      const want = [R.tx[k] * sg, 0, R.tz[k] * sg], a = [R.tx[k] * sg * 0.6, R.tz[k] * sg * 0.6];
-      const p = (off, yy, d = 0) => [R.x[k] - R.tz[k] * off + a[0] * d, yy, R.z[k] + R.tx[k] * off + a[1] * d];
-      buf.quad([p(-(Wt + 1.6), y + 5, 2.5), p(Wt + 1.6, y + 5, 2.5), p(Wt + 1.6, top, 2.5), p(-(Wt + 1.6), top, 2.5)], want, B.CONCRETE);
-      buf.quad([p(-(Wt + 1.6), y + 5, 0), p(Wt + 1.6, y + 5, 0), p(Wt + 1.6, y + 5, 2.5), p(-(Wt + 1.6), y + 5, 2.5)], [0, -1, 0], B.CONCRETE, 0.8);
-      buf.quad([p(-(Wt + 1.6), top, 0), p(Wt + 1.6, top, 0), p(Wt + 1.6, top, 2.5), p(-(Wt + 1.6), top, 2.5)], [0, 1, 0], B.CONCRETE, 1.05);
-    }
-  }
-
-  // Pfeiler als glatte Körper. Stein/Ziegel: Sockel, Pfeiler mit Wellenbrechern im Wasser, Kämpfergesims.
+  // Pfeiler. Stein/Ziegel: Sockel, Pfeiler mit Wellenbrechern im Wasser, Kämpfergesims.
   // Beton: Fundament, achteckige Stützen, Hammerkopf-Querträger, Lager unter den Längsträgern.
-  pierMesh(buf, p) {
-    const R = p.R, k = p.k, st = R.style, O = [R.x[k], R.z[k]], t = [R.tx[k], R.tz[k]], nn = [-R.tz[k], R.tx[k]];
-    const ring = (pts) => pts.map(([a, o]) => [O[0] + t[0] * a + nn[0] * o, O[1] + t[1] * a + nn[1] * o]);
-    const box = (a0, a1, o0, o1) => ring([[a0, o0], [a1, o0], [a1, o1], [a0, o1]]);
-    const c = this.c(O[0], O[1]), g = this.th[c], wet = this.wat[c], y0 = g - 1.5;
-    const W = R.half + R.walk, E = W + 0.5;
+  pierVox(C, p, U) {
+    const R = p.R, k = p.k, st = R.style, ox = R.x[k], oz = R.z[k], tx = R.tx[k], tz = R.tz[k], nx = -R.tz[k], nz = R.tx[k];
+    const c = this.c(ox, oz), g = this.th[c], wet = this.wat[c], y0 = g - 1.5, W = R.half + R.walk, E = W + 0.5;
+    const area = (A, O, fn) => C.scan([[ox - tx * A - nx * O, oz - tz * A - nz * O], [ox + tx * A - nx * O, oz + tz * A - nz * O], [ox + tx * A + nx * O, oz + tz * A + nz * O], [ox - tx * A + nx * O, oz - tz * A + nz * O]],
+      (kk, px, pz) => { const qx = px - ox, qz = pz - oz; fn(kk, qx * tx + qz * tz, qx * nx + qz * nz); });
     if (st.arch) {
-      if (R.under[k] < g + 1.5 && !wet) return;   // niedrige Stelle: die Ansichtsfläche reicht ohnehin bis zum Boden
+      if (R.under[k] < g + 0.3 && !wet) return;
       const hw = p.w / 2, top = Math.max(R.under[k] + 0.35, g + 0.8);
-      const shape = (e) => wet
-        ? ring([[-hw - e, -E - e], [0, -E - hw - e], [hw + e, -E - e], [hw + e, E + e], [0, E + hw + e], [-hw - e, E + e]])
-        : box(-hw - e, hw + e, -E - e, E + e);
-      buf.prism(shape(0.35), y0, (wet ? WATER_Y : g) + 0.6, st.slab, 0.82);                    // Sockel
-      buf.prism(shape(0), y0, top - 0.3, st.slab, 1);                                         // Pfeiler (im Wasser mit Wellenbrechern)
-      buf.prism(shape(0.15), top - 0.3, top, st.slab, 0.9);                                   // Kämpfergesims
+      const inside = (a, o, e) => Math.abs(a) <= hw + e && Math.abs(o) <= E + e + (wet ? hw + e - Math.abs(a) : 0);
+      area(hw + 0.4, E + hw + 0.4, (kk, a, o) => {
+        if (inside(a, o, 0.35)) C.add(kk, U(y0), U((wet ? WATER_Y : g) + 0.6), st.slab);          // Sockel
+        if (inside(a, o, 0)) C.add(kk, U(y0), U(top - 0.3), st.slab);                              // Pfeiler
+        if (inside(a, o, 0.15)) C.add(kk, U(top - 0.3), U(top), st.slab);                          // Kämpfergesims
+      });
     } else {
-      const capT = R.y[k] - st.thick - 1.05, cols = R.half > 6 ? [-(R.half - 3.5), R.half - 3.5] : [0], rc = R.half > 6 ? 0.9 : 1.1;
-      const span = Math.max(...cols.map(Math.abs)), hw = R.half - 0.6;
-      if (capT - 1.4 > g + 0.3) {
-        buf.prism(box(-1.8, 1.8, -span - 1.8, span + 1.8), y0, g + 0.3, B.CONCRETE, 0.88);   // Fundament
-        for (const co of cols) {
-          const oct = []; for (let q = 0; q < 8; q++) { const a = (q + 0.5) * Math.PI / 4; oct.push([Math.cos(a) * rc, co + Math.sin(a) * rc]); }
-          buf.prism(ring(oct), g + 0.3, capT - 1.3, B.CONCRETE, 1);                            // Stütze
+      const capT = R.y[k] - st.thick - 1.05, cols = R.half > 6 ? [-(R.half - 3.5), R.half - 3.5] : [0], rc = (R.half > 6 ? 0.9 : 1.1) * Math.cos(Math.PI / 8);
+      const span = Math.max(...cols.map(Math.abs)), hw = R.half - 0.6, gs = this.girders(R);
+      const tall = capT - 1.4 > g + 0.3;
+      area(1.9, Math.max(span + 1.9, hw + 0.1), (kk, a, o) => {
+        const A = Math.abs(a);
+        if (tall) {
+          if (A <= 1.8 && Math.abs(o) <= span + 1.8) C.add(kk, U(y0), U(g + 0.3), B.CONCRETE);     // Fundament
+          for (const co of cols) { const q = Math.abs(o - co); if (Math.max(A, q) <= rc && (A + q) / Math.SQRT2 <= rc) C.add(kk, U(g + 0.3), U(capT - 1.3), B.CONCRETE); }   // Stütze
         }
-      }
-      buf.prism(box(-0.75, 0.75, -span - 1.3, span + 1.3), Math.max(g, capT - 1.4), capT - 0.6, B.CONCRETE, 0.94);   // Querträger unten
-      buf.prism(box(-1.0, 1.0, -hw, hw), Math.max(g, capT - 0.6), capT, B.CONCRETE, 0.97);                           // Querträger oben
-      for (const go of this.girders(R)) buf.prism(box(-0.4, 0.4, go - 0.4, go + 0.4), capT, capT + 0.15, B.STEEL, 0.55);   // Lager
+        if (A <= 0.75 && Math.abs(o) <= span + 1.3) C.add(kk, U(Math.max(g, capT - 1.4)), U(capT - 0.6), B.CONCRETE);   // Querträger unten
+        if (A <= 1.0 && Math.abs(o) <= hw) C.add(kk, U(Math.max(g, capT - 0.6)), U(capT), B.CONCRETE);                // Querträger oben
+        if (A <= 0.4) for (const go of gs) if (Math.abs(o - go) <= 0.4) C.add(kk, U(capT), U(capT + 0.15), B.STEEL);   // Lager
+      });
     }
   }
 
   // ---------- Streaming ----------
+  // Detailstufen: nah 24 Voxel/m, Mitte 8, fern 4 (Regel 5: gröber nur in der Ferne).
+  // Mit Workern (initWorkers) bauen Hintergrund-Threads; ohne (oder budgetMs ≥ 1e8, z. B. für Prüfbilder) baut der Hauptthread.
+  initWorkers(make, count) {
+    this.pool = [];
+    for (let q = 0; q < count; q++) {
+      const wk = make(); wk.busy = false;
+      wk.onmessage = (e) => { wk.busy = false; this.applyChunk(e.data); };
+      this.pool.push(wk);
+    }
+  }
+  applyChunk(d) {
+    const key = d.ci + NC * d.cj, rec = this.chunks.get(key);
+    if (!rec || !this.group) return;
+    if (rec.g) { this.group.remove(rec.g); disposeG(rec.g); }
+    rec.g = this.chunkGroup(d); rec.V = d.V; if (rec.req === d.V) rec.req = 0;
+    this.group.add(rec.g);
+  }
   updateStreaming(group, x, z, r, budgetMs = 6) {
+    this.group = group;
     const keep = r + 48, need = [];
+    const lod = (dd) => dd <= 64 ? VX : dd <= 160 ? 8 : 4;
     const d = (cx, cz) => Math.hypot(Math.max(cx - x, 0, x - cx - CH), Math.max(cz - z, 0, z - cz - CH));
     for (const [k, c] of this.chunks) if (d(c.cx, c.cz) > keep) {
-      group.remove(c.g); c.g.traverse((o) => o.geometry && !o.userData.shared && o.geometry.dispose()); this.chunks.delete(k);
+      if (c.g) { group.remove(c.g); disposeG(c.g); }
+      this.chunks.delete(k);
     }
     const i0 = Math.max(0, Math.floor((x - r) / CH)), i1 = Math.min(NC - 1, Math.floor((x + r) / CH));
     const j0 = Math.max(0, Math.floor((z - r) / CH)), j1 = Math.min(NC - 1, Math.floor((z + r) / CH));
     for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
-      const dd = d(i * CH, j * CH);
-      if (dd <= r && !this.chunks.has(i + NC * j)) need.push([dd, i, j]);
+      const dd = d(i * CH, j * CH); if (dd > r) continue;
+      const rec = this.chunks.get(i + NC * j), V = lod(dd);
+      if (!rec || (rec.V !== V && rec.req !== V)) need.push([dd + (rec && rec.g ? 200 : 0), i, j, V]);
     }
     need.sort((a, b) => a[0] - b[0]);
+    const sync = budgetMs >= 1e8 || !this.pool;
     const t0 = performance.now(); let n = 0;
-    for (const [dd, i, j] of need) {
-      if (dd > 64 && n && performance.now() - t0 > budgetMs) break;
-      const g = this.buildChunk(i, j); group.add(g); this.chunks.set(i + NC * j, { cx: i * CH, cz: j * CH, g }); n++;
+    for (const [dd, i, j, V] of need) {
+      const key = i + NC * j;
+      let rec = this.chunks.get(key);
+      if (!rec) this.chunks.set(key, (rec = { cx: i * CH, cz: j * CH, g: null, V: 0, req: 0 }));
+      if (sync) {
+        if (!(budgetMs >= 1e8) && n && performance.now() - t0 > budgetMs) break;
+        rec.req = V; this.applyChunk(this.chunkData(i, j, V)); n++;
+      } else {
+        const wk = this.pool.find((w) => !w.busy); if (!wk) break;
+        wk.busy = true; rec.req = V; wk.postMessage({ ci: i, cj: j, V }); n++;
+      }
     }
-    return need.length - n;
+    let todo = 0; for (const c of this.chunks.values()) if (c.req) todo++;
+    return need.length - n + todo;
   }
 
   // Draufsicht (2 m pro Pixel) für die Minikarte

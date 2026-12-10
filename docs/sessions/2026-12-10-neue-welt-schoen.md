@@ -30,3 +30,10 @@ Die neue Karte kosmetisch fertig machen: kein Gelände mehr, das sich mit Straß
 - Ein echtes 24er-Voxelgitter für 1280 × 1280 m wäre ~1 Mrd. Säulen, deshalb die feine Fläche. Pixel-Texturen bleiben 16 px/m (wären eine Umstellung fürs ganze Spiel).
 - Bögen spannen von Pfeilerfläche zu Pfeilerfläche; an Land beginnen sie ≥ 1,2 m (30 % der Höhe) über dem Boden, Pfeiler werden dort gezeichnet.
 - Kachel baut jetzt ~5 ms (vorher ~8 ms).
+
+## Runde 3 (Julius: „es soll aus Voxeln gebaut sein … alles, außer die Straßen“)
+- `src/neuwelt/vox.js` (`Cols`): Säulen-Voxel mit 24 Säulen/m und Höhen in 1/24 m. Jede Säule hat Geländeschichten (Oberfläche 1 Voxel, Erde 3 m, Stein) und Bauwerks-Spannen, die der Reihe nach darübergemalt werden (Material 0 = Luft). Beim Meshen werden waagrechte Flächen gleicher Höhe/Farbe zu Rechtecken und senkrechte entlang der Kante zu Streifen zusammengefasst.
+- `welt.js`: `terrainVox()` (Gelände aus dem feinen Höhenraster), `structures()` (Brücken: Platte bis zur Bogenleibung, Brüstung, Abdeckplatte, Gesims, Bogenring bzw. Randbalken, Schutzwand, Längsträger; Tunnel: Aushöhlung, Boden, Wände, Decke mit Leuchten, Galerie-Stützen und Blende, Portale) und `pierVox()` (Pfeiler inkl. Wellenbrecher, Hammerkopf, Lager). Jede Säule nimmt das nächste Straßenstück; an Brücken-/Tunnelenden wird nicht überlappt. Glatte Flächen nur noch für Fahrbahn, Gehweg, Bordstein, Markierungen, Mittelstreifen, Gleisbett und Wasser.
+- Leistung: eine 24er-Kachel (32 × 32 m = 590 000 Säulen) braucht 50–300 ms. Deshalb Bau in Web Workern (`worker.js`, bis zu 4 Threads, `initWorkers`), `chunkData` (Zahlenfelder) / `chunkGroup` (Three-Objekte). Detailstufen: bis 64 m 24/m, bis 160 m 8/m, sonst 4/m; Randsäulen 0,5 m tiefer als Schürze gegen Spalten zwischen Stufen. Flug-Ansicht: 60 fps bei ~4,3 Mio. Eckpunkten.
+- Prüfung: kein Gelände über Fahrbahnen (Strahltest an 8 Orten), Bilder von Brücke 5, 32, Bahnviadukt, Ufer, Galerie, Tunnel 16.
+- Offen: Texturen 16 px/m passen nicht genau auf das 24er-Raster (Fugen laufen quer über Voxelkanten).
