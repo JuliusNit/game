@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <title>Karten-Editor – Voxel Drift City</title>
+<meta name="claude:search" content="Karten-Editor für eine Voxel-Stadt: auf einer 1280 × 1280 m großen Rasterfläche Straßen nach Hierarchie, Zugstrecken und Wasser als gerade Linien oder mit dem Pinsel einzeichnen. Dunkle Werkzeugleiste oben, sandfarbene Fläche mit Meterraster, farbige Straßenbänder. Ähnlich einem einfachen Stadtplan- oder Level-Editor.">
 <style>
   :root { --bg: #1d1f24; --panel: #2a2d34; --line: #3a3e47; --text: #e8e8ea; --mute: #9aa0aa; --acc: #4da3ff; }
   * { box-sizing: border-box; }
@@ -59,6 +60,7 @@
       <button id="redoBtn" title="Wiederholen (Strg+Y)">↷</button>
       <button id="saveBtn" title="Im Projekt speichern (docs/karte/layout.json, nur mit npm run dev)">Speichern</button>
       <button id="expBtn" title="Als Datei herunterladen">Export</button>
+      <button id="copyBtn" title="Karte als Text kopieren, z. B. um sie Claude in den Chat zu geben">Kopieren</button>
       <button id="impBtn" title="Datei laden">Import</button>
       <button id="helpBtn">?</button>
       <input id="impFile" type="file" accept=".json,application/json" style="display:none">
@@ -92,7 +94,7 @@
         <li><b>Auswahl</b>: Linie anklicken, dann Art, Ebene und Notiz ändern oder Punkte ziehen.</li>
         <li>Anfang und Ende rasten an vorhandenen Punkten und Linien ein (für Kreuzungen und Einmündungen).</li>
         <li>Verschieben: mittlere oder rechte Maustaste, Leertaste + Ziehen oder zwei Finger. Zoom: Mausrad oder zwei Finger.</li>
-        <li>Alles wird automatisch im Browser gespeichert. <b>Speichern</b> schreibt die Datei ins Projekt (nur lokal mit <code>npm run dev</code>), sonst <b>Export</b> und Claude die Datei geben.</li>
+        <li>Alles wird automatisch im Browser gespeichert. <b>Speichern</b> schreibt die Datei ins Projekt (nur lokal mit <code>npm run dev</code>), sonst <b>Export</b> oder <b>Kopieren</b> und Claude die Datei bzw. den Text geben.</li>
       </ul>
       Straßen-Hierarchie (breit → schmal): Highway › Boulevard › Allee › Straße › Gasse; Landstraße außerhalb.
     </div>
@@ -534,7 +536,8 @@
   }
   $('snapBtn').onclick = () => toggle('snap'); $('oldBtn').onclick = () => toggle('old'); $('idsBtn').onclick = () => toggle('ids');
   $('fitBtn').onclick = fit; $('undoBtn').onclick = doUndo; $('redoBtn').onclick = doRedo;
-  $('saveBtn').onclick = saveProject; $('expBtn').onclick = exportFile; $('impBtn').onclick = () => $('impFile').click();
+  $('saveBtn').onclick = saveProject; $('expBtn').onclick = exportFile; $('copyBtn').onclick = async () => { try { await navigator.clipboard.writeText(JSON.stringify(serialize())); toast('Karte kopiert – im Chat einfügen'); } catch { toast('Kopieren nicht erlaubt: bitte Export'); } };
+  $('impBtn').onclick = () => $('impFile').click();
   $('impFile').onchange = async (e) => { const f = e.target.files[0]; if (!f) return; try { snapshot(); load(JSON.parse(await f.text())); changed(); toast('Geladen'); } catch (err) { toast('Datei passt nicht: ' + err.message); } e.target.value = ''; };
   $('helpBtn').onclick = () => { const h = $('help'); h.style.display = h.style.display === 'block' ? 'none' : 'block'; };
   const bs = $('bsize'); bs.oninput = () => { bsize = +bs.value; $('bsizeV').textContent = bsize + ' m'; draw(); };

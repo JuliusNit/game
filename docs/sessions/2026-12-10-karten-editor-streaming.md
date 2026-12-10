@@ -19,3 +19,7 @@
 - Julius zeichnet die neue Karte und erklärt die Ebenen.
 - Weltgenerator auf das Layout umstellen. Dabei die Voxel-Daten selbst kachelweise erzeugen/halten (1280² × 84 B ≈ 140 MB als ein Block wäre fürs Handy zu viel); feste Meshes (Hänge, Decks, Bordsteine, Dächer) ebenfalls kachelweise.
 - Verkehr/NPCs weit weg nur grob simulieren, wenn die Karte größer ist.
+
+## Links
+- Editor online (eigenes Artifact, nicht der Testlink): https://claude.ai/artifact/YJjXC2xKeHR34tcEQEAmGY (Slug `fd852591-898a-4034-aac4-67f62323960d`). Dort geht „Export“ nicht (Artifacts dürfen nichts herunterladen), dafür „Kopieren“ und den Text in den Chat einfügen. Speichert im Browser.
+- Testlink aktualisiert auf main 3d80472.
