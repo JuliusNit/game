@@ -132,10 +132,7 @@ export class NeuWelt {
         const c = x + N * z, px = x + 0.5, pz = z + 0.5;
         let h = G, surf = B.GRASS, water = false;
         // erhöhte Stadt über der Galerie
-        if (pz >= P.zRise0 && pz <= P.z1 && px > P.x0 - P.edge && px < P.x1 + P.edge) {
-          const fx = px < P.x0 ? smooth(P.x0 - P.edge, P.x0, px) : px > P.x1 ? smooth(P.x1 + P.edge, P.x1, px) : 1;
-          h = G + (L.PLAT - G) * fx * smooth(P.zRise0, P.zRise1, pz);
-        }
+        if (pz > P.z0 - P.north && pz < P.z1 + 1 && px > P.x0 - P.west && px < P.x1 + P.east) h = G + (L.PLAT - G) * L.plateauAt(px, pz);
         // Felder
         if (L.inFarm(px, pz)) {
           const fx = Math.floor(px / 56), fz = Math.floor(pz / 42), k = hash3(fx, 7, fz);
@@ -240,26 +237,69 @@ export class NeuWelt {
       R.x = Float32Array.from(xs); R.z = Float32Array.from(zs); R.fy = null; this.tangents(R);
       roads.push(R);
     }
-    // Highway-Rampen der Boulevards
+    // Highway-Anschlüsse: Kleeblatt-Schleifen (270°) und äußere Rampen, breit und rund zum Driften
     const Hw = roads.find((R) => R.spec.id === 'H');
     const blvd = roads.filter((R) => R.spec.cls === 'boulevard');
-    for (const sp of L.RAMPS) {
-      const [i0] = this.nearest(Hw, sp.at[0], sp.at[1]);
-      const pt = (i, off) => { i = Math.max(0, Math.min(Hw.n - 1, i)); return [Hw.x[i] - Hw.tz[i] * off * sp.side, Hw.z[i] + Hw.tx[i] * off * sp.side]; };
-      // Fußpunkt: wo die versetzte Linie den Boulevard schneidet
-      let kn = 0, kd = 1e9;
-      for (let k = -140; k <= 140; k++) {
-        const p = pt(i0 + k, L.RAMP_OFF);
-        for (const Bv of blvd) { const [, d] = this.nearest(Bv, p[0], p[1]); if (d < kd - 0.01 || (Math.abs(d - kd) < 0.01 && Math.abs(k) < Math.abs(kn))) { kd = d; kn = k; } }
+    const DH = 17.5, DB = 19.5, HM = 12, BM = 9;
+    const dot = (p, q) => p[0] * q[0] + p[1] * q[1];
+    for (const ic of L.INTERCHANGES) {
+      const [hi] = this.nearest(Hw, ic.at[0], ic.at[1]);
+      const O = [Hw.x[hi], Hw.z[hi]], t = [Hw.tx[hi], Hw.tz[hi]], n = [-t[1], t[0]];
+      let Bv = blvd[0], bi = 0, bd = 1e9;
+      for (const Q of blvd) { const [i, d] = this.nearest(Q, O[0], O[1]); if (d < bd) { bd = d; Bv = Q; bi = i; } }
+      let w = [Bv.tx[bi], Bv.tz[bi]]; if (dot(w, n) < 0) w = [-w[0], -w[1]];
+      let m = [-w[1], w[0]]; if (dot(m, t) < 0) m = [-m[0], -m[1]];
+      const R = ic.R, det = n[0] * m[1] - n[1] * m[0];
+      const solve = (p, q) => [O[0] + (p * m[1] - q * n[1]) / det, O[1] + (n[0] * q - m[0] * p) / det]; // (X-O)·n = p, (X-O)·m = q
+      const has = (k, su, sv) => ic.parts.some((p) => p[0] === k && p[1] === su && p[2] === sv);
+      for (const [kind, su, sv] of ic.parts) {
+        const P3 = [];
+        const add = (p, y) => P3.push([p[0], p[1], y]);
+        if (kind === 'loop') {
+          const C = solve(sv * (DH + R), su * (DB + R)), X = solve(sv * DH, su * DB);
+          const T1 = [C[0] - sv * R * n[0], C[1] - sv * R * n[1]], T2 = [C[0] - su * R * m[0], C[1] - su * R * m[1]];
+          const ang = (p) => Math.atan2(p[1] - C[1], p[0] - C[0]), md = (v) => ((v % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI);
+          const a1 = ang(T1), a2 = ang(T2), d = md(a2 - a1);
+          const sg = md(ang(X) - a1) < d ? -1 : 1, sweep = sg > 0 ? d : 2 * Math.PI - d;
+          const tan = (a) => [-Math.sin(a) * sg, Math.cos(a) * sg];
+          const t1 = tan(a1), t2 = tan(a1 + sg * sweep);
+          const p1 = has('loop', -su, sv), p2 = has('loop', su, -sv);
+          const len1 = Math.abs(dot([T1[0] - O[0], T1[1] - O[1]], t)) + (p1 ? DB + R : 40);
+          const toO = dot([O[0] - T2[0], O[1] - T2[1]], t2), term = Math.hypot(Bv.x[0] - O[0], Bv.z[0] - O[1]) < 30 || Math.hypot(Bv.x[Bv.n - 1] - O[0], Bv.z[Bv.n - 1] - O[1]) < 30;
+          const len2 = term ? toO - DH - 6 : toO + (p2 ? DH + R : 40);
+          for (let u = len1; u > 0; u -= 1) {
+            const k = p1 ? 0 : (DH - HM) * smooth(len1 - 40, len1, u);
+            add([T1[0] - t1[0] * u - sv * n[0] * k, T1[1] - t1[1] * u - sv * n[1] * k], HWY);
+          }
+          const arcL = R * sweep;
+          for (let u = 0; u <= arcL; u += 1) { const a = a1 + sg * u / R; add([C[0] + Math.cos(a) * R, C[1] + Math.sin(a) * R], HWY - (HWY - G) * smooth(0, arcL, u)); }
+          for (let u = 1; u <= len2; u += 1) {
+            const k = p2 ? 0 : (DB - BM) * smooth(len2 - 35, len2, u);
+            add([T2[0] + t2[0] * u - su * m[0] * k, T2[1] + t2[1] * u - su * m[1] * k], G);
+          }
+        } else {
+          // äußere Rampe: am Highway entlang, enge Kurve weg, große Kurve um die Schleife herum, dann zum Boulevard
+          const ea = [su * t[0], su * t[1]], eb = [sv * n[0], sv * n[1]];
+          const W = (a, b) => [O[0] + a * ea[0] + b * eb[0], O[1] + a * ea[1] + b * eb[1]];
+          const Cw = solve(sv * (DH + R), su * (DB + R)), ca = dot([Cw[0] - O[0], Cw[1] - O[1]], ea), cb = dot([Cw[0] - O[0], Cw[1] - O[1]], eb);
+          const Ro = R + 14, r1 = R - 4, Lx = ca + Ro;
+          const pts = [];
+          for (let a = Lx + r1 + 80; a > Lx + r1; a -= 1) pts.push([a, DH]);
+          for (let th = -Math.PI / 2; th >= -Math.PI; th -= 1 / r1) pts.push([Lx + r1 + Math.cos(th) * r1, DH + r1 + Math.sin(th) * r1]);
+          for (let b = DH + r1; b < cb; b += 1) pts.push([Lx, b]);
+          for (let th = 0; th <= Math.PI / 2; th += 1 / Ro) pts.push([ca + Math.cos(th) * Ro, cb + Math.sin(th) * Ro]);
+          const bE = cb + Ro, em = dot(ea, m), aEnd = (su * 14 - bE * dot(eb, m)) / em;
+          for (let a = ca - 1; a > aEnd; a -= 1) pts.push([a, bE]);
+          let sacc = 0; const sK = 80, ws = pts.map((p, i) => { if (i) sacc += Math.hypot(p[0] - pts[i - 1][0], p[1] - pts[i - 1][1]); return [p, sacc]; });
+          for (const [p, sv2] of ws) {
+            const k = (DH - HM) * (1 - smooth(0, 40, sv2));
+            const q = W(p[0], p[1] - k);
+            add(q, sv2 <= sK ? HWY : HWY - (HWY - G) * smooth(sK, sacc - 15, sv2));
+          }
+        }
+        const Rr = this.makeRoad({ id: 'R' + roads.length, name: ic.name, cls: 'ramp', style: 'concrete' }, P3);
+        this.path(Rr); roads.push(Rr);
       }
-      const total = 12 + L.RAMP_LEN, pts = [];
-      for (let u = 0; u <= total + 0.01; u += 2) {
-        const off = L.RAMP_OFF - (L.RAMP_OFF - 14.5) * smooth(total - 30, total, u);
-        const p = pt(i0 + kn + sp.dir * Math.round(u / STEP), off);
-        pts.push([p[0], p[1], G + (HWY - G) * smooth(12, total, u)]);
-      }
-      const R = this.makeRoad({ id: 'R' + roads.length, name: 'Rampe', cls: 'ramp', style: 'concrete' }, pts);
-      this.path(R); roads.push(R);
     }
     roads.forEach((R, i) => (R.idx = i));
     this.roads = roads;
@@ -274,7 +314,7 @@ export class NeuWelt {
       else if (sp.fixedY != null) y.fill(sp.fixedY);
       else if (sp.cls === 'rail') {
         const at = (x, z) => this.nearest(R, x, z)[0];
-        const a = at(245, 382), b = at(245, 300), c = at(760, 805), d = at(1060, 805);
+        const a = at(205, 382), b = at(205, 300), c = at(760, 805), d = at(1060, 805);
         for (let i = 0; i < n; i++) y[i] = i < b ? lerp(G, RAIL_EL, smooth(a, b, i)) : i < c ? RAIL_EL : lerp(RAIL_EL, G, smooth(c, d, i));
       } else if (sp.tunnel) {
         const sb = this.nearest(R, 602, 170)[0];
