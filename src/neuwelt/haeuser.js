@@ -328,10 +328,30 @@ export function buildHouses(W) {
     const Z = ZONE[zone], hwNear = bl.hw < 70;
     const { ox, oz, w, h } = win(bl);
     const placed = [], later = [];
-    const cornerQ = (k, push) => { const c = [k.C[0] + k.bis[0] * push, k.C[1] + k.bis[1] * push], { a, b, pa, pb } = k; return [c, [c[0] + b[0] * pb, c[1] + b[1] * pb], [c[0] + b[0] * pb - a[0] * pa, c[1] + b[1] * pb - a[1] * pa], [c[0] - a[0] * pa, c[1] - a[1] * pa]]; };
+    const atRoad = (x, z) => dA[W.c(x, z)] <= Z.set + 2;
+    // Eckhaus: Fronten entlang beider Straßen (Länge pa / pb), Seitenwände rechtwinklig zur jeweiligen Straße,
+    // hinten treffen sie sich – bei 90° ein Rechteck, an schrägen Ecken ein Viereck, das beiden Straßen folgt (keine Raute)
+    const cornerQ = (k, push) => {
+      const c = [k.C[0] + k.bis[0] * push, k.C[1] + k.bis[1] * push], { a, b, pa, pb, na, nb } = k;
+      const B1 = [c[0] + b[0] * pb, c[1] + b[1] * pb], A1 = [c[0] - a[0] * pa, c[1] - a[1] * pa];
+      // B1 + nb·s = A1 + na·r
+      const den = nb[0] * -na[1] - nb[1] * -na[0], dx = A1[0] - B1[0], dz = A1[1] - B1[1];
+      const sP = Math.abs(den) < 1e-3 ? Z.D : (dx * -na[1] - dz * -na[0]) / den;
+      if (k.trap) {
+        // spitze Ecke: Keil-Haus – Front an Straße b, Rückwand parallel dazu (Tiefe D), Seite an Straße a
+        const sa = k.dep / Math.sin(k.alpha);
+        return [c, B1, [B1[0] + nb[0] * k.dep, B1[1] + nb[1] * k.dep], [c[0] - a[0] * sa, c[1] - a[1] * sa]];
+      }
+      return [c, B1, [B1[0] + nb[0] * sP, B1[1] + nb[1] * sP], A1];
+    };
     const cornerOk = (k, push) => samples(cornerQ(k, push)).every((s) => Fs(s[0], s[1]) >= Z.set - 0.15 && labAt(s[0], s[1]) === bl.id);
 
     // ---- Innenflächen locker bebauter Blöcke: stadtnah Wohngassen mit kleinen Häusern, außen/an der Autobahn Gewerbe ----
+    const fv = winField(bl, ox, oz, w, h, Z.set);
+    const loops = march(fv, w, h, ox, oz).map((l) => simplify(l, 0.35)).filter((l) => l.length >= 3 && Math.abs(area(l)) > 30);
+    // Hauptrichtung des Blocks = längste Kante an einer Straße (Gassen und Hallen parallel zur Straße)
+    let tDom = [1, 0], lDom = 0;
+    for (const lp of loops) for (let i = 0; i < lp.length; i++) { const p0 = lp[i], p1 = lp[(i + 1) % lp.length], l = Math.hypot(p1[0] - p0[0], p1[1] - p0[1]); if (l > lDom && atRoad((p0[0] + p1[0]) / 2, (p0[1] + p1[1]) / 2)) { lDom = l; tDom = [(p1[0] - p0[0]) / l, (p1[1] - p0[1]) / l]; } }
     if (zone === 'low') {
       const yardT = Z.D + Z.set;
       const yv = winField(bl, ox, oz, w, h, yardT);
@@ -342,10 +362,7 @@ export function buildHouses(W) {
         // große Innenflächen außen / an der Autobahn: Gewerbe; sonst (stadtnah, kleinere Flächen) Wohngassen
         const kind = Math.abs(A) >= 2500 && (hwNear || r > 560) ? 'gew' : 'wohn';
         if (yl.some((o) => o !== Y && inside(o, Y[0][0], Y[0][1]))) continue;   // Loch, kein Hof
-        // Richtung: längste Kante
-        let bi = 0, bLen = 0;
-        for (let i = 0; i < Y.length; i++) { const a = Y[i], b = Y[(i + 1) % Y.length], l = Math.hypot(b[0] - a[0], b[1] - a[1]); if (l > bLen) { bLen = l; bi = i; } }
-        const a = Y[bi], b = Y[(bi + 1) % Y.length], t = [(b[0] - a[0]) / bLen, (b[1] - a[1]) / bLen], n = [-t[1], t[0]];
+        const a = Y[0], t = tDom, n = [-t[1], t[0]];
         let u0 = 1e9, u1 = -1e9, v0 = 1e9, v1 = -1e9;
         for (const p of Y) { const u = (p[0] - a[0]) * t[0] + (p[1] - a[1]) * t[1], v = (p[0] - a[0]) * n[0] + (p[1] - a[1]) * n[1]; u0 = Math.min(u0, u); u1 = Math.max(u1, u); v0 = Math.min(v0, v); v1 = Math.max(v1, v); }
         const P = (u, v) => [a[0] + t[0] * u + n[0] * v, a[1] + t[1] * u + n[1] * v];
@@ -426,8 +443,6 @@ export function buildHouses(W) {
     }
 
     // ---- Häuser an der Straße: Vierecke entlang der Blockkante, Eckhäuser als Viereck in der Ecke ----
-    const fv = winField(bl, ox, oz, w, h, Z.set);
-    const loops = march(fv, w, h, ox, oz).map((l) => simplify(l, 0.35)).filter((l) => l.length >= 3 && Math.abs(area(l)) > 30);
     let sId = 0;
     for (const lp of loops) {
       const m = lp.length;
@@ -460,13 +475,13 @@ export function buildHouses(W) {
         }
         // auch rückwärts nicht doppelt: Gruppe markieren
         for (let k = i; ; k = (k + 1) % m) { used[k] = 1; if (k === j) break; }
-        if (Math.abs(sum) < 0.6) continue;
+        if (Math.abs(sum) < 0.35) continue;   // ab 20° Knick: Häuser je Kante ausrichten (Eckhaus nur bis ~110°)
         const a = E[(i - 1 + m) % m].t, b = E[j].t, pa = lp[i], pb = lp[(j + 1) % m];
         const den = a[0] * b[1] - a[1] * b[0];
         let C;
         if (Math.abs(den) > 0.25) { const tt = ((pb[0] - pa[0]) * b[1] - (pb[1] - pa[1]) * b[0]) / den; C = [pa[0] + a[0] * tt, pa[1] + a[1] * tt]; }
         if (!C || Math.hypot(C[0] - pa[0], C[1] - pa[1]) > 9 || Math.hypot(C[0] - pb[0], C[1] - pb[1]) > 9) C = lp[(i + Math.floor(((j - i + m) % m) / 2)) % m];
-        corners.push({ i, j, C, a, b, convex: sum > 0, alpha: Math.PI - Math.abs(sum) });
+        corners.push({ i, j, C, a, b, na: nrm(a), nb: nrm(b), convex: sum > 0, alpha: Math.PI - Math.abs(sum) });
       }
       corners.sort((x, y) => x.i - y.i);
       // Eckhäuser: Viereck in der Ecke (Seiten pa entlang der ankommenden, pb entlang der abgehenden Kante)
@@ -474,8 +489,16 @@ export function buildHouses(W) {
         k.ok = k.convex && k.alpha < 1.95;   // bis ~110°
         k.pa = k.pb = 0; k.push = 0; k.ea = 0; k.eb = 0;
         if (!k.ok) continue;
-        const p = Math.min(Z.D * (zone === 'low' ? 1.3 : 1.6), Z.D / Math.max(0.2, Math.sin(k.alpha)));
+        // Frontlänge so, dass das Eckhaus hinten etwa so tief ist wie die Nachbarn (Tiefe = p·tan(α/2))
+        const p = Math.max(Z.D * 0.6, Math.min(Z.D * (zone === 'low' ? 1.3 : 1.6), Z.D / Math.tan(k.alpha / 2)));
         k.pa = k.pb = p;
+        // nur an echten Straßen (nicht am Highway-Abstand oder an der Böschung)
+        if (!atRoad(k.C[0] - k.a[0] * 4, k.C[1] - k.a[1] * 4) || !atRoad(k.C[0] + k.b[0] * 4, k.C[1] + k.b[1] * 4)) { k.ok = false; continue; }
+        if (k.alpha < 1.22) {               // unter 70°: Keil statt Raute
+          k.trap = true; k.dep = Z.D * (zone === 'low' ? 0.9 : 1);
+          k.pa = k.dep / Math.sin(k.alpha); k.pb = Math.max(p, k.dep / Math.tan(k.alpha) + Z.W * 0.5);
+          if (k.pa > Z.D * 3) { k.ok = false; continue; }
+        }
         const { a, b } = k;
         let bis = [b[0] - a[0], b[1] - a[1]]; const bl2 = Math.hypot(...bis) || 1; k.bis = [bis[0] / bl2, bis[1] / bl2];
         // runde Kreuzungsecke: Eckpunkt entlang der Winkelhalbierenden nach innen schieben, bis das Haus im Block liegt
@@ -538,6 +561,7 @@ export function buildHouses(W) {
             const u0 = ua + ta, u1 = ub - tb;
             if (u1 - u0 < 6) break;
             const P0 = at(u0), P1 = at(u1), dx = P1[0] - P0[0], dz = P1[1] - P0[1], l = Math.hypot(dx, dz);
+            if (!atRoad((P0[0] + P1[0]) / 2, (P0[1] + P1[1]) / 2)) break;   // Front nur zur Straße
             const t = [dx / l, dz / l], n = nrm(t);
             // vordere Kante nicht in den Gehweg (konkave Kurven): nach innen schieben
             let mn = 1e9;

@@ -28,3 +28,9 @@
 - Innenflächen der kleinen Zone (hinter dem Häuserstreifen): kleine Flächen bzw. stadtnah (< 560 m von der Mitte) Wohngassen 7 m mit Häusern beidseitig (erst nach den Straßenhäusern gesetzt), große Flächen außen/an der Autobahn Gewerbehof: ganz asphaltiert, Hallen gierig im 2-m-Raster mit 12 m Abstand untereinander und 9 m zum Hofrand, bis zu 2 Zufahrten zur Straße.
 - Ergebnis: 1204 Häuser (89 hoch, 335 mittel, 780 klein), 32 Wohngassen-Blöcke, 8 Gewerbehöfe mit 31 Hallen, 29 Höfe; Aufbau ~1,4 s. Bilder: bilder/2026-12-11-haeuser-viereckig.jpg, bilder/2026-12-11-gewerbe-wohngassen.jpg.
 - Offen: Gassen in Wohnblöcken sind nur Asphaltstreifen (kein Gehweg); Hallen-Raster richtet sich nach der längsten Hofkante; Testlink unverändert, weil die Flug-Ansicht nicht im Spiel-Build steckt.
+
+## Teil 3: Häuser an der Straße statt Rauten
+- Julius (mit Bild): schräge Rauten an Ecken statt Häusern, die sich der Straße anpassen.
+- Ursache: Eckhäuser waren Parallelogramme mit Seiten entlang beider Straßen; an schrägen Ecken wurden daraus Rauten. Dazu Häuser über flache Knicke (20–70°) schräg gestellt, Häuser an Blockkanten ohne Straße (Highway-Abstand) und Innen-Raster nach einer solchen Kante ausgerichtet.
+- Behoben: Eckhaus = Fronten an beiden Straßen, Seitenwände rechtwinklig zur jeweiligen Straße; unter 70° Keil-Haus. Knicke ab 20° trennen die Kanten. Häuser/Eckhäuser nur, wo die Front an einer Straße liegt (`atRoad`). Hauptrichtung für Gassen/Hallen = längste Kante an einer Straße.
+- Ergebnis: 1076 Häuser, 33 Wohngassen-Blöcke, 8 Gewerbehöfe mit 33 Hallen. Bild: bilder/2026-12-11-haeuser-an-strasse.jpg.
