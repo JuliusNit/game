@@ -8,6 +8,7 @@ import { Cols } from './vox.js';
 import { B, PALETTE } from '../blocks.js';
 import * as L from './layout.js';
 import { lampGeos } from '../props.js';
+import { hafenTeile, hafenVox } from './hafen.js';
 
 const { SIZE: N, H, G, WATER_Y, HWY, RAIL_EL } = L;
 export const CH = 32;
@@ -160,6 +161,7 @@ export class NeuWelt {
     this.stamp();
     this.supports();
     this.lampSpots();
+    this.hafen = hafenTeile(this);
     this.buckets();
     this.check();
     this.chunks = new Map();
@@ -657,7 +659,7 @@ export class NeuWelt {
 
   // ---------- Kachel-Zuordnung ----------
   buckets() {
-    this.sb = new Map(); this.pb = new Map(); this.vb = new Map(); this.rb = new Map(); this.gb = new Map(); this.lb = new Map();
+    this.sb = new Map(); this.pb = new Map(); this.vb = new Map(); this.rb = new Map(); this.gb = new Map(); this.lb = new Map(); this.hb = new Map();
     const put = (m, k, v) => { let a = m.get(k); if (!a) m.set(k, (a = [])); a.push(v); };
     const reg = (m, x0, z0, x1, z1, v) => {
       for (let j = Math.max(0, Math.floor((z0 - 1) / CH)); j <= Math.min(NC - 1, Math.floor((z1 + 1) / CH)); j++)
@@ -679,6 +681,7 @@ export class NeuWelt {
     }
     for (const p of this.piers) one(this.pb, p.R.x[p.k], p.R.z[p.k], p);
     for (const l of this.lamps) one(this.lb, l.x, l.z, l);
+    for (const h of this.hafen) reg(this.hb, h.bb[0] + 1, h.bb[1] + 1, h.bb[2] - 1, h.bb[3] - 1, h);
   }
 
   // ---------- Prüfung: Durchfahrtshöhe unter Brücken (über Straßen und über tieferen Brücken) ----------
@@ -1118,6 +1121,7 @@ export class NeuWelt {
       for (const p of this.pb.get(ii + NC * jj) || []) this.pierVox(C, p, U);
     }
     for (let q = 0; q < lateTun.length; q += 2) for (const o of lateTun[q + 1]) C.add(lateTun[q], o[0], o[1], o[2]);
+    hafenVox(C, this.hb.get(ci + NC * cj) || [], U);   // Hafen: Container, Kran, Zaun
   }
 
   // Pfeiler. Stein/Ziegel: Sockel, Pfeiler mit Wellenbrechern im Wasser, Kämpfergesims.
