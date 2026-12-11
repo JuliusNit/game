@@ -38,5 +38,5 @@
 ## Teil 4: Saubere Brückenbögen
 - Julius (mit Bild): aus dem Brückenbogen einen cleanen Bogen machen.
 - Ursache: Der Bogen war eine Ellipse von der Wasserlinie bis unter die Fahrbahn – bei hohen Brücken und kurzer Weite hoch und eiförmig, unsauber an Pfeilern und Ufern.
-- Behoben ( in welt.js): Kreisbogen mit Stich = halbe Weite (Halbkreis), wenn die Höhe nicht reicht flacher Segmentbogen; Kämpferlinie gleich auf beiden Seiten, darunter senkrechte Pfeiler; 0,7 m Mauerwerk über dem Scheitel.
+- Behoben (supports() in welt.js): Kreisbogen mit Stich = halbe Weite (Halbkreis), wenn die Höhe nicht reicht flacher Segmentbogen; Kämpferlinie gleich auf beiden Seiten, darunter senkrechte Pfeiler; 0,7 m Mauerwerk über dem Scheitel.
 - Geprüft an Straße 13, 11, Boulevard 5 (Seite, schräg, von oben). Bild: bilder/2026-12-11-bruecke-kreisbogen.jpg.
