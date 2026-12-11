@@ -73,6 +73,8 @@ Doku: [Kernidee](docs/kernidee.md) · [Sessions](docs/sessions/)
 
 ## Änderungen
 
+- 2026-12-11 – **Neue Welt: mittelhohe Häuser aus Voxeln:** Die mittelgrünen Blöcke (11–24 m, 289 Häuser) sind jetzt echte Häuser mit 24 Voxeln/m in drei Stilen, deren Viertel ineinander verschwimmen: NY-Backstein mit schwarzen Feuertreppen (Podeste, Geländer, Zickzack-Treppen, Fallleiter, Dachleiter), Stürzen, Kranzgesims, Läden mit Markisen und Wassertanks; Tokio mit Leuchtschildern, Werbetafeln, bunten Ladenblenden und Dach-Reklame; Backstein-Loft mit Lisenen, Bogenfenstern, Blechgesims und Kugellampen. Mischformen im Übergang. Neues Modul `src/neuwelt/mittelhaus.js`, gemalt über `towerVox`; Farb-IDs 192–223 (alte `facadeId` bis 191).
+
 - 2026-12-11 – **Neue Welt: Boden der Häuserblöcke ist Gehweg:** In allen Blöcken mit Häusern (außer Bankhaus und Bauernhöfen) liegt statt Rasen jetzt Gehwegpflaster auf Gehweghöhe; 3 m unter den Straßen-Gehweg erweitert, damit kein Rasenstreifen am Rand bleibt (`haeuser.js` → `walk`, `welt.js` `setTowers`).
 
 - 2026-12-11 – **Neue Welt: Hochhaus-Stile stärker durchmischt:** Stil-Viertel 1,6× breiter, und jeder Turm würfelt je Stil einen eigenen Zuschlag. Das Viertel gibt nur noch die Tendenz vor, direkte Nachbartürme haben jetzt zu 66 % einen anderen Hauptstil (`styleAt`/`towerJit` in `src/neuwelt/hochhaus.js`). Der Gitterturm bleibt ein Einzelstück.

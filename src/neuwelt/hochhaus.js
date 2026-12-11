@@ -13,6 +13,7 @@
 // planTower (Hauptthread, haeuser.js) rechnet alles Nötige als reine Zahlen aus (geht per postMessage an die Worker),
 // towerVox malt die Türme spaltenweise in eine Kachel (wie bankhaus.js).
 import { PALETTE, T as TX } from '../blocks.js';
+import { midOps, midLOD } from './mittelhaus.js';
 
 const FL = 3.75, LOB = 5.0;
 const CEN = [540, 600];
@@ -365,7 +366,7 @@ let COL = new Uint8Array(4096), PTS = new Int32Array(1024);
 export function towerVox(C, list) {
   if (!list || !list.length) return;
   const V = C.V, ops = [];
-  LW = 0.5 / V; GT = Math.max(2 / 24, 1.01 / V); RT = Math.max(0.1, 1.01 / V);
+  LW = 0.5 / V; GT = Math.max(2 / 24, 1.01 / V); RT = Math.max(0.1, 1.01 / V); midLOD(V);
   const Pf = (a, b, m) => { ops.push(a, b, m); };
   const x0 = C.x0, z0 = C.z0, X1 = x0 + C.n / V, Z1 = z0 + C.n / V;
   for (const T of list) {
@@ -377,7 +378,7 @@ export function towerVox(C, list) {
     const Y = (m) => { const y = Math.round((T.yb + m) * V) - y00; return y < 0 ? 0 : y > NY ? NY : y; };
     C.scan([[bb[0], bb[1]], [bb[2], bb[1]], [bb[2], bb[3]], [bb[0], bb[3]]], (k, x, z) => {
       ops.length = 0;
-      towerOps(T, x, z, Pf);
+      if (T.mid) midOps(T, x, z, Pf); else towerOps(T, x, z, Pf);   // mittelhohe Häuser: mittelhaus.js
       if (!ops.length) return;
       const no = ops.length / 3;
       if (PTS.length < no * 2 + 2) PTS = new Int32Array(no * 4 + 4);

@@ -11,6 +11,7 @@ import * as THREE from 'three';
 import * as L from './layout.js';
 import { B } from '../blocks.js';
 import { planTower } from './hochhaus.js';
+import { planMid } from './mittelhaus.js';
 
 const N = L.SIZE, G = L.G;
 export const HCOL = { high: 0x1f5a2c, mid: 0x3f9b4a, low: 0x9edc8e };
@@ -307,7 +308,7 @@ export function buildHouses(W) {
     let y0 = 1e9, y1 = -1e9;
     for (const p of samples(q)) { const t = thAt(p[0], p[1]); y0 = Math.min(y0, t); y1 = Math.max(y1, t); }
     const c = [(q[0][0] + q[2][0]) / 2, (q[0][1] + q[2][1]) / 2];
-    if (ht >= 26) pend.push({ q, yb: y1, yg: y0, ht, id: stats.houses + 1 });   // Hochhaus aus Voxeln (hochhaus.js)
+    if (ht >= 11) pend.push({ q, yb: y1, yg: y0, ht, id: stats.houses + 1 });   // Hochhaus (hochhaus.js) bzw. mittelhohes Haus (mittelhaus.js) aus Voxeln
     else buf(c[0], c[1]).prism(q, [], y0 - 0.4, y1 + ht, colOf(ht));
     placed.push({ q, b: bbOf(q), top: y1 + ht });
     markPoly(q, ht >= 26 ? 3 : ht >= 11 ? 2 : 1);
@@ -332,9 +333,10 @@ export function buildHouses(W) {
           const o = placed.find((o) => o.q !== p.q && o.top !== undefined && inside(o.q, x, z));
           if (o) { hits++; ct = Math.max(ct, o.top); }
         }
-        return hits >= 2 ? { open: false, ct } : { open: true };
+        const street = [0.25, 0.5, 0.75].filter((f) => dA[W.c(a[0] + dx * f + nx * 1.2, a[1] + dz * f + nz * 1.2)] < 1.6).length >= 2;
+        return hits >= 2 ? { open: false, ct } : { open: true, street };
       });
-      towers.push(planTower(p.q, p.yb, p.yg, p.ht, p.id, info));
+      towers.push(p.ht >= 26 ? planTower(p.q, p.yb, p.yg, p.ht, p.id, info) : planMid(p.q, p.yb, p.yg, p.ht, p.id, info));
     }
     pend.length = 0;
   };
