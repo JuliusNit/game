@@ -844,6 +844,7 @@ export class NeuWelt {
     const NG = GW * GW;
     const U = new Float32Array(NG).fill(1e9), Wf = new Float32Array(NG).fill(1e9), Fb = new Float32Array(NG).fill(1e9), Hh = new Float32Array(NG).fill(NaN);
     const fi = new Float32Array(NG), hi = new Float32Array(NG), fb = new Uint8Array(NG), Bf = new Uint8Array(NG), fw = new Float32Array(NG);
+    const Hs = new Float32Array(NG), Hw = new Float32Array(NG), LV = 1.5;   // LV: ab diesem Höhenunterschied getrennte Ebenen (Kreuzungen über-/untereinander sind ≥ 4 m)
     const byRoad = new Map();
     // Ebene 0: Boden, Brücken, offene Einschnitte; Ebene 1: überdeckte Tunnelstücke. Jeder Rasterpunkt gehört zur Ebene
     // des nächsten Stücks seiner Straße (so ist die Naht am Portal auch in Kurven eine saubere Linie).
@@ -855,20 +856,26 @@ export class NeuWelt {
     const F2 = new Float32Array(NG).fill(1e9), W2 = new Float32Array(NG).fill(1e9), H2 = new Float32Array(NG).fill(NaN), Wa = new Float32Array(NG);
     for (const [R, list] of byRoad) {
       fi.fill(1e9);
-      const reach = R.half + R.walk + RF + 1.5, n = R.n;
+      const reach = R.half + R.walk + RF + 1.5, n = R.n, open = !R.closed;
+      // Richtung an den Enden aus den letzten Abtastpunkten (tx/tz kann am Ende 0 sein)
+      const sx = R.x[0], sz = R.z[0], stx = R.x[Math.min(n - 1, 2)] - sx, stz = R.z[Math.min(n - 1, 2)] - sz;
+      const ex = R.x[n - 1], ez = R.z[n - 1], etx = ex - R.x[Math.max(0, n - 3)], etz = ez - R.z[Math.max(0, n - 3)];
       for (const i of list) {
         const j = R.closed ? (i + SEG) % n : Math.min(n - 1, i + SEG);
         if (j === i) continue;
         const ax = R.x[i], az = R.z[i], dx = R.x[j] - ax, dz = R.z[j] - az, L2 = dx * dx + dz * dz || 1e-9;
         const prev = R.closed ? (i - 1 + n) % n : i - 1;
         const solid = (q) => R.type[q] !== 0 && !R.flat[q], br = R.flat[i] || R.flat[j];
-        const cutA = prev >= 0 && solid(prev), cutB = solid(j);   // flach enden, wo Brücke/Tunnel anschließt
+        // flach enden, wo Brücke/Tunnel anschließt, und an offenen Straßenenden: eine runde Kappe in der Mitte der
+        // Querstraße würde über die Eckenrundung die gegenüberliegende Kante ausbeulen
+        const cutA = prev < 0 ? !R.closed : solid(prev), cutB = solid(j) || (!R.closed && j === n - 1);
         const gx0 = Math.max(0, Math.floor(Math.min(ax, ax + dx) - reach - x0)), gx1 = Math.min(GW - 1, Math.ceil(Math.max(ax, ax + dx) + reach - x0));
         const gz0 = Math.max(0, Math.floor(Math.min(az, az + dz) - reach - z0)), gz1 = Math.min(GW - 1, Math.ceil(Math.max(az, az + dz) + reach - z0));
         for (let gz = gz0; gz <= gz1; gz++) for (let gx = gx0; gx <= gx1; gx++) {
           const px = x0 + gx - ax, pz = z0 + gz - az;
           let t = (px * dx + pz * dz) / L2;
           if (t < 0) { if (cutA) continue; t = 0; } else if (t > 1) { if (cutB) continue; t = 1; }
+          if (open && (((x0 + gx - sx) * stx + (z0 + gz - sz) * stz) < 0 || ((x0 + gx - ex) * etx + (z0 + gz - ez) * etz) > 0)) continue;   // nichts hinter den Straßenenden
           const d = Math.hypot(px - dx * t, pz - dz * t) - R.half, k = gx + GW * gz;
           if (d < fi[k]) { const q = Math.round(i + (j - i) * t); fi[k] = d; hi[k] = R.y[i] + (R.y[j] - R.y[i]) * t; fb[k] = br && R.flat[q] && R.type[q] === 1 ? 1 : 0; fw[k] = R.type[q] === -1 ? 1.5 : R.walk; fl[k] = R.cov[i]; }
         }
@@ -880,17 +887,20 @@ export class NeuWelt {
         if (fl[k] !== layer) { const gx = k % GW; if (!((gx > 0 && mine(k - 1)) || (gx < GW - 1 && mine(k + 1)) || (k >= GW && mine(k - GW)) || (k < NG - GW && mine(k + GW)) ||
           (gx > 0 && k >= GW && mine(k - GW - 1)) || (gx < GW - 1 && k >= GW && mine(k - GW + 1)) || (gx > 0 && k < NG - GW && mine(k + GW - 1)) || (gx < GW - 1 && k < NG - GW && mine(k + GW + 1)))) {
           // gehört zur anderen Ebene: nur als zweite Höhe merken (falls sich hier eine Straße darüber kreuzt)
-          if (f < F2[k] && (isNaN(Hh[k]) || Math.abs(Hh[k] - hi[k]) > 0.5)) { F2[k] = f; H2[k] = hi[k]; W2[k] = f - fw[k]; }
+          if (f < F2[k] && (isNaN(Hh[k]) || Math.abs(Hh[k] - hi[k]) > LV)) { F2[k] = f; H2[k] = hi[k]; W2[k] = f - fw[k]; }
           continue;
         } } else Own[k] = 1;
         // nur Straßen auf gleicher Höhe rund verbinden; sonst bleiben sie getrennt
-        const same = isNaN(Hh[k]) || Math.abs(hi[k] - Hh[k]) < 0.5;
+        const same = isNaN(Hh[k]) || Math.abs(hi[k] - Hh[k]) < LV;
         U[k] = same ? ru(U[k], f, RF) : Math.min(U[k], f);
         Wf[k] = Math.min(U[k], same ? ru(Wf[k], f - fw[k], RW) : Math.min(Wf[k], f - fw[k]));   // im Tunnel 1,5 m Gehweg bis zur Wand
         if (f < Fb[k]) {
-          if (!isNaN(Hh[k]) && Math.abs(Hh[k] - hi[k]) > 0.5 && Fb[k] < F2[k]) { F2[k] = Fb[k]; H2[k] = Hh[k]; W2[k] = Wa[k]; }
+          if (!isNaN(Hh[k]) && Math.abs(Hh[k] - hi[k]) > LV && Fb[k] < F2[k]) { F2[k] = Fb[k]; H2[k] = Hh[k]; W2[k] = Wa[k]; }
+          if (!same) { Hs[k] = 0; Hw[k] = 0; }
           Fb[k] = f; Hh[k] = hi[k]; Bf[k] = fb[k]; Wa[k] = f - fw[k];
-        } else if (Math.abs(Hh[k] - hi[k]) > 0.5 && f < F2[k]) { F2[k] = f; H2[k] = hi[k]; W2[k] = f - fw[k]; }
+        } else if (Math.abs(Hh[k] - hi[k]) > LV && f < F2[k]) { F2[k] = f; H2[k] = hi[k]; W2[k] = f - fw[k]; }
+        // Höhe in Ecken weich aus den Straßen derselben Ebene mischen (keine Stufe zwischen zwei Gehwegen)
+        if (same) { const wg = 1 / (Math.max(f, 0) + 0.3) ** 3; Hs[k] += hi[k] * wg; Hw[k] += wg; }
       }
     }
     // Kreisel-Inseln exakt rund: einmündende Straßen enden in der Ringmitte, ihre Enden dürfen die Insel nicht anknabbern
@@ -905,6 +915,7 @@ export class NeuWelt {
         Wf[k] = Math.max(Wf[k], ri - ring.walk - d);
       }
     }
+    for (let k = 0; k < NG; k++) if (Hw[k] > 0) Hh[k] = Hs[k] / Hw[k];
     return { U, Wf, Hh, Bf, Own, F2, W2, H2 };
   }
   surface(buf, ci, cj, F, T) {

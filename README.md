@@ -73,6 +73,8 @@ Doku: [Kernidee](docs/kernidee.md) · [Sessions](docs/sessions/)
 
 ## Änderungen
 
+- 2026-12-11 – **Neue Welt: gerade Straßenkanten:** An T-Kreuzungen beulte die gegenüberliegende Kante der Hauptstraße bis 1,5 m aus (runde Endkappe der einmündenden Straße in der Fahrbahnmitte), jetzt enden Straßen gerade und nichts ragt über ihr Ende hinaus. Plateaustraße endet in der Mitte von Dach 31 (vorher 5 m darüber hinaus). Ecken an steilen Einmündungen sind rund und ohne Stufe oder Grasspitze: Straßen bis 1,5 m Höhenunterschied gelten als eine Ebene, die Höhe in der Ecke wird weich gemischt.
+
 - 2026-12-11 – **Neue Welt: Container nur im Hafen:** Die Containerinseln stehen jetzt alle auf der Südkai am Becken (vorher zwei davon hinter Kai Süd außerhalb des Hafens), weiter mit rund 8 m Platz zum Driften. Farb-IDs von Zaun und Kran überschneiden sich nicht mehr mit den Hausfassaden.
 
 - 2026-12-11 – **Neue Welt: Hafen mit Containern, Containerkran und Zaun:** Drei Containerinseln (40-Fuß-Container mit echtem Wellblech, Türstangen, Eckbeschlägen, 1–4 hoch) mit 8–12 m Platz bis zur Straße zum Drumherumdriften. An der Nordkai steht eine Containerbrücke über dem Hafengleis mit Ausleger übers Becken, A-Bock, Abspannungen, Katze, Kanzel und Spreader mit Container. Um den Hafen ein Doppelstabmatten-Zaun mit Lücken an allen Straßen. Alles 24 Voxel/m (src/neuwelt/hafen.js).

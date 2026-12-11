@@ -116,7 +116,7 @@ export const ROADS = [
   // Nordwesten
   S('18', 'Straße 18', 'street', [[172, 0], [172, 370]]),
   S('11', 'Straße 11', 'street', [[298, 0], [298, 810]], { deck: PLAT + 1, span: 18 }),
-  S('N390', 'Plateaustraße', 'street', [[390, 75], [390, 428]]),
+  S('N390', 'Plateaustraße', 'street', [[390, 75], [390, 423]]),
   S('N390n', '', 'street', [[390, 0], [390, 75]]),
   S('14', 'Straße 14', 'street', [[172, 268], [484, 268]]),
   S('N75', '', 'street', [[172, 75], [390, 75]]),
