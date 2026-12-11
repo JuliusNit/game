@@ -432,7 +432,7 @@ export class NeuWelt {
       } else {
         for (let i = 0; i < n; i++) y[i] = this.land[cell(i)];
         // Brücken: wo die Straße über Wasser oder die Böschung führt
-        const deck = sp.deck ?? G + 1, ramp = Math.round(Math.max(10, (deck - G) / 0.09) / STEP), ext = 8;
+        const deck = sp.deck ?? G, ramp = Math.round(Math.max(10, (deck - G) / 0.09) / STEP), ext = 8;
         const wet = new Uint8Array(n);
         for (let i = 0; i < n; i++) wet[i] = this.base[cell(i)] < G - 1.5 ? 1 : 0;
         const by = new Float32Array(n);
@@ -492,6 +492,19 @@ export class NeuWelt {
     for (const R of this.roads) for (let i = 0; i < R.n; i++) {
       const h = R.y[i] - this.base[this.c(R.x[i], R.z[i])];
       R.type[i] = h < -2 ? -1 : h >= 2.5 ? 1 : 0;
+    }
+    // bündige Brücken: Deck auf Höhe der anschließenden Straße – Fahrbahn läuft ohne Naht durch (Bodenraster deckt sie mit ab)
+    for (const R of this.roads) {
+      R.flat = new Uint8Array(R.n);
+      for (let i = 0; i < R.n;) {
+        if (R.type[i] !== 1) { i++; continue; }
+        let j = i; while (j + 1 < R.n && R.type[j + 1] === 1) j++;
+        const a = Math.max(0, i - 1), b = Math.min(R.n - 1, j + 1);
+        let ok = R.type[a] === 0 && R.type[b] === 0 && Math.abs(R.y[a] - R.y[b]) < 0.3;
+        for (let k = i; ok && k <= j; k++) if (Math.abs(R.y[k] - R.y[a]) > 0.3) ok = false;
+        if (ok) R.flat.fill(1, i, j + 1);
+        i = j + 1;
+      }
     }
   }
 
@@ -643,7 +656,7 @@ export class NeuWelt {
         if (i % 2 === 0 && (i < R.n - 1 || R.closed)) one(this.rb, R.x[i], R.z[i], i * 4096 + R.idx);
         if (i % 2 === 0 && R.type[i] !== 0 && (i < R.n - 1 || R.closed)) { const r = R.half + R.walk + 5; reg(this.vb, R.x[i] - r, R.z[i] - r, R.x[i] + r, R.z[i] + r, i * 4096 + R.idx); }
         // Flächenraster: Bodenstücke à SEG Abtastpunkte
-        if (!R.cls.rail && i % SEG === 0 && R.type[i] === 0 && (i < R.n - 1 || R.closed)) {
+        if (!R.cls.rail && i % SEG === 0 && (R.type[i] === 0 || R.flat[i]) && (i < R.n - 1 || R.closed)) {
           const j = R.closed ? (i + SEG) % R.n : Math.min(R.n - 1, i + SEG);
           reg(this.gb, Math.min(R.x[i], R.x[j]) - sr, Math.min(R.z[i], R.z[j]) - sr, Math.max(R.x[i], R.x[j]) + sr, Math.max(R.z[i], R.z[j]) + sr, i * 4096 + R.idx);
         }
@@ -685,7 +698,7 @@ export class NeuWelt {
     const F = this.fields(ci, cj);
     const T = this.terrainGrid(ci, cj, F);
     const C = new Cols(ci * CH - 1 / V, cj * CH - 1 / V, CH * V + 2, V);
-    this.terrainVox(C, wbuf, ci, cj, T);
+    this.terrainVox(C, wbuf, ci, cj, T, F);
     this.structures(C, ci, cj);
     C.mesh(buf);
     if (F) this.surface(sbuf, ci, cj, F, T);
@@ -762,14 +775,31 @@ export class NeuWelt {
     return { h, hole, ceil, P, x0, z0, at };
   }
   // Gelände als 24er-Voxelsäulen; Wasser als Fläche
-  terrainVox(C, wbuf, ci, cj, T) {
-    const { n, V } = C, UPn = [0, 1, 0];
+  // Rand zur Straße je Voxelsäule aus dem Feld (nicht nur an den 1-m-Ecken): unter Gehweg/Fahrbahn bleibt das
+  // Gelände darunter, daneben knapp unter der Bordsteinoberkante. So ist die Kante so glatt wie die Straßenfläche.
+  terrainVox(C, wbuf, ci, cj, T, F) {
+    const { n, V } = C, UPn = [0, 1, 0], GW = CH + 3;
+    const edgeCap = (px, pz) => {
+      if (!F) return 1e9;
+      const fx = px - T.x0, fz = pz - T.z0, gx = Math.floor(fx), gz = Math.floor(fz);
+      if (gx < 0 || gz < 0 || gx >= GW - 1 || gz >= GW - 1) return 1e9;
+      const u = fx - gx, w = fz - gz, k = gx + GW * gz, K = [k, k + 1, k + 1 + GW, k + GW], wt = [(1 - u) * (1 - w), u * (1 - w), u * w, (1 - u) * w];
+      let wf = 0, hs = 0, hw = 0;
+      for (let q = 0; q < 4; q++) {
+        const a = F.Wf[K[q]]; if (a > 1e8) return 1e9;
+        wf += a * wt[q];
+        const h = F.Hh[K[q]]; if (!isNaN(h)) { hs += h * wt[q]; hw += wt[q]; }
+      }
+      if (!hw || wf > 2) return 1e9;
+      const hh = hs / hw;
+      return wf <= 0 ? hh - 0.06 : hh + 0.1 + wf * 0.4;
+    };
     for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
       const px = C.x0 + (i + 0.5) / V, pz = C.z0 + (j + 0.5) / V;
       if (px < 0 || pz < 0 || px >= N || pz >= N) continue;
       const c = Math.floor(px) + N * Math.floor(pz), k = i + n * j;
       const edge = i === 0 || j === 0 || i === n - 1 || j === n - 1;
-      C.top[k] = Math.max(1, Math.round(T.at(px, pz) * V) - (edge ? Math.round(0.5 * V) : 0));
+      C.top[k] = Math.max(1, Math.min(Math.round(T.at(px, pz) * V), Math.floor(edgeCap(px, pz) * V)) - (edge ? Math.round(0.5 * V) : 0));
       C.surf[k] = this.quay[c] ? B.QUAY : this.surf[c];
     }
     const cx = ci * CH, cz = cj * CH;
@@ -787,7 +817,7 @@ export class NeuWelt {
     const segs = this.gb.get(ci + NC * cj); if (!segs) return null;
     const NG = GW * GW;
     const U = new Float32Array(NG).fill(1e9), Wf = new Float32Array(NG).fill(1e9), Fb = new Float32Array(NG).fill(1e9), Hh = new Float32Array(NG).fill(NaN);
-    const fi = new Float32Array(NG), hi = new Float32Array(NG);
+    const fi = new Float32Array(NG), hi = new Float32Array(NG), fb = new Uint8Array(NG), Bf = new Uint8Array(NG);
     const byRoad = new Map();
     for (const v of segs) { const R = this.roads[v % 4096]; let a = byRoad.get(R); if (!a) byRoad.set(R, (a = [])); a.push((v / 4096) | 0); }
     for (const [R, list] of byRoad) {
@@ -798,7 +828,8 @@ export class NeuWelt {
         if (j === i) continue;
         const ax = R.x[i], az = R.z[i], dx = R.x[j] - ax, dz = R.z[j] - az, L2 = dx * dx + dz * dz || 1e-9;
         const prev = R.closed ? (i - 1 + n) % n : i - 1;
-        const cutA = prev >= 0 && R.type[prev] !== 0, cutB = R.type[j] !== 0;   // flach enden, wo Brücke/Tunnel anschließt
+        const solid = (q) => R.type[q] !== 0 && !R.flat[q], br = R.flat[i] || R.flat[j];
+        const cutA = prev >= 0 && solid(prev), cutB = solid(j);   // flach enden, wo Brücke/Tunnel anschließt
         const gx0 = Math.max(0, Math.floor(Math.min(ax, ax + dx) - reach - x0)), gx1 = Math.min(GW - 1, Math.ceil(Math.max(ax, ax + dx) + reach - x0));
         const gz0 = Math.max(0, Math.floor(Math.min(az, az + dz) - reach - z0)), gz1 = Math.min(GW - 1, Math.ceil(Math.max(az, az + dz) + reach - z0));
         for (let gz = gz0; gz <= gz1; gz++) for (let gx = gx0; gx <= gx1; gx++) {
@@ -806,7 +837,7 @@ export class NeuWelt {
           let t = (px * dx + pz * dz) / L2;
           if (t < 0) { if (cutA) continue; t = 0; } else if (t > 1) { if (cutB) continue; t = 1; }
           const d = Math.hypot(px - dx * t, pz - dz * t) - R.half, k = gx + GW * gz;
-          if (d < fi[k]) { fi[k] = d; hi[k] = R.y[i] + (R.y[j] - R.y[i]) * t; }
+          if (d < fi[k]) { fi[k] = d; hi[k] = R.y[i] + (R.y[j] - R.y[i]) * t; fb[k] = br && R.flat[Math.round(i + (j - i) * t)] ? 1 : 0; }
         }
       }
       for (let k = 0; k < NG; k++) {
@@ -815,13 +846,25 @@ export class NeuWelt {
         const same = isNaN(Hh[k]) || Math.abs(hi[k] - Hh[k]) < 0.5;
         U[k] = same ? ru(U[k], f, RF) : Math.min(U[k], f);
         Wf[k] = Math.min(U[k], same ? ru(Wf[k], f - R.walk, RW) : Math.min(Wf[k], f - R.walk));
-        if (f < Fb[k]) { Fb[k] = f; Hh[k] = hi[k]; }
+        if (f < Fb[k]) { Fb[k] = f; Hh[k] = hi[k]; Bf[k] = fb[k]; }
       }
     }
-    return { U, Wf, Hh };
+    // Kreisel-Inseln exakt rund: einmündende Straßen enden in der Ringmitte, ihre Enden dürfen die Insel nicht anknabbern
+    const ring = L.CLS.ring;
+    for (const kr of L.RINGS) {
+      const ri = kr.r - ring.half;
+      if (kr.x + ri < x0 || kr.x - ri > x0 + GW || kr.z + ri < z0 || kr.z - ri > z0 + GW) continue;
+      for (let gz = 0; gz < GW; gz++) for (let gx = 0; gx < GW; gx++) {
+        const d = Math.hypot(x0 + gx - kr.x, z0 + gz - kr.z), k = gx + GW * gz;
+        if (d > ri + RF + 2) continue;
+        U[k] = Math.max(U[k], ri - d);
+        Wf[k] = Math.max(Wf[k], ri - ring.walk - d);
+      }
+    }
+    return { U, Wf, Hh, Bf };
   }
   surface(buf, ci, cj, F, T) {
-    const { U, Wf, Hh } = F, x0 = ci * CH - 1, z0 = cj * CH - 1, GW = CH + 3;
+    const { U, Wf, Hh, Bf } = F, x0 = ci * CH - 1, z0 = cj * CH - 1, GW = CH + 3;
     const AS = 0.02, SW = 0.15, UP = [0, 1, 0];
     const flat = (poly, dy, id) => buf.poly(poly.map((p) => [p[0], p[4] + dy, p[1]]), UP, id);
     const wall = (p, q, d0, d1, id, want) => buf.quad([[p[0], p[4] + d0, p[1]], [q[0], q[4] + d0, q[1]], [q[0], q[4] + d1, q[1]], [p[0], p[4] + d1, p[1]]], want, id);
@@ -840,6 +883,7 @@ export class NeuWelt {
         if (!isNaN(h)) { hsum += h; hn++; }
       }
       if (wmin > 0 || !hn) continue;
+      const onBr = Bf[K[0]] || Bf[K[1]] || Bf[K[2]] || Bf[K[3]];   // bündige Brücke: Ränder nicht bis zum Wasser hinunterziehen
       for (let q = 0; q < 4; q++) hs[q] = isNaN(Hh[K[q]]) ? hsum / hn : Hh[K[q]];
       const X = x0 + gx, Z = z0 + gz;
       const sq = [[X, Z, U[K[0]], Wf[K[0]], hs[0]], [X + 1, Z, U[K[1]], Wf[K[1]], hs[1]], [X + 1, Z + 1, U[K[2]], Wf[K[2]], hs[2]], [X, Z + 1, U[K[3]], Wf[K[3]], hs[3]]];
@@ -851,13 +895,13 @@ export class NeuWelt {
       if (A.out.length >= 3) flat(A.out, AS, B.ASPHALT);
       for (const [p, q] of A.cuts) {
         if ((p[3] + q[3]) / 2 < -0.05) wall(p, q, AS, SW, B.CURB, [-gu[0], 0, -gu[2]]);   // Bordstein
-        else edgeDown(p, q, AS, gu);                                                       // Fahrbahnrand ohne Gehweg
+        else if (!onBr) edgeDown(p, q, AS, gu);                                                       // Fahrbahnrand ohne Gehweg
       }
       const S1 = clipF(sq, 2, -1);
       if (S1.out.length >= 3) {
         const S2 = clipF(S1.out, 3, 1);
         if (S2.out.length >= 3) flat(S2.out, SW, B.SIDEWALK);
-        for (const [p, q] of S2.cuts) edgeDown(p, q, SW, gw);                               // Gehweg-Außenkante
+        for (const [p, q] of S2.cuts) if (!onBr) edgeDown(p, q, SW, gw);                               // Gehweg-Außenkante
       }
     }
   }
@@ -884,7 +928,8 @@ export class NeuWelt {
         for (const r of [-0.72, 0.72]) { band(r - 0.05, r + 0.05, 0.28, B.STEEL, 1); wall(r - 0.05, 0.12, 0.28, B.STEEL, -1); wall(r + 0.05, 0.12, 0.28, B.STEEL, 1); }
         continue;
       }
-      if (t !== 0) band(-R.half, R.half, 0.02, B.ASPHALT, 1);
+      const gr = t === 0 || R.flat[i];   // Boden oder bündige Brücke: Fahrbahn und Gehweg macht surface()
+      if (!gr) band(-R.half, R.half, 0.02, B.ASPHALT, 1);
       // Markierungen
       const dash = sMid % 6 < 3;
       const mark = (off, w, id, dashed) => { if ((!dashed || dash) && (cnt(off) < 2 || R.spec.cls === 'highway')) mbuf.quad([P(i, off - w, 0.035), P(i, off + w, 0.035), P(j, off + w, 0.035), P(j, off - w, 0.035)], UP, id); };
@@ -896,7 +941,7 @@ export class NeuWelt {
         if (cls.barrier) { mark(1.0, 0.08, B.LINE_W, false); mark(-1.0, 0.08, B.LINE_W, false); } }
       if (cls.barrier) { band(-0.4, 0.4, 0.9, B.CONCRETE, 1); wall(-0.4, 0.02, 0.9, B.CONCRETE, -1); wall(0.4, 0.02, 0.9, B.CONCRETE, 1); }
       if (cls.median && cnt(0) < 2 && cnt(-cls.median - 1) < 2 && cnt(cls.median + 1) < 2) { band(-cls.median, cls.median, 0.15, B.MEDIAN, 1); wall(-cls.median, 0.02, 0.15, B.CURB, -1); wall(cls.median, 0.02, 0.15, B.CURB, 1); }
-      if (t === 0) continue;   // Fahrbahn, Gehweg und Ränder am Boden macht surface()
+      if (gr) continue;
       // Gehwege mit Bordstein (Brücke, Tunnel)
       const walk = t === -1 ? 1.5 : R.walk;
       if (walk > 0) for (const sg of [-1, 1]) {

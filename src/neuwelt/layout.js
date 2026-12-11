@@ -108,7 +108,7 @@ export const ROADS = [
   S('32', 'Straße 32', 'street', [[560, 425], [560, 535]]),        // gerade (quer) über den Fluss
 
   // Hafen
-  S('HO', 'Hafenstraße', 'street', [[228, 370], [228, 700]], { deck: G + 1, span: 12 }),
+  S('HO', 'Hafenstraße', 'street', [[228, 370], [228, 700]], { span: 12 }),
   S('HN', 'Kai Nord', 'street', [[150, 370], [228, 370]]),
   S('HS', 'Kai Süd', 'street', [[140, 560], [228, 560]]),
   S('KS', 'Küstenstraße', 'street', [[172, 560], [160, 700], [125, 880], [66, 1060], [45, 1100]], { r: 90 }),
