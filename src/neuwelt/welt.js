@@ -147,6 +147,8 @@ const STYLE = {
   brick: { thick: 1.2, sp: 12, arch: true, slab: B.WALL2, wall: B.WALL2 },
   beam: { thick: 1.2, sp: 22, arch: false, slab: B.BRIDGE, wall: B.GUARD },
   concrete: { thick: 1.5, sp: 30, arch: false, slab: B.BRIDGE, wall: B.GUARD },
+  // Bahn: Beton-Hohlkasten auf einem mittigen Rundpfeiler, über Wasser stählerne Fachwerkbrücke auf gemauerten Pfeilern
+  rail: { thick: 1.8, sp: 26, arch: false, rail: true, slab: B.CONCRETE, wall: B.CONCRETE },
 };
 
 // eigene Materialien für Straßenflächen (Tiefenversatz gegen Flimmern mit dem Gelände)
@@ -597,6 +599,7 @@ export class NeuWelt {
       while (i < R.n) {
         if (R.type[i] !== 1) { i++; continue; }
         let j = i; while (j + 1 < R.n && R.type[j + 1] === 1) j++;
+        if (st.rail) { this.railSupports(R, i, j, W); i = j + 1; continue; }
         // Pfeiler im Abstand sp, nicht auf Straßen, Gehwegen oder tieferen Brücken darunter
         const sup = [i], spn = Math.round(st.sp / STEP);
         for (let k = i + spn; k < j - spn * 0.4; k += spn) {
@@ -640,6 +643,39 @@ export class NeuWelt {
           }
         }
         i = j + 1;
+      }
+    }
+  }
+  // Bahn: über Wasser (Fluss, Seitenarm samt Böschung) Fachwerk-Felder bis ~42 m zwischen gemauerten Pfeilern,
+  // sonst Beton-Hohlkasten mit Rundpfeilern in gleichmäßigem Abstand (~sp). R.spans: [k Anfang, k Ende] je Fachwerk-Feld.
+  railSupports(R, i, j, W) {
+    const bAt = (k) => this.base[this.c(R.x[k], R.z[k])], spn = R.style.sp;
+    if (!R.tr) { R.tr = new Uint8Array(R.n); R.spans = []; }
+    const runs = [];
+    for (let k = i; k <= j; k++) if (bAt(k) < G - 1.5) { const r = runs[runs.length - 1]; if (r && k - r[1] < 24) r[1] = k; else runs.push([k, k]); }
+    const fix = [i];
+    for (const [a0, b0] of runs) {
+      let a = a0, b = b0;
+      while (a < b && this.pierBlocked(R, a, W, 3)) a++;
+      while (b > a && this.pierBlocked(R, b, W, 3)) b--;
+      if ((b - a) * STEP < 12) continue;
+      const ns = Math.max(1, Math.ceil((b - a) * STEP / 42)), ks = [];
+      for (let q = 0; q <= ns; q++) ks.push(Math.round(a + (b - a) * q / ns));
+      for (let q = 0; q < ns; q++) { R.spans.push([ks[q], ks[q + 1]]); for (let k = ks[q]; k <= ks[q + 1]; k++) R.tr[k] = 1; }
+      for (const k of ks) this.piers.push({ R, k, w: 3, mason: true });
+      fix.push(a, b);
+    }
+    fix.push(j);
+    for (let q = 0; q + 1 < fix.length; q += 2) {
+      // möglichst gleichmäßig (~sp); liegt der Wunschpunkt auf einer Straße, den nächsten freien Punkt davor oder dahinter nehmen
+      const p0 = fix[q], p1 = fix[q + 1], st = Math.round(spn / STEP), ok = (k) => !this.pierBlocked(R, k, 1.4, 2.4);
+      let cur = p0;
+      while (p1 - cur > st * 1.25) {
+        const left = p1 - cur, want = cur + Math.round(left / Math.max(1, Math.round(left / st)));
+        let kk = -1;
+        for (let d = 0; d < left && kk < 0; d += 2) { if (want - d > cur + 12 && ok(want - d)) kk = want - d; else if (want + d < p1 - 12 && ok(want + d)) kk = want + d; }
+        if (kk < 0) break;
+        this.piers.push({ R, k: kk, w: 2.2 }); cur = kk;
       }
     }
   }
@@ -1119,6 +1155,7 @@ export class NeuWelt {
       for (const k of touched) {
         const i = bseg[k], f = info[i], j = f.j, t = bt[k], off = bo[k], a = Math.abs(off), s = off < 0 ? 0 : 1;
         const y = R.y[i] + (R.y[j] - R.y[i]) * t;
+        if (f.t === 1 && st.rail) { this.railVox(C, k, R, i, j, t, a, off, y, U, UP); continue; }
         if (f.t === 1) {
           const u = st.arch ? R.under[i] + (R.under[j] - R.under[i]) * t : y - st.thick, b = y - st.thick, top = UP(y);
           if (a <= W || (f.oth[s] && a <= E + 1.2)) {
@@ -1183,6 +1220,59 @@ export class NeuWelt {
     hafenVox(C, this.hb.get(ci + NC * cj) || [], U);   // Hafen: Container, Kran, Zaun
   }
 
+  // Bahn-Brücke, eine Voxelsäule im Abstand a (off mit Vorzeichen) zur Gleismitte, y = Gleishöhe.
+  // Beton (Vorbild Neubaustrecke): Platte mit Kragarmen, Hohlkasten mit schrägen Stegen, Randkappe, Stahlgeländer;
+  // flach über dem Boden massiv bis in den Boden (Rampe). Über Wasser: Fachwerk (Vorbild Hamburger Elbbrücke)
+  // mit Untergurt, Obergurt, schrägen Endpfosten, Pfosten mit eckigen Knotenblechen, Querriegeln, X-Verband oben, Portalriegel an den Enden.
+  railVox(C, k, R, i, j, t, a, off, y, U, UP) {
+    const st = R.style, E = R.half + 0.5, top = UP(y), sAt = R.s[i] + (R.s[j] - R.s[i]) * t, inner = R.flat[i] ? top : top - 1;
+    const gC = this.th[this.c(R.x[i], R.z[i])];
+    let sp = null;
+    if (R.tr && (R.tr[i] || R.tr[j])) for (const S of R.spans) if (sAt >= R.s[S[0]] - 0.01 && sAt <= R.s[S[1]] + 0.01) { sp = S; break; }
+    if (sp) {
+      const TP = E + 0.3, tw = 0.3, Ht = 7, T = B.TRUSS;
+      const u = sAt - R.s[sp[0]] - 0.2, Ls = R.s[sp[1]] - R.s[sp[0]] - 0.4;
+      if (a <= TP - tw) C.add(k, U(y - 0.9), inner, T);                                          // Fahrbahntrog
+      if (u < 0 || u > Ls) return;                                                                // Fuge über dem Pfeiler
+      // Trapez-Fachwerk: Endpfosten schräg (unten an der Pfeilerkante, oben ein Feld weiter innen), Obergurt dazwischen;
+      // Pfosten nach unten breiter, Ecken der Öffnungen mit geraden Knotenblechen (eckig)
+      const np = Math.max(3, Math.round(Ls / 3.6)), p = Ls / np, m = Math.round(u / p), du = Math.abs(u - m * p);
+      const ue = Math.min(u, Ls - u), yb = y + 0.6, yt = y + Ht - 0.7, Hf = y + Ht - yb;
+      const band = (lo, hi) => { const h0 = Math.max(lo, yb + Hf * (ue - 0.5) / p), h1 = Math.min(hi, yb + Hf * (ue + 0.5) / p); return h1 > h0 ? [h0, h1] : null; };
+      if (Math.abs(a - TP) <= tw) {
+        C.add(k, U(y - 1.2), U(yb), T);                                                           // Untergurt
+        if (ue >= p - 0.35) C.add(k, U(yt), U(y + Ht), T);                                        // Obergurt
+        const ep = band(yb, y + Ht); if (ep) C.add(k, U(ep[0]), U(ep[1]), T);                     // schräger Endpfosten
+        if (m >= 1 && m <= np - 1) {
+          const e = du - 0.3;                                                                       // Pfosten oben 0,6 m, unten 1,1 m
+          if (e <= 0.25) C.add(k, U(yb), U(e <= 0 ? yt : yt - (yt - yb) * e / 0.25), T);
+          if (e > 0 && e < 0.8) C.add(k, U(yt - (0.8 - e)), U(yt), T);                             // Knotenblech oben
+          if (e > 0 && e < 0.5) C.add(k, U(yb), U(yb + (0.5 - e)), T);                             // Knotenblech unten
+        }
+      }
+      if (a < TP - tw) {
+        const pr = band(y + Ht - 1.7, y + Ht - 0.1);
+        if (pr && ue < p + 0.5) C.add(k, U(pr[0]), U(pr[1]), T);                                   // Portalriegel in der Endpfosten-Ebene
+        else if (ue < p - 0.3) { /* unter dem schrägen Ende offen */ }
+        else if (du <= 0.22) C.add(k, U(y + Ht - 0.5), U(y + Ht - 0.1), T);                      // Querriegel oben
+        else {
+          const v = u - Math.floor(u / p) * p, sl = Math.hypot(1, 2 * TP / p) * 0.18, oL = -TP + 2 * TP * v / p;
+          if (Math.abs(off - oL) <= sl || Math.abs(off + oL) <= sl) C.add(k, U(y + Ht - 0.42), U(y + Ht - 0.18), T);   // X-Verband
+        }
+      }
+      return;
+    }
+    const low = y - st.thick - gC < 2.5;
+    const d = low ? (a <= E ? 99 : -1) : a <= 1.5 ? st.thick : a <= 2.1 ? 0.55 + (2.1 - a) / 0.6 * (st.thick - 0.55) : a <= E - 0.3 ? 0.5 : a <= E ? 0.85 : -1;
+    if (d < 0) return;
+    C.add(k, U(low ? Math.min(gC, y - 0.5) - 0.5 : y - d), inner, st.slab);                      // Platte, Hohlkasten
+    if (a > E - 0.3) C.add(k, inner, U(y + 0.35), st.wall);                                        // Randkappe
+    if (a > E - 0.22 && a <= E - 0.08) {                                                           // Geländer: Pfosten alle 2 m, zwei Holme
+      if (((sAt % 2) + 2) % 2 < 0.1) C.add(k, U(y + 0.35), U(y + 1.1), B.STEEL);
+      C.add(k, U(y + 0.65), U(y + 0.72), B.STEEL); C.add(k, U(y + 1.03), U(y + 1.1), B.STEEL);
+    }
+  }
+
   // Pfeiler. Stein/Ziegel: Sockel, Pfeiler mit Wellenbrechern im Wasser, Kämpfergesims.
   // Beton: Fundament, achteckige Stützen, Hammerkopf-Querträger, Lager unter den Längsträgern.
   pierVox(C, p, U) {
@@ -1190,6 +1280,29 @@ export class NeuWelt {
     const c = this.c(ox, oz), g = this.th[c], wet = this.wat[c], y0 = g - 1.5, W = R.half + R.walk, E = W + 0.5;
     const area = (A, O, fn) => C.scan([[ox - tx * A - nx * O, oz - tz * A - nz * O], [ox + tx * A - nx * O, oz + tz * A - nz * O], [ox + tx * A + nx * O, oz + tz * A + nz * O], [ox - tx * A + nx * O, oz - tz * A + nz * O]],
       (kk, px, pz) => { const qx = px - ox, qz = pz - oz; fn(kk, qx * tx + qz * tz, qx * nx + qz * nz); });
+    if (st.rail) {
+      if (p.mason) {
+        // gemauerter Pfeiler unter den Fachwerk-Enden: Sockel, Schaft mit Wellenbrechern quer zum Gleis, Gesims, Auflager
+        const hw = p.w / 2, Eo = E + 0.9, top = R.y[k] - 1.4, TP = E + 0.3;
+        const inside = (a, o, e) => Math.abs(a) <= hw + e && Math.abs(o) <= Eo + e + (wet ? hw + e - Math.abs(a) : 0);
+        area(hw + 0.4, Eo + hw + 0.4, (kk, a, o) => {
+          if (inside(a, o, 0.35)) C.add(kk, U(y0), U((wet ? WATER_Y : g) + 0.6), B.SANDSTONE);   // Sockel
+          if (inside(a, o, 0)) C.add(kk, U(y0), U(top - 0.35), B.SANDSTONE);                     // Schaft
+          if (inside(a, o, 0.15)) C.add(kk, U(top - 0.35), U(top), B.SANDSTONE);                 // Gesims
+          if (Math.abs(a) <= hw - 0.3 && Math.abs(Math.abs(o) - TP) <= 0.45) C.add(kk, U(top), U(top + 0.2), B.STEEL);   // Lager
+        });
+        return;
+      }
+      // Rundpfeiler mittig unter dem Hohlkasten, oben flaches Stahllager
+      const ub = R.y[k] - st.thick;
+      if (ub - g < 2.5) return;
+      area(1.2, 1.2, (kk, a, o) => {
+        const r2 = a * a + o * o;
+        if (r2 <= 1.1 * 1.1) C.add(kk, U(y0), U(ub - 0.12), B.CONCRETE);
+        if (r2 <= 0.8 * 0.8) C.add(kk, U(ub - 0.12), U(ub), B.STEEL);
+      });
+      return;
+    }
     if (st.arch) {
       if (R.under[k] < g + 0.3 && !wet) return;
       const hw = p.w / 2, top = Math.max(R.under[k] + 0.35, g + 0.8);

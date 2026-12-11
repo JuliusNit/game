@@ -11,7 +11,7 @@ export const B = {
   TOWER: 49, HEDGE: 50, GRAVELPATH: 51, SIGN_GUN: 52,
   CONT_RED: 53, CONT_BLUE: 54, CONT_GREEN: 55, CONT_ORANGE: 56, CONT_WHITE: 57, CONT_YELLOW: 58, CONT_DARK: 59,
   CRANE: 60, CRANE_W: 61, CABIN: 62, FENCE: 63,
-  BANK_STONE: 64, BANK_RUST: 65, BANK_TRIM: 66, BANK_GLASS: 67, BANK_FRAME: 68, BANK_GOLD: 69, BANK_GRANITE: 70,   // ab 72 vergibt facadeId() Fassaden-IDs (bis 223), 184–223 mittelhohe Häuser der neuen Welt (neuwelt/mittelhaus.js, überschneidet sich mit facadeId – alte und neue Welt laufen nie zusammen), 224–253 Hochhäuser der neuen Welt (neuwelt/hochhaus.js)
+  BANK_STONE: 64, BANK_RUST: 65, BANK_TRIM: 66, BANK_GLASS: 67, BANK_FRAME: 68, BANK_GOLD: 69, BANK_GRANITE: 70, TRUSS: 71,   // ab 72 vergibt facadeId() Fassaden-IDs (bis 223), 184–223 mittelhohe Häuser der neuen Welt (neuwelt/mittelhaus.js, überschneidet sich mit facadeId – alte und neue Welt laufen nie zusammen), 224–253 Hochhäuser der neuen Welt (neuwelt/hochhaus.js)
 };
 
 // Kacheln: < 64 = Grau-Muster (moduliert die Blockfarbe), Overlay o → tile + 64·o
@@ -82,6 +82,7 @@ P(B.CONT_WHITE, 0xd8d6cf); P(B.CONT_YELLOW, 0xe3b52b); P(B.CONT_DARK, 0x3a3d40);
 // Bankhaus (neue Welt): heller Kalkstein, Bossen-Sockel, Gesimse, dunkles Glas, Bronze-Rahmen, Goldschrift
 P(B.BANK_STONE, 0xd6c9ad, { tile: T.CONCRETE }); P(B.BANK_RUST, 0xc8b998, { tile: T.ASHLAR }); P(B.BANK_TRIM, 0xe4dac4, { tile: T.CONCRETE });
 P(B.BANK_GLASS, 0x4f6373); P(B.BANK_FRAME, 0x4e4234); P(B.BANK_GOLD, 0xd2a93a); P(B.BANK_GRANITE, 0x7a746a, { tile: T.ASHLAR });
+P(B.TRUSS, 0x51575c, { jitter: 0.07, tile: T.STEEL });   // Fachwerk der Bahnbrücke (dunkles Stahlgrau)
 P(B.CRANE, 0x3c7cc4); P(B.CRANE_W, 0xe6e6e1); P(B.CABIN, 0x2b3946); P(B.FENCE, 0x9aa3a8);
 
 // Wandmaterialien für Häuser

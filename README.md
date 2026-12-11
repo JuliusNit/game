@@ -73,6 +73,8 @@ Doku: [Kernidee](docs/kernidee.md) · [Sessions](docs/sessions/)
 
 ## Änderungen
 
+- 2026-12-11 – **Neue Welt: Bahn-Viadukt aus Beton, Fachwerkbrücken über dem Wasser:** Die Bahn fährt statt auf Ziegelbögen auf einem Beton-Hohlkasten (schräge Stege, Kragplatte, Randkappe, Stahlgeländer) mit einem mittigen Rundpfeiler alle ~26 m; Pfeiler weichen Straßen aus, ihr Fuß darf auf Inseln/Mittelstreifen stehen. Über Fluss und Seitenarm stählerne Trapez-Fachwerkbrücken (schräge Endpfosten, Ober-/Untergurt, nach unten breitere Pfosten mit eckigen Knotenblechen, X-Verband und Portalriegel oben) auf gemauerten Sandstein-Pfeilern mit Wellenbrechern; Felder bis 42 m. Neuer Block `B.TRUSS` (71). `railSupports`/`railVox` in `src/neuwelt/welt.js`.
+
 - 2026-12-11 – **Neue Welt: Mittelhaus-Stile klar getrennt:** Tokio-Häuser sind immer Fliesenhäuser mit Leuchtschildern; NY- und Loft-Häuser immer Backstein ohne Schilder/Leuchtschrift; Feuertreppen nur an NY-Backsteinhäusern (`mittelhaus.js` planMid).
 
 - 2026-12-11 – **Neue Welt: Neon-Schilder leuchten nachts:** Leuchtschilder, Werbetafeln, Dach-Reklame und Ladenblenden der Tokio-Häuser leuchten nachts in drei Arten wie auf den Fotos: nur die Schrift (dunkler Grund), Grund und Schrift, oder nur der Grund (dunkle Schrift). Leuchtfarben sind eigene Farb-IDs (184–190, `group: 'neon'`), der Mesher legt sie in ein eigenes Mesh mit selbstleuchtendem Material (`NEON` in `src/neuwelt/welt.js`). Flug-Ansicht hat einen Knopf „Nacht“. Die alte Welt bekommt wieder alle Fassaden-IDs bis 223 (die Grenze 191 aus dem letzten Eintrag hatte ihr Varianten genommen); alte und neue Welt laufen nie zusammen. Leuchtschilder/Reklame nur noch an Tokio-Häusern, Feuertreppen nur an NY-Backsteinhäusern.
