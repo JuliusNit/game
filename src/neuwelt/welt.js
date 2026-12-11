@@ -197,7 +197,7 @@ export class NeuWelt {
         // Hafenbecken mit Kaimauern
         const inB = px >= Bs.x0 && px < Bs.x1 && pz >= Bs.z0 && pz < Bs.z1;
         if (inB) { h = 2; water = true; surf = B.GRAVEL; }
-        else if (!water && L.inHarbor(px, pz)) surf = B.PLAZA;
+        else if (!water && L.inHarbor(px, pz)) surf = B.CONCRETE;   // Hafen: Betonboden
         // Fluss und Seitenarm (Kanal-V)
         if (!inB && pz > 380 && pz < 600 && px > 190) {
           const [d, hf] = polyDist(L.RIVER, px, pz); const ch = channel(d, hf);
@@ -301,8 +301,11 @@ export class NeuWelt {
       const R = ic.R, det = n[0] * m[1] - n[1] * m[0];
       // Ortskoordinaten (a entlang, b quer) auf dem echten Highway-Verlauf: Rampen folgen auch seiner Kurve
       const hwAt = (a, b, sa, sb) => {
-        const i = Math.max(0, Math.min(Hw.n - 1, hi + Math.round(sa * a / STEP)));
-        return [Hw.x[i] - Hw.tz[i] * sb * b, Hw.z[i] + Hw.tx[i] * sb * b];
+        // stetig zwischen zwei Highway-Punkten (gerundeter Index macht die Rampe zackig: verdrehte Fahrbahnstücke, Lücken)
+        const f = Math.max(0, Math.min(Hw.n - 1.001, hi + sa * a / STEP)), i = Math.floor(f), u = f - i, i2 = i + 1;
+        const x = Hw.x[i] + (Hw.x[i2] - Hw.x[i]) * u, z = Hw.z[i] + (Hw.z[i2] - Hw.z[i]) * u;
+        let tx = Hw.tx[i] + (Hw.tx[i2] - Hw.tx[i]) * u, tz = Hw.tz[i] + (Hw.tz[i2] - Hw.tz[i]) * u; const tl = Math.hypot(tx, tz) || 1; tx /= tl; tz /= tl;
+        return [x - tz * sb * b, z + tx * sb * b];
       };
       const solve = (p, q) => [O[0] + (p * m[1] - q * n[1]) / det, O[1] + (n[0] * q - m[0] * p) / det]; // (X-O)·n = p, (X-O)·m = q
       if (ic.trumpet) {
@@ -423,8 +426,9 @@ export class NeuWelt {
       else if (sp.fixedY != null) y.fill(sp.fixedY);
       else if (sp.cls === 'rail') {
         const at = (x, z) => this.nearest(R, x, z)[0];
+        // Anstieg erst nördlich der Straße Kai Nord (z 370, bis z 362), sonst beginnt die Rampe auf der Fahrbahn
         // ab x 860 gleichmäßig (~4,4 %) hinunter: über F8 (x 890) genug Luft, unter dem Highway (x 955) durch
-        const a = at(205, 382), b = at(205, 300), c = at(860, 805), d = at(1040, 805);
+        const a = at(205, 357), b = at(205, 284), c = at(860, 805), d = at(1040, 805);
         for (let i = 0; i < n; i++) y[i] = i < b ? lerp(G, RAIL_EL, smooth(a, b, i)) : i < c ? RAIL_EL : lerp(RAIL_EL, G, Math.min(1, (i - c) / (d - c)));
       } else if (sp.tunnel) {
         // hinter N560 mit 10 % hinab, ab dem Knick (602,170) ganz im Tunnel (8 m tief), am Ende 10 % hinauf zur 10
@@ -454,7 +458,7 @@ export class NeuWelt {
       R.y = y;
       // Art je Abtastpunkt: 0 Boden, 1 Brücke/Hochstraße, -1 Tunnel
       R.type = new Int8Array(n);
-      for (let i = 0; i < n; i++) { const h = y[i] - this.base[cell(i)]; R.type[i] = h < -2 ? -1 : h >= 2.5 ? 1 : 0; }
+      for (let i = 0; i < n; i++) { const h = y[i] - this.base[cell(i)]; R.type[i] = h < -2 ? -1 : h >= (R.cls.rail ? 0.3 : 2.5) ? 1 : 0; }
       R.style = STYLE[sp.style || (['highway', 'ramp'].includes(sp.cls) ? 'concrete' : sp.cls === 'rail' ? 'brick' : 'stone')];
       if (sp.span) R.style = { ...R.style, sp: sp.span };
     }
@@ -493,7 +497,7 @@ export class NeuWelt {
     }
     for (const R of this.roads) for (let i = 0; i < R.n; i++) {
       const h = R.y[i] - this.base[this.c(R.x[i], R.z[i])];
-      R.type[i] = h < -2 ? -1 : h >= 2.5 ? 1 : 0;
+      R.type[i] = h < -2 ? -1 : h >= (R.cls.rail ? 0.3 : 2.5) ? 1 : 0;   // Bahn: schon kleine Steigung als gemauerte Rampe (kein Erdhügel mit schwebendem Gleis)
     }
     // bündige Brücken: Deck auf Höhe der anschließenden Straße – Fahrbahn läuft ohne Naht durch (Bodenraster deckt sie mit ab)
     for (const R of this.roads) {
@@ -1075,7 +1079,8 @@ export class NeuWelt {
         if (f.t === 1) {
           const u = st.arch ? R.under[i] + (R.under[j] - R.under[i]) * t : y - st.thick, b = y - st.thick, top = UP(y);
           if (a <= W || (f.oth[s] && a <= E + 1.2)) {
-            C.add(k, U(u), top, st.slab);
+            // unter dem Asphaltband einen Voxel tiefer: sonst blitzt die Platte in Kurven/Steigungen durch (Dreiecks-Interpolation)
+            C.add(k, U(u), R.flat[i] ? top : top - 1, st.slab);
             for (const go of gs) if (Math.abs(off - go) <= 0.3) C.add(k, U(b - 0.9), U(b), st.slab);
             continue;
           }

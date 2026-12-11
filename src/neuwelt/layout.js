@@ -182,7 +182,7 @@ export const ROADS = [
   S('34', 'Landstraße 34', 'country', [[1110, 1040], [1300, 1290]]),
 
   // Bahn (lila): vom Hafen hoch, erhöht durch die Stadt, ab Straße 22 ebenerdig nach Osten
-  S('B', 'Bahn', 'rail', [[140, 392], [205, 392], [205, 255], [620, 255], [620, 740], [680, 805], [1300, 805]], { r: 40, style: 'brick' }),
+  S('B', 'Bahn', 'rail', [[150, 392], [205, 392], [205, 255], [620, 255], [620, 740], [680, 805], [1300, 805]], { r: 40, style: 'brick' }),
 ];
 
 // Kreisverkehre (Mittelpunkt, Radius der Fahrbahnmitte)

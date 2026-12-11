@@ -56,7 +56,7 @@ export class Cols {
     const put = (y0, y1, id) => { if (y0 < 0) y0 = 0; if (y1 > y0) { out[m++] = y0; out[m++] = y1; out[m++] = id; } };
     if (s === B.QUAY) put(0, t, s);
     else if (s === B.SAND) { put(0, t - D, B.STONE); put(t - D, t, s); }
-    else if (s === B.PLAZA) { put(0, t - 1, B.STONE); put(t - 1, t, s); }
+    else if (s === B.PLAZA || s === B.CONCRETE) { put(0, t - 1, B.STONE); put(t - 1, t, s); }
     else { put(0, t - D, B.STONE); put(t - D, t - 1, B.DIRT); put(t - 1, t, s); }
     return m;
   }
