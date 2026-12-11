@@ -82,11 +82,20 @@ function resample(pts) {
 }
 
 // ---------- Mesh-Puffer für Straßenbänder ----------
+// Flächennormale aus allen Kanten (Newell): bleibt richtig, wenn beim Zuschneiden an der Bordsteinkante zwei Eckpunkte
+// zusammenfallen (vorher aus den ersten drei Punkten → Normale 0, Fläche zeigte nach unten = Rasenquadrat im Gehweg)
+function newell(v) {
+  const n = [0, 0, 0];
+  for (let i = 0; i < v.length; i++) {
+    const a = v[i], b = v[(i + 1) % v.length];
+    n[0] += (a[1] - b[1]) * (a[2] + b[2]); n[1] += (a[2] - b[2]) * (a[0] + b[0]); n[2] += (a[0] - b[0]) * (a[1] + b[1]);
+  }
+  return n;
+}
 class Buf {
   constructor() { this.pos = []; this.nor = []; this.col = []; this.tile = []; this.idx = []; this.c = new THREE.Color(); }
   quad(v, want, id, shade = 1) {
-    const e1 = [v[1][0] - v[0][0], v[1][1] - v[0][1], v[1][2] - v[0][2]], e2 = [v[2][0] - v[0][0], v[2][1] - v[0][1], v[2][2] - v[0][2]];
-    let n = [e1[1] * e2[2] - e1[2] * e2[1], e1[2] * e2[0] - e1[0] * e2[2], e1[0] * e2[1] - e1[1] * e2[0]];
+    let n = newell(v);
     if (n[0] * want[0] + n[1] * want[1] + n[2] * want[2] < 0) { v = [v[0], v[3], v[2], v[1]]; n = [-n[0], -n[1], -n[2]]; }
     const l = Math.hypot(n[0], n[1], n[2]) || 1;
     const p = PALETTE[id]; this.c.setHex(p.color);
@@ -97,8 +106,7 @@ class Buf {
   // konvexes Vieleck (Fächer)
   poly(v, want, id, shade = 1) {
     if (v.length === 4) return this.quad(v, want, id, shade);
-    const e1 = [v[1][0] - v[0][0], v[1][1] - v[0][1], v[1][2] - v[0][2]], e2 = [v[2][0] - v[0][0], v[2][1] - v[0][1], v[2][2] - v[0][2]];
-    let n = [e1[1] * e2[2] - e1[2] * e2[1], e1[2] * e2[0] - e1[0] * e2[2], e1[0] * e2[1] - e1[1] * e2[0]];
+    let n = newell(v);
     if (n[0] * want[0] + n[1] * want[1] + n[2] * want[2] < 0) { v = v.slice().reverse(); n = [-n[0], -n[1], -n[2]]; }
     const l = Math.hypot(n[0], n[1], n[2]) || 1, p = PALETTE[id]; this.c.setHex(p.color);
     const base = this.pos.length / 3;
