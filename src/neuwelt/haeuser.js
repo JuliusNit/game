@@ -219,11 +219,12 @@ export function buildHouses(W) {
   const lab = new Int32Array(NN).fill(-1), blocks = [], stack = [];
   for (let s = 0; s < NN; s++) {
     if (lab[s] >= 0 || F[s] <= 0) continue;
-    const id = blocks.length, bl = { id, x0: N, z0: N, x1: 0, z1: 0, n: 0, sx: 0, sz: 0, maxF: 0, farm: 0, hw: 999 };
+    const id = blocks.length, bl = { id, x0: N, z0: N, x1: 0, z1: 0, n: 0, sx: 0, sz: 0, maxF: 0, farm: 0, hw: 999, prom: 0 };
     lab[s] = id; stack.push(s);
     while (stack.length) {
       const c = stack.pop(), x = c % N, z = (c / N) | 0;
       bl.n++; bl.sx += x; bl.sz += z; bl.maxF = Math.max(bl.maxF, F[c]); bl.hw = Math.min(bl.hw, dH[c]);
+      if (dA[c] < 3 && iA[c] >= 0 && W.roads[iA[c]].spec.cls === 'promenade') bl.prom = 1;
       if (L.inFarm(x, z)) bl.farm++;
       if (x < bl.x0) bl.x0 = x; if (x > bl.x1) bl.x1 = x; if (z < bl.z0) bl.z0 = z; if (z > bl.z1) bl.z1 = z;
       for (const n of [c - 1, c + 1, c - N, c + N]) if (n >= 0 && n < NN && lab[n] < 0 && F[n] > 0) { lab[n] = id; stack.push(n); }
@@ -325,6 +326,7 @@ export function buildHouses(W) {
     let zone = r < 210 ? 'high' : r < 430 ? 'mid' : 'low';
     if (bl.hw < 70) zone = 'low';
     else if (bl.hw < 140 && zone === 'high') zone = 'mid';
+    if (bl.prom && zone === 'low') zone = 'mid';   // Strandpromenade: geschlossene Häuserzeile direkt an der Café-Fläche, keine Vorgärten
     const Z = ZONE[zone], hwNear = bl.hw < 70;
     const { ox, oz, w, h } = win(bl);
     const placed = [], later = [];

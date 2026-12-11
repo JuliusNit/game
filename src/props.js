@@ -54,6 +54,11 @@ pal(16, 0x1d1f22, { jitter: 0.05 }); // Gitter
 pal(17, 0x2e7d32, { jitter: 0.08 }); // Mülleimer grün
 pal(18, 0xc0392b, { jitter: 0.04 }); // Hydrant rot
 pal(19, 0xd65a5a, { jitter: 0.05 }); // Antennen-Licht
+pal(42, 0x8c7656, { jitter: 0.08 }); // Palmenstamm
+pal(43, 0x6b583e, { jitter: 0.08 }); // Palmenstamm Ringe
+pal(44, 0x4c9b34, { jitter: 0.14 }); // Palmwedel (immergrün, ohne Laub-Kachel)
+pal(45, 0x357a28, { jitter: 0.14 });
+pal(46, 0x6a4a22, { jitter: 0.06 }); // Kokosnuss
 
 // Hilfen für 16-Voxel/m-Modelle: runde Querschnitte
 const V16 = 0.0625;
@@ -83,6 +88,42 @@ function lampModel() {
   g.box(cx - 2, 86, cz + 18, cx + 1, 86, cz + 25, 3);
   cyl(g, cx, cz, 1.2, 89, 89, 2);
   return g.greedy(PAL, V16, [-cx * V16, 0, -(cz + 0.5) * V16]);
+}
+
+// Palmen (16 Voxel/m) für die Strandpromenade: leicht geneigter Stamm mit Ringen, 9 hängende Wedel mit Fiedern, Kokosnüsse.
+// Fuß in der Mitte des Gitters bei (0, 0, 0); zwei Varianten (Höhe, Neigung).
+const palmCache = [];
+export function palmGeos(v = 0) { return palmCache[v] || (palmCache[v] = palmModel(v)); }
+function palmModel(v) {
+  const H = v ? 124 : 108, lean = v ? 14 : 9, Lf = 50, S = 2 * (Lf + lean + 8), c = S / 2;
+  const g = new VoxGrid(S, H + 24, S);
+  const at = (y) => c + lean * (y / H) ** 2;          // Stamm-Mitte (Neigung nach +x)
+  for (let y = 0; y <= H; y++) {
+    const ring = y % 6 === 0, r = (y < 6 ? 3.6 - y * 0.15 : 2.8 - 0.6 * y / H) + (ring ? 0.45 : 0);
+    cyl(g, at(y), c, r, y, y, ring ? 43 : 42);
+  }
+  const tx = at(H), ty = H + 2;
+  cyl(g, tx, c, 3.2, H - 2, H + 3, 43);                // Kronenansatz
+  for (const [dx, dz, dy] of [[3, 2, -3], [-3, 2, -4], [1, -4, -3], [-2, -2, -5]]) {
+    for (let x = -1; x <= 1; x++) for (let y = -1; y <= 1; y++) for (let z = -1; z <= 1; z++) if (x * x + y * y + z * z <= 2) g.set(tx + dx + x, ty + dy + y, c + dz + z, 46);
+  }
+  const NF = 9;
+  for (let k = 0; k < NF; k++) {
+    const a = (k + hash3(k, v, 3) * 0.4) / NF * Math.PI * 2, ca = Math.cos(a), sa = Math.sin(a);
+    const len = Lf * (0.85 + hash3(k, v, 5) * 0.2), up = 0.55 + hash3(k, v, 7) * 0.25;
+    for (let s = 0; s <= len; s += 0.5) {
+      const t = s / len, rr = s * 0.92, yy = ty + len * (up * t - 1.05 * t * t);
+      const px = tx + ca * rr, pz = c + sa * rr;
+      g.set(px, yy, pz, 45);
+      const w = Math.round(9 * Math.sin(Math.PI * Math.min(1, t * 1.15)) * (t < 0.08 ? 0 : 1));
+      if (Math.round(s * 2) % 2) continue;
+      for (const sg of [-1, 1]) for (let q = 1; q <= w; q++) {   // Fiedern quer zum Wedel, nach außen hängend
+        const lx = px - sa * sg * q * 0.8 + ca * q * 0.35, lz = pz + ca * sg * q * 0.8 + sa * q * 0.35;
+        g.set(lx, yy - q * 0.45, lz, hash3(k * 31 + q, Math.round(s), sg) < 0.5 ? 44 : 45);
+      }
+    }
+  }
+  return g.greedy(PAL, V16, [-c * V16, 0, -c * V16]);
 }
 
 function treeModel(variant, res) {

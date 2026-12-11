@@ -73,6 +73,8 @@ Doku: [Kernidee](docs/kernidee.md) · [Sessions](docs/sessions/)
 
 ## Änderungen
 
+- 2026-12-11 – **Neue Welt: Strandpromenade:** An der Westküste ersetzt eine Promenade die Straße 18 und die Häuserzeile am Strand. Sie hat 8 m breite Gehwege, auf der Meerseite Palmen (neues Modell in 16 Voxel/m) und auf der Stadtseite Platz für Café-Tische. Davor steht eine geschlossene Häuserzeile ohne Vorgärten. Die Küstenstraße geht jetzt in einem Bogen mit durchgehendem Gehweg in Straße 20 über (vorher spitze Ecke mit Gras).
+
 - 2026-12-11 – **Neue Welt: Auffahrten, Bahnrampe, Hafenboden:** Äußere Highway-Rampen hatten Lücken (Dreiecke) in der Fahrbahn und zackige Leitwände – ihre Punkte sprangen von Highway-Punkt zu Highway-Punkt, jetzt stetig. Die Brückenplatte liegt einen Voxel unter dem Asphalt, nichts blitzt mehr durch. Die Bahn kreuzt Kai Nord eben und steigt erst danach als gemauerte Rampe (statt Erdhügel mit schwebendem Gleis), Gleisende auf der Kai statt über der Kante. Hafenboden aus Beton.
 
 - 2026-12-11 – **Neue Welt: Containerfeld im Hafen:** Kai Süd ist weg, die Küstenstraße beginnt jetzt an der Hafenstraße (frühere Gasse G13) und biegt nach Süden ab. Die ganze Fläche vom Becken bis zur Küstenstraße ist Hafen mit 12 Containerinseln (36 Stapel), dazwischen 10 m breite Gassen zum Driften. Zaun im Süden durchgehend an der Küstenstraße.

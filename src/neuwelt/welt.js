@@ -7,7 +7,7 @@ import { hash3, MATERIALS } from '../voxel.js';
 import { Cols } from './vox.js';
 import { B, PALETTE } from '../blocks.js';
 import * as L from './layout.js';
-import { lampGeos } from '../props.js';
+import { lampGeos, palmGeos } from '../props.js';
 import { hafenTeile, hafenVox } from './hafen.js';
 
 const { SIZE: N, H, G, WATER_Y, HWY, RAIL_EL } = L;
@@ -246,7 +246,7 @@ export class NeuWelt {
     const ground = roads.filter((R) => !['highway', 'rail'].includes(R.spec.cls));
     const atRing = (p) => L.RINGS.some((k) => Math.hypot(p[0] - k.x, p[1] - k.z) < 3);
     for (const R of ground) {
-      if (!['street', 'avenue', 'country'].includes(R.spec.cls)) continue;
+      if (!['street', 'avenue', 'country', 'promenade'].includes(R.spec.cls)) continue;
       let moved = false;
       for (const end of [0, 1]) {
         const P = R.pts, e = end ? P[P.length - 1] : P[0], o = end ? P[P.length - 2] : P[1];
@@ -468,7 +468,7 @@ export class NeuWelt {
   // Straßen nach Rang: trifft eine Straße auf eine schon gesetzte (ranghöhere) Bodenstraße, übernimmt sie dort
   // deren Höhe und läuft über 15 m weich in ihr eigenes Profil zurück. So stoßen Fahrbahnen ohne Stufe aneinander.
   harmonize() {
-    const pr = { boulevard: 0, ring: 1, avenue: 2, gallery: 3, street: 4, lane: 5, country: 6, ramp: 7 };
+    const pr = { boulevard: 0, ring: 1, avenue: 2, gallery: 3, street: 4, promenade: 4, lane: 5, country: 6, ramp: 7 };
     const list = this.roads.filter((R) => pr[R.spec.cls] != null).sort((a, b) => pr[a.spec.cls] - pr[b.spec.cls]);
     const hm = new Float32Array(N * N).fill(NaN), ho = new Uint16Array(N * N), LB = 30;
     for (const R of list) {
@@ -633,7 +633,7 @@ export class NeuWelt {
   // ---------- Laternen: an Straßen mit Gehweg, nicht an Highway, Rampen, Landstraßen ----------
   lampSpots() {
     this.lamps = [];
-    const use = { boulevard: 22, avenue: 24, street: 26, lane: 26 };
+    const use = { boulevard: 22, avenue: 24, street: 26, lane: 26, promenade: 24 };
     for (const R of this.roads) {
       const sp = use[R.spec.cls]; if (!sp) continue;
       const own = R.idx + 1, both = R.spec.cls === 'boulevard' || R.spec.cls === 'avenue';
@@ -646,6 +646,17 @@ export class NeuWelt {
           const off = sg * (R.half + 0.7), x = R.x[i] - R.tz[i] * off, z = R.z[i] + R.tx[i] * off;
           if (!this.lampFree(x, z, own, R.type[i], R.y[i])) continue;
           this.lamps.push({ x, z, y: R.y[i] + 0.15, rot: Math.atan2(R.tz[i] * sg, -R.tx[i] * sg) });
+        }
+      }
+      // Strandpromenade: Palmenreihe auf dem breiten Gehweg der Meerseite, 2 m vor der Außenkante
+      if (R.spec.cls === 'promenade') {
+        const sg = R.tz[R.n >> 1] > 0 ? 1 : -1;   // Seite mit kleinerem x = Meer (Küste im Westen)
+        for (let s = 6, q = 0; s < R.s[R.n - 1] - 6; s += 11, q++) {
+          let i = Math.min(R.n - 1, Math.round(s / STEP)); while (i < R.n - 1 && R.s[i] < s) i++;
+          if (R.type[i] === -1) continue;
+          const off = sg * (R.half + R.walk - 2), x = R.x[i] - R.tz[i] * off, z = R.z[i] + R.tx[i] * off;
+          if (!this.lampFree(x, z, own, R.type[i], R.y[i])) continue;
+          this.lamps.push({ x, z, y: R.y[i] + 0.15, rot: hash3(q, 11, 7) * 6.283, k: 1 + (q % 2) });
         }
       }
     }
@@ -726,7 +737,7 @@ export class NeuWelt {
     if (F) this.surface(sbuf, ci, cj, F, T);
     if (F1) this.surface(sbuf, ci, cj, F1, T);
     this.ribbons(buf, ci, cj, mbuf);
-    const lamps = (this.lb.get(ci + NC * cj) || []).map((l) => ({ x: l.x, y: l.y, z: l.z, rot: l.rot }));
+    const lamps = (this.lb.get(ci + NC * cj) || []).map((l) => ({ x: l.x, y: l.y, z: l.z, rot: l.rot, k: l.k || 0 }));
     return { ci, cj, V, b: [buf.data(), sbuf.data(), mbuf.data(), wbuf.data()], lamps };
   }
   chunkGroup(d) {
@@ -737,9 +748,9 @@ export class NeuWelt {
       if (!b) return;
       const m = new THREE.Mesh(geoFrom(b), mats[q]); m.receiveShadow = true; m.castShadow = q === 0; g.add(m);
     });
-    const ls = d.lamps;
-    if (ls.length) {
-      const geos = lampGeos(), M = new THREE.Matrix4(), Q = new THREE.Quaternion(), Y = new THREE.Vector3(0, 1, 0), S1 = new THREE.Vector3(1, 1, 1);
+    for (let kind = 0; kind < 3; kind++) {   // 0 Laterne, 1/2 Palme
+      const ls = d.lamps.filter((l) => (l.k || 0) === kind); if (!ls.length) continue;
+      const geos = kind ? palmGeos(kind - 1) : lampGeos(), M = new THREE.Matrix4(), Q = new THREE.Quaternion(), Y = new THREE.Vector3(0, 1, 0), S1 = new THREE.Vector3(1, 1, 1);
       for (const key of Object.keys(geos)) {
         const m = new THREE.InstancedMesh(geos[key], MATERIALS[key], ls.length);
         ls.forEach((l, q) => m.setMatrixAt(q, M.compose(new THREE.Vector3(l.x, l.y, l.z), Q.setFromAxisAngle(Y, l.rot), S1)));

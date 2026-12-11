@@ -20,6 +20,7 @@ export const CLS = {
   gallery: { half: 5.5, walk: 1.5, lanes: [-1.8, 1.8] },          // 31: 3 Spuren
   street: { half: 4.5, walk: 3, center: 'dash' },
   lane: { half: 3.5, walk: 2.5, center: 'dash' },
+  promenade: { half: 4.5, walk: 8, center: 'dash' },               // Strandpromenade: breiter Gehweg mit Palmen (Meerseite), Café-Fläche vor den Häusern
   country: { half: 4, walk: 0, center: 'dash', shoulder: true },
   ring: { half: 5.5, walk: 3 },
   rail: { half: 2.5, walk: 0, rail: true },
@@ -111,18 +112,21 @@ export const ROADS = [
   S('HO', 'Hafenstraße', 'street', [[228, 370], [228, 700]], { span: 12 }),
   S('HN', 'Kai Nord', 'street', [[150, 370], [228, 370]]),
   // Kai Süd entfällt (Julius, 2026-12-11): Hafenfläche reicht vom Becken bis an die Küstenstraße
-  S('KS', 'Küstenstraße', 'street', [[228, 625], [167, 625], [160, 700], [125, 880], [66, 1060], [45, 1100]], { r: [0, 24, 90, 90, 90, 0] }),   // beginnt an der Hafenstraße (vorher Gasse G13)
+  S('KS', 'Küstenstraße', 'street', [[228, 625], [167, 625], [160, 700], [125, 880], [66, 1060], [45, 1100], [95, 1100]], { r: [0, 24, 90, 90, 90, 20, 0] }),   // läuft in einer Kurve in Straße 20 (vorher spitze Ecke ohne Gehweg)   // beginnt an der Hafenstraße (vorher Gasse G13)
 
   // Nordwesten
-  S('18', 'Straße 18', 'street', [[172, 0], [172, 370]]),
+  // Strandpromenade (Julius, 2026-12-11) statt Straße 18 und der Häuserzeile am Strand: Palmen auf der Meerseite,
+  // auf der Stadtseite Platz für Café-Tische vor den Häusern; ab Straße 14 normale Straße zum Kai Nord
+  S('PR', 'Strandpromenade', 'promenade', [[164, 0], [161, 268]]),
+  S('18', 'Straße 18', 'street', [[161, 268], [161, 370]]),
   S('11', 'Straße 11', 'street', [[298, 0], [298, 810]], { deck: PLAT + 1, span: 18 }),
   S('N390', 'Plateaustraße', 'street', [[390, 75], [390, 423]]),
   S('N390n', '', 'street', [[390, 0], [390, 75]]),
-  S('14', 'Straße 14', 'street', [[172, 268], [484, 268]]),
-  S('N75', '', 'street', [[172, 75], [390, 75]]),
+  S('14', 'Straße 14', 'street', [[161, 268], [484, 268]]),
+  S('N75', '', 'street', [[163.2, 75], [390, 75]]),
   S('N75b', '', 'street', [[390, 75], [484, 75]]),
-  S('D2', 'Diagonale', 'street', [[172, 220], [484, 100]]),
-  S('N220', '', 'street', [[172, 220], [484, 220]]),
+  S('D2', 'Diagonale', 'street', [[161.5, 220], [484, 100]]),
+  S('N220', '', 'street', [[161.5, 220], [484, 220]]),
 
   // Norden Mitte / Nordosten
   S('N64', '', 'street', [[484, 64], [640, 64]]),
@@ -150,7 +154,7 @@ export const ROADS = [
   S('30', 'Straße 30', 'street', [[480, 875], [480, 1100]]),
   S('28', 'Straße 28', 'street', [[745, 875], [745, 1100]]),
   S('S1045', '', 'street', [[390, 1045], [642, 1045]]),
-  S('20', 'Straße 20/27', 'street', [[45, 1100], [766, 1100]]),
+  S('20', 'Straße 20/27', 'street', [[95, 1100], [766, 1100]]),
 
   // Gassen zwischen den großen Straßen (Blöcke bleiben mindestens 2 × 2 Häuser groß)
   S('G1', 'Gasse', 'lane', [[235, 0], [235, 268]]),
