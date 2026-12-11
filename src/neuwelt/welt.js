@@ -856,7 +856,8 @@ export class NeuWelt {
       if (px < 0 || pz < 0 || px >= N || pz >= N) continue;
       const c = Math.floor(px) + N * Math.floor(pz), k = i + n * j;
       const edge = i === 0 || j === 0 || i === n - 1 || j === n - 1;
-      C.top[k] = Math.max(1, Math.min(Math.round(T.at(px, pz) * V), Math.floor(edgeCap(px, pz) * V)) - (edge ? Math.round(0.5 * V) : 0));
+      const lift = this.walk && this.walk[c] ? 0.12 : 0;   // Häuserblock: Boden auf Gehweghöhe
+      C.top[k] = Math.max(1, Math.min(Math.round((T.at(px, pz) + lift) * V), Math.floor(edgeCap(px, pz) * V)) - (edge ? Math.round(0.5 * V) : 0));
       C.surf[k] = this.quay[c] ? B.QUAY : this.surf[c];
     }
     const cx = ci * CH, cz = cj * CH;
@@ -1204,7 +1205,9 @@ export class NeuWelt {
   // Detailstufen: nah 24 Voxel/m, Mitte 8, fern 4 (Regel 5: gröber nur in der Ferne).
   // Mit Workern (initWorkers) bauen Hintergrund-Threads; ohne (oder budgetMs ≥ 1e8, z. B. für Prüfbilder) baut der Hauptthread.
   // Hochhäuser (planTower in haeuser.js): je Kachel merken, an die Worker schicken, gebaute Kacheln neu bauen
-  setTowers(list) {
+  // walk: Zellen der Häuserblöcke, deren Boden Gehweg wird (3 cm unter der glatten Gehwegfläche)
+  setTowers(list, walk) {
+    if (walk) { this.walk = walk; for (let c = 0; c < walk.length; c++) if (walk[c] && !this.wat[c]) this.surf[c] = B.SIDEWALK; }
     this.towers = list; this.tw = new Map();
     for (const T of list) {
       const [x0, z0, x1, z1] = T.bb;
@@ -1213,7 +1216,7 @@ export class NeuWelt {
           const k = i + NC * j; let a = this.tw.get(k); if (!a) this.tw.set(k, (a = [])); a.push(T);
         }
     }
-    if (this.pool) for (const w of this.pool) w.postMessage({ towers: list });
+    if (this.pool) for (const w of this.pool) w.postMessage({ towers: list, walk });
     if (this.chunks) for (const c of this.chunks.values()) { c.V = 0; c.req = 0; }
   }
   initWorkers(make, count) {

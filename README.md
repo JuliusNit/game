@@ -73,6 +73,8 @@ Doku: [Kernidee](docs/kernidee.md) · [Sessions](docs/sessions/)
 
 ## Änderungen
 
+- 2026-12-11 – **Neue Welt: Boden der Häuserblöcke ist Gehweg:** In allen Blöcken mit Häusern (außer Bankhaus und Bauernhöfen) liegt statt Rasen jetzt Gehwegpflaster auf Gehweghöhe; 3 m unter den Straßen-Gehweg erweitert, damit kein Rasenstreifen am Rand bleibt (`haeuser.js` → `walk`, `welt.js` `setTowers`).
+
 - 2026-12-11 – **Neue Welt: Hochhaus-Stile stärker durchmischt:** Stil-Viertel 1,6× breiter, und jeder Turm würfelt je Stil einen eigenen Zuschlag. Das Viertel gibt nur noch die Tendenz vor, direkte Nachbartürme haben jetzt zu 66 % einen anderen Hauptstil (`styleAt`/`towerJit` in `src/neuwelt/hochhaus.js`). Der Gitterturm bleibt ein Einzelstück.
 
 - 2026-12-11 – **Neue Welt: Hochhäuser kleiner, eckig, dichter:** Hochhäuser 31–76 m statt bis 144 m. Keine runden Ecken und Rundkronen mehr: Gitterturm, Grünglas und Lamellen sind jetzt eckig, Krone und Landeplatz quadratisch. Grundstücke im Hochhausviertel 17 × 16 m statt 26 × 20 m, dadurch 145 Türme dicht an dicht.

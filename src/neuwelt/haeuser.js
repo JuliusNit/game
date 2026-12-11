@@ -301,7 +301,9 @@ export function buildHouses(W) {
     if (zone === 'mid') return 11 + Math.round(u * 4) * 3.2;
     return hwNear ? 4 + Math.round(u) * 2.5 : 4 + Math.round(u * 2) * 2.5;
   };
+  const hb = new Set(); let curBl = -1;   // Blöcke mit mindestens einem Haus: Boden wird Gehweg (welt.js setTowers)
   const house = (q, ht, placed) => {
+    hb.add(curBl);
     let y0 = 1e9, y1 = -1e9;
     for (const p of samples(q)) { const t = thAt(p[0], p[1]); y0 = Math.min(y0, t); y1 = Math.max(y1, t); }
     const c = [(q[0][0] + q[2][0]) / 2, (q[0][1] + q[2][1]) / 2];
@@ -337,6 +339,7 @@ export function buildHouses(W) {
     pend.length = 0;
   };
   for (const bl of blocks) {
+    curBl = -1;
     if (bl.n < 80 || bl.farm > bl.n * 0.5) {
       if (bl.n >= 80) {
         const { ox, oz, w, h } = win(bl), fv = winField(bl, ox, oz, w, h, 0);
@@ -350,7 +353,7 @@ export function buildHouses(W) {
       for (let z = bl.z0; z <= bl.z1; z++) for (let x = bl.x0; x <= bl.x1; x++) if (lab[x + N * z] === bl.id) mask[x + N * z] = 3;
       continue;
     }
-    stats.blocks++;
+    stats.blocks++; curBl = bl.id;
     const cx = bl.sx / bl.n, cz = bl.sz / bl.n;
     const r = Math.hypot(cx - CENTER[0], cz - CENTER[1]) + (hsh(bl.id, 3) - 0.5) * 90;
     let zone = r < 210 ? 'high' : r < 430 ? 'mid' : 'low';
@@ -659,6 +662,11 @@ export function buildHouses(W) {
     }
   }
 
+  // Boden der Häuserblöcke (außer Bankhaus und Bauernhöfen): Gehweg statt Rasen (Julius, 2026-12-11)
+  const walk = new Uint8Array(NN);
+  for (let c = 0; c < NN; c++) if (lab[c] >= 0 && hb.has(lab[c])) walk[c] = 1;
+  // 3 m nach außen unter den Gehweg erweitern (bleibt unter der glatten Fläche), damit kein Rasenstreifen/keine Stufen am Rand bleiben
+  for (let it = 1; it <= 3; it++) for (let c = N; c < NN - N; c++) if (!walk[c] && lab[c] < 0 && (walk[c - 1] === it || walk[c + 1] === it || walk[c - N] === it || walk[c + N] === it)) walk[c] = it + 1;
   // Meshes
   const mat = new THREE.MeshLambertMaterial({ vertexColors: true });
   const group = new THREE.Group(); group.name = 'haeuser';
@@ -673,5 +681,5 @@ export function buildHouses(W) {
   }
   stats.ms = Math.round(performance.now() - t0);
   stats.towers = towers.length;
-  return { group, mask, stats, bankLoops, towers };
+  return { group, mask, stats, bankLoops, towers, walk };
 }
