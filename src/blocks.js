@@ -10,7 +10,8 @@ export const B = {
   QUAY: 40, COBBLE: 41, PLAZA: 42, STEEL: 43, MEDIAN: 44, CURB: 45, SANDSTONE: 46, PARKING: 47, DARKROCK: 48,
   TOWER: 49, HEDGE: 50, GRAVELPATH: 51, SIGN_GUN: 52,
   CONT_RED: 53, CONT_BLUE: 54, CONT_GREEN: 55, CONT_ORANGE: 56, CONT_WHITE: 57, CONT_YELLOW: 58, CONT_DARK: 59,
-  CRANE: 60, CRANE_W: 61, CABIN: 62, FENCE: 63,   // ab 64 vergibt facadeId() Fassaden-IDs
+  CRANE: 60, CRANE_W: 61, CABIN: 62, FENCE: 63,
+  BANK_STONE: 64, BANK_RUST: 65, BANK_TRIM: 66, BANK_GLASS: 67, BANK_FRAME: 68, BANK_GOLD: 69, BANK_GRANITE: 70,   // ab 72 vergibt facadeId() Fassaden-IDs
 };
 
 // Kacheln: < 64 = Grau-Muster (moduliert die Blockfarbe), Overlay o → tile + 64·o
@@ -78,6 +79,9 @@ P(B.GRAVELPATH, 0xc2b294, { jitter: 0.06, tile: T.GRAVEL });
 // Hafen (neue Welt): Container, Containerbrücke, Zaun
 P(B.CONT_RED, 0xa8372b); P(B.CONT_BLUE, 0x2f5f9e); P(B.CONT_GREEN, 0x3f7a45); P(B.CONT_ORANGE, 0xd9782a);
 P(B.CONT_WHITE, 0xd8d6cf); P(B.CONT_YELLOW, 0xe3b52b); P(B.CONT_DARK, 0x3a3d40);
+// Bankhaus (neue Welt): heller Kalkstein, Bossen-Sockel, Gesimse, dunkles Glas, Bronze-Rahmen, Goldschrift
+P(B.BANK_STONE, 0xd6c9ad, { tile: T.CONCRETE }); P(B.BANK_RUST, 0xc8b998, { tile: T.ASHLAR }); P(B.BANK_TRIM, 0xe4dac4, { tile: T.CONCRETE });
+P(B.BANK_GLASS, 0x4f6373); P(B.BANK_FRAME, 0x4e4234); P(B.BANK_GOLD, 0xd2a93a); P(B.BANK_GRANITE, 0x7a746a, { tile: T.ASHLAR });
 P(B.CRANE, 0x3c7cc4); P(B.CRANE_W, 0xe6e6e1); P(B.CABIN, 0x2b3946); P(B.FENCE, 0x9aa3a8);
 
 // Wandmaterialien für Häuser
@@ -109,7 +113,7 @@ const ELEM = {
   garage: [O.GARAGE, false], ribbon: [O.RIBBON, true], ribbonD: [O.RIBBON + O.DARK, false], archHi: [O.ARCH_HI, false],
 };
 const reg = new Map();
-let nextId = 64;
+let nextId = 72;
 export function facadeId(w, e) {
   const key = w * 64 + Object.keys(ELEM).indexOf(e);
   if (reg.has(key)) return reg.get(key);

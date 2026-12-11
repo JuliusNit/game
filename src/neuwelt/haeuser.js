@@ -312,12 +312,19 @@ export function buildHouses(W) {
   const ASPH = 0x4d4f54;
   const pave = (q, y) => { const c = q[0]; buf(c[0], c[1]).flat(q, [], y, ASPH); markPoly(q, 4); };
 
+  let bankLoops = null;
   for (const bl of blocks) {
     if (bl.n < 80 || bl.farm > bl.n * 0.5) {
       if (bl.n >= 80) {
         const { ox, oz, w, h } = win(bl), fv = winField(bl, ox, oz, w, h, 0);
         farm(bl, march(fv, w, h, ox, oz).filter((l) => Math.abs(area(l)) > 20));
       }
+      continue;
+    }
+    if (labAt(L.BANKHAUS.at[0], L.BANKHAUS.at[1]) === bl.id) {   // ganzer Block = Bankhaus (Voxel, welt.js)
+      const { ox, oz, w, h } = win(bl);
+      bankLoops = march(winField(bl, ox, oz, w, h, 0), w, h, ox, oz).map((l) => simplify(l, 0.35));
+      for (let z = bl.z0; z <= bl.z1; z++) for (let x = bl.x0; x <= bl.x1; x++) if (lab[x + N * z] === bl.id) mask[x + N * z] = 3;
       continue;
     }
     stats.blocks++;
@@ -641,5 +648,5 @@ export function buildHouses(W) {
     const m = new THREE.Mesh(g, mat); m.castShadow = m.receiveShadow = true; group.add(m);
   }
   stats.ms = Math.round(performance.now() - t0);
-  return { group, mask, stats };
+  return { group, mask, stats, bankLoops };
 }

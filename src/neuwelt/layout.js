@@ -199,6 +199,9 @@ export const RINGS = [
   { id: 'K5', name: 'Kreisel 8/23', x: 1170, z: 700, r: 18 },
 ];
 
+// Bankhaus (Julius, 2026-12-11): ein hohes Gebäude füllt den ganzen Baublock nordöstlich von Kreisel 4/5
+export const BANKHAUS = { at: [540, 672] };
+
 // Highway-Anschlüsse (nur Boulevards), rund zum Driften mit breiten Rampen. Je Teil:
 // [Art, dd, sg] – loop = Schleife (270°), outer = äußere Rampe; dd = Richtung entlang des Highways
 // (+1 = in Laufrichtung Nord→Süd→West), sg = Seite (+1 = Highway-Normale n = (-tz, tx)). R = Schleifenradius.

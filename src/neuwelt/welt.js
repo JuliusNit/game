@@ -9,6 +9,7 @@ import { B, PALETTE } from '../blocks.js';
 import * as L from './layout.js';
 import { lampGeos, palmGeos } from '../props.js';
 import { hafenTeile, hafenVox } from './hafen.js';
+import { bankhausVox } from './bankhaus.js';
 
 const { SIZE: N, H, G, WATER_Y, HWY, RAIL_EL } = L;
 export const CH = 32;
@@ -736,6 +737,7 @@ export class NeuWelt {
     const C = new Cols(ci * CH - 1 / V, cj * CH - 1 / V, CH * V + 2, V);
     this.terrainVox(C, wbuf, ci, cj, T, F);
     this.structures(C, ci, cj);
+    bankhausVox(C);
     C.mesh(buf);
     if (F) this.surface(sbuf, ci, cj, F, T);
     if (F1) this.surface(sbuf, ci, cj, F1, T);
