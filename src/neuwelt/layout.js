@@ -43,7 +43,12 @@ export function inHarbor(x, z) {
 // Fluss: Mittellinie mit halber Breite [x, z, half] – natürliches Kanal-V
 export const RIVER = [[200, 488, 22], [260, 482, 20], [340, 474, 18], [420, 470, 18], [500, 474, 17], [580, 480, 17], [660, 486, 17], [740, 492, 17], [820, 496, 16], [900, 498, 16], [980, 495, 16], [1060, 489, 15], [1140, 484, 15], [1220, 480, 15], [1290, 478, 15]];
 export const BRANCH = [[770, 490, 14], [776, 560, 14], [772, 650, 14], [766, 760, 14], [778, 880, 14], [800, 990, 14], [828, 1100, 14], [856, 1180, 14], [892, 1290, 14]];
-export const BANK = 10;           // Böschungsbreite neben dem Wasser
+export const BANK = 10;
+// Flusspromenade (Julius, 2026-12-11) zwischen Brücke 11 und Brücke 5 am Nordufer: ebene Fußgängerzone auf
+// Galerie-Höhe vom Galerie-Rand bis zu einer geraden Kaimauer (zq), am Ende je eine Treppe hoch auf die Brücke
+export const RIVERWALK = { x0: 306, x1: 470, z0: 435, zq: 452,
+  stairs: [{ road: '11', xTop: 306, dir: 1 }, { road: '5', xTop: 469.5, dir: -1 }], sz0: 448.8 };
+export const inRiverwalk = (x, z) => x >= RIVERWALK.x0 && x < RIVERWALK.x1 && z >= RIVERWALK.z0 && z < RIVERWALK.zq;           // Böschungsbreite neben dem Wasser
 
 // Erhöhte Stadt zwischen 14 und 31 (Galerie 31 läuft darunter am Fluss entlang): flache Oberseite,
 // ringsum sanft auslaufend (smootherstep), nur über der Galerie eine harte Kante zum Fluss.

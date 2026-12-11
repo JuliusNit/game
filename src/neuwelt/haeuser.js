@@ -205,7 +205,7 @@ export function buildHouses(W) {
   const bad = new Float32Array(NN);
   for (let z = 0; z < N; z++) for (let x = 0; x < N; x++) {
     const c = x + N * z;
-    let b = W.wat[c] || W.quay[c] || W.surf[c] === B.SAND || W.dyLo[c] < 1e8 || W.foot[c] || W.th[c] < G - 1.2 || L.inHarbor(x + 0.5, z + 0.5) || x < 3 || z < 3 || x > N - 4 || z > N - 4;
+    let b = W.wat[c] || W.quay[c] || W.surf[c] === B.SAND || W.dyLo[c] < 1e8 || W.foot[c] || W.th[c] < G - 1.2 || L.inHarbor(x + 0.5, z + 0.5) || L.inRiverwalk(x + 0.5, z + 0.5) || x < 3 || z < 3 || x > N - 4 || z > N - 4;
     if (!b && x > 0 && z > 0 && x < N - 1 && z < N - 1) b = Math.abs(W.th[c + 1] - W.th[c - 1]) + Math.abs(W.th[c + N] - W.th[c - N]) > 1.4;
     bad[c] = b ? 0 : 999;
   }
