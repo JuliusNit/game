@@ -10,6 +10,7 @@ import * as L from './layout.js';
 import { lampGeos, palmGeos, treeGeos } from '../props.js';
 import { hafenTeile, hafenVox } from './hafen.js';
 import { bankhausVox, BANKHAUS_TREE_Y } from './bankhaus.js';
+import { towerVox } from './hochhaus.js';
 
 const { SIZE: N, H, G, WATER_Y, HWY, RAIL_EL } = L;
 export const CH = 32;
@@ -747,6 +748,7 @@ export class NeuWelt {
     this.terrainVox(C, wbuf, ci, cj, T, F);
     this.structures(C, ci, cj);
     bankhausVox(C);
+    if (this.tw) towerVox(C, this.tw.get(ci + NC * cj));
     C.mesh(buf);
     if (F) this.surface(sbuf, ci, cj, F, T);
     if (F1) this.surface(sbuf, ci, cj, F1, T);
@@ -1201,6 +1203,19 @@ export class NeuWelt {
   // ---------- Streaming ----------
   // Detailstufen: nah 24 Voxel/m, Mitte 8, fern 4 (Regel 5: gröber nur in der Ferne).
   // Mit Workern (initWorkers) bauen Hintergrund-Threads; ohne (oder budgetMs ≥ 1e8, z. B. für Prüfbilder) baut der Hauptthread.
+  // Hochhäuser (planTower in haeuser.js): je Kachel merken, an die Worker schicken, gebaute Kacheln neu bauen
+  setTowers(list) {
+    this.towers = list; this.tw = new Map();
+    for (const T of list) {
+      const [x0, z0, x1, z1] = T.bb;
+      for (let j = Math.max(0, Math.floor(z0 / CH)); j <= Math.min(NC - 1, Math.floor(z1 / CH)); j++)
+        for (let i = Math.max(0, Math.floor(x0 / CH)); i <= Math.min(NC - 1, Math.floor(x1 / CH)); i++) {
+          const k = i + NC * j; let a = this.tw.get(k); if (!a) this.tw.set(k, (a = [])); a.push(T);
+        }
+    }
+    if (this.pool) for (const w of this.pool) w.postMessage({ towers: list });
+    if (this.chunks) for (const c of this.chunks.values()) { c.V = 0; c.req = 0; }
+  }
   initWorkers(make, count) {
     // Fällt ein Worker aus (z. B. von der Seite verboten), baut wieder der Hauptthread
     const fail = () => { if (!this.pool) return; for (const w of this.pool) w.terminate(); this.pool = null; for (const c of this.chunks.values()) c.req = 0; };

@@ -130,7 +130,7 @@ export class Cols {
     // senkrechte Flächen: sichtbarer Teil von A gegen den Nachbarn B, entlang der Kante zusammengefasst
     let line = 0, dirX = true;
     const faceV = (ta, tb, key, sgn) => {
-      const e = (key & 4095) - 512, y0 = ((key >> 12) & 4095) - 512, mat = key >> 24;
+      const e = (key % 8192) - 512, y0 = (Math.floor(key / 8192) % 8192) - 512, mat = Math.floor(key / 67108864);   // Schlüssel als Zahl: Hochhäuser bis 320 m, Material bis 255
       const ya = y0 * inv, yb = e * inv, L = line * inv, a = ta * inv, b = (tb + 1) * inv;
       if (dirX) buf.quad([[x0 + L, ya, z0 + a], [x0 + L, ya, z0 + b], [x0 + L, yb, z0 + b], [x0 + L, yb, z0 + a]], [sgn, 0, 0], mat, 0.92);
       else buf.quad([[x0 + a, ya, z0 + L], [x0 + b, ya, z0 + L], [x0 + b, yb, z0 + L], [x0 + a, yb, z0 + L]], [0, 0, sgn], mat, 0.92);
@@ -148,7 +148,7 @@ export class Cols {
           if (rr < mb && SB[ob + rr] <= y0) { if (SB[ob + rr + 1] > y0) y0 = SB[ob + rr + 1]; rr += 3; continue; }
           const e = rr < mb ? Math.min(y1, SB[ob + rr]) : y1;
           if (e > y0) {
-            const key = (mat << 24) | ((y0 + 512) << 12) | (e + 512), o = open.get(key);
+            const key = mat * 67108864 + (y0 + 512) * 8192 + (e + 512), o = open.get(key);
             if (o && o[1] === t - 1) o[1] = t; else { if (o) faceV(o[0], o[1], key, sgn); open.set(key, [t, t]); }
           }
           y0 = e;

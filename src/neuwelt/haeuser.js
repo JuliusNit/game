@@ -10,6 +10,7 @@
 import * as THREE from 'three';
 import * as L from './layout.js';
 import { B } from '../blocks.js';
+import { planTower } from './hochhaus.js';
 
 const N = L.SIZE, G = L.G;
 export const HCOL = { high: 0x1f5a2c, mid: 0x3f9b4a, low: 0x9edc8e };
@@ -296,7 +297,7 @@ export function buildHouses(W) {
   const rect = (o, t, n, u0, u1, v0, v1) => [0, 1, 2, 3].map((k) => { const u = k === 0 || k === 3 ? u0 : u1, v = k < 2 ? v0 : v1; return [o[0] + t[0] * u + n[0] * v, o[1] + t[1] * u + n[1] * v]; });
   const heightOf = (zone, id, s, p, hwNear) => {
     const u = hsh(id, s, 9), rr = Math.hypot(p[0] - CENTER[0], p[1] - CENTER[1]);
-    if (zone === 'high') return 26 + Math.round((u * u * 46 + Math.max(0, 1 - rr / 210) * 20) / 3) * 3;
+    if (zone === 'high') return 30 + Math.round((u * u * 60 + Math.max(0, 1 - rr / 210) * 50) / 3) * 3;   // Hochhäuser 30–140 m (hochhaus.js)
     if (zone === 'mid') return 11 + Math.round(u * 4) * 3.2;
     return hwNear ? 4 + Math.round(u) * 2.5 : 4 + Math.round(u * 2) * 2.5;
   };
@@ -304,8 +305,9 @@ export function buildHouses(W) {
     let y0 = 1e9, y1 = -1e9;
     for (const p of samples(q)) { const t = thAt(p[0], p[1]); y0 = Math.min(y0, t); y1 = Math.max(y1, t); }
     const c = [(q[0][0] + q[2][0]) / 2, (q[0][1] + q[2][1]) / 2];
-    buf(c[0], c[1]).prism(q, [], y0 - 0.4, y1 + ht, colOf(ht));
-    placed.push({ q, b: bbOf(q) });
+    if (ht >= 26) pend.push({ q, yb: y1, yg: y0, ht, id: stats.houses + 1 });   // Hochhaus aus Voxeln (hochhaus.js)
+    else buf(c[0], c[1]).prism(q, [], y0 - 0.4, y1 + ht, colOf(ht));
+    placed.push({ q, b: bbOf(q), top: y1 + ht });
     markPoly(q, ht >= 26 ? 3 : ht >= 11 ? 2 : 1);
     stats.houses++; stats[ht >= 26 ? 'high' : ht >= 11 ? 'mid' : 'low']++;
   };
@@ -313,6 +315,27 @@ export function buildHouses(W) {
   const pave = (q, y) => { const c = q[0]; buf(c[0], c[1]).flat(q, [], y, ASPH); markPoly(q, 4); };
 
   let bankLoops = null;
+  const towers = [], pend = [];
+  // Kanten der Hochhäuser, an denen ein Nachbarhaus anliegt: keine Vorsprünge, Fenster erst über dem Nachbarn
+  const planPend = (placed) => {
+    for (const p of pend) {
+      const n = p.q.length;
+      let cx = 0, cz = 0; for (const a of p.q) { cx += a[0] / n; cz += a[1] / n; }
+      const info = p.q.map((a, i) => {
+        const b = p.q[(i + 1) % n], dx = b[0] - a[0], dz = b[1] - a[1], l = Math.hypot(dx, dz) || 1;
+        let nx = dz / l, nz = -dx / l; if ((cx - a[0]) * nx + (cz - a[1]) * nz > 0) { nx = -nx; nz = -nz; }
+        let hits = 0, ct = -1e9;
+        for (const f of [0.2, 0.5, 0.8]) {
+          const x = a[0] + dx * f + nx * 0.9, z = a[1] + dz * f + nz * 0.9;
+          const o = placed.find((o) => o.q !== p.q && o.top !== undefined && inside(o.q, x, z));
+          if (o) { hits++; ct = Math.max(ct, o.top); }
+        }
+        return hits >= 2 ? { open: false, ct } : { open: true };
+      });
+      towers.push(planTower(p.q, p.yb, p.yg, p.ht, p.id, info));
+    }
+    pend.length = 0;
+  };
   for (const bl of blocks) {
     if (bl.n < 80 || bl.farm > bl.n * 0.5) {
       if (bl.n >= 80) {
@@ -589,6 +612,7 @@ export function buildHouses(W) {
       }
     }
     for (const f of later) f();
+    planPend(placed);
   }
 
 
@@ -648,5 +672,6 @@ export function buildHouses(W) {
     const m = new THREE.Mesh(g, mat); m.castShadow = m.receiveShadow = true; group.add(m);
   }
   stats.ms = Math.round(performance.now() - t0);
-  return { group, mask, stats, bankLoops };
+  stats.towers = towers.length;
+  return { group, mask, stats, bankLoops, towers };
 }
