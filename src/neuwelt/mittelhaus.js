@@ -21,7 +21,7 @@ const hsh = (a, b, c = 0) => { let h = (a * 374761393 + b * 668265263 + c * 2147
 const lerp = (a, b, t) => a + (b - a) * t;
 const frac = (x) => x - Math.floor(x);
 
-// ---------- Farben (feste IDs 192–223, facadeId der alten Welt bleibt darunter) ----------
+// ---------- Farben (feste IDs 184–223; überschneiden sich mit facadeId der alten Welt, die nie zusammen mit der neuen Welt läuft) ----------
 const rgb = (h) => [(h >> 16) & 255, (h >> 8) & 255, h & 255];
 let nid = 192;
 const reg = (cols, extra) => cols.map((c) => { const k = nid++; PALETTE[k] = { color: c, ...extra }; return k; });
@@ -36,6 +36,26 @@ const [ROOF] = reg([0x6f7173], { tile: TX.CONCRETE });
 const [WOOD] = reg([0x6e5038], { tile: TX.PLANKS });
 const SIGN = reg([0xd8262e, 0xf2c318, 0x1f5fbf, 0xf07a1a, 0x22a24a, 0xe5508c], {});
 const [CREAM, AWNG] = reg([0xf7f3e6, 0x2f4a3a], {});
+// Leuchtfarben (Neon): gleiche Farbe wie bei Tag, nachts selbstleuchtend (eigenes Mesh, welt.js NEON)
+nid = 184;
+const NEONMAP = new Map([...SIGN, CREAM].map((id) => [id, reg([PALETTE[id].color], { group: 'neon' })[0]]));
+const N = (id) => NEONMAP.get(id) ?? id;
+// Leuchtart je Schild (Julius, 2026-12-11, wie auf den Fotos): 0 nur die Schrift leuchtet (dunkler Grund),
+// 1 Grund und Schrift leuchten, 2 nur der Grund leuchtet (Schrift dunkel bzw. farbig unbeleuchtet)
+const glowMode = (seed) => Math.floor(hsh(seed, 1, 77) * 3);
+function glowBlade(b) {
+  const m = glowMode(b.seed), txt = b.c3 === IRON || b.c3 === CREAM ? (b.c2 === CREAM ? b.c1 : CREAM) : b.c3;
+  if (m === 0) { b.c2 = IRON; b.c3 = N(txt === b.c1 ? CREAM : txt); if (hsh(b.seed, 2, 77) < 0.5) b.c3 = N(b.c1); }
+  else if (m === 1) { b.c1 = N(b.c1); b.c2 = N(b.c2); b.c3 = N(b.c3 === IRON ? (b.c2 === N(CREAM) ? b.c1 : CREAM) : b.c3); }
+  else { b.c2 = N(b.c2); b.c3 = b.c2 === N(CREAM) ? b.c1 : IRON; }
+}
+// Tafel: c1 Grund, c2 Schrift und Rand
+function glowPanel(p) {
+  const m = glowMode(p.seed);
+  if (m === 0) { p.c2 = N(p.c2 === IRON || p.c2 === CREAM ? p.c1 : p.c2); p.c1 = IRON; }
+  else if (m === 1) { p.c1 = N(p.c1); p.c2 = N(p.c2 === IRON ? CREAM : p.c2); }
+  else { p.c1 = N(p.c1); p.c2 = p.c2 === CREAM ? IRON : p.c2; }
+}
 const near = (cols, ids, c) => {
   let best = 0, bd = 1e18;
   for (let i = 0; i < cols.length; i++) { const r = rgb(cols[i]), d = (r[0] - c[0]) ** 2 + (r[1] - c[1]) ** 2 + (r[2] - c[2]) ** 2; if (d < bd) { bd = d; best = i; } }
@@ -93,6 +113,8 @@ export function planMid(q0, yb, yg, ht, hid, info) {
   let dom = 0, dv = -1; P.w.forEach((w, i) => { const v = w * (0.6 + 0.8 * h(3 + i)); if (v > dv) { dv = v; dom = i; } });
   const FL = P.FL, nF = Math.max(2, Math.round((ht - LOB - 0.6) / FL)), H = LOB + nF * FL;
   const brick = h(1) < P.brick, arch = brick && h(9) < P.arch, pil = brick && h(8) < (arch ? Math.max(P.pil, 0.8) : P.pil), lint = !arch && h(12) < P.lint;
+  // Leuchtschilder/Reklame nur an Tokio-Häusern, Feuertreppen nur an NY-Backsteinhäusern (Julius, 2026-12-11)
+  const sigP = dom === 1 ? Math.max(P.sign, 0.7) : 0, feP = dom === 0 && brick ? Math.max(P.fe, 0.7) : 0;
   const T = { mid: 1, id: hid, yb, yg, cx, cz, E, H, nF, FL, t0: [E[0].tx, E[0].tz], n0: [E[0].nx, E[0].nz], pil: pil ? 1 : 0, lint: lint ? 1 : 0 };
   T.w = P.w; T.style = MS[dom].name;
   if (brick) {
@@ -113,7 +135,7 @@ export function planMid(q0, yb, yg, ht, hid, info) {
   T.wh = FL * P.wh; T.sill = (FL - T.wh) * 0.5;
   T.shop = pil ? 0 : 1; T.shopGlass = brick ? GL1 : GL2; T.doorMat = brick ? WOOD : ALU;
   T.fascia = brick ? (h(15) < 0.5 ? AWNG : IRON) : SIGN[Math.floor(h(16) * SIGN.length)];
-  T.ftext = !brick || h(17) < P.sign ? (brick ? STONE : CREAM) : 0;
+  T.ftext = !brick || h(17) < sigP ? (brick ? STONE : CREAM) : 0;
   const lamp = pil && h(18) < P.lamp;
   const bw = P.bw;
   T.arch = arch ? 1 : 0;
@@ -129,7 +151,7 @@ export function planMid(q0, yb, yg, ht, hid, info) {
     const r = { cm, nb, bw: b, ww, rows, shop, fe: [], bl: [], pan: [], awn: null, lamps: lamp && e.street };
     if (!e.street) return r;
     // Feuertreppen über 2–3 Achsen (Podeste mindestens 2,7 m lang)
-    if (h(30 + i) < P.fe) {
+    if (h(30 + i) < feP) {
       const span = Math.max(2, Math.ceil(2.9 / b));
       if (nb >= span) {
         const starts = nb >= span * 2 + 3 ? [1, nb - 1 - span] : [Math.floor((nb - span) / 2)];
@@ -139,7 +161,7 @@ export function planMid(q0, yb, yg, ht, hid, info) {
     const hitFe = (s0, s1) => r.fe.some((f) => s1 > f.sa - 0.3 && s0 < f.sb + 0.3);
     // senkrechte Leuchtschilder an den Hausecken
     for (const end of [0, 1]) {
-      if (e.L < 4.5 || h(40 + i * 4 + end) >= P.sign * 0.85) continue;
+      if (e.L < 4.5 || h(40 + i * 4 + end) >= sigP * 0.85) continue;
       const s = end ? e.L - 0.45 : 0.45;
       if (hitFe(s - 0.2, s + 0.2)) continue;
       const f0 = Math.floor(h(41 + i * 4 + end) * 1.6), y0 = LOB + f0 * FL + 0.3;
@@ -149,7 +171,7 @@ export function planMid(q0, yb, yg, ht, hid, info) {
       r.bl.push({ s, y0, y1, c1, c2: c2 === c1 ? CREAM : c2, c3: c2 === CREAM ? (h(62 + i) < 0.5 ? IRON : c1) : CREAM, seed: hid * 7 + i * 2 + end });
     }
     for (let k = 1; k < nb && r.bl.length < 4; k++) {
-      if (h(100 + i * 23 + k) >= P.sign * 0.32) continue;
+      if (h(100 + i * 23 + k) >= sigP * 0.32) continue;
       const s = cm + k * b;
       if (hitFe(s - 0.2, s + 0.2) || r.bl.some((B) => Math.abs(B.s - s) < 1.4)) continue;
       const f0 = Math.floor(h(101 + i * 23 + k) * 2), y0 = LOB + f0 * FL + 0.3, y1 = Math.min(H - 0.4, y0 + 3 + h(102 + i * 23 + k) * (H - y0));
@@ -159,7 +181,7 @@ export function planMid(q0, yb, yg, ht, hid, info) {
     }
     // flache Werbetafeln vor einzelnen Stockwerken
     for (let f = 0; f < nF; f++) {
-      if (h(80 + i * 13 + f) >= P.sign * 0.8) continue;
+      if (h(80 + i * 13 + f) >= sigP * 0.8) continue;
       const span = 1 + Math.floor(h(81 + i * 13 + f) * Math.min(3, nb)), b0 = Math.floor(h(82 + i * 13 + f) * (nb - span + 1));
       const s0 = cm + b0 * b + 0.08, s1 = cm + (b0 + span) * b - 0.08;
       if (hitFe(s0, s1) || r.bl.some((B) => B.s > s0 - 0.25 && B.s < s1 + 0.25 && B.y1 > LOB + f * FL && B.y0 < LOB + (f + 1) * FL)) continue;
@@ -197,7 +219,7 @@ export function planMid(q0, yb, yg, ht, hid, info) {
       T.tank = { a, b, r }; ex = Math.max(ex, 5.4); break;
     }
   }
-  if (!T.tank && P.sign > 0.45 && h(7) < P.sign * 0.5) {
+  if (!T.tank && sigP > 0.45 && h(7) < sigP * 0.5) {
     let bi = -1; E.forEach((e, i) => { if (e.street && e.L > 6 && (bi < 0 || e.L > E[bi].L)) bi = i; });
     if (bi >= 0) {
       const hb = 2.2 + h(8) * 1.8;
@@ -205,6 +227,10 @@ export function planMid(q0, yb, yg, ht, hid, info) {
       ex = Math.max(ex, 0.9 + hb);
     }
   }
+  // Leuchtarten verteilen: Fahnen, Tafeln, Dach-Reklame, bunte Ladenblenden (Tokio)
+  for (const r of T.ed) if (r) { for (const b of r.bl) glowBlade(b); for (const p of r.pan) glowPanel(p); }
+  if (T.rb) glowPanel(T.rb);
+  if (!brick && T.ftext) { const p = { c1: T.fascia, c2: T.ftext, seed: hid * 17 + 3 }; glowPanel(p); T.fascia = p.c1; T.ftext = p.c2; }
   T.ymax = H + Math.max(T.par + 1.6, ex) + 1;   // relativ zu yb (Leiter, Schilder, Tank)
   T.bb = [bx0 - 1.5, bz0 - 1.5, bx1 + 1.5, bz1 + 1.5];
   return T;

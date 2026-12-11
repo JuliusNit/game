@@ -161,6 +161,21 @@ function roadMats() {
   return (RMc = { surf: mk(-1, -2), mark: mk(-2, -6) });
 }
 
+// Neon-Schilder (mittelhaus.js): Leuchtstärke für alle Kacheln, 0 bei Tag, ~1 nachts
+export const NEON = { value: 0 };
+let NMc = null;
+function neonMat() {
+  if (NMc) return NMc;
+  const m = MATERIALS.solid.clone();
+  m.onBeforeCompile = (sh, r) => {
+    MATERIALS.solid.onBeforeCompile(sh, r);
+    sh.uniforms.uNeon = NEON;
+    sh.fragmentShader = 'uniform float uNeon;\n' + sh.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n      totalEmissiveRadiance += vColor.rgb * uNeon;');
+  };
+  m.customProgramCacheKey = () => 'neuwelt-neon';
+  return (NMc = m);
+}
+
 export class NeuWelt {
   constructor() {
     const t0 = performance.now();
@@ -741,7 +756,7 @@ export class NeuWelt {
   // ---------- eine Kachel bauen ----------
   // chunkData läuft auch im Worker (nur Zahlenfelder), chunkGroup macht daraus Three-Objekte
   chunkData(ci, cj, V = VX) {
-    const buf = new Buf(), sbuf = new Buf(), mbuf = new Buf(), wbuf = new Buf();
+    const buf = new Buf(), sbuf = new Buf(), mbuf = new Buf(), wbuf = new Buf(), nbuf = new Buf();
     const F = this.fields(ci, cj), F1 = this.fields(ci, cj, 1);
     const T = this.terrainGrid(ci, cj, F);
     const C = new Cols(ci * CH - 1 / V, cj * CH - 1 / V, CH * V + 2, V);
@@ -749,20 +764,20 @@ export class NeuWelt {
     this.structures(C, ci, cj);
     bankhausVox(C);
     if (this.tw) towerVox(C, this.tw.get(ci + NC * cj));
-    C.mesh(buf);
+    C.mesh(buf, nbuf);
     if (F) this.surface(sbuf, ci, cj, F, T);
     if (F1) this.surface(sbuf, ci, cj, F1, T);
     this.ribbons(buf, ci, cj, mbuf);
     const lamps = (this.lb.get(ci + NC * cj) || []).map((l) => ({ x: l.x, y: l.y, z: l.z, rot: l.rot, k: l.k || 0 }));
-    return { ci, cj, V, b: [buf.data(), sbuf.data(), mbuf.data(), wbuf.data()], lamps };
+    return { ci, cj, V, b: [buf.data(), sbuf.data(), mbuf.data(), wbuf.data(), nbuf.data()], lamps };
   }
   chunkGroup(d) {
     const g = new THREE.Group();
     // Straßenflächen und Markierungen mit Tiefenversatz: liegen sie fast auf Höhe des Rasens, gewinnen trotzdem sie
-    const RMt = roadMats(), mats = [MATERIALS.solid, RMt.surf, RMt.mark, MATERIALS.water];
+    const RMt = roadMats(), mats = [MATERIALS.solid, RMt.surf, RMt.mark, MATERIALS.water, neonMat()];
     d.b.forEach((b, q) => {
       if (!b) return;
-      const m = new THREE.Mesh(geoFrom(b), mats[q]); m.receiveShadow = true; m.castShadow = q === 0; g.add(m);
+      const m = new THREE.Mesh(geoFrom(b), mats[q]); m.receiveShadow = true; m.castShadow = q === 0 || q === 4; g.add(m);
     });
     for (let kind = 0; kind < 4; kind++) {   // 0 Laterne, 1/2 Palme, 3 Laubbaum
       const ls = d.lamps.filter((l) => (l.k || 0) === kind); if (!ls.length) continue;

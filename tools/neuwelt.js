@@ -1,7 +1,7 @@
 // Flug-Ansicht der neuen Welt (Regel 6: aus allen Winkeln ansehen). Frei fliegen, Sprungpunkte, Minikarte.
 import * as THREE from 'three';
 import '../src/textures.js';
-import { NeuWelt } from '../src/neuwelt/welt.js';
+import { NeuWelt, NEON } from '../src/neuwelt/welt.js';
 import { VIEWS, SIZE } from '../src/neuwelt/layout.js';
 import { buildHouses } from '../src/neuwelt/haeuser.js';
 import WeltWorker from '../src/neuwelt/worker.js?worker&inline';
@@ -17,7 +17,8 @@ scene.background = new THREE.Color(SKY);
 const FAR = touch ? 300 : 460;
 scene.fog = new THREE.Fog(SKY, FAR * 0.45, FAR);
 const camera = new THREE.PerspectiveCamera(60, 1, 0.3, FAR + 10);
-scene.add(new THREE.HemisphereLight(0xcfe8ff, 0x6a5a3a, 1.2));
+const hemi = new THREE.HemisphereLight(0xcfe8ff, 0x6a5a3a, 1.2);
+scene.add(hemi);
 const sun = new THREE.DirectionalLight(0xfff2d6, 2.2);
 sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -0.0008;
 Object.assign(sun.shadow.camera, { left: -110, right: 110, top: 110, bottom: -110, near: 1, far: 400 });
@@ -37,6 +38,16 @@ function look(v) {
 }
 look(VIEWS[0]);
 const ui = document.getElementById('ui');
+// Nacht (Julius, 2026-12-11): Himmel dunkel, Mondlicht, Neon-Schilder leuchten
+window.setNight = (on) => {
+  const c = on ? 0x0a0f22 : SKY;
+  scene.background.setHex(c); scene.fog.color.setHex(c);
+  hemi.intensity = on ? 0.22 : 1.2; hemi.color.setHex(on ? 0x8090c0 : 0xcfe8ff);
+  sun.intensity = on ? 0.25 : 2.2; sun.color.setHex(on ? 0xa8b8ff : 0xfff2d6);
+  NEON.value = on ? 1.0 : 0;
+  nb.textContent = on ? 'Tag' : 'Nacht';
+};
+const nb = document.createElement('button'); nb.textContent = 'Nacht'; nb.onclick = () => setNight(NEON.value === 0); ui.appendChild(nb);
 for (const v of VIEWS) { const b = document.createElement('button'); b.textContent = v[0]; b.onclick = () => look(v); ui.appendChild(b); }
 
 // Minikarte

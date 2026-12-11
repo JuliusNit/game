@@ -15,5 +15,13 @@ Julius: „mach die mittelgroßen Häuser in Vierteln, die verschwimmen, so aus 
 
 ## Offen
 - Kleine Häuser (hellgrün, < 11 m) sind noch Platzhalter.
-- Leuchtschilder leuchten nachts noch nicht (neue Welt hat keine Nacht).
 - Feuertreppen nur an Straßenseiten; Hinterhöfe ohne.
+
+## Nachtrag: Neon nachts
+Julius: „die Neon-Schilder sollen nachts wie auf den Bildern leuchten, also manchmal die Schrift, manchmal der Hintergrund und die Schrift, manchmal nur Hintergrund.“
+- Leuchtfarben = Kopien der Schilderfarben mit `group: 'neon'` (IDs 184–190). `Cols.mesh(buf, nb)` legt sie in einen eigenen Puffer, `chunkGroup` zeichnet ihn mit `neonMat()` (Lambert + `totalEmissiveRadiance += vColor * uNeon`), `NEON.value` 0 bei Tag, 1 nachts.
+- Je Schild (Fahne, Tafel, Dach-Reklame, Ladenblende) würfelt `glowMode` eine von drei Arten: 0 nur Schrift (Grund dunkel), 1 Grund + Schrift, 2 nur Grund (Schrift dunkel/unbeleuchtet).
+- Flug-Ansicht: Knopf „Nacht“ bzw. `setNight(true)` (dunkler Himmel, Mondlicht).
+- Korrektur: `facadeId` wieder bis 223. Die alte Welt würde sogar bis 253 belegen; mit 191 hatte sie Varianten verloren. Neue-Welt-IDs 184–223 überschneiden sich damit, beide Welten laufen nie zusammen.
+- Geprüft: Nacht (Straße schräg, nah, vorne), Tag unverändert, keine Konsolenfehler. Bild: `bilder/2026-12-11-neon-nacht.jpg`.
+- Offen: Fenster und Laternen leuchten nachts in der neuen Welt noch nicht.
