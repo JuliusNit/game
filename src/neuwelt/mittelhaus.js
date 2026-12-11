@@ -112,9 +112,9 @@ export function planMid(q0, yb, yg, ht, hid, info) {
   // Leitstil für Entscheidungen ohne Zwischenwert (Rahmenfarbe, Gesimsform), nach Gewicht gewürfelt
   let dom = 0, dv = -1; P.w.forEach((w, i) => { const v = w * (0.6 + 0.8 * h(3 + i)); if (v > dv) { dv = v; dom = i; } });
   const FL = P.FL, nF = Math.max(2, Math.round((ht - LOB - 0.6) / FL)), H = LOB + nF * FL;
-  const brick = h(1) < P.brick, arch = brick && h(9) < P.arch, pil = brick && h(8) < (arch ? Math.max(P.pil, 0.8) : P.pil), lint = !arch && h(12) < P.lint;
-  // Leuchtschilder/Reklame nur an Tokio-Häusern, Feuertreppen nur an NY-Backsteinhäusern (Julius, 2026-12-11)
-  const sigP = dom === 1 ? Math.max(P.sign, 0.7) : 0, feP = dom === 0 && brick ? Math.max(P.fe, 0.7) : 0;
+  const brick = dom !== 1, arch = brick && h(9) < P.arch, pil = brick && h(8) < (arch ? Math.max(P.pil, 0.8) : P.pil), lint = !arch && h(12) < P.lint;
+  // Stile klar getrennt (Julius, 2026-12-11): Tokio immer Fliesen mit Leuchtschildern, NY und Loft immer Backstein ohne Schilder, Feuertreppen nur NY
+  const sigP = dom === 1 ? Math.max(P.sign, 0.7) : 0, feP = dom === 0 ? Math.max(P.fe, 0.7) : 0;
   const T = { mid: 1, id: hid, yb, yg, cx, cz, E, H, nF, FL, t0: [E[0].tx, E[0].tz], n0: [E[0].nx, E[0].nz], pil: pil ? 1 : 0, lint: lint ? 1 : 0 };
   T.w = P.w; T.style = MS[dom].name;
   if (brick) {

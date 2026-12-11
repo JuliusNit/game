@@ -73,6 +73,8 @@ Doku: [Kernidee](docs/kernidee.md) · [Sessions](docs/sessions/)
 
 ## Änderungen
 
+- 2026-12-11 – **Neue Welt: Mittelhaus-Stile klar getrennt:** Tokio-Häuser sind immer Fliesenhäuser mit Leuchtschildern; NY- und Loft-Häuser immer Backstein ohne Schilder/Leuchtschrift; Feuertreppen nur an NY-Backsteinhäusern (`mittelhaus.js` planMid).
+
 - 2026-12-11 – **Neue Welt: Neon-Schilder leuchten nachts:** Leuchtschilder, Werbetafeln, Dach-Reklame und Ladenblenden der Tokio-Häuser leuchten nachts in drei Arten wie auf den Fotos: nur die Schrift (dunkler Grund), Grund und Schrift, oder nur der Grund (dunkle Schrift). Leuchtfarben sind eigene Farb-IDs (184–190, `group: 'neon'`), der Mesher legt sie in ein eigenes Mesh mit selbstleuchtendem Material (`NEON` in `src/neuwelt/welt.js`). Flug-Ansicht hat einen Knopf „Nacht“. Die alte Welt bekommt wieder alle Fassaden-IDs bis 223 (die Grenze 191 aus dem letzten Eintrag hatte ihr Varianten genommen); alte und neue Welt laufen nie zusammen. Leuchtschilder/Reklame nur noch an Tokio-Häusern, Feuertreppen nur an NY-Backsteinhäusern.
 
 - 2026-12-11 – **Neue Welt: mittelhohe Häuser aus Voxeln:** Die mittelgrünen Blöcke (11–24 m, 289 Häuser) sind jetzt echte Häuser mit 24 Voxeln/m in drei Stilen, deren Viertel ineinander verschwimmen: NY-Backstein mit schwarzen Feuertreppen (Podeste, Geländer, Zickzack-Treppen, Fallleiter, Dachleiter), Stürzen, Kranzgesims, Läden mit Markisen und Wassertanks; Tokio mit Leuchtschildern, Werbetafeln, bunten Ladenblenden und Dach-Reklame; Backstein-Loft mit Lisenen, Bogenfenstern, Blechgesims und Kugellampen. Mischformen im Übergang. Neues Modul `src/neuwelt/mittelhaus.js`, gemalt über `towerVox`; Farb-IDs 192–223 (alte `facadeId` bis 191).
