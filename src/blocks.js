@@ -11,7 +11,7 @@ export const B = {
   TOWER: 49, HEDGE: 50, GRAVELPATH: 51, SIGN_GUN: 52,
   CONT_RED: 53, CONT_BLUE: 54, CONT_GREEN: 55, CONT_ORANGE: 56, CONT_WHITE: 57, CONT_YELLOW: 58, CONT_DARK: 59,
   CRANE: 60, CRANE_W: 61, CABIN: 62, FENCE: 63,
-  BANK_STONE: 64, BANK_RUST: 65, BANK_TRIM: 66, BANK_GLASS: 67, BANK_FRAME: 68, BANK_GOLD: 69, BANK_GRANITE: 70,   // ab 72 vergibt facadeId() Fassaden-IDs (bis 223), 184–223 mittelhohe Häuser der neuen Welt (neuwelt/mittelhaus.js, überschneidet sich mit facadeId – alte und neue Welt laufen nie zusammen), 224–253 Hochhäuser der neuen Welt (neuwelt/hochhaus.js)
+  BANK_STONE: 64, BANK_RUST: 65, BANK_TRIM: 66, BANK_GLASS: 67, BANK_FRAME: 68, BANK_GOLD: 69, BANK_GRANITE: 70,   // ab 72 vergibt facadeId() Fassaden-IDs (bis 223), 146–183 Lagerhallen/Gewerbe der neuen Welt (neuwelt/lagerhalle.js), 184–223 mittelhohe Häuser der neuen Welt (neuwelt/mittelhaus.js, überschneidet sich mit facadeId – alte und neue Welt laufen nie zusammen), 224–253 Hochhäuser der neuen Welt (neuwelt/hochhaus.js)
 };
 
 // Kacheln: < 64 = Grau-Muster (moduliert die Blockfarbe), Overlay o → tile + 64·o
