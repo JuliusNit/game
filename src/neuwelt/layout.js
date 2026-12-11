@@ -30,7 +30,7 @@ export const CLS = {
 export const COAST = [[0, 132], [150, 130], [300, 128], [405, 125], [540, 118], [640, 112], [760, 105], [860, 95], [940, 78], [1010, 55], [1080, 25], [1140, 0], [1280, -60]];
 // Hafenbecken (Industriebecken mit Betonkaimauern), nach Westen offen zum Meer
 export const BASIN = { x0: 118, x1: 215, z0: 405, z1: 530 };
-export const HARBOR = [[100, 365], [200, 285], [252, 285], [252, 615], [100, 615]];   // Kaiflächen (Julius' grüne Linien)
+export const HARBOR = [[100, 365], [200, 285], [252, 285], [252, 614], [100, 614]];   // Kaiflächen (Julius' grüne Linien), Süden bis an die Küstenstraße
 export function inHarbor(x, z) {
   let inside = false;
   for (let i = 0, j = HARBOR.length - 1; i < HARBOR.length; j = i++) {
@@ -110,8 +110,8 @@ export const ROADS = [
   // Hafen
   S('HO', 'Hafenstraße', 'street', [[228, 370], [228, 700]], { span: 12 }),
   S('HN', 'Kai Nord', 'street', [[150, 370], [228, 370]]),
-  S('HS', 'Kai Süd', 'street', [[140, 560], [228, 560]]),
-  S('KS', 'Küstenstraße', 'street', [[172, 560], [160, 700], [125, 880], [66, 1060], [45, 1100]], { r: 90 }),
+  // Kai Süd entfällt (Julius, 2026-12-11): Hafenfläche reicht vom Becken bis an die Küstenstraße
+  S('KS', 'Küstenstraße', 'street', [[228, 625], [167, 625], [160, 700], [125, 880], [66, 1060], [45, 1100]], { r: [0, 24, 90, 90, 90, 0] }),   // beginnt an der Hafenstraße (vorher Gasse G13)
 
   // Nordwesten
   S('18', 'Straße 18', 'street', [[172, 0], [172, 370]]),
@@ -164,7 +164,7 @@ export const ROADS = [
   S('G10', 'Gasse', 'lane', [[298, 655], [720, 655]]),
   S('G11', 'Gasse', 'lane', [[344, 610], [344, 810]]),
   S('G12', 'Gasse', 'lane', [[142, 790], [228, 790]]),
-  S('G13', 'Gasse', 'lane', [[167, 625], [228, 625]]),
+
   S('G14', 'Gasse', 'lane', [[1115, 620], [1115, 875]]),
 
   // zwischen 13 und Highway (auch gebogen)

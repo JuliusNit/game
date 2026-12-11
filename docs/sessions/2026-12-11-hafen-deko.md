@@ -14,6 +14,11 @@ Julius: Container als Kosmetik an den Hafen, mit genug Fläche zwischen Stapeln 
 - Julius: „die container sollen im hafen sein, außerhalb des hafens nichts derartiges“. Die zwei Inseln hinter Kai Süd (jenseits der Straße) sind weg; jetzt stehen alle drei Inseln (je 2 Reihen) auf der Südkai zwischen Becken und Kai Süd, 7,8 m bis zum Gehweg und gut 8 m bis zur Kaikante. Bild: `bilder/2026-12-11-hafen-container-kai.jpg`.
 - Farb-IDs: Zaun/Pfosten lagen auf 64/65, wo `facadeId()` Fassaden-IDs vergibt; jetzt 53–63 (Türkis und eigene Pfostenfarbe entfallen).
 
+## Nachtrag 2: Kai Süd weg, Containerfeld
+- Julius (Skizze): grün markierte Straßen entfernen (Kai Süd und Küstenstraße zwischen Kai Süd und Gasse G13), gelb (G13 zwischen Hafenstraße und Küstenstraße) als Straße, dafür mehr Container.
+- `layout.js`: `HS` (Kai Süd) und `G13` entfernt; die Küstenstraße beginnt jetzt an der Hafenstraße (228, 625), läuft als frühere G13 nach Westen und biegt mit Radius 24 nach Süden ab. `HARBOR` reicht im Süden bis z 614 (Zaun 4 m vor dem Gehweg der Küstenstraße, durchgehend bis zum Strand).
+- `hafen.js`: Containerfeld 3 × 4 Inseln à 3 Reihen (36 Stapel, 1–4 hoch) zwischen Kaikante, Hafenstraße und Küstenstraße. Gemessen: 10 m Gassen zwischen den Inseln, 10,4 m bis zur Kaikante, ≥ 11,4 m bis zum nächsten Gehweg, 0 Warnungen. Bild: `bilder/2026-12-11-hafen-containerfeld.jpg`.
+
 ## Offen
 - Die neue Welt ist noch nicht im Spiel, deshalb nur in `tools/neuwelt.html` zu sehen, nicht im Testlink.
 - Kollision für Container/Kran/Zaun kommt, sobald die neue Welt ins Spiel übernommen wird.

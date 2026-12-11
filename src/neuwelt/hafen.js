@@ -14,11 +14,10 @@ const COLS = [B.CONT_RED, B.CONT_BLUE, B.CONT_GREEN, B.CONT_ORANGE, B.CONT_WHITE
 const hash = (a, b) => { let h = (a * 374761393 + b * 668265263) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
 
 // Containerinseln (nur im Hafen, an der Kai): Mitte, Reihen quer (nebeneinander), Länge entlang x
-export const STACKS = [            // alle auf der Südkai zwischen Becken und Kai Süd
-  { x: 152, z: 542, rows: 2 },
-  { x: 178, z: 542, rows: 2 },
-  { x: 204, z: 542, rows: 2 },
-];
+// Hafenfläche zwischen Becken (Kaikante z 531), Hafenstraße (Gehweg x 220) und Küstenstraße (Zaun z 614):
+// 3 × 4 Inseln à 3 Reihen, dazwischen 10–11 m breite Gassen zum Driften, an der Kaikante 9 m frei.
+export const STACKS = [];
+for (const z of [544, 563.3, 582.7, 602]) for (const x of [157.1, 179.3, 201.5]) STACKS.push({ x, z, rows: 3 });
 // Containerbrücke: Mitte x, Schiene wasserseitig zW (Kaikante 405), landseitig zL, Spur ±SX
 export const CRANE = { x: 162, zW: 403.2, zL: 386, sx: 8, tip: 446, back: 366, rail: [148, 214] };
 

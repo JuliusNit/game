@@ -73,6 +73,8 @@ Doku: [Kernidee](docs/kernidee.md) · [Sessions](docs/sessions/)
 
 ## Änderungen
 
+- 2026-12-11 – **Neue Welt: Containerfeld im Hafen:** Kai Süd ist weg, die Küstenstraße beginnt jetzt an der Hafenstraße (frühere Gasse G13) und biegt nach Süden ab. Die ganze Fläche vom Becken bis zur Küstenstraße ist Hafen mit 12 Containerinseln (36 Stapel), dazwischen 10 m breite Gassen zum Driften. Zaun im Süden durchgehend an der Küstenstraße.
+
 - 2026-12-11 – **Neue Welt: gerade Straßenkanten:** An T-Kreuzungen beulte die gegenüberliegende Kante der Hauptstraße bis 1,5 m aus (runde Endkappe der einmündenden Straße in der Fahrbahnmitte), jetzt enden Straßen gerade und nichts ragt über ihr Ende hinaus. Plateaustraße endet in der Mitte von Dach 31 (vorher 5 m darüber hinaus). Ecken an steilen Einmündungen sind rund und ohne Stufe oder Grasspitze: Straßen bis 1,5 m Höhenunterschied gelten als eine Ebene, die Höhe in der Ecke wird weich gemischt.
 
 - 2026-12-11 – **Neue Welt: Container nur im Hafen:** Die Containerinseln stehen jetzt alle auf der Südkai am Becken (vorher zwei davon hinter Kai Süd außerhalb des Hafens), weiter mit rund 8 m Platz zum Driften. Farb-IDs von Zaun und Kran überschneiden sich nicht mehr mit den Hausfassaden.
