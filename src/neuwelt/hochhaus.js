@@ -70,10 +70,14 @@ const NUM = ['g', 'b', 'fin', 'rib', 'spine', 'dg', 'R', 'C', 'K', 'step', 'pod'
 const COLS = ['stone', 'glass', 'glass2', 'frame'];
 for (const S of STYLES) S.rgb = Object.fromEntries(COLS.map((k) => [k, rgb(S[k])]));
 const warp = (x, z) => [x + 38 * Math.sin(z * 0.012 + 1.3) + 18 * Math.sin((x + z) * 0.023), z + 38 * Math.sin(x * 0.011 + 0.4) + 18 * Math.cos((x - z) * 0.019)];
-// Stilmischung an (x, z); pw > 1 schärfer (nächster Stil zählt mehr), < 1 weicher
-export function styleAt(x, z, pw = 1) {
+// Stilmischung an (x, z); pw > 1 schärfer (nächster Stil zählt mehr), < 1 weicher.
+// Durchmischung (Julius, 2026-12-11): Viertel sind breiter (SPREAD) und jeder Turm würfelt je Stil einen eigenen
+// Zuschlag (jit), so stehen auch nebeneinander verschiedene Stile; das Viertel gibt nur noch die Tendenz vor.
+const SPREAD = 1.6, JIT = 4.5;
+const towerJit = (id) => STYLES.map((S, i) => (S.name === 'Gitterturm' ? 0 : JIT * (hsh(id, i, 913) - 0.5) * 2));
+export function styleAt(x, z, pw = 1, jit = null) {
   const [wx, wz] = warp(x, z);
-  const lg = STYLES.map((S) => -pw * ((wx - S.at[0]) ** 2 + (wz - S.at[1]) ** 2) / (S.sig * S.sig));
+  const lg = STYLES.map((S, i) => -pw * ((wx - S.at[0]) ** 2 + (wz - S.at[1]) ** 2) / (S.sig * S.sig * (S.name === 'Gitterturm' ? 1 : SPREAD * SPREAD)) + (jit ? jit[i] : 0));
   const mx = Math.max(...lg), w = lg.map((v) => Math.exp(v - mx)), sw = w.reduce((a, b) => a + b, 0);
   const o = { crown: {}, w: w.map((v) => v / sw) };
   for (const k of NUM) o[k] = 0;
@@ -132,7 +136,7 @@ export function planTower(q0, yb, yg, ht, hid, info) {
   const flat = { ins: 0, R: 0, C: 0 };
   const inrad = (tr) => { let m = 0; for (let z = bz0; z <= bz1; z += 0.5) for (let x = bx0; x <= bx1; x += 0.5) m = Math.max(m, shape(T, tr, x, z)); return m; };
   const inr = inrad(flat);
-  const Pb = styleAt(cx, cz, 2), Pt = styleAt(cx, cz, 0.6);
+  const J = towerJit(hid), Pb = styleAt(cx, cz, 2, J), Pt = styleAt(cx, cz, 0.6, J.map((v) => v * 0.6));
   T.wb = Pb.w; T.wt = Pt.w;
   const h = (k) => hsh(hid, k, 77);
   const nF = Math.max(6, Math.round((ht * lerp(Pb.hMul, Pt.hMul, 0.5) - LOB) / FL)), H = LOB + nF * FL;
