@@ -580,14 +580,21 @@ export class NeuWelt {
           // Bögen spannen von Pfeilerfläche zu Pfeilerfläche; an Land beginnen sie über dem Boden (Pfeiler sichtbar)
           const ph = Math.round(pw / 2 / STEP);
           for (let q = 1; q < sup.length; q++) {
-            const a = sup[q - 1], b = sup[q], aa = a + (q > 1 ? ph : 0), bb = b - (q < sup.length - 1 ? ph : 0);
+            const a = sup[q - 1], b = sup[q];
+            let aa = a + (q > 1 ? ph : 0), bb = b - (q < sup.length - 1 ? ph : 0);
+            const bAt = (k) => this.base[this.c(R.x[k], R.z[k])];
+            const ga = bAt(a), gb = bAt(b), low = Math.min(ga, gb);
+            // Endbögen am Ufer: Bogen setzt an der Wasserlinie an, darüber festes Widerlager bis in die Böschung (keine Erde unterm Bogen)
+            const wetA = q === 1 && low < G - 1.5, wetB = q === sup.length - 1 && low < G - 1.5;
+            if (wetA) while (aa < bb - 8 && bAt(aa) > WATER_Y + 0.2) aa++;
+            if (wetB) while (bb > aa + 8 && bAt(bb) > WATER_Y + 0.2) bb--;
             const Lh = Math.max(1, (bb - aa) * STEP / 2), mid = (aa + bb) / 2;
-            const ga = this.base[this.c(R.x[a], R.z[a])], gb = this.base[this.c(R.x[b], R.z[b])], low = Math.min(ga, gb);
             const crown0 = Math.min(R.y[a], R.y[b]) - st.thick;
             const spring = low < G - 1.5 ? Math.max(WATER_Y + 0.5, low) : low + Math.max(1.2, (crown0 - low) * 0.3);
             for (let k = a; k <= b; k++) {
               const crown = R.y[k] - st.thick, u = Math.min(1, Math.abs(k - mid) * STEP / Lh);
               let un = crown - spring < 2 ? this.base[this.c(R.x[k], R.z[k])] : spring + (crown - spring) * Math.sqrt(Math.max(0, 1 - u * u));
+              if ((wetA && k < aa) || (wetB && k > bb)) un = Math.min(crown, bAt(k) - 0.5);                              // Widerlager
               // über Straßen und tieferen Brücken genug Durchfahrtshöhe lassen
               for (let off = -W; off <= W; off += 1) {
                 const c = this.c(R.x[k] - R.tz[k] * off, R.z[k] + R.tx[k] * off);
@@ -741,7 +748,7 @@ export class NeuWelt {
   // ---------- Gelände fein (Höhen in 1/24 m) ----------
   // Jede 1-m-Zelle hat eigene Eckhöhen: gemittelt mit den Nachbarzellen, die höchstens 2,5 m abweichen
   // (sanfte Hänge ohne Stufen); bei größerem Sprung (Kaimauer, Galerie-Kante) bleibt eine senkrechte Wand.
-  // Unter Fahrbahn und Gehweg liegt das Gelände knapp unter der Fläche. Tunnel-Einschnitte sind Löcher.
+  // Unter Fahrbahn und Gehweg liegt das Gelände knapp unter der Fläche (nicht unter bündigen Brücken). Tunnel-Einschnitte sind Löcher.
   terrainGrid(ci, cj, F) {
     const cx = ci * CH, cz = cj * CH, P = CH + 2, x0 = cx - 1, z0 = cz - 1, GW = CH + 3;
     const h = new Float32Array(P * P * 4), hole = new Uint8Array(P * P), keep = new Uint8Array(P * P), ceil = new Float32Array(P * P).fill(-1e9), floor = new Float32Array(P * P).fill(1e9);
@@ -772,7 +779,7 @@ export class NeuWelt {
         let v = Q24(s / n);
         if (F) {
           const gk = (X - x0) + GW * (Z - z0), w = F.Wf[gk], hh = F.Hh[gk];
-          if (!isNaN(hh) && w <= 0.3 && !(keep[x + P * z] && hh < v - 1)) v = w <= 0 ? Math.floor((hh - 0.04) * 24) / 24 : Math.min(v, Math.floor((hh - 0.04) * 24) / 24);
+          if (!isNaN(hh) && w <= 0.3 && !F.Bf[gk] && !(keep[x + P * z] && hh < v - 1)) v = w <= 0 ? Math.floor((hh - 0.04) * 24) / 24 : Math.min(v, Math.floor((hh - 0.04) * 24) / 24);
         }
         // unter der Galerie-/Tunneldecke (offene Seite): Boden auf Fahrbahnhöhe statt Böschung
         if (ceil[x + P * z] > -1e8 && me < ceil[x + P * z] - 0.5) v = Math.floor((floor[x + P * z] - 0.05) * 24) / 24;
@@ -860,7 +867,7 @@ export class NeuWelt {
           let t = (px * dx + pz * dz) / L2;
           if (t < 0) { if (cutA) continue; t = 0; } else if (t > 1) { if (cutB) continue; t = 1; }
           const d = Math.hypot(px - dx * t, pz - dz * t) - R.half, k = gx + GW * gz;
-          if (d < fi[k]) { const q = Math.round(i + (j - i) * t); fi[k] = d; hi[k] = R.y[i] + (R.y[j] - R.y[i]) * t; fb[k] = br && R.flat[q] ? 1 : 0; fw[k] = R.type[q] === -1 ? 1.5 : R.walk; fl[k] = R.cov[i]; }
+          if (d < fi[k]) { const q = Math.round(i + (j - i) * t); fi[k] = d; hi[k] = R.y[i] + (R.y[j] - R.y[i]) * t; fb[k] = br && R.flat[q] && R.type[q] === 1 ? 1 : 0; fw[k] = R.type[q] === -1 ? 1.5 : R.walk; fl[k] = R.cov[i]; }
         }
       }
       // eine Rasterzelle Überlappung an der Naht, damit zwischen den Ebenen kein Spalt bleibt
