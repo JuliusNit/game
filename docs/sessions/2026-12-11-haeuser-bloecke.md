@@ -17,3 +17,7 @@
 - Höhen/Zonen mit Julius abstimmen (Mitte, Radien, Höhe der Hochhäuser).
 - Aufbau ggf. in den Worker verlagern (1,8 s beim Start).
 - Später echte Häuser statt Blöcke; Welt ins Spiel übernehmen.
+
+## Bilder
+- bilder/2026-12-11-haeuser-ueberblick.jpg, bilder/2026-12-11-haeuser-formen.jpg, bilder/2026-12-11-haeuser-hafen.jpg
+- Hafengelände bleibt frei (Container/Kran aus dem Hafen-Thread).
