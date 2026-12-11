@@ -505,6 +505,14 @@ export class NeuWelt {
         if (ok) R.flat.fill(1, i, j + 1);
         i = j + 1;
       }
+      // Tunnel und Einschnitte ebenso: Fahrbahn und Gehweg macht das Bodenraster, ohne Naht an den Portalen
+      // Überdeckte Stücke (Decke, ≥ 6 m Überdeckung) bekommen ein eigenes Raster (Ebene 1), damit sich ihre Höhe
+      // nicht mit Straßen darüber mischt.
+      R.cov = new Uint8Array(R.n);
+      if (!R.cls.rail) for (let i = 0; i < R.n; i++) if (R.type[i] === -1) {
+        R.flat[i] = 1;
+        R.cov[i] = this.base[this.c(R.x[i], R.z[i])] - Math.floor(R.y[i] + 1e-3) >= 6 ? 1 : 0;
+      }
     }
   }
 
@@ -695,13 +703,14 @@ export class NeuWelt {
   // chunkData läuft auch im Worker (nur Zahlenfelder), chunkGroup macht daraus Three-Objekte
   chunkData(ci, cj, V = VX) {
     const buf = new Buf(), sbuf = new Buf(), mbuf = new Buf(), wbuf = new Buf();
-    const F = this.fields(ci, cj);
+    const F = this.fields(ci, cj), F1 = this.fields(ci, cj, 1);
     const T = this.terrainGrid(ci, cj, F);
     const C = new Cols(ci * CH - 1 / V, cj * CH - 1 / V, CH * V + 2, V);
     this.terrainVox(C, wbuf, ci, cj, T, F);
     this.structures(C, ci, cj);
     C.mesh(buf);
     if (F) this.surface(sbuf, ci, cj, F, T);
+    if (F1) this.surface(sbuf, ci, cj, F1, T);
     this.ribbons(buf, ci, cj, mbuf);
     const lamps = (this.lb.get(ci + NC * cj) || []).map((l) => ({ x: l.x, y: l.y, z: l.z, rot: l.rot }));
     return { ci, cj, V, b: [buf.data(), sbuf.data(), mbuf.data(), wbuf.data()], lamps };
@@ -735,7 +744,7 @@ export class NeuWelt {
   // Unter Fahrbahn und Gehweg liegt das Gelände knapp unter der Fläche. Tunnel-Einschnitte sind Löcher.
   terrainGrid(ci, cj, F) {
     const cx = ci * CH, cz = cj * CH, P = CH + 2, x0 = cx - 1, z0 = cz - 1, GW = CH + 3;
-    const h = new Float32Array(P * P * 4), hole = new Uint8Array(P * P), ceil = new Float32Array(P * P).fill(-1e9), floor = new Float32Array(P * P).fill(1e9);
+    const h = new Float32Array(P * P * 4), hole = new Uint8Array(P * P), keep = new Uint8Array(P * P), ceil = new Float32Array(P * P).fill(-1e9), floor = new Float32Array(P * P).fill(1e9);
     const th = (x, z) => this.th[Math.max(0, Math.min(N - 1, x)) + N * Math.max(0, Math.min(N - 1, z))];
     const Q24 = (v) => Math.round(v * 24) / 24;
     // Tunnel: offene Einschnitte als Loch, überdeckte Stellen mit Deckenhöhe (Wände darunter enden dort)
@@ -743,6 +752,11 @@ export class NeuWelt {
       const R = this.roads[v % 4096], i = (v / 4096) | 0;
       if (R.type[i] !== -1) continue;
       const fl = Math.floor(R.y[i] + 1e-3), covered = this.base[this.c(R.x[i], R.z[i])] - fl >= 6, Wt = R.half + 1.5;
+      // über überdeckten Stücken bleibt das Gelände bis 3 m neben die Wand stehen (das Straßenraster darf es nicht absenken)
+      if (covered) for (let off = -(Wt + 3); off <= Wt + 3; off += 0.5) {
+        const x = Math.floor(R.x[i] - R.tz[i] * off) - x0, z = Math.floor(R.z[i] + R.tx[i] * off) - z0;
+        if (x >= 0 && z >= 0 && x < P && z < P) keep[x + P * z] = 1;
+      }
       for (let off = -(Wt + 1); off <= Wt + 1; off += 0.5) {
         const x = Math.floor(R.x[i] - R.tz[i] * off) - x0, z = Math.floor(R.z[i] + R.tx[i] * off) - z0;
         if (x < 0 || z < 0 || x >= P || z >= P) continue;
@@ -758,7 +772,7 @@ export class NeuWelt {
         let v = Q24(s / n);
         if (F) {
           const gk = (X - x0) + GW * (Z - z0), w = F.Wf[gk], hh = F.Hh[gk];
-          if (!isNaN(hh) && w <= 0.3) v = w <= 0 ? Math.floor((hh - 0.04) * 24) / 24 : Math.min(v, Math.floor((hh - 0.04) * 24) / 24);
+          if (!isNaN(hh) && w <= 0.3 && !(keep[x + P * z] && hh < v - 1)) v = w <= 0 ? Math.floor((hh - 0.04) * 24) / 24 : Math.min(v, Math.floor((hh - 0.04) * 24) / 24);
         }
         // unter der Galerie-/Tunneldecke (offene Seite): Boden auf Fahrbahnhöhe statt Böschung
         if (ceil[x + P * z] > -1e8 && me < ceil[x + P * z] - 0.5) v = Math.floor((floor[x + P * z] - 0.05) * 24) / 24;
@@ -772,7 +786,7 @@ export class NeuWelt {
       const o = (x + P * z) * 4, u = px - Math.floor(px), w = pz - Math.floor(pz);
       return (h[o] * (1 - u) + h[o + 1] * u) * (1 - w) + (h[o + 3] * (1 - u) + h[o + 2] * u) * w;
     };
-    return { h, hole, ceil, P, x0, z0, at };
+    return { h, hole, keep, ceil, P, x0, z0, at };
   }
   // Gelände als 24er-Voxelsäulen; Wasser als Fläche
   // Rand zur Straße je Voxelsäule aus dem Feld (nicht nur an den 1-m-Ecken): unter Gehweg/Fahrbahn bleibt das
@@ -783,6 +797,7 @@ export class NeuWelt {
       if (!F) return 1e9;
       const fx = px - T.x0, fz = pz - T.z0, gx = Math.floor(fx), gz = Math.floor(fz);
       if (gx < 0 || gz < 0 || gx >= GW - 1 || gz >= GW - 1) return 1e9;
+      const kp = gx < T.P && gz < T.P && T.keep[gx + T.P * gz];   // über der Tunneldecke bleibt das Gelände
       const u = fx - gx, w = fz - gz, k = gx + GW * gz, K = [k, k + 1, k + 1 + GW, k + GW], wt = [(1 - u) * (1 - w), u * (1 - w), u * w, (1 - u) * w];
       let wf = 0, hs = 0, hw = 0;
       for (let q = 0; q < 4; q++) {
@@ -792,6 +807,7 @@ export class NeuWelt {
       }
       if (!hw || wf > 2) return 1e9;
       const hh = hs / hw;
+      if (kp && hh < T.at(px, pz) - 1) return 1e9;   // Tunnel tief darunter: Gelände bleibt
       return wf <= 0 ? hh - 0.06 : hh + 0.1 + wf * 0.4;
     };
     for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
@@ -812,14 +828,21 @@ export class NeuWelt {
   // ---------- Straßenflächen (Boden): Raster mit runden Ecken ----------
   // Je Straße ein Abstandsfeld (Abstand zur Fahrbahnkante); Fahrbahnen werden mit Radius RF rund vereinigt,
   // Gehwege mit RW. Gitter 1 m, Ränder per Clipping auf das Feld (glatte Kurven), Höhe von der nächsten Straße.
-  fields(ci, cj) {
+  fields(ci, cj, layer = 0) {
     const x0 = ci * CH - 1, z0 = cj * CH - 1, GW = CH + 3;
     const segs = this.gb.get(ci + NC * cj); if (!segs) return null;
     const NG = GW * GW;
     const U = new Float32Array(NG).fill(1e9), Wf = new Float32Array(NG).fill(1e9), Fb = new Float32Array(NG).fill(1e9), Hh = new Float32Array(NG).fill(NaN);
-    const fi = new Float32Array(NG), hi = new Float32Array(NG), fb = new Uint8Array(NG), Bf = new Uint8Array(NG);
+    const fi = new Float32Array(NG), hi = new Float32Array(NG), fb = new Uint8Array(NG), Bf = new Uint8Array(NG), fw = new Float32Array(NG);
     const byRoad = new Map();
+    // Ebene 0: Boden, Brücken, offene Einschnitte; Ebene 1: überdeckte Tunnelstücke. Jeder Rasterpunkt gehört zur Ebene
+    // des nächsten Stücks seiner Straße (so ist die Naht am Portal auch in Kurven eine saubere Linie).
     for (const v of segs) { const R = this.roads[v % 4096]; let a = byRoad.get(R); if (!a) byRoad.set(R, (a = [])); a.push((v / 4096) | 0); }
+    for (const [R, list] of byRoad) if (!list.some((i) => R.cov[i] === layer)) byRoad.delete(R);
+    if (!byRoad.size) return null;
+    const fl = new Uint8Array(NG), Own = new Uint8Array(NG);
+    // zweite Höhe je Punkt: nächste Straße, die > 0,5 m höher/tiefer liegt (für Zellen, in denen sich Ebenen treffen)
+    const F2 = new Float32Array(NG).fill(1e9), W2 = new Float32Array(NG).fill(1e9), H2 = new Float32Array(NG).fill(NaN), Wa = new Float32Array(NG);
     for (const [R, list] of byRoad) {
       fi.fill(1e9);
       const reach = R.half + R.walk + RF + 1.5, n = R.n;
@@ -837,16 +860,27 @@ export class NeuWelt {
           let t = (px * dx + pz * dz) / L2;
           if (t < 0) { if (cutA) continue; t = 0; } else if (t > 1) { if (cutB) continue; t = 1; }
           const d = Math.hypot(px - dx * t, pz - dz * t) - R.half, k = gx + GW * gz;
-          if (d < fi[k]) { fi[k] = d; hi[k] = R.y[i] + (R.y[j] - R.y[i]) * t; fb[k] = br && R.flat[Math.round(i + (j - i) * t)] ? 1 : 0; }
+          if (d < fi[k]) { const q = Math.round(i + (j - i) * t); fi[k] = d; hi[k] = R.y[i] + (R.y[j] - R.y[i]) * t; fb[k] = br && R.flat[q] ? 1 : 0; fw[k] = R.type[q] === -1 ? 1.5 : R.walk; fl[k] = R.cov[i]; }
         }
       }
+      // eine Rasterzelle Überlappung an der Naht, damit zwischen den Ebenen kein Spalt bleibt
+      const mine = (k) => fi[k] < 1e8 && fl[k] === layer;
       for (let k = 0; k < NG; k++) {
         const f = fi[k]; if (f > 1e8) continue;
+        if (fl[k] !== layer) { const gx = k % GW; if (!((gx > 0 && mine(k - 1)) || (gx < GW - 1 && mine(k + 1)) || (k >= GW && mine(k - GW)) || (k < NG - GW && mine(k + GW)) ||
+          (gx > 0 && k >= GW && mine(k - GW - 1)) || (gx < GW - 1 && k >= GW && mine(k - GW + 1)) || (gx > 0 && k < NG - GW && mine(k + GW - 1)) || (gx < GW - 1 && k < NG - GW && mine(k + GW + 1)))) {
+          // gehört zur anderen Ebene: nur als zweite Höhe merken (falls sich hier eine Straße darüber kreuzt)
+          if (f < F2[k] && (isNaN(Hh[k]) || Math.abs(Hh[k] - hi[k]) > 0.5)) { F2[k] = f; H2[k] = hi[k]; W2[k] = f - fw[k]; }
+          continue;
+        } } else Own[k] = 1;
         // nur Straßen auf gleicher Höhe rund verbinden; sonst bleiben sie getrennt
         const same = isNaN(Hh[k]) || Math.abs(hi[k] - Hh[k]) < 0.5;
         U[k] = same ? ru(U[k], f, RF) : Math.min(U[k], f);
-        Wf[k] = Math.min(U[k], same ? ru(Wf[k], f - R.walk, RW) : Math.min(Wf[k], f - R.walk));
-        if (f < Fb[k]) { Fb[k] = f; Hh[k] = hi[k]; Bf[k] = fb[k]; }
+        Wf[k] = Math.min(U[k], same ? ru(Wf[k], f - fw[k], RW) : Math.min(Wf[k], f - fw[k]));   // im Tunnel 1,5 m Gehweg bis zur Wand
+        if (f < Fb[k]) {
+          if (!isNaN(Hh[k]) && Math.abs(Hh[k] - hi[k]) > 0.5 && Fb[k] < F2[k]) { F2[k] = Fb[k]; H2[k] = Hh[k]; W2[k] = Wa[k]; }
+          Fb[k] = f; Hh[k] = hi[k]; Bf[k] = fb[k]; Wa[k] = f - fw[k];
+        } else if (Math.abs(Hh[k] - hi[k]) > 0.5 && f < F2[k]) { F2[k] = f; H2[k] = hi[k]; W2[k] = f - fw[k]; }
       }
     }
     // Kreisel-Inseln exakt rund: einmündende Straßen enden in der Ringmitte, ihre Enden dürfen die Insel nicht anknabbern
@@ -861,36 +895,30 @@ export class NeuWelt {
         Wf[k] = Math.max(Wf[k], ri - ring.walk - d);
       }
     }
-    return { U, Wf, Hh, Bf };
+    return { U, Wf, Hh, Bf, Own, F2, W2, H2 };
   }
   surface(buf, ci, cj, F, T) {
-    const { U, Wf, Hh, Bf } = F, x0 = ci * CH - 1, z0 = cj * CH - 1, GW = CH + 3;
+    const { U, Wf, Hh, Bf, Own, F2, W2, H2 } = F, x0 = ci * CH - 1, z0 = cj * CH - 1, GW = CH + 3;
     const AS = 0.02, SW = 0.15, UP = [0, 1, 0];
     const flat = (poly, dy, id) => buf.poly(poly.map((p) => [p[0], p[4] + dy, p[1]]), UP, id);
     const wall = (p, q, d0, d1, id, want) => buf.quad([[p[0], p[4] + d0, p[1]], [q[0], q[4] + d0, q[1]], [q[0], q[4] + d1, q[1]], [p[0], p[4] + d1, p[1]]], want, id);
     const edgeDown = (p, q, d, want) => {
       const tb = T.at((p[0] + q[0]) / 2 - want[0] * 0.05, (p[1] + q[1]) / 2 - want[2] * 0.05);
       if (tb < 0 || Math.min(p[4], q[4]) + d - tb < 0.03) return;
+      // nicht in einen Tunnel oder eine Galerie darunter hineinhängen
+      const cx = Math.floor((p[0] + q[0]) / 2) - T.x0, cz = Math.floor((p[1] + q[1]) / 2) - T.z0;
+      if (cx >= 0 && cz >= 0 && cx < T.P && cz < T.P && T.keep[cx + T.P * cz] && Math.min(p[4], q[4]) - tb > 1) return;
       buf.quad([[p[0], p[4] + d, p[1]], [q[0], q[4] + d, q[1]], [q[0], tb, q[1]], [p[0], tb, p[1]]], want, B.CURB);
     };
-    const hs = [0, 0, 0, 0];
-    for (let gz = 1; gz <= CH; gz++) for (let gx = 1; gx <= CH; gx++) {
-      const k = gx + GW * gz, K = [k, k + 1, k + 1 + GW, k + GW];
-      let wmin = 1e9, wmax = -1e9, umin = 1e9, umax = -1e9, hsum = 0, hn = 0;
-      for (let q = 0; q < 4; q++) {
-        const u = U[K[q]], w = Wf[K[q]], h = Hh[K[q]];
-        if (w < wmin) wmin = w; if (w > wmax) wmax = w; if (u < umin) umin = u; if (u > umax) umax = u;
-        if (!isNaN(h)) { hsum += h; hn++; }
-      }
-      if (wmin > 0 || !hn) continue;
-      const onBr = Bf[K[0]] || Bf[K[1]] || Bf[K[2]] || Bf[K[3]];   // bündige Brücke: Ränder nicht bis zum Wasser hinunterziehen
-      for (let q = 0; q < 4; q++) hs[q] = isNaN(Hh[K[q]]) ? hsum / hn : Hh[K[q]];
-      const X = x0 + gx, Z = z0 + gz;
-      const sq = [[X, Z, U[K[0]], Wf[K[0]], hs[0]], [X + 1, Z, U[K[1]], Wf[K[1]], hs[1]], [X + 1, Z + 1, U[K[2]], Wf[K[2]], hs[2]], [X, Z + 1, U[K[3]], Wf[K[3]], hs[3]]];
-      if (umax <= 0) { flat(sq, AS, B.ASPHALT); continue; }
-      if (umin > 0 && wmax <= 0) { flat(sq, SW, B.SIDEWALK); continue; }
-      const gu = [(U[K[1]] - U[K[0]] + U[K[2]] - U[K[3]]) / 2, 0, (U[K[3]] - U[K[0]] + U[K[2]] - U[K[1]]) / 2];
-      const gw = [(Wf[K[1]] - Wf[K[0]] + Wf[K[2]] - Wf[K[3]]) / 2, 0, (Wf[K[3]] - Wf[K[0]] + Wf[K[2]] - Wf[K[1]]) / 2];
+    // eine Zelle aus vier Ecken [u, w, h] zeichnen
+    const cell = (X, Z, u4, w4, h4, onBr) => {
+      const sq = [[X, Z, u4[0], w4[0], h4[0]], [X + 1, Z, u4[1], w4[1], h4[1]], [X + 1, Z + 1, u4[2], w4[2], h4[2]], [X, Z + 1, u4[3], w4[3], h4[3]]];
+      const umax = Math.max(...u4), umin = Math.min(...u4), wmax = Math.max(...w4);
+      if (Math.min(...w4) > 0) return;
+      if (umax <= 0) { flat(sq, AS, B.ASPHALT); return; }
+      if (umin > 0 && wmax <= 0) { flat(sq, SW, B.SIDEWALK); return; }
+      const gu = [(u4[1] - u4[0] + u4[2] - u4[3]) / 2, 0, (u4[3] - u4[0] + u4[2] - u4[1]) / 2];
+      const gw = [(w4[1] - w4[0] + w4[2] - w4[3]) / 2, 0, (w4[3] - w4[0] + w4[2] - w4[1]) / 2];
       const A = clipF(sq, 2, 1);
       if (A.out.length >= 3) flat(A.out, AS, B.ASPHALT);
       for (const [p, q] of A.cuts) {
@@ -902,6 +930,40 @@ export class NeuWelt {
         const S2 = clipF(S1.out, 3, 1);
         if (S2.out.length >= 3) flat(S2.out, SW, B.SIDEWALK);
         for (const [p, q] of S2.cuts) if (!onBr) edgeDown(p, q, SW, gw);                               // Gehweg-Außenkante
+      }
+    };
+    const u4 = [0, 0, 0, 0], w4 = [0, 0, 0, 0], h4 = [0, 0, 0, 0], hs = [0, 0, 0, 0];
+    for (let gz = 1; gz <= CH; gz++) for (let gx = 1; gx <= CH; gx++) {
+      const k = gx + GW * gz, K = [k, k + 1, k + 1 + GW, k + GW];
+      let wmin = 1e9, hsum = 0, hn = 0, hlo = 1e9, hhi = -1e9;
+      for (let q = 0; q < 4; q++) {
+        const w = Wf[K[q]], h = Hh[K[q]];
+        if (w < wmin) wmin = w;
+        if (!isNaN(h)) { hsum += h; hn++; if (h < hlo) hlo = h; if (h > hhi) hhi = h; }
+      }
+      if (wmin > 0 || !hn || !(Own[K[0]] || Own[K[1]] || Own[K[2]] || Own[K[3]])) continue;   // ganz in der anderen Ebene
+      const onBr = Bf[K[0]] || Bf[K[1]] || Bf[K[2]] || Bf[K[3]];   // bündige Brücke: Ränder nicht bis zum Wasser hinunterziehen
+      for (let q = 0; q < 4; q++) hs[q] = isNaN(Hh[K[q]]) ? hsum / hn : Hh[K[q]];
+      const X = x0 + gx, Z = z0 + gz;
+      if (hhi - hlo <= 0.5) { for (let q = 0; q < 4; q++) { u4[q] = U[K[q]]; w4[q] = Wf[K[q]]; } cell(X, Z, u4, w4, hs, onBr); continue; }
+      // Ecken in verschiedener Höhe (Tunnel unter einer Straße): je Höhe getrennt zeichnen, nie schräg verbinden
+      const lv = hs.slice().sort((a, b) => a - b), groups = [[lv[0]]];
+      for (let q = 1; q < 4; q++) { if (lv[q] - lv[q - 1] > 0.5) groups.push([]); groups[groups.length - 1].push(lv[q]); }
+      for (const g of groups) {
+        // Ecken der anderen Höhe: aus den Ecken dieser Gruppe fortgesetzt (die Fläche läuft dort einfach weiter)
+        const lo = g[0] - 1e-4, hi = g[g.length - 1] + 1e-4, inG = (q) => hs[q] >= lo && hs[q] <= hi;
+        if (![0, 1, 2, 3].some((q) => inG(q) && Own[K[q]])) continue;   // diese Höhe zeichnet die andere Ebene
+        for (let q = 0; q < 4; q++) if (inG(q)) { u4[q] = U[K[q]]; w4[q] = Wf[K[q]]; h4[q] = hs[q]; }
+        for (let q = 0; q < 4; q++) {
+          if (inG(q)) continue;
+          const h2 = H2[K[q]];
+          if (h2 >= lo - 0.5 && h2 <= hi + 0.5) { u4[q] = F2[K[q]]; w4[q] = W2[K[q]]; h4[q] = h2; continue; }   // diese Straße reicht auch dorthin
+          const a = (q + 1) % 4, b = (q + 3) % 4, d = (q + 2) % 4;
+          if (inG(a) && inG(b) && inG(d)) { u4[q] = u4[a] + u4[b] - u4[d]; w4[q] = w4[a] + w4[b] - w4[d]; h4[q] = h4[a] + h4[b] - h4[d]; continue; }
+          const c = inG(a) ? a : inG(b) ? b : d;
+          u4[q] = U[K[c]]; w4[q] = Wf[K[c]]; h4[q] = hs[c];
+        }
+        cell(X, Z, u4, w4, h4, onBr);
       }
     }
   }
@@ -959,7 +1021,7 @@ export class NeuWelt {
     const byRoad = new Map();
     for (const v of segs) { const R = this.roads[v % 4096]; let a = byRoad.get(R); if (!a) byRoad.set(R, (a = [])); a.push((v / 4096) | 0); }
     const NN = C.n * C.n, best = new Float32Array(NN), mark = new Int32Array(NN), bseg = new Int32Array(NN), bt = new Float32Array(NN), bo = new Float32Array(NN);
-    const portals = [];
+    const portals = [], lateTun = [];
     for (const [R, list] of byRoad) {
       const st = R.style, W = R.half + R.walk, E = W + 0.5, Wt = R.half + 1.5;
       const reach = Math.max(E + 0.3, Wt + 1.7), touched = [], tag = R.idx + 1;
@@ -980,9 +1042,10 @@ export class NeuWelt {
         const poly = [[ax - ux * ea + nx * reach, az - uz * ea + nz * reach], [ax + dx + ux * eb + nx * reach, az + dz + uz * eb + nz * reach],
           [ax + dx + ux * eb - nx * reach, az + dz + uz * eb - nz * reach], [ax - ux * ea - nx * reach, az - uz * ea - nz * reach]];
         C.scan(poly, (k, px, pz) => {
-          const qx = px - ax, qz = pz - az, a = (qx * ux + qz * uz) / L, ex = a < 0 ? -a * L : a > 1 ? (a - 1) * L : 0;
-          if (mark[k] === tag) { if (ex >= best[k]) return; } else { mark[k] = tag; touched.push(k); }
-          best[k] = ex; bseg[k] = i; bt[k] = Math.min(1, Math.max(0, a)); bo[k] = qx * nx + qz * nz;
+          // nächstes Stück nach echtem Abstand (in Kurven liegt eine Säule sonst im Streifen eines Nachbarstücks als Wand)
+          const qx = px - ax, qz = pz - az, a = (qx * ux + qz * uz) / L, ex = a < 0 ? -a * L : a > 1 ? (a - 1) * L : 0, ov = qx * nx + qz * nz, sc = ex * ex + ov * ov;
+          if (mark[k] === tag) { if (sc >= best[k]) return; } else { mark[k] = tag; touched.push(k); }
+          best[k] = sc; bseg[k] = i; bt[k] = Math.min(1, Math.max(0, a)); bo[k] = qx * nx + qz * nz;
         });
       }
       for (const k of touched) {
@@ -1012,9 +1075,11 @@ export class NeuWelt {
         // Tunnel / Galerie
         const covd = t < 0.5 ? f.ci : f.cj, yF = UP(y), cU = U(y + 5), sAt = R.s[i] + (R.s[j] - R.s[i]) * t, sg = s ? 1 : -1;
         if (a <= Wt) {
-          C.add(k, yF, covd ? cU : 8000, 0);
-          C.add(k, yF - U(0.5), yF, B.CONCRETE);
-          if (covd) { C.add(k, cU, U(y + 5.5), B.CONCRETE); if (a <= 0.35 && sAt % 8 < 1) C.add(k, cU, cU + 1, B.LAMP); }
+          // Fahrraum: zum Schluss noch einmal (lateTun), damit kein Brückenbogen oder Pfeiler von oben hineinragt
+          const ops = [[yF, covd ? cU : 8000, 0], [yF - U(0.5), yF, B.CONCRETE]];
+          if (covd) { ops.push([cU, U(y + 5.5), B.CONCRETE]); if (a <= 0.35 && sAt % 8 < 1) ops.push([cU, cU + 1, B.LAMP]); }
+          for (const o of ops) C.add(k, o[0], o[1], o[2]);
+          if (covd) lateTun.push(k, ops);
           continue;
         }
         if (R.spec.open === sg && covd) {                                                              // Galerie: zur Seite offen
@@ -1033,16 +1098,19 @@ export class NeuWelt {
     }
     // Portale: Stirnwand über der Einfahrt
     for (const { R, k, sg } of portals) {
+      // Unterkante folgt der höchsten Fahrbahn unter der Stirnwand (Rampe vor dem Portal)
+      let yb = R.y[k]; for (let q = 1; q <= 4; q++) { const kq = k + sg * q; if (kq >= 0 && kq < R.n) yb = Math.max(yb, R.y[kq]); }
       const Wt = R.half + 1.5, y = R.y[k], top = Math.max(y + 6.2, Math.floor(this.base[this.c(R.x[k], R.z[k])] + 1e-3) + 0.9);
       const tx = R.tx[k] * sg, tz = R.tz[k] * sg, nx = -R.tz[k], nz = R.tx[k], ox = R.x[k], oz = R.z[k], w = Wt + 1.6, d = 1.5;
       C.scan([[ox - nx * w, oz - nz * w], [ox + tx * d - nx * w, oz + tz * d - nz * w], [ox + tx * d + nx * w, oz + tz * d + nz * w], [ox + nx * w, oz + nz * w]],
-        (kk) => C.add(kk, U(y + 5), U(top), B.CONCRETE));
+        (kk) => C.add(kk, U(yb + 5), U(top), B.CONCRETE));
     }
     // Pfeiler (auch die aus Nachbarkacheln, die hereinragen)
     for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) {
       const ii = ci + di, jj = cj + dj; if (ii < 0 || jj < 0 || ii >= NC || jj >= NC) continue;
       for (const p of this.pb.get(ii + NC * jj) || []) this.pierVox(C, p, U);
     }
+    for (let q = 0; q < lateTun.length; q += 2) for (const o of lateTun[q + 1]) C.add(lateTun[q], o[0], o[1], o[2]);
   }
 
   // Pfeiler. Stein/Ziegel: Sockel, Pfeiler mit Wellenbrechern im Wasser, Kämpfergesims.
