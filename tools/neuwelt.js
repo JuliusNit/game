@@ -116,7 +116,7 @@ window.shots = (list, cols = 2, w = 640, h = 400) => {
   renderer.setPixelRatio(1); renderer.setSize(w, h, false);
   list.forEach((v, n) => {
     const [x, y, z, tx, ty, tz] = v;
-    welt.updateStreaming(group, x, z, 260, 1e9);
+    welt.updateStreaming(group, x, z, 180, 1e9);
     cam2.position.set(x, y, z); cam2.lookAt(tx, ty, tz);
     sun.position.set(x + 80, y + 160, z + 50); sun.target.position.set(tx, ty, tz);
     renderer.render(scene, cam2);
