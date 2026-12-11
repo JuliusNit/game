@@ -10,14 +10,14 @@ import * as L from './layout.js';
 
 const CW = 2.44, CH = 2.59;                 // Container: Breite, Höhe (40 Fuß: 12,19 m lang)
 const CL = 12.19;
-const COLS = [B.CONT_RED, B.CONT_BLUE, B.CONT_GREEN, B.CONT_ORANGE, B.CONT_WHITE, B.CONT_TEAL, B.CONT_RED, B.CONT_BLUE];
+const COLS = [B.CONT_RED, B.CONT_BLUE, B.CONT_GREEN, B.CONT_ORANGE, B.CONT_WHITE, B.CONT_GREEN, B.CONT_RED, B.CONT_BLUE];
 const hash = (a, b) => { let h = (a * 374761393 + b * 668265263) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
 
-// Containerinseln: Mitte, Reihen quer (nebeneinander), Länge entlang x
-export const STACKS = [
-  { x: 202, z: 582.5, rows: 3 },
-  { x: 202, z: 600.5, rows: 3 },
-  { x: 160, z: 542, rows: 2 },
+// Containerinseln (nur im Hafen, an der Kai): Mitte, Reihen quer (nebeneinander), Länge entlang x
+export const STACKS = [            // alle auf der Südkai zwischen Becken und Kai Süd
+  { x: 152, z: 542, rows: 2 },
+  { x: 178, z: 542, rows: 2 },
+  { x: 204, z: 542, rows: 2 },
 ];
 // Containerbrücke: Mitte x, Schiene wasserseitig zW (Kaikante 405), landseitig zL, Spur ±SX
 export const CRANE = { x: 162, zW: 403.2, zL: 386, sx: 8, tip: 446, back: 366, rail: [148, 214] };
@@ -161,7 +161,7 @@ export function hafenVox(C, items, U) {
         const s = Math.floor(u / step); if (s < 0 || s >= n || !ok[s]) return;
         const y = ys[s], fu = u - s * step;
         const post = u % 2.5 < 0.13 || (s > 0 && !ok[s - 1] && fu < 0.13) || (s + 1 < n && !ok[s + 1] && step - fu < 0.13);
-        if (post) { C.add(k, U(y - 0.2), U(y + 2.12), B.FENCE_POST); return; }
+        if (post) { C.add(k, U(y - 0.2), U(y + 2.12), B.CONT_DARK); return; }
         if (o > half) return;
         if (Math.floor(u * V) % 5 === 0) C.add(k, U(y + 0.04), U(y + 2.02), B.FENCE);   // senkrechte Stäbe
         for (const h of [0.06, 0.7, 1.34, 1.94]) C.add(k, U(y + h), U(y + h) + Math.max(1, Math.round(0.08 * V)), B.FENCE);   // Doppelstäbe waagrecht

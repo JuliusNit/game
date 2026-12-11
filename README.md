@@ -73,6 +73,8 @@ Doku: [Kernidee](docs/kernidee.md) · [Sessions](docs/sessions/)
 
 ## Änderungen
 
+- 2026-12-11 – **Neue Welt: Container nur im Hafen:** Die Containerinseln stehen jetzt alle auf der Südkai am Becken (vorher zwei davon hinter Kai Süd außerhalb des Hafens), weiter mit rund 8 m Platz zum Driften. Farb-IDs von Zaun und Kran überschneiden sich nicht mehr mit den Hausfassaden.
+
 - 2026-12-11 – **Neue Welt: Hafen mit Containern, Containerkran und Zaun:** Drei Containerinseln (40-Fuß-Container mit echtem Wellblech, Türstangen, Eckbeschlägen, 1–4 hoch) mit 8–12 m Platz bis zur Straße zum Drumherumdriften. An der Nordkai steht eine Containerbrücke über dem Hafengleis mit Ausleger übers Becken, A-Bock, Abspannungen, Katze, Kanzel und Spreader mit Container. Um den Hafen ein Doppelstabmatten-Zaun mit Lücken an allen Straßen. Alles 24 Voxel/m (src/neuwelt/hafen.js).
 
 - 2026-12-11 – **Neue Welt: Tunnel-Einfahrten sauber:** Fahrbahn und Gehweg in Tunneln und Galerien kommen jetzt aus demselben Straßenraster wie die Straße davor (wie bei den bündigen Brücken) – keine Naht und keine Beule mehr am Portal. Überdeckte Stücke haben eine eigene Raster-Ebene, damit sich ihre Höhe nicht mit Straßen darüber mischt (vorher schräge „Wände“ im Tunnel). Keine Wand mehr in der Einfahrt der Galerie 31 Ost (Randschürze der Boulevard-Brücke hing bis auf die Fahrbahn; Säulen in der Kurve dem falschen Straßenstück zugeordnet), kein Brückenbogen mehr im Fahrraum der Galerie. Über überdeckten Tunneln bleibt das Gelände stehen (keine Lücke neben/über dem Portal), Portal-Unterkante folgt der Rampe. Geprüft per Strahltest: 0 Hindernisse und 0 Stufen im Fahrraum von Tunnel 16 und Galerie 31.

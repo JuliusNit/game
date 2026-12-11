@@ -9,8 +9,8 @@ export const B = {
   LINE_W: 32, GUARD: 33, GRAVEL: 34, REDROCK: 35, INVIS: 36, SIGN_CAR: 37, DRYGRASS: 38, CONCRETE: 39,
   QUAY: 40, COBBLE: 41, PLAZA: 42, STEEL: 43, MEDIAN: 44, CURB: 45, SANDSTONE: 46, PARKING: 47, DARKROCK: 48,
   TOWER: 49, HEDGE: 50, GRAVELPATH: 51, SIGN_GUN: 52,
-  CONT_RED: 53, CONT_BLUE: 54, CONT_GREEN: 55, CONT_ORANGE: 56, CONT_WHITE: 57, CONT_TEAL: 58, CONT_YELLOW: 59, CONT_DARK: 60,
-  CRANE: 61, CRANE_W: 62, CABIN: 63, FENCE: 64, FENCE_POST: 65,
+  CONT_RED: 53, CONT_BLUE: 54, CONT_GREEN: 55, CONT_ORANGE: 56, CONT_WHITE: 57, CONT_YELLOW: 58, CONT_DARK: 59,
+  CRANE: 60, CRANE_W: 61, CABIN: 62, FENCE: 63,   // ab 64 vergibt facadeId() Fassaden-IDs
 };
 
 // Kacheln: < 64 = Grau-Muster (moduliert die Blockfarbe), Overlay o → tile + 64·o
@@ -77,8 +77,8 @@ P(B.HEDGE, 0x3d7a2c, { jitter: 0.15, tile: T.FOLIAGE });
 P(B.GRAVELPATH, 0xc2b294, { jitter: 0.06, tile: T.GRAVEL });
 // Hafen (neue Welt): Container, Containerbrücke, Zaun
 P(B.CONT_RED, 0xa8372b); P(B.CONT_BLUE, 0x2f5f9e); P(B.CONT_GREEN, 0x3f7a45); P(B.CONT_ORANGE, 0xd9782a);
-P(B.CONT_WHITE, 0xd8d6cf); P(B.CONT_TEAL, 0x2c8a8a); P(B.CONT_YELLOW, 0xe3b52b); P(B.CONT_DARK, 0x3a3d40);
-P(B.CRANE, 0x3c7cc4); P(B.CRANE_W, 0xe6e6e1); P(B.CABIN, 0x2b3946); P(B.FENCE, 0x9aa3a8); P(B.FENCE_POST, 0x6f777c);
+P(B.CONT_WHITE, 0xd8d6cf); P(B.CONT_YELLOW, 0xe3b52b); P(B.CONT_DARK, 0x3a3d40);
+P(B.CRANE, 0x3c7cc4); P(B.CRANE_W, 0xe6e6e1); P(B.CABIN, 0x2b3946); P(B.FENCE, 0x9aa3a8);
 
 // Wandmaterialien für Häuser
 export const WALLS = [

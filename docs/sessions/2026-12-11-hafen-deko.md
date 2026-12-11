@@ -10,6 +10,10 @@ Julius: Container als Kosmetik an den Hafen, mit genug Fläche zwischen Stapeln 
 - Flug-Ansicht: neue Sprungpunkte „Containerkran“ und „Container“.
 - Bilder: `bilder/2026-12-11-hafen-kran.jpg` (4 Winkel), `bilder/2026-12-11-hafen-container-zaun.jpg`.
 
+## Nachtrag: Container nur im Hafen
+- Julius: „die container sollen im hafen sein, außerhalb des hafens nichts derartiges“. Die zwei Inseln hinter Kai Süd (jenseits der Straße) sind weg; jetzt stehen alle drei Inseln (je 2 Reihen) auf der Südkai zwischen Becken und Kai Süd, 7,8 m bis zum Gehweg und gut 8 m bis zur Kaikante. Bild: `bilder/2026-12-11-hafen-container-kai.jpg`.
+- Farb-IDs: Zaun/Pfosten lagen auf 64/65, wo `facadeId()` Fassaden-IDs vergibt; jetzt 53–63 (Türkis und eigene Pfostenfarbe entfallen).
+
 ## Offen
 - Die neue Welt ist noch nicht im Spiel, deshalb nur in `tools/neuwelt.html` zu sehen, nicht im Testlink.
 - Kollision für Container/Kran/Zaun kommt, sobald die neue Welt ins Spiel übernommen wird.
