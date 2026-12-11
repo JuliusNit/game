@@ -200,7 +200,12 @@ export const RINGS = [
 ];
 
 // Bankhaus (Julius, 2026-12-11): ein hohes Gebäude füllt den ganzen Baublock nordöstlich von Kreisel 4/5
-export const BANKHAUS = { at: [540, 672] };
+// Umriss = Gehweg-Außenkante des Blocks (aus haeuser.js bankLoops); freie Fläche wird Gehweg, an der Nordwestspitze ein Baum
+export const BANKHAUS = {
+  at: [540, 672], tree: [504.6, 664.3],
+  poly: [[500.5, 662.2], [499.9, 662.5], [500.5, 664.2], [502.5, 664.8], [504.5, 666.8], [505.5, 666.8], [514.2, 674.5], [514.4, 675.5], [517.2, 678.5],
+    [517.2, 679.5], [518.2, 680.5], [519.5, 683.5], [522.5, 685.7], [549.5, 685.8], [551.6, 684.5], [551.8, 663.5], [550.5, 662.2]],
+};
 
 // Highway-Anschlüsse (nur Boulevards), rund zum Driften mit breiten Rampen. Je Teil:
 // [Art, dd, sg] – loop = Schleife (270°), outer = äußere Rampe; dd = Richtung entlang des Highways

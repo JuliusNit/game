@@ -126,6 +126,9 @@ function palmModel(v) {
   return g.greedy(PAL, V16, [-c * V16, 0, -c * V16]);
 }
 
+// Laubbaum (16 Voxel/m) für die neue Welt (Baum auf dem Gehweg am Bankhaus)
+const treeCache = [];
+export function treeGeos(v = 0) { return treeCache[v] || (treeCache[v] = treeModel(v, V16)); }
 function treeModel(variant, res) {
   // Maße in Metern, wird in Auflösung res voxelisiert
   const R = Math.round(2.6 / res), Hh = Math.round(7.5 / res);

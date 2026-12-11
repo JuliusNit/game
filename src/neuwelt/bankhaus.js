@@ -4,7 +4,7 @@
 // Echte Voxel mit 24/m wie Gelände und Bauwerke (Regel 5), gröber nur als Detailstufe in der Ferne.
 //
 // Grundriss = Schnitt von Halbebenen: Nord-, Ost-, Südkante, Bogen um den Kreisel (Fassade folgt der Kreiselstraße)
-// und abgeschrägte Ecken. Pro Säule: Abstand d zur Fassade (innen positiv), welche Fassade, Lage s entlang der Fassade.
+// und abgeschrägte Ecken. Eingang (Säulenportal, Schriftzug) an der Südseite zum Boulevard 4. Pro Säule: Abstand d zur Fassade (innen positiv), welche Fassade, Lage s entlang der Fassade.
 // Daraus Spannen (Stein, Glas, Luft) von unten nach oben: Vorsprünge (Gesimse, Lisenen) gelten, wenn d ≥ −Vorsprung.
 import { B } from '../blocks.js';
 import { FONT } from '../pixelfont.js';
@@ -70,14 +70,28 @@ for (const F of FACES) {
   if (F.narrow) { F.cp = 0; F.nb = 1; F.bw = F.L; }
   else { F.cp = 1.6; F.nb = Math.max(1, Math.round((F.L - 2 * F.cp) / 3.0)); F.bw = (F.L - 2 * F.cp) / F.nb; }
 }
-const ARC = FACES[3];
-const S_MID = (ARC.s0 + ARC.s1) / 2;       // Portal in der Mitte der Bogenfassade
+const PF = FACES[2];                          // Portal an der Südseite (Boulevard 4)
+const S_MID = (PF.s0 + PF.s1) / 2;
 const PORT = 5.6, PORT_D = 1.9, PORT_H = 8.4;
 const COLS = [-3.75, -1.25, 1.25, 3.75];
 // Schriftzug in der Attika über dem Portal
 const TEXT = 'BANK', PX = 0.24;
 const TW = (TEXT.length * 6 - 1) * PX;
 
+const TREE_R = 0.85;
+export const BANKHAUS_TREE_Y = YB - 0.08;
+// Block-Umriss (Gehweg-Außenkante), 2 m nach außen unter den Gehweg erweitert (2,5 cm tiefer, die glatte Gehwegfläche liegt oben), damit nirgends Gras durchschaut
+const LOT = L.BANKHAUS.poly;
+function inLot(x, z) {
+  let ins = false, dm = 1e9;
+  for (let i = 0, j = LOT.length - 1; i < LOT.length; j = i++) {
+    const a = LOT[i], b = LOT[j];
+    if ((a[1] > z) !== (b[1] > z) && x < a[0] + (b[0] - a[0]) * (z - a[1]) / (b[1] - a[1])) ins = !ins;
+    const ex = b[0] - a[0], ez = b[1] - a[1], t = Math.max(0, Math.min(1, ((x - a[0]) * ex + (z - a[1]) * ez) / (ex * ex + ez * ez)));
+    dm = Math.min(dm, Math.hypot(x - a[0] - ex * t, z - a[1] - ez * t));
+  }
+  return ins || dm < 2.0;
+}
 export const bankhausBox = [BB[0] - 2, BB[1] - 2, BB[2] + 2, BB[3] + 2];
 
 // Spannen einer Säule ausrechnen; ops: [y0, y1, Material] in m über YB, spätere überschreiben frühere
@@ -94,7 +108,7 @@ function columnOps(x, z, V, ops) {
   else { const q = (t - F.cp) / F.bw; bay = Math.min(F.nb - 1, Math.floor(q)); u = (q - bay - 0.5) * F.bw; }
   const au = Math.abs(u);
   const inW = (w) => !corner && au < w / 2;
-  const portal = F.arc && Math.abs(s - S_MID) < PORT;
+  const portal = F === PF && Math.abs(s - S_MID) < PORT;
   const proj = (p) => d >= -p - 1e-6;
   const wb = Math.min(2.2, F.bw - 0.9);                                         // Bogenfenster im Sockel
   const ww = F.narrow ? Math.min(1.1, F.L - 1.6) : Math.min(1.25, F.bw - 1.0);   // Fenster im Schaft
@@ -175,7 +189,7 @@ function columnOps(x, z, V, ops) {
     if (glassD(0.25)) { if (au < 0.04) P(y0, y1, B.BANK_FRAME); P(y0 + 1.45, y0 + 1.53, B.BANK_FRAME); }
   }
   // Attika: kleine Fenster je Achse (nicht hinter dem Schriftzug)
-  const sign = F.arc && Math.abs(s - S_MID) < TW / 2 + 0.6;
+  const sign = F === PF && Math.abs(s - S_MID) < TW / 2 + 0.6;
   if (!sign && !F.narrow && inW(0.8)) hole(CORN_TOP + 0.45, CORN_TOP + 1.3, 0.2);
   // Portal: tiefe Vorhalle, Säulen, drei Türen mit Oberlicht
   if (portal) {
@@ -201,7 +215,7 @@ function portalCols(d, s, P) {
   }
 }
 
-// Goldbuchstaben vor der Attika der Bogenfassade (eigene Abfrage: d in [-0.1, 0))
+// Goldbuchstaben vor der Attika über dem Portal (eigene Abfrage: d in [-0.1, 0))
 function letterOps(d, s, P) {
   if (d >= 0 || d < -0.1) return;
   const ds = s - S_MID + TW / 2;
@@ -210,7 +224,6 @@ function letterOps(d, s, P) {
   if (cx === 5) return;
   const g = FONT[TEXT[ch]]; if (!g) return;
   const y0 = CORN_TOP + 0.35;
-  // Bogen-Fassade: s läuft gegen den Uhrzeigersinn, von außen gelesen von links nach rechts
   const cc = cx;
   for (let r = 0; r < 7; r++) if (g[6 - r][cc] === '1') P(y0 + r * PX, y0 + (r + 1) * PX, B.BANK_GOLD);
 }
@@ -225,7 +238,12 @@ export function bankhausVox(C) {
   const Y = (m) => Math.max(0, Math.min(NY, Math.round((YB + m) * V) - y00));
   C.scan([[bx0, bz0], [bx1, bz0], [bx1, bz1], [bx0, bz1]], (k, x, z) => {
     columnOps(x, z, V, ops);
-    if (FACES[RES_F].arc) letterOps(dist(x, z), FACES[3].s(x, z), (a, b, m) => ops.push(a, b, m));
+    if (FACES[RES_F] === PF) letterOps(dist(x, z), PF.s(x, z), (a, b, m) => ops.push(a, b, m));
+    // Restfläche des Blocks: Gehweg (zuerst, das Gebäude malt darüber); um den Baum eine kleine Rasenscheibe mit Einfassung
+    const tr = Math.hypot(x - L.BANKHAUS.tree[0], z - L.BANKHAUS.tree[1]);
+    if (tr < TREE_R) ops.unshift(-1, -0.08, B.GRASS);
+    else if (tr < TREE_R + 0.12) ops.unshift(-1, 0, B.CURB);
+    else if (inLot(x, z)) ops.unshift(-1, -0.03, B.SIDEWALK);
     if (!ops.length) return;
     col.fill(255);
     for (let i = 0; i < ops.length; i += 3) { const a = Y(ops[i]), b = Y(ops[i + 1]); if (b > a) col.fill(ops[i + 2], a, b); }

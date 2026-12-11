@@ -7,9 +7,9 @@ import { hash3, MATERIALS } from '../voxel.js';
 import { Cols } from './vox.js';
 import { B, PALETTE } from '../blocks.js';
 import * as L from './layout.js';
-import { lampGeos, palmGeos } from '../props.js';
+import { lampGeos, palmGeos, treeGeos } from '../props.js';
 import { hafenTeile, hafenVox } from './hafen.js';
-import { bankhausVox } from './bankhaus.js';
+import { bankhausVox, BANKHAUS_TREE_Y } from './bankhaus.js';
 
 const { SIZE: N, H, G, WATER_Y, HWY, RAIL_EL } = L;
 export const CH = 32;
@@ -664,6 +664,7 @@ export class NeuWelt {
         }
       }
     }
+    this.lamps.push({ x: L.BANKHAUS.tree[0], z: L.BANKHAUS.tree[1], y: BANKHAUS_TREE_Y, rot: 0.7, k: 3 });   // Baum am Bankhaus
   }
   lampFree(x, z, own, t, y) {
     for (let dz = -8; dz <= 8; dz++) for (let dx = -8; dx <= 8; dx++) {
@@ -753,9 +754,9 @@ export class NeuWelt {
       if (!b) return;
       const m = new THREE.Mesh(geoFrom(b), mats[q]); m.receiveShadow = true; m.castShadow = q === 0; g.add(m);
     });
-    for (let kind = 0; kind < 3; kind++) {   // 0 Laterne, 1/2 Palme
+    for (let kind = 0; kind < 4; kind++) {   // 0 Laterne, 1/2 Palme, 3 Laubbaum
       const ls = d.lamps.filter((l) => (l.k || 0) === kind); if (!ls.length) continue;
-      const geos = kind ? palmGeos(kind - 1) : lampGeos(), M = new THREE.Matrix4(), Q = new THREE.Quaternion(), Y = new THREE.Vector3(0, 1, 0), S1 = new THREE.Vector3(1, 1, 1);
+      const geos = kind === 3 ? treeGeos(0) : kind ? palmGeos(kind - 1) : lampGeos(), M = new THREE.Matrix4(), Q = new THREE.Quaternion(), Y = new THREE.Vector3(0, 1, 0), S1 = new THREE.Vector3(1, 1, 1);
       for (const key of Object.keys(geos)) {
         const m = new THREE.InstancedMesh(geos[key], MATERIALS[key], ls.length);
         ls.forEach((l, q) => m.setMatrixAt(q, M.compose(new THREE.Vector3(l.x, l.y, l.z), Q.setFromAxisAngle(Y, l.rot), S1)));
