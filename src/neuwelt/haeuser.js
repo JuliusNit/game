@@ -12,6 +12,7 @@ import * as L from './layout.js';
 import { B } from '../blocks.js';
 import { planTower } from './hochhaus.js';
 import { planMid } from './mittelhaus.js';
+import { planHall, planFence } from './lagerhalle.js';
 
 const N = L.SIZE, G = L.G;
 export const HCOL = { high: 0x1f5a2c, mid: 0x3f9b4a, low: 0x9edc8e };
@@ -205,7 +206,7 @@ export function buildHouses(W) {
   const bad = new Float32Array(NN);
   for (let z = 0; z < N; z++) for (let x = 0; x < N; x++) {
     const c = x + N * z;
-    let b = W.wat[c] || W.quay[c] || W.surf[c] === B.SAND || W.dyLo[c] < 1e8 || W.foot[c] || W.th[c] < G - 1.2 || L.inHarbor(x + 0.5, z + 0.5) || x < 3 || z < 3 || x > N - 4 || z > N - 4;
+    let b = W.wat[c] || W.quay[c] || W.surf[c] === B.SAND || W.dyLo[c] < 1e8 || W.foot[c] || W.th[c] < G - 1.2 || L.inHarbor(x + 0.5, z + 0.5) || L.inRiverwalk(x + 0.5, z + 0.5) || x < 3 || z < 3 || x > N - 4 || z > N - 4;
     if (!b && x > 0 && z > 0 && x < N - 1 && z < N - 1) b = Math.abs(W.th[c + 1] - W.th[c - 1]) + Math.abs(W.th[c + N] - W.th[c - N]) > 1.4;
     bad[c] = b ? 0 : 999;
   }
@@ -254,7 +255,7 @@ export function buildHouses(W) {
     return [gx / l, gz / l];
   };
 
-  const stats = { blocks: 0, houses: 0, high: 0, mid: 0, low: 0, farms: 0, gew: 0, wohn: 0, hallen: 0 };
+  const stats = { blocks: 0, houses: 0, high: 0, mid: 0, low: 0, farms: 0, gew: 0, wohn: 0, hallen: 0, zaun: 0 };
   const thAt = (x, z) => W.th[W.c(x, z)];
   // F bilinear an Weltpunkten
   const Fs = (x, z) => {
@@ -313,6 +314,16 @@ export function buildHouses(W) {
     placed.push({ q, b: bbOf(q), top: y1 + ht });
     markPoly(q, ht >= 26 ? 3 : ht >= 11 ? 2 : 1);
     stats.houses++; stats[ht >= 26 ? 'high' : ht >= 11 ? 'mid' : 'low']++;
+  };
+  // Lagerhalle (lagerhalle.js) im Gewerbehof: Grundriss q = rect(o, t, n, 0..len, 0..dep), Boden auf Hofhöhe yP
+  const hall = (q, o, t, n, len, dep, yP, ds, placed) => {
+    hb.add(curBl);
+    let y0 = yP; for (const p of samples(q)) y0 = Math.min(y0, thAt(p[0], p[1]));
+    const T = planHall(o, t, n, len, dep, yP, y0 - 0.4, stats.houses + 1, ds);
+    towers.push(T);
+    placed.push({ q, b: bbOf(q), top: yP + T.ymax });
+    markPoly(q, 1);
+    stats.houses++; stats.low++;
   };
   const ASPH = 0x4d4f54;
   const pave = (q, y) => { const c = q[0]; buf(c[0], c[1]).flat(q, [], y, ASPH); markPoly(q, 4); };
@@ -421,6 +432,7 @@ export function buildHouses(W) {
         if (gew) {
           // Gewerbehof: ganz asphaltiert, Hallen im Raster mit 12 m Gassen (rundum befahrbar), Zufahrten zur Straße
           pave(Y.slice(), yP); stats.gew++;
+          const lanes = [];
           const M = 9;                       // Abstand Halle ↔ Hofrand (Rückseiten der Häuser)
           // Hallen gierig im Raster: je Halle rundum 12 m frei (aufgeblähtes Rechteck), 9 m Abstand zum Hofrand
           const infl = [];
@@ -428,7 +440,7 @@ export function buildHouses(W) {
             const k = hsh(bl.id, Math.round(u / 8), Math.round(v / 8));
             for (const [len, dep] of [[30 + Math.round(k * 4) * 6, 20 + Math.round(k * 3) * 3], [30, 20], [22, 16]]) {
               const q = rect(a, t, n, u, u + len, v, v + dep), qi = rect(a, t, n, u - laneW / 2, u + len + laneW / 2, v - laneW / 2, v + dep + laneW / 2);
-              if (free(infl, qi) && okIn(q, bl.id, yardT + M - 1)) { house(q, 8 + Math.round(k * 2) * 2, placed); infl.push({ q: qi, b: bbOf(qi) }); stats.hallen++; break; }
+              if (free(infl, qi) && okIn(q, bl.id, yardT + M - 1)) { hall(q, P(u, v), t, n, len, dep, yP, k < 0.5 ? 0 : 1, placed); infl.push({ q: qi, b: bbOf(qi) }); stats.hallen++; break; }
             }
           }
           // Zufahrten zur Straße: bis zu 2 freie Gassen quer durch den Hof
@@ -447,8 +459,15 @@ export function buildHouses(W) {
               const e = ext(ue, va, dir);
               if (e < 0) continue;
               const q = rect(a, t, n, Math.min(ue - dir * 3, ue + dir * e), Math.max(ue - dir * 3, ue + dir * e), va - laneW / 2, va + laneW / 2);
-              pave(q, yP); placed.push({ q, b: bbOf(q) }); acc.push(va); break;
+              pave(q, yP); placed.push({ q, b: bbOf(q) }); acc.push(va); lanes.push(q); break;
             }
+          }
+          // Zaun um einen Teil der Höfe (Julius, 2026-12-11), offen an den Zufahrten zur Straße
+          if (hsh(bl.id, 51) < 0.7) {
+            const nearQ = (q, x, z) => { for (let i = 0; i < 4; i++) { const p0 = q[i], p1 = q[(i + 1) % 4], dx = p1[0] - p0[0], dz = p1[1] - p0[1], f = Math.max(0, Math.min(1, ((x - p0[0]) * dx + (z - p0[1]) * dz) / (dx * dx + dz * dz))); if (Math.hypot(x - p0[0] - dx * f, z - p0[1] - dz * f) < 0.6) return true; } return false; };
+            const gap = (x, z) => labAt(x, z) !== bl.id || lanes.some((q) => inside(q, x, z) || nearQ(q, x, z));
+            for (const f of planFence(Y, yP, 0.6, (x, z) => inside(Y, x, z), gap)) towers.push(f);
+            stats.zaun++;
           }
         } else {
           // Wohngassen (8 m) mit kleinen Häusern beidseitig, Gassen bis zur Straße verlängert
