@@ -597,9 +597,12 @@ export class NeuWelt {
             const Lh = Math.max(1, (bb - aa) * STEP / 2), mid = (aa + bb) / 2;
             const crown0 = Math.min(R.y[a], R.y[b]) - st.thick;
             const spring = low < G - 1.5 ? Math.max(WATER_Y + 0.5, low) : low + Math.max(1.2, (crown0 - low) * 0.3);
+            // sauberer Kreisbogen: Halbkreis (Stich = halbe Weite), bei wenig Höhe flacher Segmentbogen; darunter senkrechte Pfeiler
+            let cTop = 1e9; for (let k = aa; k <= bb; k++) cTop = Math.min(cTop, R.y[k] - st.thick - 0.7);
+            const rise = Math.min(Lh, cTop - spring), rad = rise > 0.1 ? (Lh * Lh + rise * rise) / (2 * rise) : 1, cy = cTop - rad, sl = cTop - rise;
             for (let k = a; k <= b; k++) {
-              const crown = R.y[k] - st.thick, u = Math.min(1, Math.abs(k - mid) * STEP / Lh);
-              let un = crown - spring < 2 ? this.base[this.c(R.x[k], R.z[k])] : spring + (crown - spring) * Math.sqrt(Math.max(0, 1 - u * u));
+              const crown = R.y[k] - st.thick, d = Math.abs(k - mid) * STEP;
+              let un = crown - spring < 2 ? this.base[this.c(R.x[k], R.z[k])] : d >= Lh ? sl : cy + Math.sqrt(Math.max(0, rad * rad - d * d));
               if ((wetA && k < aa) || (wetB && k > bb)) un = Math.min(crown, bAt(k) - 0.5);                              // Widerlager
               // über Straßen und tieferen Brücken genug Durchfahrtshöhe lassen
               for (let off = -W; off <= W; off += 1) {

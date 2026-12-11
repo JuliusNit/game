@@ -34,3 +34,9 @@
 - Ursache: Eckhäuser waren Parallelogramme mit Seiten entlang beider Straßen; an schrägen Ecken wurden daraus Rauten. Dazu Häuser über flache Knicke (20–70°) schräg gestellt, Häuser an Blockkanten ohne Straße (Highway-Abstand) und Innen-Raster nach einer solchen Kante ausgerichtet.
 - Behoben: Eckhaus = Fronten an beiden Straßen, Seitenwände rechtwinklig zur jeweiligen Straße; unter 70° Keil-Haus. Knicke ab 20° trennen die Kanten. Häuser/Eckhäuser nur, wo die Front an einer Straße liegt (`atRoad`). Hauptrichtung für Gassen/Hallen = längste Kante an einer Straße.
 - Ergebnis: 1076 Häuser, 33 Wohngassen-Blöcke, 8 Gewerbehöfe mit 33 Hallen. Bild: bilder/2026-12-11-haeuser-an-strasse.jpg.
+
+## Teil 4: Saubere Brückenbögen
+- Julius (mit Bild): aus dem Brückenbogen einen cleanen Bogen machen.
+- Ursache: Der Bogen war eine Ellipse von der Wasserlinie bis unter die Fahrbahn – bei hohen Brücken und kurzer Weite hoch und eiförmig, unsauber an Pfeilern und Ufern.
+- Behoben ( in welt.js): Kreisbogen mit Stich = halbe Weite (Halbkreis), wenn die Höhe nicht reicht flacher Segmentbogen; Kämpferlinie gleich auf beiden Seiten, darunter senkrechte Pfeiler; 0,7 m Mauerwerk über dem Scheitel.
+- Geprüft an Straße 13, 11, Boulevard 5 (Seite, schräg, von oben). Bild: bilder/2026-12-11-bruecke-kreisbogen.jpg.
