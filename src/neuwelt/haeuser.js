@@ -4,9 +4,9 @@
 // Zonen: Mitte hoch, außen mittel/niedrig, neben dem Highway niedrig, auf dem Land Höfe mit Scheune und Windmühle.
 //
 // Ablauf: Abstandsfeld zur Straßenkante (je Zelle 1 m) → Baublöcke (zusammenhängende Flächen) →
-// Konturen per Marching Squares → Saatpunkte entlang der Blockkante (Ecken bekommen eigene) →
-// jedes Haus = Voronoi-Zelle ∩ Randstreifen, Umriss wieder per Marching Squares (gerade Trennwände,
-// Straßenseite folgt der Straße) → Prisma mit flachem Dach.
+// Kontur per Marching Squares → Ecken erkennen → Eckhaus als Viereck in der Ecke, dazwischen rechteckige
+// Häuser entlang der Kante (alles Vierecke, Julius 2026-12-11). Innenflächen locker bebauter Blöcke:
+// stadtnah Wohngassen mit kleinen Häusern, außen/an der Autobahn Gewerbehöfe (Asphalt, Hallen mit 12 m Gassen, Zufahrten).
 import * as THREE from 'three';
 import * as L from './layout.js';
 import { B } from '../blocks.js';
@@ -19,7 +19,7 @@ const CENTER = [540, 600];
 const ZONE = {
   high: { D: 20, W: 26, set: 0.4, gap: 0.3 },
   mid: { D: 14, W: 16, set: 0.4, gap: 0.3 },
-  low: { D: 11, W: 13, set: 3, gap: 3.5 },
+  low: { D: 10, W: 11, set: 4, gap: 5 },
 };
 const hsh = (a, b, c = 0) => { let h = (a * 374761393 + b * 668265263 + c * 2147483647) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
 const ru = (a, b, r) => Math.max(r, Math.min(a, b)) - Math.hypot(Math.max(r - a, 0), Math.max(r - b, 0));
@@ -116,6 +116,14 @@ class GBuf {
     if ((u[1] * v[2] - u[2] * v[1]) * n[0] + (u[2] * v[0] - u[0] * v[2]) * n[1] + (u[0] * v[1] - u[1] * v[0]) * n[2] < 0) { const t = b; b = c; c = t; }
     this.c.setHex(col); for (const v of [a, b, c]) { this.pos.push(v[0], v[1], v[2]); this.nor.push(n[0], n[1], n[2]); this.col.push(this.c.r, this.c.g, this.c.b); } }
   // Prisma aus Grundriss (Außenring + Löcher) von y0 bis y1, optional Satteldach (ridge: Richtung [dx,dz], Höhe)
+  // flache Fläche (Asphalt) auf Höhe y
+  flat(outer, holes, y, col) {
+    const v2 = (r) => r.map((p) => new THREE.Vector2(p[0], p[1])), all = [outer, ...holes].flat();
+    for (const t of THREE.ShapeUtils.triangulateShape(v2(outer), holes.map(v2))) {
+      const [a, b, c] = t.map((k) => all[k]);
+      this.tri([a[0], y, a[1]], [b[0], y, b[1]], [c[0], y, c[1]], [0, 1, 0], col);
+    }
+  }
   prism(outer, holes, y0, y1, col) {
     const roofC = new THREE.Color(col).multiplyScalar(1.12).getHex(), wallC = col;
     for (const ring of [outer, ...holes]) {
@@ -225,15 +233,17 @@ export function buildHouses(W) {
   // Kacheln à 128 m (Sichtbarkeit)
   const T = 128, NT = N / T, tiles = new Map();
   const buf = (x, z) => { const k = Math.max(0, Math.min(NT - 1, Math.floor(x / T))) + NT * Math.max(0, Math.min(NT - 1, Math.floor(z / T))); let b = tiles.get(k); if (!b) tiles.set(k, (b = new GBuf())); return b; };
-  const mask = new Uint8Array(NN);   // für die Minikarte: 1 klein, 2 mittel, 3 hoch
-  const markMask = (cells, h) => { const v = h >= 26 ? 3 : h >= 11 ? 2 : 1; for (const c of cells) mask[c] = v; };
-  const stats = { blocks: 0, houses: 0, high: 0, mid: 0, low: 0, farms: 0 };
-  const thAt = (x, z) => W.th[W.c(x, z)];
+  const mask = new Uint8Array(NN);   // Minikarte: 1 klein, 2 mittel, 3 hoch, 4 Asphalt (Gassen, Höfe)
 
-  // Feld-Ausschnitt eines Blocks (Rand 2 Zellen, außen negativ)
-  const window = (bl) => {
-    const ox = bl.x0 - 2, oz = bl.z0 - 2, w = bl.x1 - bl.x0 + 5, h = bl.z1 - bl.z0 + 5;
-    return { ox, oz, w, h };
+  // Feld-Ausschnitt eines Blocks (Rand 2 Zellen); winField: F − thr im Block, außen negativ
+  const win = (bl) => ({ ox: bl.x0 - 2, oz: bl.z0 - 2, w: bl.x1 - bl.x0 + 5, h: bl.z1 - bl.z0 + 5 });
+  const winField = (bl, ox, oz, w, h, thr) => {
+    const fv = new Float32Array(w * h).fill(-1);
+    for (let j = 1; j < h - 1; j++) for (let i = 1; i < w - 1; i++) {
+      const x = ox + i, z = oz + j; if (x < 0 || z < 0 || x >= N || z >= N) continue;
+      const c = x + N * z; fv[i + w * j] = lab[c] === bl.id ? F[c] - thr : Math.min(-0.01, F[c] - thr);
+    }
+    return fv;
   };
   const grad = (x, z) => {
     const c = W.c(x, z);
@@ -241,128 +251,313 @@ export function buildHouses(W) {
     return [gx / l, gz / l];
   };
 
-  for (const bl of blocks) {
-    if (bl.n < 80) continue;
-    const { ox, oz, w, h } = window(bl);
-    const fv = new Float32Array(w * h).fill(-1);
-    for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
-      const x = ox + i, z = oz + j; if (x < 0 || z < 0 || x >= N || z >= N) continue;
-      const c = x + N * z; if (lab[c] === bl.id) fv[i + w * j] = F[c];
-      else if (i > 0 && j > 0 && i < w - 1 && j < h - 1) fv[i + w * j] = Math.min(-0.01, F[c]);
+  const stats = { blocks: 0, houses: 0, high: 0, mid: 0, low: 0, farms: 0, gew: 0, wohn: 0, hallen: 0 };
+  const thAt = (x, z) => W.th[W.c(x, z)];
+  // F bilinear an Weltpunkten
+  const Fs = (x, z) => {
+    const fx = x - 0.5, fz = z - 0.5, i = Math.floor(fx), j = Math.floor(fz), u = fx - i, v = fz - j;
+    if (i < 0 || j < 0 || i >= N - 1 || j >= N - 1) return -1;
+    const c = i + N * j;
+    return (F[c] * (1 - u) + F[c + 1] * u) * (1 - v) + (F[c + N] * (1 - u) + F[c + N + 1] * u) * v;
+  };
+  const labAt = (x, z) => lab[W.c(x, z)];
+  // Viereck rastern (Minikarte)
+  const markPoly = (q, v) => {
+    let x0 = 1e9, z0 = 1e9, x1 = -1e9, z1 = -1e9;
+    for (const p of q) { x0 = Math.min(x0, p[0]); x1 = Math.max(x1, p[0]); z0 = Math.min(z0, p[1]); z1 = Math.max(z1, p[1]); }
+    for (let z = Math.max(0, Math.floor(z0)); z <= Math.min(N - 1, z1); z++) for (let x = Math.max(0, Math.floor(x0)); x <= Math.min(N - 1, x1); x++) if (inside(q, x + 0.5, z + 0.5)) mask[x + N * z] = v;
+  };
+  // Trennachsen-Test für konvexe Vierecke (Berühren erlaubt)
+  const sepAxis = (A, Bq) => {
+    for (const P of [A, Bq]) for (let i = 0; i < P.length; i++) {
+      const a = P[i], b = P[(i + 1) % P.length], ax = -(b[1] - a[1]), az = b[0] - a[0];
+      let a0 = 1e18, a1 = -1e18, b0 = 1e18, b1 = -1e18;
+      for (const p of A) { const d = p[0] * ax + p[1] * az; a0 = Math.min(a0, d); a1 = Math.max(a1, d); }
+      for (const p of Bq) { const d = p[0] * ax + p[1] * az; b0 = Math.min(b0, d); b1 = Math.max(b1, d); }
+      const l = Math.hypot(ax, az) || 1;
+      if (a1 <= b0 + 0.05 * l || b1 <= a0 + 0.05 * l) return true;
     }
-    const loops = march(fv, w, h, ox, oz).filter((l) => Math.abs(area(l)) > 20);
-    if (!loops.length) continue;
-    const cx = bl.sx / bl.n, cz = bl.sz / bl.n;
-    if (bl.farm > bl.n * 0.5) { farm(bl, loops); continue; }
+    return false;
+  };
+  const bbOf = (q) => { let x0 = 1e9, z0 = 1e9, x1 = -1e9, z1 = -1e9; for (const p of q) { x0 = Math.min(x0, p[0]); x1 = Math.max(x1, p[0]); z0 = Math.min(z0, p[1]); z1 = Math.max(z1, p[1]); } return [x0, z0, x1, z1]; };
+  const free = (placed, q) => {
+    const b = bbOf(q);
+    for (const o of placed) if (!(o.b[2] < b[0] || o.b[0] > b[2] || o.b[3] < b[1] || o.b[1] > b[3]) && !sepAxis(o.q, q)) return false;
+    return true;
+  };
+  // Prüfpunkte eines Vierecks (Ecken, Kantenmitten, Mitte)
+  const samples = (q) => {
+    const s = q.slice(), m = [0, 0];
+    for (let i = 0; i < 4; i++) { const a = q[i], b = q[(i + 1) % 4]; s.push([(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]); m[0] += a[0] / 4; m[1] += a[1] / 4; }
+    s.push(m); return s;
+  };
+  const okIn = (q, id, minF) => samples(q).every((p) => labAt(p[0], p[1]) === id && Fs(p[0], p[1]) >= minF);
+  const rect = (o, t, n, u0, u1, v0, v1) => [0, 1, 2, 3].map((k) => { const u = k === 0 || k === 3 ? u0 : u1, v = k < 2 ? v0 : v1; return [o[0] + t[0] * u + n[0] * v, o[1] + t[1] * u + n[1] * v]; });
+  const heightOf = (zone, id, s, p, hwNear) => {
+    const u = hsh(id, s, 9), rr = Math.hypot(p[0] - CENTER[0], p[1] - CENTER[1]);
+    if (zone === 'high') return 26 + Math.round((u * u * 46 + Math.max(0, 1 - rr / 210) * 20) / 3) * 3;
+    if (zone === 'mid') return 11 + Math.round(u * 4) * 3.2;
+    return hwNear ? 4 + Math.round(u) * 2.5 : 4 + Math.round(u * 2) * 2.5;
+  };
+  const house = (q, ht, placed) => {
+    let y0 = 1e9, y1 = -1e9;
+    for (const p of samples(q)) { const t = thAt(p[0], p[1]); y0 = Math.min(y0, t); y1 = Math.max(y1, t); }
+    const c = [(q[0][0] + q[2][0]) / 2, (q[0][1] + q[2][1]) / 2];
+    buf(c[0], c[1]).prism(q, [], y0 - 0.4, y1 + ht, colOf(ht));
+    placed.push({ q, b: bbOf(q) });
+    markPoly(q, ht >= 26 ? 3 : ht >= 11 ? 2 : 1);
+    stats.houses++; stats[ht >= 26 ? 'high' : ht >= 11 ? 'mid' : 'low']++;
+  };
+  const ASPH = 0x4d4f54;
+  const pave = (q, y) => { const c = q[0]; buf(c[0], c[1]).flat(q, [], y, ASPH); markPoly(q, 4); };
+
+  for (const bl of blocks) {
+    if (bl.n < 80 || bl.farm > bl.n * 0.5) {
+      if (bl.n >= 80) {
+        const { ox, oz, w, h } = win(bl), fv = winField(bl, ox, oz, w, h, 0);
+        farm(bl, march(fv, w, h, ox, oz).filter((l) => Math.abs(area(l)) > 20));
+      }
+      continue;
+    }
     stats.blocks++;
-    // Zone
+    const cx = bl.sx / bl.n, cz = bl.sz / bl.n;
     const r = Math.hypot(cx - CENTER[0], cz - CENTER[1]) + (hsh(bl.id, 3) - 0.5) * 90;
     let zone = r < 210 ? 'high' : r < 430 ? 'mid' : 'low';
-    if (bl.hw < 70) zone = 'low';                         // neben der Autobahn niedrig
+    if (bl.hw < 70) zone = 'low';
     else if (bl.hw < 140 && zone === 'high') zone = 'mid';
-    const Z = ZONE[zone], full = bl.maxF < Z.D * 1.35;
-    // Saatpunkte entlang der Kontur: Ecken zuerst, dazwischen gleichmäßig
-    const seeds = [];
-    for (const lp0 of loops) {
-      // auf 1 m nachabtasten
-      const lp = [];
-      for (let i = 0; i < lp0.length; i++) {
-        const a = lp0[i], b = lp0[(i + 1) % lp0.length], l = Math.hypot(b[0] - a[0], b[1] - a[1]), k = Math.max(1, Math.round(l));
-        for (let s = 0; s < k; s++) lp.push([a[0] + (b[0] - a[0]) * s / k, a[1] + (b[1] - a[1]) * s / k]);
+    const Z = ZONE[zone], hwNear = bl.hw < 70;
+    const { ox, oz, w, h } = win(bl);
+    const placed = [], later = [];
+    const cornerQ = (k, push) => { const c = [k.C[0] + k.bis[0] * push, k.C[1] + k.bis[1] * push], { a, b, pa, pb } = k; return [c, [c[0] + b[0] * pb, c[1] + b[1] * pb], [c[0] + b[0] * pb - a[0] * pa, c[1] + b[1] * pb - a[1] * pa], [c[0] - a[0] * pa, c[1] - a[1] * pa]]; };
+    const cornerOk = (k, push) => samples(cornerQ(k, push)).every((s) => Fs(s[0], s[1]) >= Z.set - 0.15 && labAt(s[0], s[1]) === bl.id);
+
+    // ---- Innenflächen locker bebauter Blöcke: stadtnah Wohngassen mit kleinen Häusern, außen/an der Autobahn Gewerbe ----
+    if (zone === 'low') {
+      const yardT = Z.D + Z.set;
+      const yv = winField(bl, ox, oz, w, h, yardT);
+      const yl = march(yv, w, h, ox, oz).map((l) => simplify(l, 0.4)).filter((l) => l.length >= 3);
+
+      for (const Y of yl) {
+        const A = area(Y); if (Math.abs(A) < 500) continue;
+        // große Innenflächen außen / an der Autobahn: Gewerbe; sonst (stadtnah, kleinere Flächen) Wohngassen
+        const kind = Math.abs(A) >= 2500 && (hwNear || r > 560) ? 'gew' : 'wohn';
+        if (yl.some((o) => o !== Y && inside(o, Y[0][0], Y[0][1]))) continue;   // Loch, kein Hof
+        // Richtung: längste Kante
+        let bi = 0, bLen = 0;
+        for (let i = 0; i < Y.length; i++) { const a = Y[i], b = Y[(i + 1) % Y.length], l = Math.hypot(b[0] - a[0], b[1] - a[1]); if (l > bLen) { bLen = l; bi = i; } }
+        const a = Y[bi], b = Y[(bi + 1) % Y.length], t = [(b[0] - a[0]) / bLen, (b[1] - a[1]) / bLen], n = [-t[1], t[0]];
+        let u0 = 1e9, u1 = -1e9, v0 = 1e9, v1 = -1e9;
+        for (const p of Y) { const u = (p[0] - a[0]) * t[0] + (p[1] - a[1]) * t[1], v = (p[0] - a[0]) * n[0] + (p[1] - a[1]) * n[1]; u0 = Math.min(u0, u); u1 = Math.max(u1, u); v0 = Math.min(v0, v); v1 = Math.max(v1, v); }
+        const P = (u, v) => [a[0] + t[0] * u + n[0] * v, a[1] + t[1] * u + n[1] * v];
+        let ymean = 0, ymin = 1e9, ymax = -1e9, cnt = 0;
+        for (let u = u0; u <= u1; u += 4) for (let v = v0; v <= v1; v += 4) { const p = P(u, v); if (inside(Y, p[0], p[1])) { const y = thAt(p[0], p[1]); ymean += y; ymin = Math.min(ymin, y); ymax = Math.max(ymax, y); cnt++; } }
+        if (!cnt || ymax - ymin > 0.8) continue;
+        ymean /= cnt;
+        const gew = kind === 'gew', laneW = gew ? 12 : 7;
+        const yP = ymean + 0.06;
+        const ext = (u, v, dir) => {       // Zufahrt bis zur Straße (höchstens 45 m)
+          for (let d = 0; d < 45; d += 0.5) {
+            const p = P(u + dir * d, v), c = W.c(p[0], p[1]);
+            if (F[c] <= 0.3) return dA[c] < 2 ? d + 1 : -1;
+          }
+          return -1;
+        };
+        const inY = (u, v, m) => { const p = P(u, v); return labAt(p[0], p[1]) === bl.id && Fs(p[0], p[1]) > yardT + m; };
+        let s = 0;
+        if (gew) {
+          // Gewerbehof: ganz asphaltiert, Hallen im Raster mit 12 m Gassen (rundum befahrbar), Zufahrten zur Straße
+          pave(Y.slice(), yP); stats.gew++;
+          const M = 9;                       // Abstand Halle ↔ Hofrand (Rückseiten der Häuser)
+          // Hallen gierig im Raster: je Halle rundum 12 m frei (aufgeblähtes Rechteck), 9 m Abstand zum Hofrand
+          const infl = [];
+          for (let v = v0 + M; v < v1 - M - 12; v += 2) for (let u = u0 + M; u < u1 - M - 12; u += 2) {
+            const k = hsh(bl.id, Math.round(u / 8), Math.round(v / 8));
+            for (const [len, dep] of [[30 + Math.round(k * 4) * 6, 20 + Math.round(k * 3) * 3], [30, 20], [22, 16]]) {
+              const q = rect(a, t, n, u, u + len, v, v + dep), qi = rect(a, t, n, u - laneW / 2, u + len + laneW / 2, v - laneW / 2, v + dep + laneW / 2);
+              if (free(infl, qi) && okIn(q, bl.id, yardT + M - 1)) { house(q, 8 + Math.round(k * 2) * 2, placed); infl.push({ q: qi, b: bbOf(qi) }); stats.hallen++; break; }
+            }
+          }
+          // Zufahrten zur Straße: bis zu 2 freie Gassen quer durch den Hof
+          const uc = (u0 + u1) / 2, acc = [];
+          const vc = [];
+          for (let v = v0 + 4; v <= v1 - 4; v += 2) vc.push(v);
+          vc.sort((x, y) => Math.abs(x - (v0 + v1) / 2) - Math.abs(y - (v0 + v1) / 2));
+          for (const va of vc) {
+            if (acc.length >= 2 || acc.some((w) => Math.abs(w - va) < 24)) continue;
+            for (const dir of [-1, 1]) {
+              let ue = null;
+              for (let u = u0; u <= u1; u += 1) if (inY(u, va, 0) && (ue == null || (dir > 0 ? u > ue : u < ue))) ue = u;
+              if (ue == null) continue;
+              const path = rect(a, t, n, Math.min(uc, ue), Math.max(uc, ue), va - laneW / 2, va + laneW / 2);
+              if (!free(placed, path)) continue;
+              const e = ext(ue, va, dir);
+              if (e < 0) continue;
+              const q = rect(a, t, n, Math.min(ue - dir * 3, ue + dir * e), Math.max(ue - dir * 3, ue + dir * e), va - laneW / 2, va + laneW / 2);
+              pave(q, yP); placed.push({ q, b: bbOf(q) }); acc.push(va); break;
+            }
+          }
+        } else {
+          // Wohngassen (8 m) mit kleinen Häusern beidseitig, Gassen bis zur Straße verlängert
+          stats.wohn++;
+          const pitch = laneW + 2 * (2.5 + 9);
+          const K = Math.max(1, Math.floor((v1 - v0 + 6) / pitch)), vStart = (v0 + v1) / 2 - (K - 1) * pitch / 2;
+          for (let kk = 0; kk < K; kk++) {
+            const v = vStart + kk * pitch;
+            let ls = null, le = null;
+            for (let u = u0 - 2; u <= u1 + 2; u += 1) if (inY(u, v, -1)) { if (ls == null) ls = u; le = u; }
+            if (ls == null || le - ls < 18) continue;
+            const e0 = ext(ls, v, -1), e1 = ext(le, v, 1);
+            if (e0 < 0 && e1 < 0) continue;
+            const q = rect(a, t, n, e0 >= 0 ? ls - e0 : ls, e1 >= 0 ? le + e1 : le, v - laneW / 2, v + laneW / 2);
+            pave(q, yP); placed.push({ q, b: bbOf(q) });
+            later.push(() => { for (const side of [-1, 1]) {
+              let u = ls + 3;
+              while (u < le - 6) {
+                const k = hsh(bl.id, Math.round(u), Math.round(v * side)), len = 9 + Math.round(k * 3), dep = 8 + Math.round(k * 2);
+                const vA = v + side * (laneW / 2 + 2.5), vB = v + side * (laneW / 2 + 2.5 + dep);
+                const q2 = rect(a, t, n, u, u + len, Math.min(vA, vB), Math.max(vA, vB));
+                if (okIn(q2, bl.id, Z.set + 1) && free(placed, q2)) { house(q2, heightOf('low', bl.id, s++, q2[0], false), placed); u += len + 4; }
+                else u += 2;
+              }
+            } });
+          }
+        }
       }
-      const n = lp.length, K = 4, ang = new Float32Array(n);
-      for (let i = 0; i < n; i++) {
-        const p = lp[(i - K + n) % n], q = lp[i], s = lp[(i + K) % n];
-        const a1 = Math.atan2(q[1] - p[1], q[0] - p[0]), a2 = Math.atan2(s[1] - q[1], s[0] - q[0]);
-        let d = a2 - a1; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI; ang[i] = Math.abs(d);
+    }
+
+    // ---- Häuser an der Straße: Vierecke entlang der Blockkante, Eckhäuser als Viereck in der Ecke ----
+    const fv = winField(bl, ox, oz, w, h, Z.set);
+    const loops = march(fv, w, h, ox, oz).map((l) => simplify(l, 0.35)).filter((l) => l.length >= 3 && Math.abs(area(l)) > 30);
+    let sId = 0;
+    for (const lp of loops) {
+      const m = lp.length;
+      const E = lp.map((p, i) => { const q = lp[(i + 1) % m], dx = q[0] - p[0], dz = q[1] - p[1], l = Math.hypot(dx, dz) || 1e-6; return { t: [dx / l, dz / l], l }; });
+      // Innenseite
+      // Innenseite: Mehrheit über alle Kanten
+      let vote = 0;
+      for (let i = 0; i < m; i++) {
+        if (E[i].l < 1.5) continue;
+        const q = lp[(i + 1) % m], md = [(lp[i][0] + q[0]) / 2, (lp[i][1] + q[1]) / 2], tn = [-E[i].t[1], E[i].t[0]];
+        vote += (Fs(md[0] + tn[0] * 1.2, md[1] + tn[1] * 1.2) > Fs(md[0] - tn[0] * 1.2, md[1] - tn[1] * 1.2) ? 1 : -1) * E[i].l;
       }
+      const sg = vote >= 0 ? 1 : -1;
+      const nrm = (t) => [-t[1] * sg, t[0] * sg];
+      // Abknickwinkel je Ecke (positiv = nach innen = konvexe Blockecke)
+      const turn = lp.map((_, i) => {
+        const a = E[(i - 1 + m) % m].t, b = E[i].t, crs = a[0] * b[1] - a[1] * b[0], dt = a[0] * b[0] + a[1] * b[1];
+        return Math.atan2(crs, dt) * sg;
+      });
+      // Ecken: zusammenhängende Knicke auf kurzer Strecke (runde Kreuzungsecken) zusammenfassen
       const corners = [];
-      for (let i = 0; i < n; i++) if (ang[i] > 0.6 && ang[i] >= ang[(i + 1) % n] && ang[i] > ang[(i - 1 + n) % n] && !corners.some((k) => Math.min(Math.abs(k - i), n - Math.abs(k - i)) < 6)) corners.push(i);
-      const inward = (p, dist) => { const g = grad(p[0], p[1]); return [p[0] + g[0] * dist, p[1] + g[1] * dist]; };
-      const dIn = full ? Math.min(Z.D, bl.maxF) * 0.5 : Z.D * 0.5;
-      const marks = corners.length ? corners : [0];
-      for (const ci of corners) {
-        // Ecksaat auf der Winkelhalbierenden (dIn·√2 nach innen)
-        const p = lp[(ci - K + n) % n], q = lp[ci], s = lp[(ci + K) % n];
-        let bx = (p[0] - q[0]) / K + (s[0] - q[0]) / K, bz = (p[1] - q[1]) / K + (s[1] - q[1]) / K; const bl2 = Math.hypot(bx, bz) || 1;
-        const g = grad(q[0], q[1]); if (bx * g[0] + bz * g[1] < 0) { bx = -bx; bz = -bz; }
-        const dd = dIn * Math.min(1.6, 1 / Math.max(0.35, Math.sin(Math.max(0.3, Math.PI - ang[ci]) / 2)));
-        seeds.push([q[0] + bx / bl2 * dd, q[1] + bz / bl2 * dd]);
+      const used = new Uint8Array(m);
+      for (let i = 0; i < m; i++) {
+        if (used[i] || Math.abs(turn[i]) < 0.14) continue;
+        let j = i, sum = turn[i];
+        while (true) {
+          const nx = (j + 1) % m;
+          if (nx === i || used[nx] || Math.abs(turn[nx]) < 0.14 || Math.sign(turn[nx]) !== Math.sign(turn[i]) || E[j].l > 7) break;
+          j = nx; sum += turn[nx];
+        }
+        // auch rückwärts nicht doppelt: Gruppe markieren
+        for (let k = i; ; k = (k + 1) % m) { used[k] = 1; if (k === j) break; }
+        if (Math.abs(sum) < 0.6) continue;
+        const a = E[(i - 1 + m) % m].t, b = E[j].t, pa = lp[i], pb = lp[(j + 1) % m];
+        const den = a[0] * b[1] - a[1] * b[0];
+        let C;
+        if (Math.abs(den) > 0.25) { const tt = ((pb[0] - pa[0]) * b[1] - (pb[1] - pa[1]) * b[0]) / den; C = [pa[0] + a[0] * tt, pa[1] + a[1] * tt]; }
+        if (!C || Math.hypot(C[0] - pa[0], C[1] - pa[1]) > 9 || Math.hypot(C[0] - pb[0], C[1] - pb[1]) > 9) C = lp[(i + Math.floor(((j - i + m) % m) / 2)) % m];
+        corners.push({ i, j, C, a, b, convex: sum > 0, alpha: Math.PI - Math.abs(sum) });
       }
-      for (let m = 0; m < marks.length; m++) {
-        const a = marks[m], b = m + 1 < marks.length ? marks[m + 1] : marks[0] + n, Ls = b - a;
-        const wl = Z.W * (0.8 + hsh(bl.id, a, 5) * 0.4);
-        const k = corners.length ? Math.max(0, Math.round(Ls / wl) - 1) : Math.max(1, Math.round(Ls / wl));
-        for (let j = 1; j <= k; j++) {
-          const s = a + (corners.length ? j * Ls / (k + 1) : (j - 0.5) * Ls / k) + (hsh(bl.id, a, j) - 0.5) * wl * 0.3;
-          seeds.push(inward(lp[Math.round(s) % n], dIn));
+      corners.sort((x, y) => x.i - y.i);
+      // Eckhäuser: Viereck in der Ecke (Seiten pa entlang der ankommenden, pb entlang der abgehenden Kante)
+      for (const k of corners) {
+        k.ok = k.convex && k.alpha < 1.95;   // bis ~110°
+        k.pa = k.pb = 0; k.push = 0; k.ea = 0; k.eb = 0;
+        if (!k.ok) continue;
+        const p = Math.min(Z.D * (zone === 'low' ? 1.3 : 1.6), Z.D / Math.max(0.2, Math.sin(k.alpha)));
+        k.pa = k.pb = p;
+        const { a, b } = k;
+        let bis = [b[0] - a[0], b[1] - a[1]]; const bl2 = Math.hypot(...bis) || 1; k.bis = [bis[0] / bl2, bis[1] / bl2];
+        // runde Kreuzungsecke: Eckpunkt entlang der Winkelhalbierenden nach innen schieben, bis das Haus im Block liegt
+        k.push = -1;
+        for (let push = 0; push <= 4; push += 0.25) if (cornerOk(k, push)) { k.push = push; break; }
+        if (k.push < 0) { k.ok = false; continue; }
+      }
+      const extB = (k) => (k.ok ? k.pb + k.push * (k.bis[0] * k.b[0] + k.bis[1] * k.b[1]) + 0.1 : 2) + (zone === 'low' ? Z.gap : 0);
+      const extA = (k) => (k.ok ? k.pa - k.push * (k.bis[0] * k.a[0] + k.bis[1] * k.a[1]) + 0.1 : 2) + (zone === 'low' ? Z.gap : 0);
+      // Läufe zwischen den Ecken; in dichten Zonen kurze Reste den Eckhäusern zuschlagen (keine schmalen Lücken)
+      const runs = [];
+      if (!corners.length) runs.push({ pts: [...lp, lp[0]], A: null, B: null });
+      else for (let c = 0; c < corners.length; c++) {
+        const A = corners[c], Bc = corners[(c + 1) % corners.length], pts = [A.C];
+        for (let k = (A.j + 1) % m; k !== Bc.i; k = (k + 1) % m) pts.push(lp[k]);
+        pts.push(Bc.C);
+        runs.push({ pts, A, B: Bc });
+      }
+      for (const R of runs) {
+        let Lr = 0; for (let i = 1; i < R.pts.length; i++) Lr += Math.hypot(R.pts[i][0] - R.pts[i - 1][0], R.pts[i][1] - R.pts[i - 1][1]);
+        R.Lr = Lr;
+        if (zone === 'low' || !R.A) continue;
+        const rest = Lr - extB(R.A) - extA(R.B);
+        if (rest > 0 && rest < Z.W * 0.55) {
+          if (R.A.ok && R.B.ok) { R.A.pb += rest / 2; R.B.pa += rest / 2; }
+          else if (R.A.ok) R.A.pb += rest; else if (R.B.ok) R.B.pa += rest;
+        }
+      }
+      for (const k of corners) {
+        if (!k.ok) continue;
+        if (!cornerOk(k, k.push)) { k.pa = k.pb = Math.min(k.pa, k.pb); if (!cornerOk(k, k.push)) { k.ok = false; continue; } }
+        const q = cornerQ(k, k.push);
+        if (free(placed, q)) house(q, heightOf(zone, bl.id, sId++, q[0], hwNear), placed); else k.ok = false;
+      }
+      for (const R of runs) { R.s0 = R.A ? extB(R.A) : 0; R.s1 = R.B ? extA(R.B) : 0; }
+
+      for (const R of runs) {
+        const pts = R.pts, cum = [0];
+        for (let i = 1; i < pts.length; i++) cum.push(cum[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
+        const Lr = cum[cum.length - 1];
+        const at = (s) => { let i = 1; while (i < cum.length - 1 && cum[i] < s) i++; const t = (s - cum[i - 1]) / ((cum[i] - cum[i - 1]) || 1); return [pts[i - 1][0] + (pts[i][0] - pts[i - 1][0]) * t, pts[i - 1][1] + (pts[i][1] - pts[i - 1][1]) * t]; };
+        const sA = R.s0, sB = Lr - R.s1, len = sB - sA;
+        if (len < 5) continue;
+        const wT = Z.W * (0.8 + hsh(bl.id, sId, 5) * 0.4);
+        let list = [];
+        if (zone === 'low') {
+          const k = Math.max(0, Math.floor((len + Z.gap) / (wT + Z.gap)));
+          const st = sA + (len - (k * wT + (k - 1) * Z.gap)) / 2;
+          for (let i = 0; i < k; i++) list.push([st + i * (wT + Z.gap), st + i * (wT + Z.gap) + wT]);
+        } else {
+          const k = Math.max(1, Math.round(len / wT)), wv = len / k;
+          if (wv < 6) continue;
+          for (let i = 0; i < k; i++) list.push([sA + i * wv, sA + (i + 1) * wv]);
+        }
+        for (const [ua, ub] of list) {
+          // erst volle Breite/Tiefe, dann schmaler (Überschneidung mit Eckhaus/Kurve), dann flacher
+          let done = false;
+          const hu = hsh(bl.id, Math.round(ua), 11);
+          for (const [ta, tb] of [[0, 0], [1, 0], [0, 1], [1.5, 1.5], [3, 0], [0, 3], [3, 3], [5, 5]]) {
+            const u0 = ua + ta, u1 = ub - tb;
+            if (u1 - u0 < 6) break;
+            const P0 = at(u0), P1 = at(u1), dx = P1[0] - P0[0], dz = P1[1] - P0[1], l = Math.hypot(dx, dz);
+            const t = [dx / l, dz / l], n = nrm(t);
+            // vordere Kante nicht in den Gehweg (konkave Kurven): nach innen schieben
+            let mn = 1e9;
+            for (let f = 0; f <= 1; f += 0.25) mn = Math.min(mn, Fs(P0[0] + dx * f, P0[1] + dz * f));
+            const sh = Math.max(0, Z.set - mn + 0.05);
+            if (sh > 3) continue;
+            for (const dk of [1, 0.8, 0.62, 0.45]) {
+              const d = (zone === 'low' ? Z.D - 2 + hu * 2 : Z.D) * dk;
+              if (d < 6) break;
+              const q = [[P0[0] + n[0] * sh, P0[1] + n[1] * sh], [P1[0] + n[0] * sh, P1[1] + n[1] * sh], [P1[0] + n[0] * (sh + d), P1[1] + n[1] * (sh + d)], [P0[0] + n[0] * (sh + d), P0[1] + n[1] * (sh + d)]];
+              if (okIn(q, bl.id, -0.05) && free(placed, q)) { house(q, heightOf(zone, bl.id, sId++, P0, hwNear), placed); done = true; break; }
+            }
+            if (done) break;
+          }
         }
       }
     }
-    if (!seeds.length) continue;
-    // Nachbarn je Saat
-    const S = seeds.length, nb = seeds.map((p, i) => {
-      const l = [];
-      for (let j = 0; j < S; j++) if (j !== i && Math.hypot(seeds[j][0] - p[0], seeds[j][1] - p[1]) < Z.W * 3 + Z.D) l.push(j);
-      return l;
-    });
-    // Zellen zuordnen
-    const own = new Int32Array(w * h).fill(-1), cells = seeds.map(() => []), bb = seeds.map(() => [1e9, 1e9, -1e9, -1e9]);
-    for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
-      if (fv[i + w * j] <= 0) continue;
-      const x = ox + i + 0.5, z = oz + j + 0.5;
-      if (!full && F[(ox + i) + N * (oz + j)] > Z.D) continue;
-      let bi = 0, bd = 1e18;
-      for (let s = 0; s < S; s++) { const d = (seeds[s][0] - x) ** 2 + (seeds[s][1] - z) ** 2; if (d < bd) { bd = d; bi = s; } }
-      own[i + w * j] = bi; cells[bi].push((ox + i) + N * (oz + j));
-      const b = bb[bi]; if (i < b[0]) b[0] = i; if (j < b[1]) b[1] = j; if (i > b[2]) b[2] = i; if (j > b[3]) b[3] = j;
-    }
-    for (let s = 0; s < S; s++) {
-      if (cells[s].length < 25) continue;
-      const [i0, j0, i1, j1] = bb[s], ow = i1 - i0 + 5, oh = j1 - j0 + 5, oxs = ox + i0 - 2, ozs = oz + j0 - 2;
-      const gv = new Float32Array(ow * oh).fill(-1), p = seeds[s];
-      for (let j = 1; j < oh - 1; j++) for (let i = 1; i < ow - 1; i++) {
-        const x = oxs + i, z = ozs + j; if (x < 0 || z < 0 || x >= N || z >= N) continue;
-        const c = x + N * z;
-        if (lab[c] !== bl.id) { gv[i + ow * j] = Math.min(-0.01, F[c] - Z.set); continue; }
-        const px = x + 0.5, pz = z + 0.5;
-        let g = F[c] - Z.set;
-        if (!full) g = Math.min(g, Z.D - F[c]);
-        const di = (p[0] - px) ** 2 + (p[1] - pz) ** 2;
-        for (const q of nb[s]) {
-          const Q = seeds[q], L2 = Math.hypot(Q[0] - p[0], Q[1] - p[1]) || 1e-6;
-          g = Math.min(g, (((Q[0] - px) ** 2 + (Q[1] - pz) ** 2) - di) / (2 * L2) - Z.gap / 2);
-        }
-        gv[i + ow * j] = g;
-      }
-      const lps = march(gv, ow, oh, oxs, ozs).map((l) => simplify(l, 0.06)).filter((l) => l.length >= 3);
-      if (!lps.length) continue;
-      // Höhe
-      const u = hsh(bl.id, s, 9), rr = Math.hypot(p[0] - CENTER[0], p[1] - CENTER[1]);
-      let ht;
-      if (zone === 'high') ht = 26 + Math.round((u * u * 46 + Math.max(0, 1 - rr / 210) * 20) / 3) * 3;
-      else if (zone === 'mid') ht = 11 + Math.round(u * 4) * 3.2;
-      else ht = 4 + Math.round(u * 2) * 2.5;
-      if (zone === 'low' && bl.hw < 70) ht = Math.min(ht, 6.5);
-      let y0 = 1e9, y1 = -1e9;
-      for (const c of cells[s]) { const t = W.th[c]; if (t < y0) y0 = t; if (t > y1) y1 = t; }
-      const B0 = y0 - 0.4, top = y1 + ht, col = colOf(ht), gb = buf(p[0], p[1]);
-      // Außenringe und Löcher sortieren
-      const outers = [], holes = [];
-      for (const l of lps) {
-        if (Math.abs(area(l)) < 6) continue;
-        const depth = lps.filter((o) => o !== l && inside(o, l[0][0], l[0][1])).length;
-        (depth % 2 ? holes : outers).push(l);
-      }
-      let any = false;
-      for (const o of outers) {
-        if (area(o) > 0) o.reverse();
-        const hs = holes.filter((hl) => inside(o, hl[0][0], hl[0][1])).map((hl) => (area(hl) < 0 ? hl.reverse() : hl));
-        gb.prism(o, hs, B0, top, col); any = true;
-      }
-      if (any) { stats.houses++; stats[ht >= 26 ? 'high' : ht >= 11 ? 'mid' : 'low']++; markMask(cells[s], ht); }
-    }
+    for (const f of later) f();
   }
+
 
   // Bauernhöfe: Scheune, Wohnhaus, manchmal Windmühle – nahe der Straße, Abstand ~220 m
   function farm(bl, loops) {

@@ -21,3 +21,10 @@
 ## Bilder
 - bilder/2026-12-11-haeuser-ueberblick.jpg, bilder/2026-12-11-haeuser-formen.jpg, bilder/2026-12-11-haeuser-hafen.jpg
 - Hafengelände bleibt frei (Container/Kran aus dem Hafen-Thread).
+
+## Teil 2 (gleiche Session): viereckig, Gewerbe, Wohngassen
+- Julius: Häuser nicht fünfeckig, sondern viereckig und in realer Größe; in locker bebauten Flächen Gewerbegebiete mit Gassen und Lagerhallen zum Drumherumdriften; stadtnäher mehr kleine Häuser.
+- Umgesetzt: Voronoi-Zerlegung ersetzt durch Vierecke entlang der Blockkante. Ecken der Kontur werden erkannt (runde Kreuzungsecken zusammengefasst, Eckpunkt = Schnitt der Kanten), Eckhaus = Parallelogramm (bei 90° Rechteck) bis ~110° Innenwinkel, nach innen geschoben, falls die Ecke rund ist. Dazwischen Rechtecke (dicht: gleichmäßig ohne Lücke, Reste < 0,55 × Breite gehen an die Eckhäuser; klein: 5 m Abstand, 4 m Vorgarten). Bei Überschneidung (Kurven) erst schmaler, dann flacher.
+- Innenflächen der kleinen Zone (hinter dem Häuserstreifen): kleine Flächen bzw. stadtnah (< 560 m von der Mitte) Wohngassen 7 m mit Häusern beidseitig (erst nach den Straßenhäusern gesetzt), große Flächen außen/an der Autobahn Gewerbehof: ganz asphaltiert, Hallen gierig im 2-m-Raster mit 12 m Abstand untereinander und 9 m zum Hofrand, bis zu 2 Zufahrten zur Straße.
+- Ergebnis: 1204 Häuser (89 hoch, 335 mittel, 780 klein), 32 Wohngassen-Blöcke, 8 Gewerbehöfe mit 31 Hallen, 29 Höfe; Aufbau ~1,4 s. Bilder: bilder/2026-12-11-haeuser-viereckig.jpg, bilder/2026-12-11-gewerbe-wohngassen.jpg.
+- Offen: Gassen in Wohnblöcken sind nur Asphaltstreifen (kein Gehweg); Hallen-Raster richtet sich nach der längsten Hofkante; Testlink unverändert, weil die Flug-Ansicht nicht im Spiel-Build steckt.

@@ -1237,7 +1237,7 @@ export class NeuWelt {
       if (this.gcnt[c]) col = 0x55575c;
       if (this.dcnt[c]) col = 0x3a3c40;
       const hm = this.house && (this.house[c] || this.house[c + 1] || this.house[c + N] || this.house[c + N + 1]);
-      if (hm) col = [0, 0x9edc8e, 0x3f9b4a, 0x1f5a2c][hm];
+      if (hm) col = [0, 0x9edc8e, 0x3f9b4a, 0x1f5a2c, 0x4d4f54][hm];
       const sh = 0.85 + (this.th[c] - G) * 0.02;
       img[o] = ((col >> 16) & 255) * sh; img[o + 1] = ((col >> 8) & 255) * sh; img[o + 2] = (col & 255) * sh; img[o + 3] = 255;
     }
