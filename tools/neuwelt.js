@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import '../src/textures.js';
 import { NeuWelt } from '../src/neuwelt/welt.js';
 import { VIEWS, SIZE } from '../src/neuwelt/layout.js';
+import { buildHouses } from '../src/neuwelt/haeuser.js';
 import WeltWorker from '../src/neuwelt/worker.js?worker&inline';
 
 const touch = matchMedia('(pointer: coarse)').matches;
@@ -99,6 +100,8 @@ requestAnimationFrame(frame);
 setTimeout(() => {
   welt = new NeuWelt();
   welt.initWorkers(() => new WeltWorker(), Math.max(1, Math.min(4, (navigator.hardwareConcurrency || 4) - 1)));
+  const hs = buildHouses(welt); scene.add(hs.group); welt.house = hs.mask; window.haeuser = hs;
+  console.log('Häuser', JSON.stringify(hs.stats));
   const m = welt.minimap(); miniImg = new ImageData(m.data, m.w, m.h);
   document.getElementById('load').remove();
   console.log('Neue Welt erzeugt in', welt.genMs, 'ms;', welt.roads.length, 'Straßen;', welt.warnings.length, 'Warnungen');
