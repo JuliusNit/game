@@ -18,7 +18,7 @@ const colOf = (h) => (h >= 26 ? HCOL.high : h >= 11 ? HCOL.mid : HCOL.low);
 const CENTER = [540, 600];
 // Zonen: Tiefe des Randstreifens D, Grundstücksbreite W, Abstand zur Gehwegkante, Lücke zwischen Häusern
 const ZONE = {
-  high: { D: 20, W: 26, set: 0.4, gap: 0.3 },
+  high: { D: 16, W: 17, set: 0.4, gap: 0.3 },
   mid: { D: 14, W: 16, set: 0.4, gap: 0.3 },
   low: { D: 10, W: 11, set: 4, gap: 5 },
 };
@@ -297,7 +297,7 @@ export function buildHouses(W) {
   const rect = (o, t, n, u0, u1, v0, v1) => [0, 1, 2, 3].map((k) => { const u = k === 0 || k === 3 ? u0 : u1, v = k < 2 ? v0 : v1; return [o[0] + t[0] * u + n[0] * v, o[1] + t[1] * u + n[1] * v]; });
   const heightOf = (zone, id, s, p, hwNear) => {
     const u = hsh(id, s, 9), rr = Math.hypot(p[0] - CENTER[0], p[1] - CENTER[1]);
-    if (zone === 'high') return 30 + Math.round((u * u * 60 + Math.max(0, 1 - rr / 210) * 50) / 3) * 3;   // Hochhäuser 30–140 m (hochhaus.js)
+    if (zone === 'high') return 30 + Math.round((u * u * 24 + Math.max(0, 1 - rr / 210) * 21) / 3) * 3;   // Hochhäuser 30–75 m (hochhaus.js)
     if (zone === 'mid') return 11 + Math.round(u * 4) * 3.2;
     return hwNear ? 4 + Math.round(u) * 2.5 : 4 + Math.round(u * 2) * 2.5;
   };

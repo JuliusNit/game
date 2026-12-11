@@ -51,7 +51,7 @@ const STYLES = [
     g: 0.95, b: 0.35, fin: 0, rib: 0.04, spine: 1, dg: 0, R: 0, C: 2.5, K: 1, step: 2, pod: 0, mix: 0.15, bw: 1.4, sign: 0, hMul: 1,
     crown: { gear: 1, slant: 1, frame: 1 } },
   { name: 'Frankfurt Lamellen', at: pol(135, 70), sig: 85, stone: 0xeeebe4, glass: 0x8db4cc, glass2: 0xa8b7bf, frame: 0xf3f3ee,
-    g: 0.9, b: 0.4, fin: 1, rib: 0, spine: 0, dg: 0, R: 2, C: 0, K: 2, step: 2, pod: 0.1, mix: 0.2, bw: 1.25, sign: 0, hMul: 1.05,
+    g: 0.9, b: 0.4, fin: 1, rib: 0, spine: 0, dg: 0, R: 0, C: 0, K: 2, step: 2, pod: 0.1, mix: 0.2, bw: 1.25, sign: 0, hMul: 1.05,
     crown: { frame: 3, mast: 1 } },
   { name: 'Shinjuku Bronze', at: pol(140, 140), sig: 85, stone: 0x8c6c5a, glass: 0x1f2428, glass2: 0x3d4f5e, frame: 0x5b4634,
     g: 0.55, b: 0, fin: 0, rib: 0.16, spine: 0, dg: 0, R: 0, C: 0, K: 1, step: 2, pod: 0.5, mix: 0.05, bw: 1.5, sign: 0.15, hMul: 1.1,
@@ -60,10 +60,10 @@ const STYLES = [
     g: 0.42, b: 0, fin: 0, rib: 0.04, spine: 0, dg: 0, R: 0, C: 0, K: 2, step: 3, pod: 0.6, mix: 0.05, bw: 1.8, sign: 0.5, hMul: 0.9,
     crown: { gear: 4, frame: 1, heli: 1 } },
   { name: 'Gitterturm', at: [655, 418], sig: 50, stone: 0xd8d7d2, glass: 0x6d8593, glass2: 0xa8b7bf, frame: 0xf3f3ee,
-    g: 0.97, b: 0.6, fin: 0, rib: 0, spine: 0, dg: 1, R: 7, C: 0, K: 1, step: 2, pod: 0, mix: 0.2, bw: 1.5, sign: 0, hMul: 1.2,
+    g: 0.97, b: 0.6, fin: 0, rib: 0, spine: 0, dg: 1, R: 0, C: 0, K: 1, step: 2, pod: 0, mix: 0.2, bw: 1.5, sign: 0, hMul: 1.2,
     crown: { ring: 3 } },
   { name: 'Tokio Grünglas', at: pol(140, 300), sig: 85, stone: 0xd8d7d2, glass: 0x3e8c84, glass2: 0x5aa7a0, frame: 0xc9cdd0,
-    g: 0.97, b: 1, fin: 0, rib: 0.03, spine: 0, dg: 0, R: 5, C: 0, K: 2, step: 2, pod: 0.2, mix: 0.3, bw: 1.6, sign: 0, hMul: 1,
+    g: 0.97, b: 1, fin: 0, rib: 0.03, spine: 0, dg: 0, R: 0, C: 0, K: 2, step: 2, pod: 0.2, mix: 0.3, bw: 1.6, sign: 0, hMul: 1,
     crown: { ring: 3, heli: 3 } },
 ];
 const NUM = ['g', 'b', 'fin', 'rib', 'spine', 'dg', 'R', 'C', 'K', 'step', 'pod', 'mix', 'bw', 'sign', 'hMul'];
@@ -211,7 +211,7 @@ export function planTower(q0, yb, yg, ht, hid, info) {
       const w = 2 + h(10 + tries) * 4, d = 2 + h(30 + tries) * 3, a = (h(50 + tries) - 0.5) * 2 * inT, b = (h(70 + tries) - 0.5) * 2 * inT;
       const g = [a - w / 2, a + w / 2, b - d / 2, b + d / 2, 1.4 + h(90 + tries) * 2];
       if (![[g[0], g[2]], [g[1], g[2]], [g[1], g[3]], [g[0], g[3]]].every(([u, v]) => shape(T, top, ...loc(u, v)) >= 1.2)) continue;
-      if (T.heli && Math.hypot(Math.max(Math.abs(a) - w / 2, 0), Math.max(Math.abs(b) - d / 2, 0)) < T.heli.r + 0.5) continue;
+      if (T.heli && Math.max(Math.abs(a) - w / 2, Math.abs(b) - d / 2) < T.heli.r + 0.5) continue;
       if (T.mast && Math.abs(a) < w / 2 + 2 && Math.abs(b) < d / 2 + 2) continue;
       if (gear.some((o) => !(g[1] < o[0] - 1 || g[0] > o[1] + 1 || g[3] < o[2] - 1 || g[2] > o[3] + 1))) continue;
       gear.push(g); k++;
@@ -310,7 +310,7 @@ function facade(T, tr, v, e, s, ya, yb, isTop, P) {
 }
 
 function crownOps(T, x, z, P) {
-  const H = T.H, a = (x - T.cx) * T.t0[0] + (z - T.cz) * T.t0[1], b = (x - T.cx) * T.n0[0] + (z - T.cz) * T.n0[1], r = Math.hypot(a, b);
+  const H = T.H, a = (x - T.cx) * T.t0[0] + (z - T.cz) * T.t0[1], b = (x - T.cx) * T.n0[0] + (z - T.cz) * T.n0[1], r = Math.max(Math.abs(a), Math.abs(b));   // eckige Kronen (Quadrat statt Kreis)
   const top = T.tiers[T.tiers.length - 1];
   if (T.gear) for (const g of T.gear) if (a >= g[0] && a <= g[1] && b >= g[2] && b <= g[3]) {
     P(H, H + g[4], GEAR); P(H + g[4] - RT, H + g[4], ROOF);

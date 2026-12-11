@@ -73,6 +73,8 @@ Doku: [Kernidee](docs/kernidee.md) · [Sessions](docs/sessions/)
 
 ## Änderungen
 
+- 2026-12-11 – **Neue Welt: Hochhäuser kleiner, eckig, dichter:** Hochhäuser 31–76 m statt bis 144 m. Keine runden Ecken und Rundkronen mehr: Gitterturm, Grünglas und Lamellen sind jetzt eckig, Krone und Landeplatz quadratisch. Grundstücke im Hochhausviertel 17 × 16 m statt 26 × 20 m, dadurch 145 Türme dicht an dicht.
+
 - 2026-12-11 – **Neue Welt: Hochhäuser statt dunkelgrüner Blöcke:** Die 91 hohen Platzhalter in der Stadtmitte sind jetzt echte Voxel-Hochhäuser (24/m, 27–144 m) nach den Vorbildern Shinjuku, Tokio und Frankfurt. Es gibt sieben Stile (Dunkelglas-Raster, Blauglas mit Steinkern, weiße Lamellen, Bronze-Pfeiler, weiße Lochfassade mit roten Schildern, Gitterturm, Grünglas mit Bändern). Sie gehen fließend ineinander über: Jeder Turm mischt Glasanteil, Bänder, Lamellen, Ecken, Rücksprünge, Farben und Krone nach seinem Abstand zu den Stil-Mittelpunkten, und nach oben mischen sie sich stärker. Dazu kommen Kronen (Mast, Schrägdach, Gitterkrone, Rundkrone, Hubschrauber-Landeplatz, Dachtechnik) und ein Erdgeschoss mit Glasfront hinter Pfeilern. Bau in den Welt-Workern (`src/neuwelt/hochhaus.js`). Der Mesher kann jetzt Material-IDs ab 128 und Höhen bis 320 m.
 
 - 2026-12-11 – **Neue Welt: Strandpromenade:** An der Westküste ersetzt eine Promenade die Straße 18 und die Häuserzeile am Strand. Sie hat 8 m breite Gehwege, auf der Meerseite Palmen (neues Modell in 16 Voxel/m) und auf der Stadtseite Platz für Café-Tische. Davor steht eine geschlossene Häuserzeile ohne Vorgärten. Die Küstenstraße geht jetzt in einem Bogen mit durchgehendem Gehweg in Straße 20 über (vorher spitze Ecke mit Gras).
