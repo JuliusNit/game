@@ -73,6 +73,8 @@ Doku: [Kernidee](docs/kernidee.md) · [Sessions](docs/sessions/)
 
 ## Änderungen
 
+- 2026-12-11 – **Neue Welt: keine Erde unter Brücken:** Unter bündigen Brücken wurde das Gelände bis zur Fahrbahn aufgefüllt (Erddamm in den Bögen), jetzt sind die Bögen offen und von unten Stein. Endbögen setzen an der Wasserlinie an, darüber ein festes Widerlager bis in die Böschung, damit keine Uferböschung im Bogen zu sehen ist.
+
 - 2026-12-11 – **Neue Welt: Brücken bündig:** Normale Brücken liegen jetzt genau auf Straßenhöhe (vorher 1 m höher mit Buckel an beiden Enden). Die Fahrbahn läuft ohne Naht über die Brücke: Fahrbahn und Gehweg kommen aus demselben Bodenraster wie die Straße, Kreuzungsecken an den Brückenenden gehen rund in die Brücke über. Erhöhte Brücken (Boulevard 5, Straße 11) bleiben, wie sie sind.
 
 - 2026-12-11 – **Neue Welt: Autobahn-Auffahrten:** Rampen fädeln über 75 m lange Einfädel-/Ausfädelstreifen ganz in die Highway-Fahrbahn ein (vorher stumpfes Ende halb neben der Fahrbahn). Rampen folgen dem echten Highway-Verlauf, auch in Kurven (Kleeblatt 26, Trompete 6). Die beiden Schleifen von Kleeblatt 26 sind über einen Verflechtungsstreifen mit dem Highway verbunden (vorher nur miteinander, ohne Zugang zum Highway). Keine Wandstücke mehr zwischen Rampe und Highway, Spalt bis 1,6 m mit Fahrbahnplatte gefüllt, Randlinie dort gestrichelt.
