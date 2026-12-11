@@ -11,6 +11,7 @@ import { lampGeos, palmGeos, treeGeos } from '../props.js';
 import { hafenTeile, hafenVox } from './hafen.js';
 import { bankhausVox, BANKHAUS_TREE_Y } from './bankhaus.js';
 import { towerVox } from './hochhaus.js';
+import { riverwalkVox, riverwalkLamps } from './promenade.js';
 
 const { SIZE: N, H, G, WATER_Y, HWY, RAIL_EL } = L;
 export const CH = 32;
@@ -185,7 +186,7 @@ export class NeuWelt {
     this.harmonize();
     this.stamp();
     this.supports();
-    this.lampSpots();
+    this.lampSpots(); riverwalkLamps(this);
     this.hafen = hafenTeile(this);
     this.buckets();
     this.check();
@@ -232,9 +233,15 @@ export class NeuWelt {
           const [d, hf] = polyDist(L.BRANCH, px, pz); const ch = channel(d, hf);
           if (ch && ch.h < h) { h = ch.h; if (ch.water) water = true; surf = ch.water ? B.GRAVEL : h < G - 2.5 ? B.DIRT : surf; }
         }
+        // Flusspromenade: eben auf Stadtniveau bis zur geraden Kaimauer, davor Wasser statt Böschung
+        if (L.inRiverwalk(px, pz)) { h = G; water = false; surf = B.PLAZA; }
+        else if (px >= L.RIVERWALK.x0 && px < L.RIVERWALK.x1 && pz >= L.RIVERWALK.zq && pz < L.RIVERWALK.zq + 12 && h > WATER_Y - 2) { h = WATER_Y - 2; water = true; surf = B.GRAVEL; }
         this.base[c] = h; this.land[c] = dc < 20 ? Math.min(land, h) : land; this.wat[c] = water ? 1 : 0; this.surf[c] = surf;
       }
     }
+    // Promenade: Kaikante und Stirnwände ganz aus Kaistein
+    { const R = L.RIVERWALK;
+      for (let z = R.z0; z < R.zq; z++) for (let x = R.x0; x < R.x1; x++) if (z === R.zq - 1 || x === R.x0 || x === R.x1 - 1) this.quay[x + N * z] = 1; }
     // Kaimauern: Land direkt am Becken ganz aus Beton
     for (let z = Bs.z0 - 1; z <= Bs.z1; z++) for (let x = Bs.x0; x <= Bs.x1; x++) {
       const c = x + N * z;
@@ -1181,6 +1188,7 @@ export class NeuWelt {
     }
     for (let q = 0; q < lateTun.length; q += 2) for (const o of lateTun[q + 1]) C.add(lateTun[q], o[0], o[1], o[2]);
     hafenVox(C, this.hb.get(ci + NC * cj) || [], U);   // Hafen: Container, Kran, Zaun
+    riverwalkVox(C, this, U);                          // Flusspromenade: Treppen zu den Brücken, Geländer
   }
 
   // Pfeiler. Stein/Ziegel: Sockel, Pfeiler mit Wellenbrechern im Wasser, Kämpfergesims.
