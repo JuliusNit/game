@@ -72,8 +72,12 @@ for (const F of FACES) {
 }
 const PF = FACES[2];                          // Portal an der Südseite (Boulevard 4)
 const S_MID = (PF.s0 + PF.s1) / 2;
-const PORT = 5.6, PORT_D = 1.9, PORT_H = 8.4;
-const COLS = [-3.75, -1.25, 1.25, 3.75];
+// Portal genau über den mittleren Fensterachsen (3 bei ungerader, 4 bei gerader Achszahl), Rand endet im Pfeiler:
+// die Nachbarfenster bleiben ganz (Julius, 2026-12-11)
+const PORT = (PF.nb % 2 ? 1.5 : 2) * PF.bw - 0.25, PORT_D = 1.9, PORT_H = 8.4;
+const CS = (PORT - 0.6) * 2 / 3;                           // 4 Säulen gleichmäßig
+const COLS = [-1.5 * CS, -0.5 * CS, 0.5 * CS, 1.5 * CS];
+const DOORS = [-CS, 0, CS];
 // Schriftzug in der Attika über dem Portal
 const TEXT = 'BANK', PX = 0.24;
 const TW = (TEXT.length * 6 - 1) * PX;
@@ -189,13 +193,13 @@ function columnOps(x, z, V, ops) {
     if (glassD(0.25)) { if (au < 0.04) P(y0, y1, B.BANK_FRAME); P(y0 + 1.45, y0 + 1.53, B.BANK_FRAME); }
   }
   // Attika: kleine Fenster je Achse (nicht hinter dem Schriftzug)
-  const sign = F === PF && Math.abs(s - S_MID) < TW / 2 + 0.6;
+  const sign = F === PF && Math.abs(s - u - S_MID) < TW / 2 + 0.6;   // ganze Achsen weglassen, kein Fenster halb
   if (!sign && !F.narrow && inW(0.8)) hole(CORN_TOP + 0.45, CORN_TOP + 1.3, 0.2);
   // Portal: tiefe Vorhalle, Säulen, drei Türen mit Oberlicht
   if (portal) {
     if (d < PORT_D) { P(-1, 0.3, B.BANK_GRANITE); P(0.3, PORT_H, 0); }
     else if (d < PORT_D + 0.15) {
-      const ds = s - S_MID, door = [-2.5, 0, 2.5].find((c) => Math.abs(ds - c) < 0.85);
+      const ds = s - S_MID, door = DOORS.find((c) => Math.abs(ds - c) < 0.85);
       if (door !== undefined) {
         P(0.3, 7.4, B.BANK_FRAME);
         if (d < PORT_D + 0.1) { P(0.45, 4.0, B.BANK_GLASS); P(4.4, 7.25, B.BANK_GLASS); if (Math.abs(ds - door) < 0.04) P(0.3, 4.4, B.BANK_FRAME); }
