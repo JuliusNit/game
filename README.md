@@ -73,6 +73,8 @@ Doku: [Kernidee](docs/kernidee.md) · [Sessions](docs/sessions/)
 
 ## Änderungen
 
+- 2026-12-12 – **Neue Welt: Gewerbehöfe in Asphalt:** Höfe, Gassen und Zufahrten zeigten Gehwegplatten, weil der um 12 cm angehobene Gehwegboden der Blöcke die Asphaltfläche verdeckte. Jetzt ist der Boden dort selbst Asphalt-Voxel auf Hofhöhe (`pave` in `haeuser.js` liefert die Flächen, `paveAt` in `welt.js` setzt Höhe und Belag je Säule, an den Rändern exakt per Punkt-im-Vieleck).
+
 - 2026-12-11 – **Neue Welt: Bahn-Viadukt aus Beton, Fachwerkbrücken über dem Wasser:** Die Bahn fährt statt auf Ziegelbögen auf einem Beton-Hohlkasten (schräge Stege, Kragplatte, Randkappe, Stahlgeländer) mit einem mittigen Rundpfeiler alle ~26 m; Pfeiler weichen Straßen aus, ihr Fuß darf auf Inseln/Mittelstreifen stehen. Über Fluss und Seitenarm stählerne Trapez-Fachwerkbrücken (schräge Endpfosten, Ober-/Untergurt, nach unten breitere Pfosten mit eckigen Knotenblechen, X-Verband und Portalriegel oben) auf gemauerten Sandstein-Pfeilern mit Wellenbrechern; Felder bis 42 m. Neuer Block `B.TRUSS` (71). `railSupports`/`railVox` in `src/neuwelt/welt.js`.
 
 - 2026-12-11 – **Neue Welt: Lagerhallen im Gewerbegebiet:** Die 34 Hallen in den Gewerbehöfen sind keine grünen Blöcke mehr, sondern Voxel-Stahlhallen (24/m) nach Julius' Vorlage: Trapezblech mit Rippen, Eckleisten, Satteldach mit Stehfalzen, Laderampe mit Rolltoren, Überladeblechen, Puffern, Stahltür, Treppe und gelbem Geländer, Sektionaltor am Giebel. Requisiten dicht an der Halle: Kisten auf Paletten, Reifenstapel, Ölfässer, Kanister, Arbeiter (Warnweste, Helm, teils mit Kiste). Zaun um ~70 % der Höfe, offen an den Zufahrten. Neues Modul `src/neuwelt/lagerhalle.js` (planHall/planFence/gewVox), gemalt über `towerVox`; Farb-IDs 146–183.

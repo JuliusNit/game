@@ -915,8 +915,9 @@ export class NeuWelt {
       const c = Math.floor(px) + N * Math.floor(pz), k = i + n * j;
       const edge = i === 0 || j === 0 || i === n - 1 || j === n - 1;
       const lift = this.walk && this.walk[c] ? 0.12 : 0;   // Häuserblock: Boden auf Gehweghöhe
-      C.top[k] = Math.max(1, Math.min(Math.round((T.at(px, pz) + lift) * V), Math.floor(edgeCap(px, pz) * V)) - (edge ? Math.round(0.5 * V) : 0));
-      C.surf[k] = this.quay[c] ? B.QUAY : this.surf[c];
+      const ay = this.paveAt(c, px, pz);                   // Asphalt der Gewerbehöfe/Gassen (haeuser.js pave): eben auf Hofhöhe
+      C.top[k] = Math.max(1, Math.min(Math.round((isNaN(ay) ? T.at(px, pz) + lift : ay) * V), Math.floor(edgeCap(px, pz) * V)) - (edge ? Math.round(0.5 * V) : 0));
+      C.surf[k] = this.quay[c] ? B.QUAY : isNaN(ay) ? this.surf[c] : B.ASPHALT;
     }
     const cx = ci * CH, cz = cj * CH;
     for (let z = cz; z < cz + CH; z++) for (let x = cx; x < cx + CH; x++) {
@@ -1342,7 +1343,8 @@ export class NeuWelt {
   // Mit Workern (initWorkers) bauen Hintergrund-Threads; ohne (oder budgetMs ≥ 1e8, z. B. für Prüfbilder) baut der Hauptthread.
   // Hochhäuser (planTower in haeuser.js): je Kachel merken, an die Worker schicken, gebaute Kacheln neu bauen
   // walk: Zellen der Häuserblöcke, deren Boden Gehweg wird (3 cm unter der glatten Gehwegfläche)
-  setTowers(list, walk) {
+  setTowers(list, walk, pave) {
+    this.pave = pave || null;
     if (walk) { this.walk = walk; for (let c = 0; c < walk.length; c++) if (walk[c] && !this.wat[c]) this.surf[c] = B.SIDEWALK; }
     this.towers = list; this.tw = new Map();
     for (const T of list) {
@@ -1352,8 +1354,20 @@ export class NeuWelt {
           const k = i + NC * j; let a = this.tw.get(k); if (!a) this.tw.set(k, (a = [])); a.push(T);
         }
     }
-    if (this.pool) for (const w of this.pool) w.postMessage({ towers: list, walk });
+    if (this.pool) for (const w of this.pool) w.postMessage({ towers: list, walk, pave });
     if (this.chunks) for (const c of this.chunks.values()) { c.V = 0; c.req = 0; }
+  }
+  // Höhe der Asphaltfläche an einem Punkt (NaN = keine)
+  paveAt(c, px, pz) {
+    const P = this.pave; if (!P) return NaN;
+    const f = P.full[c]; if (!isNaN(f)) return f;
+    const a = P.part.get(c); if (!a) return NaN;
+    for (const id of a) {
+      const q = P.polys[id].q; let ins = false;
+      for (let i = 0, j = q.length - 1; i < q.length; j = i++) if ((q[i][1] > pz) !== (q[j][1] > pz) && px < (q[j][0] - q[i][0]) * (pz - q[i][1]) / (q[j][1] - q[i][1]) + q[i][0]) ins = !ins;
+      if (ins) return P.polys[id].y;
+    }
+    return NaN;
   }
   initWorkers(make, count) {
     // Fällt ein Worker aus (z. B. von der Seite verboten), baut wieder der Hauptthread
