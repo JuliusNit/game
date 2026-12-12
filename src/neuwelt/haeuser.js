@@ -326,7 +326,21 @@ export function buildHouses(W) {
     stats.houses++; stats.low++;
   };
   const ASPH = 0x4d4f54;
-  const pave = (q, y) => { const c = q[0]; buf(c[0], c[1]).flat(q, [], y, ASPH); markPoly(q, 4); };
+  // Asphaltflächen (Gewerbehöfe, Gassen, Zufahrten): der Boden selbst wird Asphalt-Voxel auf Höhe y (welt.js terrainVox),
+  // nicht mehr eine Fläche darüber – sonst deckt der angehobene Gehweg der Blöcke sie zu (Julius, 2026-12-12).
+  // pv.full: Zelle ganz in einer Fläche → Höhe; pv.part: Randzellen → Liste der Flächen (Punkt-im-Vieleck je Säule)
+  const pv = { polys: [], full: new Float32Array(NN).fill(NaN), part: new Map() };
+  const pave = (q, y) => {
+    const id = pv.polys.length; pv.polys.push({ q: q.map((p) => [p[0], p[1]]), y });
+    let x0 = 1e9, z0 = 1e9, x1 = -1e9, z1 = -1e9;
+    for (const p of q) { x0 = Math.min(x0, p[0]); x1 = Math.max(x1, p[0]); z0 = Math.min(z0, p[1]); z1 = Math.max(z1, p[1]); }
+    for (let z = Math.max(0, Math.floor(z0)); z <= Math.min(N - 1, z1); z++) for (let x = Math.max(0, Math.floor(x0)); x <= Math.min(N - 1, x1); x++) {
+      const c = x + N * z, k = inside(q, x, z) + inside(q, x + 1, z) + inside(q, x, z + 1) + inside(q, x + 1, z + 1) + inside(q, x + 0.5, z + 0.5);
+      if (k === 5) pv.full[c] = y;
+      else if (k > 0 || inside(q, x + 0.5, z) || inside(q, x, z + 0.5) || inside(q, x + 1, z + 0.5) || inside(q, x + 0.5, z + 1)) { let a = pv.part.get(c); if (!a) pv.part.set(c, (a = [])); a.push(id); }
+    }
+    markPoly(q, 4);
+  };
 
   let bankLoops = null;
   const towers = [], pend = [];
@@ -702,5 +716,5 @@ export function buildHouses(W) {
   }
   stats.ms = Math.round(performance.now() - t0);
   stats.towers = towers.length;
-  return { group, mask, stats, bankLoops, towers, walk };
+  return { group, mask, stats, bankLoops, towers, walk, pave: pv };
 }

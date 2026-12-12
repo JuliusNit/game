@@ -112,7 +112,7 @@ requestAnimationFrame(frame);
 setTimeout(() => {
   welt = new NeuWelt();
   welt.initWorkers(() => new WeltWorker(), Math.max(1, Math.min(4, (navigator.hardwareConcurrency || 4) - 1)));
-  const hs = buildHouses(welt); scene.add(hs.group); welt.house = hs.mask; window.haeuser = hs; welt.setTowers(hs.towers, hs.walk);
+  const hs = buildHouses(welt); scene.add(hs.group); welt.house = hs.mask; window.haeuser = hs; welt.setTowers(hs.towers, hs.walk, hs.pave);
   console.log('Häuser', JSON.stringify(hs.stats));
   const m = welt.minimap(); miniImg = new ImageData(m.data, m.w, m.h);
   document.getElementById('load').remove();
