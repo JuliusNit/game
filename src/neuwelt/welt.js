@@ -208,6 +208,46 @@ function lampLight() {
   return (LGc = { pool: [pool, poolM], cone: [cone, coneM] });
 }
 
+// Tunnelbeleuchtung (Julius, 2026-12-12): Leuchtbänder an der Decke leuchten immer (nachts heller),
+// darunter ein Lichtfeld auf Fahrbahn und Gehweg (additiv). Eigene Farbe 120, eigenes Mesh.
+const TLAMP = 120;
+PALETTE[TLAMP] = { color: 0xfff2d6, group: 'tun' };
+let TMc = null;
+function tunMat() {
+  if (TMc) return TMc;
+  const m = MATERIALS.solid.clone();
+  m.onBeforeCompile = (sh, r) => {
+    MATERIALS.solid.onBeforeCompile(sh, r);
+    sh.uniforms.uNeon = NEON;
+    sh.fragmentShader = 'uniform float uNeon;\n' + sh.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n      totalEmissiveRadiance += vColor.rgb * (0.8 + 0.4 * uNeon);');
+  };
+  m.customProgramCacheKey = () => 'neuwelt-tun';
+  return (TMc = m);
+}
+// Lichtfeld unter einer Tunnellampe: 1 m breit (per Instanz auf Tunnelbreite skaliert), 8 m lang (Lampenabstand),
+// dazu ein Lichtschein auf beiden Tunnelwänden (bei x = ±0,5, also an der Wand)
+let TLc = null;
+function tunLight() {
+  if (TLc) return TLc;
+  const geo = new THREE.PlaneGeometry(1, 8.4).rotateX(-Math.PI / 2);
+  const wall = (sg) => new THREE.PlaneGeometry(8.4, 4.9).rotateY(sg * Math.PI / 2).translate(sg * 0.5, 2.45, 0);
+  const vs = 'varying vec2 vU; void main(){ vU = uv; vec4 p = vec4(position, 1.0);\n#ifdef USE_INSTANCING\np = instanceMatrix * p;\n#endif\ngl_Position = projectionMatrix * modelViewMatrix * p; }';
+  const wallM = new THREE.ShaderMaterial({
+    uniforms: { uNeon: NEON }, vertexShader: vs, side: THREE.DoubleSide,
+    fragmentShader: 'uniform float uNeon; varying vec2 vU; void main(){ float z = abs(vU.x - 0.5) * 2.0, h = vU.y;'
+      + ' float a = (0.35 + 0.65 * h) * (0.6 + 0.4 * (1.0 - z * z)) * smoothstep(1.0, 0.85, z) * smoothstep(1.0, 0.92, h) * (0.10 + 0.12 * uNeon); gl_FragColor = vec4(vec3(1.0, 0.86, 0.62) * a, 1.0); }',
+    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -8,
+  });
+  const mat = new THREE.ShaderMaterial({
+    uniforms: { uNeon: NEON },
+    vertexShader: vs,
+    fragmentShader: 'uniform float uNeon; varying vec2 vU; void main(){ float x = abs(vU.x - 0.5) * 2.0, z = abs(vU.y - 0.5) * 2.0;'
+      + ' float a = (1.0 - 0.45 * x * x) * (0.55 + 0.45 * (1.0 - z * z)) * smoothstep(1.0, 0.85, z) * (0.16 + 0.14 * uNeon); gl_FragColor = vec4(vec3(1.0, 0.86, 0.62) * a, 1.0); }',
+    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -8,
+  });
+  return (TLc = [[geo, mat, 0], [wall(1), wallM, 1], [wall(-1), wallM, -1]]);
+}
+
 export class NeuWelt {
   constructor() {
     const t0 = performance.now();
@@ -831,7 +871,7 @@ export class NeuWelt {
   // ---------- eine Kachel bauen ----------
   // chunkData läuft auch im Worker (nur Zahlenfelder), chunkGroup macht daraus Three-Objekte
   chunkData(ci, cj, V = VX) {
-    const buf = new Buf(), sbuf = new Buf(), mbuf = new Buf(), wbuf = new Buf(), nbuf = new Buf(), lbuf = new Buf();
+    const buf = new Buf(), sbuf = new Buf(), mbuf = new Buf(), wbuf = new Buf(), nbuf = new Buf(), lbuf = new Buf(), tbuf = new Buf();
     const F = this.fields(ci, cj), F1 = this.fields(ci, cj, 1);
     const T = this.terrainGrid(ci, cj, F);
     const C = new Cols(ci * CH - 1 / V, cj * CH - 1 / V, CH * V + 2, V);
@@ -839,20 +879,20 @@ export class NeuWelt {
     this.structures(C, ci, cj);
     bankhausVox(C);
     if (this.tw) towerVox(C, this.tw.get(ci + NC * cj));
-    C.mesh(buf, nbuf, lbuf);
+    C.mesh(buf, nbuf, lbuf, tbuf);
     if (F) this.surface(sbuf, ci, cj, F, T);
     if (F1) this.surface(sbuf, ci, cj, F1, T);
     this.ribbons(buf, ci, cj, mbuf);
     const lamps = (this.lb.get(ci + NC * cj) || []).map((l) => ({ x: l.x, y: l.y, z: l.z, rot: l.rot, k: l.k || 0 }));
-    return { ci, cj, V, b: [buf.data(), sbuf.data(), mbuf.data(), wbuf.data(), nbuf.data(), lbuf.data()], lamps };
+    return { ci, cj, V, b: [buf.data(), sbuf.data(), mbuf.data(), wbuf.data(), nbuf.data(), lbuf.data(), tbuf.data()], lamps, tl: C.tl || [] };
   }
   chunkGroup(d) {
     const g = new THREE.Group();
     // Straßenflächen und Markierungen mit Tiefenversatz: liegen sie fast auf Höhe des Rasens, gewinnen trotzdem sie
-    const RMt = roadMats(), mats = [MATERIALS.solid, RMt.surf, RMt.mark, MATERIALS.water, neonMat(), winMat()];
+    const RMt = roadMats(), mats = [MATERIALS.solid, RMt.surf, RMt.mark, MATERIALS.water, neonMat(), winMat(), tunMat()];
     d.b.forEach((b, q) => {
       if (!b) return;
-      const m = new THREE.Mesh(geoFrom(b), mats[q]); m.receiveShadow = true; m.castShadow = q === 0 || q >= 4; g.add(m);
+      const m = new THREE.Mesh(geoFrom(b), mats[q]); m.receiveShadow = true; m.castShadow = q === 0 || q === 4 || q === 5; g.add(m);
     });
     for (let kind = 0; kind < 4; kind++) {   // 0 Laterne, 1/2 Palme, 3 Laubbaum
       const ls = d.lamps.filter((l) => (l.k || 0) === kind); if (!ls.length) continue;
@@ -869,6 +909,14 @@ export class NeuWelt {
         ls.forEach((l, q) => m.setMatrixAt(q, M.compose(new THREE.Vector3(l.x, l.y, l.z), Q.setFromAxisAngle(Y, l.rot), S1)));
         m.userData.shared = true; m.renderOrder = 2; m.frustumCulled = false;
         g.add(m);
+      }
+    }
+    if (d.tl && d.tl.length) {   // Lichtfelder der Tunnellampen: [x, y, z, Drehung, Breite, offene Seite] je Lampe
+      const n = d.tl.length / 6, M = new THREE.Matrix4(), Q = new THREE.Quaternion(), Y = new THREE.Vector3(0, 1, 0);
+      for (const [geo, mat, wl] of tunLight()) {
+        const m = new THREE.InstancedMesh(geo, mat, n);
+        for (let q = 0; q < n; q++) { const o = q * 6, h = wl && d.tl[o + 5] === -wl ? 0 : 1; m.setMatrixAt(q, M.compose(new THREE.Vector3(d.tl[o], d.tl[o + 1], d.tl[o + 2]), Q.setFromAxisAngle(Y, d.tl[o + 3]), new THREE.Vector3(d.tl[o + 4], h, h))); }   // Galerie: offene Seite ohne Wandschein
+        m.userData.shared = true; m.renderOrder = 2; m.frustumCulled = false; g.add(m);
       }
     }
     return g;
@@ -1171,7 +1219,7 @@ export class NeuWelt {
     const byRoad = new Map();
     for (const v of segs) { const R = this.roads[v % 4096]; let a = byRoad.get(R); if (!a) byRoad.set(R, (a = [])); a.push((v / 4096) | 0); }
     const NN = C.n * C.n, best = new Float32Array(NN), mark = new Int32Array(NN), bseg = new Int32Array(NN), bt = new Float32Array(NN), bo = new Float32Array(NN);
-    const portals = [], lateTun = [];
+    const portals = [], lateTun = [], tlSeen = new Set();
     for (const [R, list] of byRoad) {
       const st = R.style, W = R.half + R.walk, E = W + 0.5, Wt = R.half + 1.5;
       const reach = Math.max(E + 0.3, Wt + 1.7), touched = [], tag = R.idx + 1;
@@ -1229,7 +1277,21 @@ export class NeuWelt {
         if (a <= Wt) {
           // Fahrraum: zum Schluss noch einmal (lateTun), damit kein Brückenbogen oder Pfeiler von oben hineinragt
           const ops = [[yF, covd ? cU : 8000, 0], [yF - U(0.5), yF, B.CONCRETE]];
-          if (covd) { ops.push([cU, U(y + 5.5), B.CONCRETE]); if (a <= 0.35 && sAt % 8 < 1) ops.push([cU, cU + 1, B.LAMP]); }
+          if (covd) {
+            ops.push([cU, U(y + 5.5), B.CONCRETE]);
+            const sm = ((sAt % 8) + 8) % 8;
+            if (a <= 0.3 && sm < 2.5) ops.push([cU - 2, cU + 1, TLAMP]);   // Leuchtband 0,6 × 2,5 m, ragt 2 Voxel unter die Decke
+            // Lichtfeld je Lampe einmal (in der Kachel, in der die Lampenmitte liegt)
+            const sc = Math.floor(sAt / 8) * 8 + 1.25, key = R.idx * 100000 + Math.floor(sAt / 8);
+            if (!tlSeen.has(key) && Math.abs(sc - sAt) < 1.5) {
+              const L2 = R.s[j] - R.s[i] || 1e-9, tt = Math.min(1, Math.max(0, (sc - R.s[i]) / L2));
+              const lx = R.x[i] + (R.x[j] - R.x[i]) * tt, lz = R.z[i] + (R.z[j] - R.z[i]) * tt;
+              if (Math.floor(lx / CH) === ci && Math.floor(lz / CH) === cj) {
+                tlSeen.add(key);
+                (C.tl || (C.tl = [])).push(lx, yF / V + 0.03, lz, Math.atan2(R.tx[i], R.tz[i]), 2 * Wt, R.spec.open || 0);
+              }
+            }
+          }
           for (const o of ops) C.add(k, o[0], o[1], o[2]);
           if (covd) lateTun.push(k, ops);
           continue;
