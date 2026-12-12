@@ -376,7 +376,7 @@ export function buildHouses(W) {
     const Z = ZONE[zone], hwNear = bl.hw < 70;
     const { ox, oz, w, h } = win(bl);
     const placed = [], later = [];
-    const atRoad = (x, z) => dA[W.c(x, z)] <= Z.set + 2;
+    const atRoad = (x, z) => dA[W.c(x, z)] <= Z.set + 3.5;   // +3,5 statt +2: dA ist je 1 m-Zelle gerundet, die geglättete Kante liegt bis 1 m daneben (vorher fielen Fronten direkt an der Straße weg)
     // Eckhaus: Fronten entlang beider Straßen (Länge pa / pb), Seitenwände rechtwinklig zur jeweiligen Straße,
     // hinten treffen sie sich – bei 90° ein Rechteck, an schrägen Ecken ein Viereck, das beiden Straßen folgt (keine Raute)
     const cornerQ = (k, push) => {
@@ -500,7 +500,10 @@ export function buildHouses(W) {
 
     // ---- Häuser an der Straße: Vierecke entlang der Blockkante, Eckhäuser als Viereck in der Ecke ----
     let sId = 0;
-    for (const lp of loops) {
+    // Straßenkanten glätten (Julius, 2026-12-11): an schrägen Straßen ist die Kontur eine Treppe aus ~1 m-Stufen;
+    // jede Stufe galt als Ecke, die Kante zerfiel in 2–11 m-Stücke ohne Platz für ein Haus
+    const sloops = loops.map((l) => simplify(l, 1.0)).filter((l) => l.length >= 3);
+    for (const lp of sloops) {
       const m = lp.length;
       const E = lp.map((p, i) => { const q = lp[(i + 1) % m], dx = q[0] - p[0], dz = q[1] - p[1], l = Math.hypot(dx, dz) || 1e-6; return { t: [dx / l, dz / l], l }; });
       // Innenseite
@@ -532,7 +535,13 @@ export function buildHouses(W) {
         // auch rückwärts nicht doppelt: Gruppe markieren
         for (let k = i; ; k = (k + 1) % m) { used[k] = 1; if (k === j) break; }
         if (Math.abs(sum) < 0.35) continue;   // ab 20° Knick: Häuser je Kante ausrichten (Eckhaus nur bis ~110°)
-        const a = E[(i - 1 + m) % m].t, b = E[j].t, pa = lp[i], pb = lp[(j + 1) % m];
+        // Richtung der langen Nachbarkanten, nicht der kurzen Stücke in der abgerundeten Ecke (sonst sitzt der Eckpunkt bis 1,5 m daneben und die Häuser daneben stehen schief)
+        let ia = (i - 1 + m) % m, jb = j, pa = lp[i], pb = lp[(j + 1) % m];
+        for (let s = 0; s < 3 && E[ia].l < 4; s++) ia = (ia - 1 + m) % m;
+        for (let s = 0; s < 3 && E[jb].l < 4; s++) jb = (jb + 1) % m;
+        if (E[ia].l >= 4) pa = lp[(ia + 1) % m]; else ia = (i - 1 + m) % m;
+        if (E[jb].l >= 4) pb = lp[jb]; else jb = j;
+        const a = E[ia].t, b = E[jb].t;
         const den = a[0] * b[1] - a[1] * b[0];
         let C;
         if (Math.abs(den) > 0.25) { const tt = ((pb[0] - pa[0]) * b[1] - (pb[1] - pa[1]) * b[0]) / den; C = [pa[0] + a[0] * tt, pa[1] + a[1] * tt]; }
@@ -542,11 +551,11 @@ export function buildHouses(W) {
       corners.sort((x, y) => x.i - y.i);
       // Eckhäuser: Viereck in der Ecke (Seiten pa entlang der ankommenden, pb entlang der abgehenden Kante)
       for (const k of corners) {
-        k.ok = k.convex && k.alpha < 1.95;   // bis ~110°
+        k.ok = k.convex && k.alpha < 2.62;   // bis ~150° (stumpfe Ecken an schrägen Straßen: Eckhaus folgt beiden Straßen, sonst blieb dort eine Lücke)
         k.pa = k.pb = 0; k.push = 0; k.ea = 0; k.eb = 0;
         if (!k.ok) continue;
         // Frontlänge so, dass das Eckhaus hinten etwa so tief ist wie die Nachbarn (Tiefe = p·tan(α/2))
-        const p = Math.max(Z.D * 0.6, Math.min(Z.D * (zone === 'low' ? 1.3 : 1.6), Z.D / Math.tan(k.alpha / 2)));
+        const p = Math.max(Z.D * (k.alpha > 1.95 ? 0.45 : 0.6), Math.min(Z.D * (zone === 'low' ? 1.3 : 1.6), Z.D / Math.tan(k.alpha / 2)));
         k.pa = k.pb = p;
         // nur an echten Straßen (nicht am Highway-Abstand oder an der Böschung)
         if (!atRoad(k.C[0] - k.a[0] * 4, k.C[1] - k.a[1] * 4) || !atRoad(k.C[0] + k.b[0] * 4, k.C[1] + k.b[1] * 4)) { k.ok = false; continue; }
@@ -578,7 +587,16 @@ export function buildHouses(W) {
         R.Lr = Lr;
         if (zone === 'low' || !R.A) continue;
         const rest = Lr - extB(R.A) - extA(R.B);
-        if (rest > 0 && rest < Z.W * 0.55) {
+        if (rest < 0) {
+          // Eckhäuser beider Enden überschneiden sich (kurze Kante, z. B. Keil an spitzer Ecke): beide kürzen statt eines verwerfen
+          const minF = (k, side) => (k.trap ? (side === 'b' ? k.dep / Math.tan(k.alpha) + 1 : k.pa) : Z.D * 0.45);   // Keil: Seite a liegt fest
+          let need = -rest + 0.2;
+          const cutA = R.A.ok ? Math.max(0, R.A.pb - minF(R.A, 'b')) : 0, cutB = R.B.ok && R.B !== R.A ? Math.max(0, R.B.pa - minF(R.B, 'a')) : 0;
+          if (cutA + cutB >= need) {
+            const fa = cutA / (cutA + cutB);
+            R.A.pb -= need * fa; R.B.pa -= need * (1 - fa);
+          }
+        } else if (rest > 0 && rest < Z.W * 0.55) {
           if (R.A.ok && R.B.ok) { R.A.pb += rest / 2; R.B.pa += rest / 2; }
           else if (R.A.ok) R.A.pb += rest; else if (R.B.ok) R.B.pa += rest;
         }
