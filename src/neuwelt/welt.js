@@ -256,13 +256,16 @@ export class NeuWelt {
         if (inB) { h = 2; water = true; surf = B.GRAVEL; }
         else if (!water && L.inHarbor(px, pz)) surf = B.CONCRETE;   // Hafen: Betonboden
         // Fluss und Seitenarm (Kanal-V)
+        const city = !L.inFarm(px, pz);   // in der Stadt Böschung, Uferstreifen und Grund grau (Julius, 2026-12-12), draußen Gras/Erde
         if (!inB && pz > 380 && pz < 600 && px > 190) {
           const [d, hf] = polyDist(L.RIVER, px, pz); const ch = channel(d, hf);
-          if (ch && ch.h < h) { h = ch.h; if (ch.water) water = true; surf = ch.water ? B.GRAVEL : h < G - 2.5 ? B.DIRT : surf; }
+          if (ch && ch.h < h) { h = ch.h; if (ch.water) water = true; surf = ch.water ? (city ? B.STONE : B.GRAVEL) : city ? B.QUAY : h < G - 2.5 ? B.DIRT : surf; }
+          else if (city && d < hf + 15 && (surf === B.GRASS || surf === B.DRYGRASS || surf === B.DIRT)) surf = B.QUAY;
         }
         if (px > 720 && px < 960 && pz > 470) {
           const [d, hf] = polyDist(L.BRANCH, px, pz); const ch = channel(d, hf);
-          if (ch && ch.h < h) { h = ch.h; if (ch.water) water = true; surf = ch.water ? B.GRAVEL : h < G - 2.5 ? B.DIRT : surf; }
+          if (ch && ch.h < h) { h = ch.h; if (ch.water) water = true; surf = ch.water ? (city ? B.STONE : B.GRAVEL) : city ? B.QUAY : h < G - 2.5 ? B.DIRT : surf; }
+          else if (city && d < hf + 15 && (surf === B.GRASS || surf === B.DRYGRASS || surf === B.DIRT)) surf = B.QUAY;
         }
         // Flusspromenade: eben auf Stadtniveau bis zur geraden Kaimauer, davor Wasser statt Böschung
         if (L.inRiverwalk(px, pz)) { h = G; water = false; surf = B.PLAZA; }

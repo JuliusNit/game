@@ -110,7 +110,7 @@ export const ROADS = [
   S('31', 'Galerie 31', 'gallery', [[228, 428], [300, 428], [484, 428], [515, 437]], { fixedY: G, open: 1 }),
   S('31d', 'Dach 31', 'street', [[298, 423], [484, 423]]),            // Straße auf dem Galeriedach
   S('NB', 'Uferstraße Nord', 'street', bankLine(515, 1170, -1, 22)),
-  S('SB', 'Uferstraße Süd', 'street', bankLine(228, 1170, 1, 28)),
+  S('SB', 'Uferstraße Süd', 'avenue', bankLine(228, 1170, 1, 25)),   // breit statt Häuserzeile zwischen Straße und Fluss (Julius, 2026-12-12): Stadtseite bleibt bei 35,5 m
   S('32', 'Straße 32', 'street', [[560, 425], [560, 535]]),        // gerade (quer) über den Fluss
 
   // Hafen
