@@ -32,6 +32,9 @@ const ID_TI = reg(TILE_C, { tile: TX.CONCRETE });
 const [STONE, CORN] = reg([0xe2dacb, 0x4f5355], { tile: TX.CONCRETE });
 const [IRON, WHITE, ALU] = reg([0x232527, 0xe9e6dc, 0x9aa0a5], {});
 const [GL1, GL2] = reg([0x2a3238, 0x5a6e7e], {});
+// beleuchtet (nachts selbstleuchtend, welt.js winMat), feste IDs 140–141: nur vereinzelte Fenster (Julius, 2026-12-11)
+const LITM = (() => { const s = nid; nid = 140; const ids = reg([0x2a3238, 0x5a6e7e], { group: 'win' }); nid = s; return new Map([[GL1, ids[0]], [GL2, ids[1]]]); })();
+const litM = (on, id) => (on ? LITM.get(id) ?? id : id);
 const [ROOF] = reg([0x6f7173], { tile: TX.CONCRETE });
 const [WOOD] = reg([0x6e5038], { tile: TX.PLANKS });
 const SIGN = reg([0xd8262e, 0xf2c318, 0x1f5fbf, 0xf07a1a, 0x22a24a, 0xe5508c], {});
@@ -148,7 +151,7 @@ export function planMid(q0, yb, yg, ht, hid, info) {
     const rows = [];
     if (e.open && !shop) rows.push(pil ? [0.9, LOB - 0.75] : [1.0, LOB - 0.9]);
     for (let f = 0; f < nF; f++) { const y0 = LOB + f * FL + T.sill; if (y0 >= e.ct + 0.4) rows.push([y0, y0 + T.wh]); }
-    const r = { cm, nb, bw: b, ww, rows, shop, fe: [], bl: [], pan: [], awn: null, lamps: lamp && e.street };
+    const r = { ei: i, cm, nb, bw: b, ww, rows, shop, fe: [], bl: [], pan: [], awn: null, lamps: lamp && e.street };
     if (!e.street) return r;
     // Feuertreppen über 2–3 Achsen (Podeste mindestens 2,7 m lang)
     if (h(30 + i) < feP) {
@@ -257,7 +260,7 @@ function winCol(T, ed, B, v, y0, y1, P) {
   const yt = T.arch ? y1 + Math.min(0.35, hw * 0.4) * (1 - (au / hw) ** 2) : y1;
   if (v < T.rec) { P(y0, yt, 0); return; }
   const fw = Math.max(0.05, LW);
-  P(y0, yt, hsh(T.id, B.bay * 5 + ((y0 * 3) | 0), 3) < T.gmix ? GL2 : GL1);
+  P(y0, yt, litM(hsh(T.id, B.bay * 13 + ed.ei * 211 + ((y0 * 3) | 0), 921) < 0.14, hsh(T.id, B.bay * 5 + ((y0 * 3) | 0), 3) < T.gmix ? GL2 : GL1));
   if (hw - au < fw) { P(y0, yt, T.frame); return; }
   P(y0, y0 + fw, T.frame); P(yt - fw, yt, T.frame);
   if (T.mull === 0) { const ym = (y0 + y1) / 2; P(ym - fw * 0.6, ym + fw * 0.6, T.frame); }
@@ -286,7 +289,7 @@ function shopIn(T, ed, B, v, P) {
   if (v < rec) { P(0.02, yt, 0); return; }
   if (v >= rec + GT) return;
   const fw = Math.max(0.05, LW), door = B.bay % 3 === 1 && Math.abs(B.u) < 0.5;
-  P(0.02, yt, door ? T.doorMat : T.shopGlass);
+  P(0.02, yt, door ? T.doorMat : litM(hsh(T.id, B.bay + ed.ei * 211, 923) < 0.45, T.shopGlass));
   if (B.be < 0.2 + fw) P(0.02, yt, T.frame);
   P(0.02, 0.35, T.frame); P(2.35, 2.35 + fw, T.frame);
 }

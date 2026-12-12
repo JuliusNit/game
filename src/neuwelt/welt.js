@@ -178,6 +178,35 @@ function neonMat() {
   m.customProgramCacheKey = () => 'neuwelt-neon';
   return (NMc = m);
 }
+// Beleuchtete Fenster (Julius, 2026-12-11): bei Tag normales Glas, nachts warmes Innenlicht (Stärke = NEON),
+// leicht verschieden je Glasfarbe. Welche Fenster leuchten, entscheiden hochhaus.js / mittelhaus.js.
+let WMc = null;
+function winMat() {
+  if (WMc) return WMc;
+  const m = MATERIALS.solid.clone();
+  m.onBeforeCompile = (sh, r) => {
+    MATERIALS.solid.onBeforeCompile(sh, r);
+    sh.uniforms.uNeon = NEON;
+    sh.fragmentShader = 'uniform float uNeon;\n' + sh.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n      totalEmissiveRadiance += mix(vec3(1.0, 0.72, 0.4), vec3(1.0, 0.92, 0.78), fract(dot(vColor.rgb, vec3(7.3, 3.1, 5.7)))) * 0.85 * uNeon;');
+  };
+  m.customProgramCacheKey = () => 'neuwelt-win';
+  return (WMc = m);
+}
+// Lichtkegel und Lichtfleck der Straßenlaternen: nur nachts sichtbar (additiv, Stärke = NEON)
+let LGc = null;
+function lampLight() {
+  if (LGc) return LGc;
+  const HEAD = [-0.03, 5.38, 1.0];   // Leuchtfläche der Laterne (props.js lampModel) relativ zum Fuß
+  const pool = new THREE.CircleGeometry(6.5, 32).rotateX(-Math.PI / 2).translate(HEAD[0], 0.04, HEAD[2]);
+  const cone = new THREE.CylinderGeometry(0.28, 3.2, HEAD[1], 24, 1, true).translate(HEAD[0], HEAD[1] / 2, HEAD[2]);
+  const vs = 'varying vec3 vP; void main(){ vP = position; vec4 p = vec4(position, 1.0);\n#ifdef USE_INSTANCING\np = instanceMatrix * p;\n#endif\ngl_Position = projectionMatrix * modelViewMatrix * p; }';
+  const mk = (fs) => new THREE.ShaderMaterial({ uniforms: { uNeon: NEON }, vertexShader: vs, fragmentShader: 'uniform float uNeon; varying vec3 vP;\n' + fs, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -8 });
+  const c = 'vec3(1.0, 0.78, 0.45)';
+  const poolM = mk(`void main(){ float d = length(vP.xz - vec2(${HEAD[0]}, ${HEAD[2]})) / 6.5; float a = pow(max(0.0, 1.0 - d), 1.8) * 0.55 * uNeon; if (a < 0.003) discard; gl_FragColor = vec4(${c} * a, 1.0); }`);
+  const coneM = mk(`void main(){ float t = 1.0 - vP.y / ${HEAD[1]}; float a = (0.015 + 0.06 * (1.0 - t) * (1.0 - t)) * uNeon; if (a < 0.002) discard; gl_FragColor = vec4(${c} * a, 1.0); }`);
+  coneM.side = THREE.DoubleSide;
+  return (LGc = { pool: [pool, poolM], cone: [cone, coneM] });
+}
 
 export class NeuWelt {
   constructor() {
@@ -799,7 +828,7 @@ export class NeuWelt {
   // ---------- eine Kachel bauen ----------
   // chunkData läuft auch im Worker (nur Zahlenfelder), chunkGroup macht daraus Three-Objekte
   chunkData(ci, cj, V = VX) {
-    const buf = new Buf(), sbuf = new Buf(), mbuf = new Buf(), wbuf = new Buf(), nbuf = new Buf();
+    const buf = new Buf(), sbuf = new Buf(), mbuf = new Buf(), wbuf = new Buf(), nbuf = new Buf(), lbuf = new Buf();
     const F = this.fields(ci, cj), F1 = this.fields(ci, cj, 1);
     const T = this.terrainGrid(ci, cj, F);
     const C = new Cols(ci * CH - 1 / V, cj * CH - 1 / V, CH * V + 2, V);
@@ -807,20 +836,20 @@ export class NeuWelt {
     this.structures(C, ci, cj);
     bankhausVox(C);
     if (this.tw) towerVox(C, this.tw.get(ci + NC * cj));
-    C.mesh(buf, nbuf);
+    C.mesh(buf, nbuf, lbuf);
     if (F) this.surface(sbuf, ci, cj, F, T);
     if (F1) this.surface(sbuf, ci, cj, F1, T);
     this.ribbons(buf, ci, cj, mbuf);
     const lamps = (this.lb.get(ci + NC * cj) || []).map((l) => ({ x: l.x, y: l.y, z: l.z, rot: l.rot, k: l.k || 0 }));
-    return { ci, cj, V, b: [buf.data(), sbuf.data(), mbuf.data(), wbuf.data(), nbuf.data()], lamps };
+    return { ci, cj, V, b: [buf.data(), sbuf.data(), mbuf.data(), wbuf.data(), nbuf.data(), lbuf.data()], lamps };
   }
   chunkGroup(d) {
     const g = new THREE.Group();
     // Straßenflächen und Markierungen mit Tiefenversatz: liegen sie fast auf Höhe des Rasens, gewinnen trotzdem sie
-    const RMt = roadMats(), mats = [MATERIALS.solid, RMt.surf, RMt.mark, MATERIALS.water, neonMat()];
+    const RMt = roadMats(), mats = [MATERIALS.solid, RMt.surf, RMt.mark, MATERIALS.water, neonMat(), winMat()];
     d.b.forEach((b, q) => {
       if (!b) return;
-      const m = new THREE.Mesh(geoFrom(b), mats[q]); m.receiveShadow = true; m.castShadow = q === 0 || q === 4; g.add(m);
+      const m = new THREE.Mesh(geoFrom(b), mats[q]); m.receiveShadow = true; m.castShadow = q === 0 || q >= 4; g.add(m);
     });
     for (let kind = 0; kind < 4; kind++) {   // 0 Laterne, 1/2 Palme, 3 Laubbaum
       const ls = d.lamps.filter((l) => (l.k || 0) === kind); if (!ls.length) continue;
@@ -830,6 +859,12 @@ export class NeuWelt {
         ls.forEach((l, q) => m.setMatrixAt(q, M.compose(new THREE.Vector3(l.x, l.y, l.z), Q.setFromAxisAngle(Y, l.rot), S1)));
         m.userData.shared = true; m.castShadow = key !== 'glow'; m.receiveShadow = true;
         if (m.computeBoundingSphere) m.computeBoundingSphere(); else m.frustumCulled = false;
+        g.add(m);
+      }
+      if (kind === 0) for (const [geo, mat] of Object.values(lampLight())) {
+        const m = new THREE.InstancedMesh(geo, mat, ls.length);
+        ls.forEach((l, q) => m.setMatrixAt(q, M.compose(new THREE.Vector3(l.x, l.y, l.z), Q.setFromAxisAngle(Y, l.rot), S1)));
+        m.userData.shared = true; m.renderOrder = 2; m.frustumCulled = false;
         g.add(m);
       }
     }
