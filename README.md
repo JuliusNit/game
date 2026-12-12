@@ -73,6 +73,8 @@ Doku: [Kernidee](docs/kernidee.md) · [Sessions](docs/sessions/)
 
 ## Änderungen
 
+- 2026-12-12 – **Neue Welt: Tunnelbeleuchtung:** In Tunneln und Galerien hängen alle 8 m Leuchtbänder (0,6 × 2,5 m) an der Decke, die selbst leuchten – bei Tag etwas schwächer, nachts heller. Darunter liegt ein warmes Lichtfeld über Fahrbahn und Gehweg, die Tunnelwände bekommen einen Lichtschein (an der offenen Galerie-Seite nicht). Eigene Farbe 120 (Gruppe `tun`, eigenes Mesh mit `tunMat`), Lichtfelder als InstancedMesh (`tunLight` in `src/neuwelt/welt.js`).
+
 - 2026-12-12 – **Neue Welt: Fenster und Laternen leuchten nachts:** Im Nachtmodus der Flug-Ansicht leuchten Fenster mit warmem Innenlicht, aber nie alle: in Hochhäusern gut die Hälfte (je Turm eigene Grundrate, ganze Etagen heller oder dunkler, dann zufällig je Fensterachse, Lobby meist an), in Mittelhäusern nur vereinzelte (~14 %), Schaufenster etwa jedes zweite. Bei Tag sehen die Fenster unverändert aus. Straßenlaternen werfen nachts einen warmen Lichtfleck auf Gehweg und Straße und einen schwachen Lichtkegel. Nachts reicht die Sicht weiter (Nebel später). Beleuchtete Glas-IDs 128–141 (Gruppe `win`, eigenes Mesh mit `winMat` in `src/neuwelt/welt.js`), Auswahl in `hochhaus.js` (`litT`) und `mittelhaus.js`.
 
 - 2026-12-12 – **Neue Welt: Gewerbehöfe in Asphalt:** Höfe, Gassen und Zufahrten zeigten Gehwegplatten, weil der um 12 cm angehobene Gehwegboden der Blöcke die Asphaltfläche verdeckte. Jetzt ist der Boden dort selbst Asphalt-Voxel auf Hofhöhe (`pave` in `haeuser.js` liefert die Flächen, `paveAt` in `welt.js` setzt Höhe und Belag je Säule, an den Rändern exakt per Punkt-im-Vieleck).

@@ -5,6 +5,7 @@
 import { B, PALETTE } from '../blocks.js';
 const isNeon = (m) => PALETTE[m]?.group === 'neon';
 const isWin = (m) => PALETTE[m]?.group === 'win';
+const isTun = (m) => PALETTE[m]?.group === 'tun';
 
 const NONE = -30000, OFF = 4096, YS = 16384;
 
@@ -63,8 +64,8 @@ export class Cols {
     return m;
   }
 
-  // nb: eigener Puffer für Leuchtfarben (Neon-Schilder), wb: nachts beleuchtete Fenster, sonst alles in buf
-  mesh(buf, nb = buf, wb = buf) {
+  // nb: eigener Puffer für Leuchtfarben (Neon-Schilder), wb: nachts beleuchtete Fenster, lmp: Tunnellampen, sonst alles in buf
+  mesh(buf, nb = buf, wb = buf, lmp = buf) {
     const { n, V, x0, z0 } = this, inv = 1 / V, NN = n * n, E = this.e;
     // Säulen mit Bauwerken einmal fertig zusammenrechnen (Pool), einfache Säulen bei Bedarf
     const cOff = new Int32Array(NN).fill(-1), cLen = new Uint16Array(NN);
@@ -115,7 +116,7 @@ export class Cols {
       const yy = y * inv, nrm = up ? [0, 1, 0] : [0, -1, 0], sh = up ? 1 : 0.8;
       const emit = (r) => {
         const xa = x0 + r[0] * inv, xb = x0 + (r[1] + 1) * inv, za = z0 + r[2] * inv, zb = z0 + (r[3] + 1) * inv;
-        (isNeon(mat) ? nb : isWin(mat) ? wb : buf).quad([[xa, yy, za], [xb, yy, za], [xb, yy, zb], [xa, yy, zb]], nrm, mat, sh);
+        (isNeon(mat) ? nb : isWin(mat) ? wb : isTun(mat) ? lmp : buf).quad([[xa, yy, za], [xb, yy, za], [xb, yy, zb], [xa, yy, zb]], nrm, mat, sh);
       };
       let open = new Map(), next = new Map(), row = -1;
       const flushRow = () => { for (const r of open.values()) emit(r); open = next; next = new Map(); };
@@ -135,7 +136,7 @@ export class Cols {
     const faceV = (ta, tb, key, sgn) => {
       const e = (key % 8192) - 512, y0 = (Math.floor(key / 8192) % 8192) - 512, mat = Math.floor(key / 67108864);   // Schlüssel als Zahl: Hochhäuser bis 320 m, Material bis 255
       const ya = y0 * inv, yb = e * inv, L = line * inv, a = ta * inv, b = (tb + 1) * inv;
-      const bq = isNeon(mat) ? nb : isWin(mat) ? wb : buf;
+      const bq = isNeon(mat) ? nb : isWin(mat) ? wb : isTun(mat) ? lmp : buf;
       if (dirX) bq.quad([[x0 + L, ya, z0 + a], [x0 + L, ya, z0 + b], [x0 + L, yb, z0 + b], [x0 + L, yb, z0 + a]], [sgn, 0, 0], mat, 0.92);
       else bq.quad([[x0 + a, ya, z0 + L], [x0 + b, ya, z0 + L], [x0 + b, yb, z0 + L], [x0 + a, yb, z0 + L]], [0, 0, sgn], mat, 0.92);
     };
