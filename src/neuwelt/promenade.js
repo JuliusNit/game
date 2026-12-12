@@ -11,37 +11,47 @@ const FLIGHT = 16, LAND = 1.5, TOP = 1.5, CUT = 0.6;   // Stufen je Lauf, Podest
 const RAIL_T = 0.125, RAIL_H = 0.95;
 const MAT = B.QUAY, IRON = B.STEEL;
 
-// Treppen einmal ausrechnen (auch im Worker): Höhe oben = Gehweg der Brücke an der Treppe
+// Treppen einmal ausrechnen (auch im Worker). Die Treppe nimmt die ganze Promenadenbreite ein (Julius, 2026-12-12).
+// Die Brücke steigt quer dazu um ~1 m an, darum ist die Höhe oben je Reihe z der Brücken-Gehweg an dieser Stelle;
+// die Stufenkanten liegen in allen Reihen gleich, die Stufenhöhe wird je Reihe gleichmäßig verteilt.
 function plan(W) {
   if (W._rw) return W._rw;
-  const zc = (RW.sz0 + RW.zq) / 2, V = 24;
-  const out = [];
+  const V = 24, out = [];
   for (const s of RW.stairs) {
-    const R = W.roads.find((r) => r.spec.id === s.road);
-    let bi = 0, bd = 1e9;
-    for (let i = 0; i < R.n; i++) { const d = Math.abs(R.z[i] - zc) + Math.abs(R.x[i] - (s.xTop - s.dir * 8)); if (d < bd) { bd = d; bi = i; } }
-    const y = R.y[bi], Yb = Math.round(G * V), Yt = Math.floor((y + 0.15 + 0.005) * V);
-    const n = Math.max(1, Math.round((Yt - Yb) / RISE));
-    // Abschnitte [u0, u1, Höhe in Voxeln] mit u = Abstand von der Brücke
-    const seg = [[-CUT, TOP, Yt]], nose = [[TOP, Yt]];
+    const R = W.roads.find((r) => r.spec.id === s.road), xb = s.xTop - s.dir * 8;
+    let xr = 0, bd = 1e9;
+    for (let i = 0; i < R.n; i++) { const d = Math.abs(R.z[i] - (RW.sz0 + RW.zq) / 2) + Math.abs(R.x[i] - xb); if (d < bd) { bd = d; xr = R.x[i]; } }
+    const pts = [];
+    for (let i = 0; i < R.n; i++) if (Math.abs(R.x[i] - xr) < 0.5 && R.z[i] > RW.sz0 - 3 && R.z[i] < RW.zq + 3) pts.push([R.z[i], R.y[i]]);
+    pts.sort((a, b) => a[0] - b[0]);
+    const yAt = (z) => {
+      if (z <= pts[0][0]) return pts[0][1];
+      for (let i = 1; i < pts.length; i++) if (z <= pts[i][0]) { const a = pts[i - 1], b = pts[i]; return a[1] + (b[1] - a[1]) * (z - a[0]) / (b[0] - a[0]); }
+      return pts[pts.length - 1][1];
+    };
+    const Yb = Math.round(G * V), YtAt = (z) => Math.floor((yAt(z) + 0.15 + 0.005) * V);
+    const Yt = Math.max(YtAt(RW.sz0), YtAt(RW.zq)), n = Math.max(1, Math.round((Yt - Yb) / RISE));
+    // Abschnitte [u0, u1, Anteil der Höhe 0..1] mit u = Abstand von der Brücke
+    const seg = [[-CUT, TOP, 1]], nose = [[TOP, 1]];
     let u = TOP;
     for (let k = 1; k < n; k++) {
-      const Y = Yb + Math.round((Yt - Yb) * (n - k) / n);
-      if (k % FLIGHT === 0) { seg.push([u, u + LAND, Y]); u += LAND; nose.push([u, Y]); continue; }
-      seg.push([u, u + RUN / V, Y]); u += RUN / V; nose.push([u, Y]);
+      const f = (n - k) / n;
+      if (k % FLIGHT === 0) { seg.push([u, u + LAND, f]); u += LAND; nose.push([u, f]); continue; }
+      seg.push([u, u + RUN / V, f]); u += RUN / V; nose.push([u, f]);
     }
-    nose.push([u, Yb]);
-    out.push({ ...s, y, Yt, Yb, seg, nose, len: u });
+    nose.push([u, 0]);
+    out.push({ ...s, yAt, YtAt, Yb, seg, nose, len: u });
   }
   return (W._rw = out);
 }
-const topAt = (S, u) => { for (const s of S.seg) if (u >= s[0] && u < s[1]) return s[2]; return -1; };
+const topAt = (S, u, z) => { for (const s of S.seg) if (u >= s[0] && u < s[1]) return S.Yb + Math.round((S.YtAt(z) - S.Yb) * s[2]); return -1; };
 // Handlauf-Linie: durch die Stufenkanten, auf Podesten waagrecht
-const lineAt = (S, u) => {
+const lineAt = (S, u, z) => {
   const p = S.nose;
-  if (u <= p[0][0]) return p[0][1];
-  for (let i = 1; i < p.length; i++) if (u <= p[i][0]) { const a = p[i - 1], b = p[i]; return a[1] + (b[1] - a[1]) * (u - a[0]) / (b[0] - a[0]); }
-  return p[p.length - 1][1];
+  let f = p[p.length - 1][1];
+  if (u <= p[0][0]) f = p[0][1];
+  else for (let i = 1; i < p.length; i++) if (u <= p[i][0]) { const a = p[i - 1], b = p[i]; f = a[1] + (b[1] - a[1]) * (u - a[0]) / (b[0] - a[0]); break; }
+  return S.Yb + (S.YtAt(z) - S.Yb) * f;
 };
 
 export function riverwalkVox(C, W, U) {
@@ -59,14 +69,14 @@ export function riverwalkVox(C, W, U) {
     for (const s of S) { const uu = (px - s.xTop) * s.dir; if (uu >= -CUT && uu < s.len) { st = s; u = uu; } }
     const inStair = st && pz >= RW.sz0;
     if (inStair) {
-      const t = topAt(st, u);
+      const t = topAt(st, u, pz), y = st.yAt(pz);
       if (u < 0) {                                                  // Öffnung in der Brückenbrüstung, Austritt bündig
-        C.add(k, U(st.y - 0.02), U(st.y + 1.4), 0);
-        C.add(k, U(st.y - 0.3), t, MAT);
+        C.add(k, U(y - 0.02), U(y + 1.4), 0);
+        C.add(k, U(y - 0.3), t, MAT);
       } else C.add(k, Yg - 2, t, MAT);
       const wS = pz >= zW && pz < zW + RAIL_T, pS = pz >= zP && pz < zP + RAIL_T;
       if ((wS || pS) && u >= 0) {
-        const line = Math.round(lineAt(st, u)), post = ((u % 1.2) + 1.2) % 1.2 < bar / V;
+        const line = Math.round(lineAt(st, u, pz)), post = ((u % 1.2) + 1.2) % 1.2 < bar / V;
         rail(k, t, Math.max(line, t), post || u < bar / V);
       }
       return;
