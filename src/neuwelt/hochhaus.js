@@ -31,6 +31,15 @@ const FRAME_C = [0xc9cdd0, 0x2a2e33, 0xf3f3ee, 0x5b4634, 0x7a8086];
 let nid = 224;
 const reg = (cols, extra) => cols.map((c) => { const k = nid++; PALETTE[k] = { color: c, ...extra }; return k; });
 const ID_S = reg(STONE_C, { tile: TX.CONCRETE }), ID_G = reg(GLASS_C, {}), ID_F = reg(FRAME_C, {});
+// beleuchtete Fenster: gleiche Glasfarben, nachts selbstleuchtend (eigenes Mesh, welt.js winMat), feste IDs 128–139
+const LIT = (() => { const s = nid; nid = 128; const ids = reg(GLASS_C, { group: 'win' }); nid = s; return new Map(ID_G.map((id, i) => [id, ids[i]])); })();
+// Nachts leuchtet in Hochhäusern gut die Hälfte der Fenster, nie alle (Julius, 2026-12-11): je Haus eigene Grundrate,
+// je Geschoss mehr oder weniger (ganze Büroetagen an/aus), dann je Fensterachse zufällig
+function litT(T, key, f) {
+  const p = Math.min(0.88, 0.4 + 0.35 * hsh(T.id, 5, 911) + (hsh(T.id, f, 913) - 0.5) * 0.7);
+  return hsh(T.id, key, f * 31 + 917) < p;
+}
+const lit = (on, id) => (on ? LIT.get(id) ?? id : id);
 const [ROOF, GEAR, PAD] = reg([0x8e9092, 0xb4b6b3, 0x3a3d40], { tile: TX.CONCRETE });
 const [RED] = reg([0xc5202b], {});
 const WHITE = ID_F[2];
@@ -298,7 +307,7 @@ function facade(T, tr, v, e, s, ya, yb, isTop, P) {
     if (!pier) {
       const yt = Math.min(LOB - 0.6, yb);
       if (v < 0.6) P(0, yt, 0);
-      else if (v < 0.6 + GT) { P(0, yt, tr.glass2); if (be < Math.max(0.03, LW)) P(0, yt, tr.frame); P(2.9, 2.9 + Math.max(0.08, LW), tr.frame); }
+      else if (v < 0.6 + GT) { P(0, yt, lit(hsh(T.id, pair * 5 + e, 919) < 0.75, tr.glass2)); if (be < Math.max(0.03, LW)) P(0, yt, tr.frame); P(2.9, 2.9 + Math.max(0.08, LW), tr.frame); }
     }
   }
   if (!inWin || v >= rec + GT) return;
@@ -309,7 +318,7 @@ function facade(T, tr, v, e, s, ya, yb, isTop, P) {
     if (y1 <= y0) continue;
     if (v < rec) P(y0, y1, 0);
     else {
-      P(y0, y1, hsh(T.id, bay * 7 + e, f) < tr.mix ? tr.glass2 : tr.glass);
+      P(y0, y1, lit(litT(T, bay * 7 + e, f), hsh(T.id, bay * 7 + e, f) < tr.mix ? tr.glass2 : tr.glass));
       if (!corner && be < Math.max(0.035, LW)) P(y0, y1, tr.frame);
     }
   }

@@ -43,6 +43,7 @@ window.setNight = (on) => {
   const c = on ? 0x0a0f22 : SKY;
   scene.background.setHex(c); scene.fog.color.setHex(c);
   hemi.intensity = on ? 0.22 : 1.2; hemi.color.setHex(on ? 0x8090c0 : 0xcfe8ff);
+  scene.fog.near = FAR * (on ? 0.7 : 0.45);   // nachts klarere Sicht auf ferne Lichter
   sun.intensity = on ? 0.25 : 2.2; sun.color.setHex(on ? 0xa8b8ff : 0xfff2d6);
   NEON.value = on ? 1.0 : 0;
   nb.textContent = on ? 'Tag' : 'Nacht';
@@ -111,7 +112,7 @@ requestAnimationFrame(frame);
 setTimeout(() => {
   welt = new NeuWelt();
   welt.initWorkers(() => new WeltWorker(), Math.max(1, Math.min(4, (navigator.hardwareConcurrency || 4) - 1)));
-  const hs = buildHouses(welt); scene.add(hs.group); welt.house = hs.mask; window.haeuser = hs; welt.setTowers(hs.towers, hs.walk);
+  const hs = buildHouses(welt); scene.add(hs.group); welt.house = hs.mask; window.haeuser = hs; welt.setTowers(hs.towers, hs.walk, hs.pave);
   console.log('Häuser', JSON.stringify(hs.stats));
   const m = welt.minimap(); miniImg = new ImageData(m.data, m.w, m.h);
   document.getElementById('load').remove();
