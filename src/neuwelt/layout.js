@@ -136,7 +136,7 @@ export const ROADS = [
   // Norden Mitte / Nordosten
   S('N64', '', 'street', [[484, 64], [640, 64]]),
   S('N560', '', 'street', [[560, 0], [560, 446]]),
-  S('N640', '', 'street', [[640, 64], [640, 200]]),
+  S('N640', '', 'street', [[640, 64], [640, 240]]),   // bis an N240 verlängert (Julius, 2026-12-11; vorher Stummel bis z 200)
   S('13', 'Straße 13', 'street', [[720, 64], [720, 700]]),
   S('N240', '', 'street', [[568, 240], [720, 240]]),
   S('N330', '', 'street', [[560, 330], [1170, 330]]),
