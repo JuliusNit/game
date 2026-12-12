@@ -47,7 +47,7 @@ export const BANK = 10;
 // Flusspromenade (Julius, 2026-12-11) zwischen Brücke 11 und Brücke 5 am Nordufer: ebene Fußgängerzone auf
 // Galerie-Höhe vom Galerie-Rand bis zu einer geraden Kaimauer (zq), am Ende je eine Treppe hoch auf die Brücke
 export const RIVERWALK = { x0: 306, x1: 470, z0: 435, zq: 452,
-  stairs: [{ road: '11', xTop: 306, dir: 1 }, { road: '5', xTop: 469.5, dir: -1 }], sz0: 448.8 };
+  stairs: [{ road: '11', xTop: 306, dir: 1 }, { road: '5', xTop: 469.5, dir: -1 }], sz0: 435.3 };   // sz0: Nordrand der Treppen (ganze Breite)
 export const inRiverwalk = (x, z) => x >= RIVERWALK.x0 && x < RIVERWALK.x1 && z >= RIVERWALK.z0 && z < RIVERWALK.zq;           // Böschungsbreite neben dem Wasser
 
 // Erhöhte Stadt zwischen 14 und 31 (Galerie 31 läuft darunter am Fluss entlang): flache Oberseite,
