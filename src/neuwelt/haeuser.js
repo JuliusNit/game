@@ -13,6 +13,7 @@ import { B } from '../blocks.js';
 import { planTower } from './hochhaus.js';
 import { planMid } from './mittelhaus.js';
 import { planHall, planFence } from './lagerhalle.js';
+import { planKlein } from './kleinhaus.js';
 
 const N = L.SIZE, G = L.G;
 export const HCOL = { high: 0x1f5a2c, mid: 0x3f9b4a, low: 0x9edc8e };
@@ -255,7 +256,7 @@ export function buildHouses(W) {
     return [gx / l, gz / l];
   };
 
-  const stats = { blocks: 0, houses: 0, high: 0, mid: 0, low: 0, farms: 0, gew: 0, wohn: 0, hallen: 0, zaun: 0 };
+  const stats = { blocks: 0, houses: 0, high: 0, mid: 0, low: 0, klein: [0, 0, 0], farms: 0, gew: 0, wohn: 0, hallen: 0, zaun: 0 };
   const thAt = (x, z) => W.th[W.c(x, z)];
   // F bilinear an Weltpunkten
   const Fs = (x, z) => {
@@ -304,14 +305,14 @@ export function buildHouses(W) {
     return hwNear ? 4 + Math.round(u) * 2.5 : 4 + Math.round(u * 2) * 2.5;
   };
   const hb = new Set(); let curBl = -1;   // Blöcke mit mindestens einem Haus: Boden wird Gehweg (welt.js setTowers)
-  const house = (q, ht, placed) => {
+  const house = (q, ht, placed, fe = 0) => {
     hb.add(curBl);
     let y0 = 1e9, y1 = -1e9;
     for (const p of samples(q)) { const t = thAt(p[0], p[1]); y0 = Math.min(y0, t); y1 = Math.max(y1, t); }
-    const c = [(q[0][0] + q[2][0]) / 2, (q[0][1] + q[2][1]) / 2];
+    let top = y1 + ht;
     if (ht >= 11) pend.push({ q, yb: y1, yg: y0, ht, id: stats.houses + 1 });   // Hochhaus (hochhaus.js) bzw. mittelhohes Haus (mittelhaus.js) aus Voxeln
-    else buf(c[0], c[1]).prism(q, [], y0 - 0.4, y1 + ht, colOf(ht));
-    placed.push({ q, b: bbOf(q), top: y1 + ht });
+    else { const T = planKlein(q, fe, y1, y0, ht, stats.houses + 1); towers.push(T); top = y1 + T.ymax; stats.klein[T.st]++; }   // kleines Haus aus Voxeln (kleinhaus.js), fe = Kante zur Straße
+    placed.push({ q, b: bbOf(q), top });
     markPoly(q, ht >= 26 ? 3 : ht >= 11 ? 2 : 1);
     stats.houses++; stats[ht >= 26 ? 'high' : ht >= 11 ? 'mid' : 'low']++;
   };
@@ -503,7 +504,7 @@ export function buildHouses(W) {
                 const k = hsh(bl.id, Math.round(u), Math.round(v * side)), len = 9 + Math.round(k * 3), dep = 8 + Math.round(k * 2);
                 const vA = v + side * (laneW / 2 + 2.5), vB = v + side * (laneW / 2 + 2.5 + dep);
                 const q2 = rect(a, t, n, u, u + len, Math.min(vA, vB), Math.max(vA, vB));
-                if (okIn(q2, bl.id, Z.set + 1) && free(placed, q2)) { house(q2, heightOf('low', bl.id, s++, q2[0], false), placed); u += len + 4; }
+                if (okIn(q2, bl.id, Z.set + 1) && free(placed, q2)) { house(q2, heightOf('low', bl.id, s++, q2[0], false), placed, side > 0 ? 0 : 2); u += len + 4; }
                 else u += 2;
               }
             } });

@@ -73,6 +73,8 @@ Doku: [Kernidee](docs/kernidee.md) · [Sessions](docs/sessions/)
 
 ## Änderungen
 
+- 2026-12-16 – **Neue Welt: kleine Häuser aus Voxeln:** Die hellgrünen Platzhalter (< 11 m) sind jetzt echte Voxel-Häuser (24/m) in drei Stilen nach Julius' Vorlagen, viertelweise gemischt: **US-Siding** (Stülpschalung, weiße Eckbretter und Faschen, Schindeldach, Garage als Giebelflügel mit Vordach und Steinpfeilern, Veranda mit Säulen), **UK-Klinker** (unten rot, oben gelb mit Band, Zwerchgiebel mit Erker, weiße Fenster mit Oberlicht, Schornstein) und **Putzhaus** (steiles anthrazites Dach mit weißem Ortgang, Giebel zur Straße, französische Balkone, Dachfenster, Flachdach-Garage). Jeweils ein- oder zweistöckig, mit oder ohne Garage (alle 12 Kombinationen). Schiefe Grundstücke bekommen das größte passende Rechteck an der Straße (`src/neuwelt/kleinhaus.js`, Farben 72–96 und 142–143).
+
 - 2026-12-16 – **Neue Welt: weniger Dach-Antennen und Wassertanks:** Rot-weiße Masten auf Hochhäusern um 90 % reduziert (statt Mast bekommt der Turm Dachtechnik-Kisten), Wassertanks auf Mittelhäusern um 60 % (`src/neuwelt/hochhaus.js`, `src/neuwelt/mittelhaus.js`).
 
 - 2026-12-16 – **Neue Welt: Brückengeländer echter:** Bogenbrücken (Stein/Ziegel) haben statt der durchgehenden Brüstung eine Sandstein-Sockelmauer mit Abdeckplatte, Steinpfeiler mit Deckstein alle 6 m und dazwischen ein schwarzgrünes Gusseisen-Stabgeländer (Untergurt, Zwischenholm, Handlauf, Stäbe alle 15 cm; Farbe 122). Die Balkenbrücken 21 und 33 haben statt der Betonschutzwand ein rotes Stahl-Fachwerkgeländer mit X-Feldern auf einer niedrigen Kappe (Vorbild: Foto von Julius; Farbe 121, Layout-Option `lattice`). Bahn- und Autobahnbrücken unverändert.
