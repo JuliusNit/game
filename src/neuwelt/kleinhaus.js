@@ -17,23 +17,23 @@ import { PALETTE, T as TX } from '../blocks.js';
 const hsh = (a, b, c = 0) => { let h = (a * 374761393 + b * 668265263 + c * 2147483647) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
 const frac = (x) => x - Math.floor(x);
 
-// ---------- Farben: feste IDs 72–96 (in der neuen Welt frei; die alte Welt nutzt sie für facadeId, läuft aber nie zusammen) ----------
-let nid = 72;
-const reg = (cols, extra = {}) => cols.map((c) => { const k = nid++; PALETTE[k] = { color: c, ...extra }; return k; });
+// ---------- Farben: feste IDs 97–99, 112–119, 123–127, 144–145 (in der neuen Welt frei; 72–96 hat fabrik.js),
+// beleuchtete Fenster 142–143 (nachts selbstleuchtend, welt.js winMat)
+const FREE = [97, 98, 99, 112, 113, 114, 115, 116, 117, 118, 119, 123, 124, 125, 126, 127, 144, 145];
+let fi = 0;
+const reg = (cols, extra = {}) => cols.map((c) => { if (fi >= FREE.length) throw new Error('kleinhaus: Farb-IDs überlaufen'); const k = FREE[fi++]; PALETTE[k] = { color: c, ...extra }; return k; });
 const [WHITE, GLS, GLS2, DARK, SILL] = reg([0xf1efe8, 0x2c3a44, 0x4f6474, 0x26282a, 0xd9d3c4]);
 const [PLI, CONC] = reg([0x8f8c85, 0xb8b4aa], { tile: TX.CONCRETE });
-const SID = reg([0xa9b0a6, 0xbdb6a2, 0x9faab3, 0xc9c6bb], { jitter: 0.015 });
-const SHG = reg([0x5c5750, 0x4b4e53], { tile: TX.ROOF, jitter: 0.04 });
+const SID = reg([0xa9b0a6, 0xbdb6a2], { jitter: 0.015 });
+const SHG = reg([0x56534e], { tile: TX.ROOF, jitter: 0.04 });
 const [STONE] = reg([0x8c7a66], { tile: TX.ASHLAR, jitter: 0.06 });
-const DRA = reg([0x7b2a25, 0x24344c]);
+const DRA = reg([0x7b2a25]);
 const [BRR, BRY, BRD] = reg([0xa24b33, 0xd3b47c, 0x7a3525], { tile: TX.BRICK, jitter: 0.05 });
-const [RFB] = reg([0x404246], { tile: TX.ROOFTILE, jitter: 0.03 });
-const PZ = reg([0xefe3c7, 0xf2eee5, 0xeadbb9], { tile: TX.PLASTER, jitter: 0.02 });
-const [RFC] = reg([0x2e3135], { tile: TX.ROOFTILE, jitter: 0.03 });
-const [DRC] = reg([0x5e6268]);
-if (nid > 100) throw new Error('kleinhaus: Farb-IDs überlaufen');
-// beleuchtete Fenster (nachts selbstleuchtend, welt.js winMat): feste IDs 142–143
-const LIT = (() => { const s = nid; nid = 142; const ids = reg([0x2c3a44, 0x4f6474], { group: 'win' }); nid = s; return ids; })();
+const [RFB] = reg([0x37393d], { tile: TX.ROOFTILE, jitter: 0.03 });
+const PZ = reg([0xefe3c7, 0xf2eee5], { tile: TX.PLASTER, jitter: 0.02 });
+const RFC = RFB, DRC = DARK;
+const LIT = [142, 143];
+for (const [i, c] of [[142, 0x2c3a44], [143, 0x4f6474]]) PALETTE[i] = { color: c, group: 'win' };
 
 const FH = 2.7, P0 = 0.45, RT = 0.2;
 
