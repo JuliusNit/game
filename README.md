@@ -73,6 +73,8 @@ Doku: [Kernidee](docs/kernidee.md) · [Sessions](docs/sessions/)
 
 ## Änderungen
 
+- 2026-12-16 – **Neue Welt: Mittelhäuser im Altbau-Putz-Stil:** Vierter Stil für mittelhohe Häuser (`src/neuwelt/mittelhaus.js`), in zwei Vierteln zwischen NY-Backstein und Loft (nicht bei Tokio), rund 27 Häuser: Pastellputz in sechs Farben, schmale hohe Fenster mit weißen Faschen, Gurtgesims und Stockwerksbänder, Kranzgesims, schwarze Eisenbalkone mit Geländerstäben und Konsolen (Fenster dahinter als Balkontür), gestreifte Markisen über den Läden. Farb-IDs 100–111.
+
 - 2026-12-12 – **Neue Welt: Uferstraße Süd breit, Flussufer in der Stadt grau:** Der schmale Häuserstreifen zwischen Fluss und Uferstraße Süd ist weg; die Uferstraße Süd ist jetzt eine breite Allee (4 Spuren, doppelte Mittellinie), deren Stadtseite an derselben Stelle bleibt wie vorher. In der Stadt sind Böschung, Uferstreifen und Flussgrund grau (Kaistein bzw. Stein) statt Gras/Erde/Kies; außerhalb der Stadt (Feldgebiet) bleibt das Ufer grün/braun (`layout.js`, `welt.js`).
 
 - 2026-12-12 – **Neue Welt: Tunnelbeleuchtung:** In Tunneln und Galerien hängen alle 8 m Leuchtbänder (0,6 × 2,5 m) an der Decke, die selbst leuchten – bei Tag etwas schwächer, nachts heller. Darunter liegt ein warmes Lichtfeld über Fahrbahn und Gehweg, die Tunnelwände bekommen einen Lichtschein (an der offenen Galerie-Seite nicht). Eigene Farbe 120 (Gruppe `tun`, eigenes Mesh mit `tunMat`), Lichtfelder als InstancedMesh (`tunLight` in `src/neuwelt/welt.js`).

@@ -39,6 +39,14 @@ const [ROOF] = reg([0x6f7173], { tile: TX.CONCRETE });
 const [WOOD] = reg([0x6e5038], { tile: TX.PLANKS });
 const SIGN = reg([0xd8262e, 0xf2c318, 0x1f5fbf, 0xf07a1a, 0x22a24a, 0xe5508c], {});
 const [CREAM, AWNG] = reg([0xf7f3e6, 0x2f4a3a], {});
+// Putz-Altbau (Julius, 2026-12-16): Pastellputz je Farbe hell (Wand) und etwas dunkler (Bänder, Ladenblende),
+// feste IDs 100–111 (in der neuen Welt frei; die alte Welt nutzt sie für facadeId, läuft aber nie zusammen)
+const PUTZ_C = [0xe7b8a3, 0xe3cfa6, 0xd08a45, 0xcfc9bd, 0xe6d28e, 0xb8cbb0];
+const ID_PZ = (() => {
+  const s = nid; nid = 100;
+  const a = reg(PUTZ_C, { tile: TX.PLASTER, jitter: 0.02 }), b = reg(PUTZ_C.map((c) => { const r = rgb(c).map((v) => Math.round(v * 0.84)); return (r[0] << 16) | (r[1] << 8) | r[2]; }), { tile: TX.PLASTER, jitter: 0.02 });
+  nid = s; return [a, b];
+})();
 // Leuchtfarben (Neon): gleiche Farbe wie bei Tag, nachts selbstleuchtend (eigenes Mesh, welt.js NEON)
 nid = 184;
 const NEONMAP = new Map([...SIGN, CREAM].map((id) => [id, reg([PALETTE[id].color], { group: 'neon' })[0]]));
@@ -69,16 +77,20 @@ const near = (cols, ids, c) => {
 const pol = (r, deg) => [CEN[0] + r * Math.cos(deg * Math.PI / 180), CEN[1] + r * Math.sin(deg * Math.PI / 180)];
 // brick Ziegelanteil, fe Feuertreppen, sign Schilder, pil Lisenen, arch Bogenfenster, ww Fensterbreite (Anteil der Achse),
 // wh Fensterhöhe (Anteil des Geschosses), FL Geschosshöhe, bw Achsbreite, cor Gesims, lint Stürze/Sohlbänke, tank Wassertank,
-// awn Markisen, lamp Kugellampen
+// awn Markisen, lamp Kugellampen, bal Eisenbalkone (Putz-Altbau)
 const MS = [
   { name: 'NY Backstein', at: [pol(300, 25), pol(330, 205)], bc: 0x93402c,
-    brick: 1, fe: 0.88, sign: 0.1, pil: 0, arch: 0.04, ww: 0.56, wh: 0.55, FL: 3.2, bw: 1.55, cor: 0.92, lint: 0.95, tank: 0.5, awn: 0.5, lamp: 0 },
+    brick: 1, fe: 0.88, sign: 0.1, pil: 0, arch: 0.04, ww: 0.56, wh: 0.55, FL: 3.2, bw: 1.55, cor: 0.92, lint: 0.95, tank: 0.5, awn: 0.5, lamp: 0, bal: 0 },
   { name: 'Tokio Neon', at: [pol(310, 105), pol(320, 285)], bc: 0x663a2e,
-    brick: 0.06, fe: 0, sign: 1, pil: 0, arch: 0, ww: 0.84, wh: 0.5, FL: 3.4, bw: 2.0, cor: 0.03, lint: 0, tank: 0, awn: 0.08, lamp: 0 },
+    brick: 0.06, fe: 0, sign: 1, pil: 0, arch: 0, ww: 0.84, wh: 0.5, FL: 3.4, bw: 2.0, cor: 0.03, lint: 0, tank: 0, awn: 0.08, lamp: 0, bal: 0 },
   { name: 'Loft', at: [pol(330, 155), pol(310, 335)], bc: 0xa65033,
-    brick: 1, fe: 0.2, sign: 0.05, pil: 0.95, arch: 0.9, ww: 0.6, wh: 0.64, FL: 3.8, bw: 2.3, cor: 0.85, lint: 0.1, tank: 0.25, awn: 0, lamp: 0.85 },
+    brick: 1, fe: 0.2, sign: 0.05, pil: 0.95, arch: 0.9, ww: 0.6, wh: 0.64, FL: 3.8, bw: 2.3, cor: 0.85, lint: 0.1, tank: 0.25, awn: 0, lamp: 0.85, bal: 0 },
+  // Putz-Altbau (Julius, 2026-12-16): zwischen Brooklyn und Loft, nie bei Tokio. Pastellputz, schmale hohe Fenster mit
+  // weißen Faschen (Sturz und Sohlbank), Stockwerksbänder, Kranzgesims, schwarze Eisenbalkone, gestreifte Markisen.
+  { name: 'Altbau Putz', at: [pol(320, 180), pol(320, 0)], bc: 0x9e4630,
+    brick: 0, fe: 0, sign: 0, pil: 0, arch: 0, ww: 0.42, wh: 0.62, FL: 3.3, bw: 1.5, cor: 1, lint: 1, tank: 0, awn: 0.9, lamp: 0, bal: 0.5 },
 ];
-const NUM = ['brick', 'fe', 'sign', 'pil', 'arch', 'ww', 'wh', 'FL', 'bw', 'cor', 'lint', 'tank', 'awn', 'lamp'];
+const NUM = ['brick', 'fe', 'sign', 'pil', 'arch', 'ww', 'wh', 'FL', 'bw', 'cor', 'lint', 'tank', 'awn', 'lamp', 'bal'];
 const SIG = 150, JIT = 1.3;
 const warp = (x, z) => [x + 38 * Math.sin(z * 0.012 + 1.3) + 18 * Math.sin((x + z) * 0.023), z + 38 * Math.sin(x * 0.011 + 0.4) + 18 * Math.cos((x - z) * 0.019)];
 export function midStyleAt(x, z, jit = null) {
@@ -115,7 +127,7 @@ export function planMid(q0, yb, yg, ht, hid, info) {
   // Leitstil für Entscheidungen ohne Zwischenwert (Rahmenfarbe, Gesimsform), nach Gewicht gewürfelt
   let dom = 0, dv = -1; P.w.forEach((w, i) => { const v = w * (0.6 + 0.8 * h(3 + i)); if (v > dv) { dv = v; dom = i; } });
   const FL = P.FL, nF = Math.max(2, Math.round((ht - LOB - 0.6) / FL)), H = LOB + nF * FL;
-  const brick = dom !== 1, arch = brick && h(9) < P.arch, pil = brick && h(8) < (arch ? Math.max(P.pil, 0.8) : P.pil), lint = !arch && h(12) < P.lint;
+  const pz = dom === 3, brick = dom !== 1 && !pz, arch = brick && h(9) < P.arch, pil = brick && h(8) < (arch ? Math.max(P.pil, 0.8) : P.pil), lint = pz || (!arch && h(12) < P.lint);
   // Stile klar getrennt (Julius, 2026-12-11): Tokio immer Fliesen mit Leuchtschildern, NY und Loft immer Backstein ohne Schilder, Feuertreppen nur NY
   const sigP = dom === 1 ? Math.max(P.sign, 0.7) : 0, feP = dom === 0 ? Math.max(P.fe, 0.7) : 0;
   const T = { mid: 1, id: hid, yb, yg, cx, cz, E, H, nF, FL, t0: [E[0].tx, E[0].tz], n0: [E[0].nx, E[0].nz], pil: pil ? 1 : 0, lint: lint ? 1 : 0 };
@@ -139,6 +151,12 @@ export function planMid(q0, yb, yg, ht, hid, info) {
   T.shop = pil ? 0 : 1; T.shopGlass = brick ? GL1 : GL2; T.doorMat = brick ? WOOD : ALU;
   T.fascia = brick ? (h(15) < 0.5 ? AWNG : IRON) : SIGN[Math.floor(h(16) * SIGN.length)];
   T.ftext = !brick || h(17) < sigP ? (brick ? STONE : CREAM) : 0;
+  if (pz) {
+    const k = Math.floor(h(2) * PUTZ_C.length);
+    T.wall = ID_PZ[0][k]; T.wall2 = ID_PZ[1][k]; T.base = STONE; T.par = 0.45; T.coping = null;
+    T.cp = 0.6; T.ck = 0; T.cornMat = h(13) < 0.5 ? WHITE : T.wall2; T.trim = WHITE; T.rec = 0.16; T.mull = 3; T.frame = WHITE;
+    T.gmix = 0.35; T.shopGlass = GL1; T.doorMat = WOOD; T.fascia = T.wall2; T.ftext = 0; T.putz = 1;
+  }
   const lamp = pil && h(18) < P.lamp;
   const bw = P.bw;
   T.arch = arch ? 1 : 0;
@@ -150,9 +168,16 @@ export function planMid(q0, yb, yg, ht, hid, info) {
     const shop = e.street && T.shop;
     const rows = [];
     if (e.open && !shop) rows.push(pil ? [0.9, LOB - 0.75] : [1.0, LOB - 0.9]);
-    for (let f = 0; f < nF; f++) { const y0 = LOB + f * FL + T.sill; if (y0 >= e.ct + 0.4) rows.push([y0, y0 + T.wh]); }
-    const r = { ei: i, cm, nb, bw: b, ww, rows, shop, fe: [], bl: [], pan: [], awn: null, lamps: lamp && e.street };
+    for (let f = 0; f < nF; f++) { const y0 = LOB + f * FL + T.sill; if (y0 >= e.ct + 0.4) rows.push([y0, y0 + T.wh, f]); }
+    const r = { ei: i, cm, nb, bw: b, ww, rows, shop, fe: [], bl: [], pan: [], awn: null, bal: [], lamps: lamp && e.street };
     if (!e.street) return r;
+    // Eisenbalkone (Putz-Altbau): vor einer oder zwei Achsen, ab dem 2. Obergeschoss, Fenster dahinter wird Balkontür
+    if (pz && nb >= 2) for (let k = 0; k < nb; k++) {
+      if (h(130 + i * 29 + k) >= P.bal * 0.55) continue;
+      const span = k + 1 < nb && h(131 + i * 29 + k) < 0.45 ? 2 : 1;
+      for (let f = 1; f < nF; f++) if (h(132 + i * 29 + k * 3 + f * 7) < 0.5) r.bal.push({ k, span, f, s0: cm + k * b + 0.1, s1: cm + (k + span) * b - 0.1 });
+      k += span;
+    }
     // Feuertreppen über 2–3 Achsen (Podeste mindestens 2,7 m lang)
     if (h(30 + i) < feP) {
       const span = Math.max(2, Math.ceil(2.9 / b));
@@ -193,7 +218,7 @@ export function planMid(q0, yb, yg, ht, hid, info) {
     }
     // Markisen über den Läden (nicht unter der Fallleiter)
     if (shop && P.awn > 0.02) {
-      const ac = [AWNG, SIGN[0], IRON, SIGN[2], AWNG][Math.floor(h(90 + i) * 5)];
+      const ac = (pz ? [SIGN[0], AWNG, SIGN[4], SIGN[0], SIGN[2]] : [AWNG, SIGN[0], IRON, SIGN[2], AWNG])[Math.floor(h(90 + i) * 5)];
       r.awn = Array.from({ length: nb }, (_, k) => (h(91 + i * 17 + k) < P.awn && !hitFe(cm + k * b, cm + (k + 1) * b) ? ac : 0));
     }
     return r;
@@ -213,7 +238,7 @@ export function planMid(q0, yb, yg, ht, hid, info) {
     return null;
   };
   tryBox(2.4, 2.6, 2.6, T.wall, 20, 200);
-  if (!brick) for (let k = 0; k < 2 + Math.floor(h(5) * 3); k++) tryBox(1.0, 0.7, 0.8, ALU, 12, 300 + k * 20);
+  if (dom === 1) for (let k = 0; k < 2 + Math.floor(h(5) * 3); k++) tryBox(1.0, 0.7, 0.8, ALU, 12, 300 + k * 20);
   if (h(6) < P.tank) {
     for (let t = 0; t < 20; t++) {
       const a = (h(400 + t) - 0.5) * 14, b = (h(440 + t) - 0.5) * 12, r = 1.25;
@@ -253,6 +278,9 @@ function bayAt(ed, s) {
   return BAY;
 }
 
+// Balkontür (Putz-Altbau): hinter einem Balkon reicht das Fenster bis zum Boden
+const balAt = (ed, bay, f) => { for (const q of ed.bal) if (q.f === f && bay >= q.k && bay < q.k + q.span) return true; return false; };
+const rowY0 = (T, ed, B, y0, f) => (ed.bal.length && !B.corner && balAt(ed, B.bay, f) ? y0 - T.sill + 0.05 : y0);
 // Fenster: Laibung (Luft), Glas mit Rahmen und Sprossen; Bogenfenster oben gewölbt
 function winCol(T, ed, B, v, y0, y1, P) {
   const hw = ed.ww / 2, au = Math.abs(B.u);
@@ -267,18 +295,21 @@ function winCol(T, ed, B, v, y0, y1, P) {
   else if (T.mull === 1) {
     if (Math.abs(au - hw / 3) < fw / 2) P(y0, yt, T.frame);
     for (let k = 1; k < 4; k++) { const yk = y0 + (y1 - y0) * k / 4; P(yk - fw / 2, yk + fw / 2, T.frame); }
-  } else {
+  } else if (T.mull === 2) {
     const nm = Math.max(1, Math.round(ed.ww / 0.9)), pw = ed.ww / nm, r = B.u + hw;
     if (Math.abs(r - Math.round(r / pw) * pw) < fw / 2) P(y0, yt, T.frame);
     const ytr = y1 - 0.45; P(ytr - fw / 2, ytr + fw / 2, T.frame);
   }
+  if (T.mull === 3) { if (au < fw / 2) P(y0, yt, T.frame); const ytr = y1 - (y1 - y0) * 0.28; P(ytr - fw / 2, ytr + fw / 2, T.frame); }
 }
 // Stürze und Sohlbänke (NY), Ziegelbögen über Bogenfenstern (Loft)
 function trimOps(T, ed, B, P, out) {
   if (B.corner) return;
   const hw = ed.ww / 2, au = Math.abs(B.u), rise = Math.min(0.35, hw * 0.4);
-  for (const [y0, y1] of ed.rows) {
+  for (const [ya, y1, f] of ed.rows) {
+    const y0 = rowY0(T, ed, B, ya, f);
     if (T.lint && au < hw + 0.1) { P(y1, y1 + 0.2, T.trim); P(y0 - 0.1, y0, T.trim); }
+    if (T.putz && au < hw + 0.1 && au >= hw) P(y0, y1, T.trim);   // seitliche Faschen
     if (!out && T.arch && au < hw + 0.16) { const yb = au < hw ? y1 + rise * (1 - (au / hw) ** 2) : y1; P(yb, yb + 0.26, T.wall2); }
   }
 }
@@ -308,7 +339,7 @@ function inner(T, e, ed, v, s, P) {
     trimOps(T, ed, B, P, false);
   }
   if (ed.shop) shopIn(T, ed, B, v, P);
-  for (const [y0, y1] of ed.rows) winCol(T, ed, B, v, y0, y1, P);
+  for (const [y0, y1, f] of ed.rows) winCol(T, ed, B, v, rowY0(T, ed, B, y0, f), y1, P);
 }
 
 // Schriftzug in einer Fläche (Vorderseite: s waagrecht, y senkrecht)
@@ -399,6 +430,10 @@ function outer(T, e, ed, ie, v, s, P) {
   const pO = T.E[(ie + n - 1) % n].open, nO = T.E[(ie + 1) % n].open;
   const inS = (m) => s >= (pO ? -m : 0) && s <= (nO ? L + m : L);
   if (T.cp > 0 && ov <= T.cp && inS(T.cp)) cornice(T, ov, s, Ht, P);
+  if (T.putz) {   // Gurtgesims über dem Erdgeschoss, schmale Stockwerksbänder
+    if (ov <= 0.12 && inS(0.12)) P(LOB - 0.24, LOB - 0.04, T.trim);
+    if (ov <= 0.05 && inS(0.05)) for (let f = 1; f < T.nF; f++) P(LOB + f * T.FL - 0.1, LOB + f * T.FL, T.wall2);
+  }
   if (!ed) return;
   if (T.pil && ov <= 0.25 && inS(0.25)) P(0, 0.6, STONE);
   if (s < 0 || s > L) { if (T.pil && ov <= 0.2 && inS(0.2)) P(0, Ht - (T.cp ? 0.9 : 0), T.wall); return; }
@@ -408,8 +443,20 @@ function outer(T, e, ed, ie, v, s, P) {
   if (!e.street) return;
   if (ed.shop && ov <= 0.15 && !B.corner && T.ftext) { P(3.0, 3.75, T.fascia); textOps(s, ed.cm, L - ed.cm, 3.0, 3.75, T.id * 3 + ie, T.ftext, P); }
   if (ed.awn && !B.corner && ed.awn[B.bay] && B.be > 0.06 && ov <= 1.1) {
-    const y = 3.05 - 0.45 * ov / 1.1, c = ed.awn[B.bay];
+    const y = 3.05 - 0.45 * ov / 1.1, c = T.putz && frac((s - ed.cm) / 0.25) < 0.5 ? CREAM : ed.awn[B.bay];
     P(y - 0.08, y, c); if (ov > 1.02) P(y - 0.32, y, c);
+  }
+  // Eisenbalkone: Bodenplatte, Konsolen, Geländer mit Stäben
+  for (const q of ed.bal) if (s >= q.s0 && s <= q.s1 && ov <= 0.85) {
+    const y = LOB + q.f * T.FL, fw = Math.max(0.045, LW), D = 0.85;
+    P(y - 0.12, y + 0.02, IRON);
+    const edgeS = s - q.s0 < fw || q.s1 - s < fw, out = ov > D - fw;
+    if (out || edgeS) {
+      P(y + 0.94, y + 1.02, IRON); P(y + 0.1, y + 0.16, IRON);
+      const al = out ? s - q.s0 : ov;
+      if (frac(al / 0.12) * 0.12 < fw || (out && edgeS)) P(y, y + 1.02, IRON);
+    }
+    if (ov < 0.55 && (Math.abs(s - q.s0 - 0.12) < fw || Math.abs(q.s1 - 0.12 - s) < fw)) { const yl = y - 0.5 + ov * 0.4 / 0.55; P(yl - 0.06, yl + 0.03, IRON); }
   }
   if (ed.lamps) for (let k = 1; k < ed.nb; k += 2) {
     const sk = ed.cm + k * ed.bw, ds = Math.abs(s - sk), fw = Math.max(0.05, LW);
