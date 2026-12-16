@@ -57,7 +57,8 @@ const lineAt = (S, u, z) => {
 export function riverwalkVox(C, W, U) {
   const V = C.V, x0 = C.x0, z0 = C.z0, x1 = x0 + C.n / V, z1 = z0 + C.n / V;
   if (x1 < RW.x0 - 1 || x0 > RW.x1 + 1 || z1 < RW.z0 || z0 > RW.zq + 1) return;
-  const S = plan(W), Yg = Math.round(G * V), rh = Math.round(RAIL_H * V), bar = 2;
+  // plan() rechnet in 24 Voxeln/m; in Fern-Chunks (8/m, 4/m) auf deren Auflösung umrechnen, sonst stehen die Treppen als Türme da
+  const S = plan(W), f = V / 24, Yg = Math.round(G * V), rh = Math.round(RAIL_H * V), bar = Math.max(1, Math.round(2 * f));
   const zW = RW.zq - RAIL_T - 0.08, zP = RW.sz0;   // Geländer-Streifen: Wasserseite, Promenadenseite der Treppe
   const rail = (k, base, line, post) => {
     if (post) { C.add(k, base, line + rh, IRON); return; }
@@ -69,14 +70,14 @@ export function riverwalkVox(C, W, U) {
     for (const s of S) { const uu = (px - s.xTop) * s.dir; if (uu >= -CUT && uu < s.len) { st = s; u = uu; } }
     const inStair = st && pz >= RW.sz0;
     if (inStair) {
-      const t = topAt(st, u, pz), y = st.yAt(pz);
+      const t = Math.round(topAt(st, u, pz) * f), y = st.yAt(pz);
       if (u < 0) {                                                  // Öffnung in der Brückenbrüstung, Austritt bündig
         C.add(k, U(y - 0.02), U(y + 1.4), 0);
         C.add(k, U(y - 0.3), t, MAT);
       } else C.add(k, Yg - 2, t, MAT);
       const wS = pz >= zW && pz < zW + RAIL_T, pS = pz >= zP && pz < zP + RAIL_T;
       if ((wS || pS) && u >= 0) {
-        const line = Math.round(lineAt(st, u, pz)), post = ((u % 1.2) + 1.2) % 1.2 < bar / V;
+        const line = Math.round(lineAt(st, u, pz) * f), post = ((u % 1.2) + 1.2) % 1.2 < bar / V;
         rail(k, t, Math.max(line, t), post || u < bar / V);
       }
       return;
