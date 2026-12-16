@@ -239,7 +239,7 @@ export function planMid(q0, yb, yg, ht, hid, info) {
   };
   tryBox(2.4, 2.6, 2.6, T.wall, 20, 200);
   if (dom === 1) for (let k = 0; k < 2 + Math.floor(h(5) * 3); k++) tryBox(1.0, 0.7, 0.8, ALU, 12, 300 + k * 20);
-  if (h(6) < P.tank) {
+  if (h(6) < P.tank && h(97) < 0.4) {   // 60 % weniger Wassertanks (Julius, 2026-12-16)
     for (let t = 0; t < 20; t++) {
       const a = (h(400 + t) - 0.5) * 14, b = (h(440 + t) - 0.5) * 12, r = 1.25;
       if (![[a - r, b - r], [a + r, b - r], [a + r, b + r], [a - r, b + r]].every(([u, v]) => inQ(u, v, 1.0))) continue;

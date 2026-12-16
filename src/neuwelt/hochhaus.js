@@ -204,6 +204,7 @@ export function planTower(q0, yb, yg, ht, hid, info) {
   const cw = Object.entries(Pt.crown).map(([k, v]) => [k, v ** 1.5]).filter(([k]) => (k !== 'heli' || inT >= 6.5) && (k !== 'ring' || inT >= 5.5));
   let tot = cw.reduce((a, c) => a + c[1], 0), pick = h(2) * tot, crown = 'gear';
   for (const [k, v] of cw) { pick -= v; if (pick <= 0) { crown = k; break; } }
+  if (crown === 'mast' && h(97) >= 0.1) crown = 'gear';   // nur noch jeder zehnte Mast (Julius, 2026-12-16)
   T.crown = crown;
   let ymax = H + 2;
   if (crown === 'slant') {
