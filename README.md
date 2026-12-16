@@ -73,6 +73,7 @@ Doku: [Kernidee](docs/kernidee.md) · [Sessions](docs/sessions/)
 
 ## Änderungen
 
+- 2026-12-16 – **Neue Welt: Vorplatz vor den Werkhallen:** Vor einem Giebeltor jeder Werkhalle liegt ein 12 m breiter Asphalt-Vorplatz bis zur Straße – keine Häuser, keine anderen Gebäude, Lücke im Hofzaun –, so dass man von der Straße direkt in die Halle fahren kann. Werkhallen werden nur noch dort gebaut, wo das geht (`court()` in `src/neuwelt/haeuser.js`).
 - 2026-12-16 – **Neue Welt: Backstein-Fabriken und Werkhallen im Gewerbegebiet, dichter bebaut:** Neues Modul `src/neuwelt/fabrik.js` nach Julius' Fotos. Fabriken (Backstein, Lisenen, Bogenfenster mit Sprossen, Gesims, Satteldach, Giebel-Rundfenster, Vordach) mit Werkhof (Schornsteine, Tanks mit Leiter, Rohre); Werkhallen innen hohl und durchfahrbar (Kranbahn auf Ziegelpfeilern, Stahlfachwerk-Binder, Oberlichter, Dachreiter, teils fehlende Scheiben/Platten). Gewerbehöfe: Zufahrten zuerst freigehalten, 4 m Rand, 10 m Gassen, zweiter Durchgang füllt Lücken mit kleineren Bauten (8 m Gassen) – 55 statt 33 Gebäude, bebaute Fläche +26 %. Überwiegend Fabriken/Werkhallen, dazu die Stahl-Lagerhallen.
 - 2026-12-16 – **Neue Welt: weniger Dach-Antennen und Wassertanks:** Rot-weiße Masten auf Hochhäusern um 90 % reduziert (statt Mast bekommt der Turm Dachtechnik-Kisten), Wassertanks auf Mittelhäusern um 60 % (`src/neuwelt/hochhaus.js`, `src/neuwelt/mittelhaus.js`).
 

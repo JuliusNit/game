@@ -10,6 +10,8 @@
 - `lagerhalle.js`: `propVox` und Farben (`LH`) exportiert.
 - Geprüft in der Flug-Ansicht: vorne, schräg, Giebel, hinten, oben, nah (Tür, Fenster, Tank, Schornstein-Fuß und -Kopf), innen, Ferne. Bild: `docs/sessions/bilder/2026-12-16-fabriken.jpg`.
 
+**Nachtrag (Julius: „vor der alten Halle mehr Gebiet, dass man da gut reinfahren kann“):** Vor einem Giebeltor jeder Werkhalle wird ein 12 m breiter Vorplatz bis zur Straße asphaltiert und freigehalten (keine Straßenhäuser, keine Hofgebäude, Lücke im Zaun). Eine Werkhalle wird nur gebaut, wenn so ein Vorplatz möglich ist; jetzt 5 Werkhallen, alle mit Vorplatz. Bild: `docs/sessions/bilder/2026-12-16-werkhalle-vorplatz.jpg`.
+
 **Offen:**
 - Keine Kollision (neue Welt noch nicht im Spiel) – bei Übernahme: Werkhallen innen befahrbar lassen.
 - Nachts leuchten die Fabrikfenster noch nicht.

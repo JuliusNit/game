@@ -478,6 +478,18 @@ export function buildHouses(W) {
           }
           // Gebäude gierig im Raster: je Gebäude rundum laneW/2 frei (aufgeblähtes Rechteck); Zufahrten (Mitte ±1,5 m) bleiben frei
           const infl = acc.map((va) => { const q = rect(a, t, n, u0 - 50, u1 + 50, va - 1.5, va + 1.5); return { q, b: bbOf(q) }; });
+          const bq = [];                     // Gebäude dieses Hofs
+          // Vorplatz vor einem Giebeltor der Werkhalle (Julius, 2026-12-16): 12 m breit bis zur Straße, ohne Häuser und Zaun
+          const court = (u, len, vc) => {
+            for (const dir of [-1, 1]) {
+              const ub = dir < 0 ? u : u + len;
+              let ue = ub; while (inY(ue + dir, vc, 0) && Math.abs(ue - ub) < 80) ue += dir;
+              const e = ext(ue, vc, dir); if (e < 0) continue;
+              const uf = ue + dir * e, cq = rect(a, t, n, Math.min(ub, uf), Math.max(ub, uf), vc - 6, vc + 6);
+              if (free(bq, cq)) return cq;
+            }
+            return null;
+          };
           for (let v = v0 + M; v < v1 - M - 12; v += 2) for (let u = u0 + M; u < u1 - M - 12; u += 2) {
             const k = hsh(bl.id, Math.round(u / 8), Math.round(v / 8)), pick = hsh(bl.id, Math.round(u / 8) + 71, Math.round(v / 8) + 5);
             // überwiegend die neuen Backstein-Bauten (fabrik.js): Werkhallen, Fabriken mit Schornstein/Tanks, dazu Lagerhallen
@@ -488,9 +500,13 @@ export function buildHouses(W) {
             for (const [kd, len, dep] of opts) {
               const q = rect(a, t, n, u, u + len, v, v + dep), qi = rect(a, t, n, u - laneW / 2, u + len + laneW / 2, v - laneW / 2, v + dep + laneW / 2);
               if (free(infl, qi) && free(placed, q) && okIn(q, bl.id, yardT + M - 1)) {
+                let cq = null;
+                if (kd === 'halle' && !(cq = court(u, len, v + dep / 2))) continue;   // Werkhalle nur mit Vorplatz zur Straße
                 if (kd === 'lager') { hall(q, P(u, v), t, n, len, dep, yP, k < 0.5 ? 0 : 1, placed); stats.hallen++; }
                 else { fab(q, P(u, v), t, n, len, dep, yP, kd, k < 0.5 ? 0 : 1, placed); stats[kd === 'werk' ? 'werke' : 'werkhallen']++; }
-                infl.push({ q: qi, b: bbOf(qi) }); break;
+                infl.push({ q: qi, b: bbOf(qi) }); bq.push({ q, b: bbOf(q) });
+                if (cq) { pave(cq, yP); placed.push({ q: cq, b: bbOf(cq) }); infl.push({ q: cq, b: bbOf(cq) }); lanes.push(cq); stats.vorplatz = (stats.vorplatz || 0) + 1; }
+                break;
               }
             }
           }
@@ -502,7 +518,7 @@ export function buildHouses(W) {
               if (free(infl, qi) && free(placed, q) && okIn(q, bl.id, yardT + M - 1)) {
                 if (kd === 'lager') { hall(q, P(u, v), t, n, len, dep, yP, k < 0.3 ? 0 : 1, placed); stats.hallen++; }
                 else { fab(q, P(u, v), t, n, len, dep, yP, kd, k < 0.3 ? 0 : 1, placed); stats.werke++; }
-                infl.push({ q: qi, b: bbOf(qi) }); break;
+                infl.push({ q: qi, b: bbOf(qi) }); bq.push({ q, b: bbOf(q) }); break;
               }
             }
           }
