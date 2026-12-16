@@ -15,6 +15,7 @@
 import { PALETTE, T as TX } from '../blocks.js';
 import { midOps, midLOD } from './mittelhaus.js';
 import { gewVox } from './lagerhalle.js';
+import { fabVox } from './fabrik.js';
 
 const FL = 3.75, LOB = 5.0;
 const CEN = [540, 600];
@@ -383,6 +384,7 @@ export function towerVox(C, list) {
   for (const T of list) {
     const bb = T.bb;
     if (bb[2] < x0 || bb[0] > X1 || bb[3] < z0 || bb[1] > Z1) continue;
+    if (T.fab) { fabVox(C, T); continue; }   // Backstein-Fabriken, Werkhallen (fabrik.js)
     if (T.gew) { gewVox(C, T); continue; }   // Lagerhallen, Requisiten, Zäune im Gewerbegebiet (lagerhalle.js)
     const y00 = Math.round((T.yg - 1.2) * V), NY = Math.ceil((T.yb + T.ymax - T.yg + 1.2) * V) + 2;
     if (COL.length < NY) COL = new Uint8Array(NY * 2);

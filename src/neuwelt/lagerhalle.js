@@ -27,6 +27,8 @@ const BARREL = reg([0x1f4f9a, 0xb3261e, 0xd9a91a, 0x2f6b34, 0x5b5f63]);
 const [TIRE, VESTO, VESTY, PANTS, SKIN, HELW, HELY, BOOT, REFL, SHIRT] =
   reg([0x1f1f21, 0xf26b1d, 0xcfe01c, 0x2a3550, 0xd5a07a, 0xeeeeea, 0xf0c419, 0x2a2420, 0xdcdcd4, 0x3b4a66]);
 if (nid > 184) throw new Error('lagerhalle: Farb-IDs überlaufen');
+// für die Backstein-Fabriken (fabrik.js)
+export const LH = { TRIM, GLASS, CONC, STEELP, LAMP, YEL, RUB, BARREL, VESTO, VESTY, HELW, HELY, WOOD, WOODD };
 
 const DD = 3.6, HD = 1.2, SL = 1.4, OV = 0.35;   // Rampentiefe, Rampenhöhe, Treppenlänge, Dachüberstand
 
@@ -280,7 +282,7 @@ function hallVox(C, T, V, U) {
   });
 }
 
-function propVox(C, p, V, U) {
+export function propVox(C, p, V, U) {
   const e = 1 / V, fine = V >= 16;
   if (!fine && (p.t === 'man' || p.t === 'can' || p.t === 'tire')) { if (V < 8) return; }
   const y = p.y;

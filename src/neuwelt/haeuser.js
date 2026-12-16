@@ -13,6 +13,7 @@ import { B } from '../blocks.js';
 import { planTower } from './hochhaus.js';
 import { planMid } from './mittelhaus.js';
 import { planHall, planFence } from './lagerhalle.js';
+import { planFab } from './fabrik.js';
 
 const N = L.SIZE, G = L.G;
 export const HCOL = { high: 0x1f5a2c, mid: 0x3f9b4a, low: 0x9edc8e };
@@ -255,7 +256,7 @@ export function buildHouses(W) {
     return [gx / l, gz / l];
   };
 
-  const stats = { blocks: 0, houses: 0, high: 0, mid: 0, low: 0, farms: 0, gew: 0, wohn: 0, hallen: 0, zaun: 0 };
+  const stats = { blocks: 0, houses: 0, high: 0, mid: 0, low: 0, farms: 0, gew: 0, wohn: 0, hallen: 0, werke: 0, werkhallen: 0, zaun: 0 };
   const thAt = (x, z) => W.th[W.c(x, z)];
   // F bilinear an Weltpunkten
   const Fs = (x, z) => {
@@ -323,6 +324,16 @@ export function buildHouses(W) {
     towers.push(T);
     placed.push({ q, b: bbOf(q), top: yP + T.ymax });
     markPoly(q, 1);
+    stats.houses++; stats.low++;
+  };
+  // Backstein-Fabrik bzw. Werkhalle (fabrik.js), Grundriss wie hall()
+  const fab = (q, o, t, n, len, dep, yP, kind, ds, placed) => {
+    hb.add(curBl);
+    let y0 = yP; for (const p of samples(q)) y0 = Math.min(y0, thAt(p[0], p[1]));
+    const T = planFab(o, t, n, len, dep, yP, y0 - 0.4, stats.houses + 1, kind, ds);
+    towers.push(T);
+    placed.push({ q, b: bbOf(q), top: yP + T.ymax });
+    markPoly(q, kind === 'werk' ? 2 : 1);
     stats.houses++; stats.low++;
   };
   const ASPH = 0x4d4f54;
@@ -432,7 +443,7 @@ export function buildHouses(W) {
         for (let u = u0; u <= u1; u += 4) for (let v = v0; v <= v1; v += 4) { const p = P(u, v); if (inside(Y, p[0], p[1])) { const y = thAt(p[0], p[1]); ymean += y; ymin = Math.min(ymin, y); ymax = Math.max(ymax, y); cnt++; } }
         if (!cnt || ymax - ymin > 0.8) continue;
         ymean /= cnt;
-        const gew = kind === 'gew', laneW = gew ? 12 : 7;
+        const gew = kind === 'gew', laneW = gew ? 10 : 7;
         const yP = ymean + 0.06;
         const ext = (u, v, dir) => {       // Zufahrt bis zur Straße (höchstens 45 m)
           for (let d = 0; d < 45; d += 0.5) {
@@ -447,17 +458,8 @@ export function buildHouses(W) {
           // Gewerbehof: ganz asphaltiert, Hallen im Raster mit 12 m Gassen (rundum befahrbar), Zufahrten zur Straße
           pave(Y.slice(), yP); stats.gew++;
           const lanes = [];
-          const M = 9;                       // Abstand Halle ↔ Hofrand (Rückseiten der Häuser)
-          // Hallen gierig im Raster: je Halle rundum 12 m frei (aufgeblähtes Rechteck), 9 m Abstand zum Hofrand
-          const infl = [];
-          for (let v = v0 + M; v < v1 - M - 12; v += 2) for (let u = u0 + M; u < u1 - M - 12; u += 2) {
-            const k = hsh(bl.id, Math.round(u / 8), Math.round(v / 8));
-            for (const [len, dep] of [[30 + Math.round(k * 4) * 6, 20 + Math.round(k * 3) * 3], [30, 20], [22, 16]]) {
-              const q = rect(a, t, n, u, u + len, v, v + dep), qi = rect(a, t, n, u - laneW / 2, u + len + laneW / 2, v - laneW / 2, v + dep + laneW / 2);
-              if (free(infl, qi) && okIn(q, bl.id, yardT + M - 1)) { hall(q, P(u, v), t, n, len, dep, yP, k < 0.5 ? 0 : 1, placed); infl.push({ q: qi, b: bbOf(qi) }); stats.hallen++; break; }
-            }
-          }
-          // Zufahrten zur Straße: bis zu 2 freie Gassen quer durch den Hof
+          // Dichter bebaut (Julius, 2026-12-16): 4 m Abstand zum Hofrand, 10 m Gassen; Zufahrten zuerst freihalten
+          const M = 4;
           const uc = (u0 + u1) / 2, acc = [];
           const vc = [];
           for (let v = v0 + 4; v <= v1 - 4; v += 2) vc.push(v);
@@ -468,12 +470,40 @@ export function buildHouses(W) {
               let ue = null;
               for (let u = u0; u <= u1; u += 1) if (inY(u, va, 0) && (ue == null || (dir > 0 ? u > ue : u < ue))) ue = u;
               if (ue == null) continue;
-              const path = rect(a, t, n, Math.min(uc, ue), Math.max(uc, ue), va - laneW / 2, va + laneW / 2);
-              if (!free(placed, path)) continue;
               const e = ext(ue, va, dir);
               if (e < 0) continue;
               const q = rect(a, t, n, Math.min(ue - dir * 3, ue + dir * e), Math.max(ue - dir * 3, ue + dir * e), va - laneW / 2, va + laneW / 2);
               pave(q, yP); placed.push({ q, b: bbOf(q) }); acc.push(va); lanes.push(q); break;
+            }
+          }
+          // Gebäude gierig im Raster: je Gebäude rundum laneW/2 frei (aufgeblähtes Rechteck); Zufahrten (Mitte ±1,5 m) bleiben frei
+          const infl = acc.map((va) => { const q = rect(a, t, n, u0 - 50, u1 + 50, va - 1.5, va + 1.5); return { q, b: bbOf(q) }; });
+          for (let v = v0 + M; v < v1 - M - 12; v += 2) for (let u = u0 + M; u < u1 - M - 12; u += 2) {
+            const k = hsh(bl.id, Math.round(u / 8), Math.round(v / 8)), pick = hsh(bl.id, Math.round(u / 8) + 71, Math.round(v / 8) + 5);
+            // überwiegend die neuen Backstein-Bauten (fabrik.js): Werkhallen, Fabriken mit Schornstein/Tanks, dazu Lagerhallen
+            const HAL = [['halle', 48 + Math.round(k * 3) * 6, 22 + Math.round(k * 2) * 2], ['halle', 42, 20], ['halle', 36, 18]];
+            const WRK = [['werk', 35 + Math.round(k * 2) * 5, 16 + Math.round(k * 2) * 2], ['werk', 33, 15]];
+            const LAG = [['lager', 30 + Math.round(k * 4) * 6, 20 + Math.round(k * 3) * 3], ['lager', 30, 20]];
+            const opts = [...(pick < 0.5 ? [...HAL, ...WRK] : pick < 0.8 ? [...WRK, ...HAL] : [...LAG, ...WRK]), ['lager', 22, 16], ['werk', 27, 13]];
+            for (const [kd, len, dep] of opts) {
+              const q = rect(a, t, n, u, u + len, v, v + dep), qi = rect(a, t, n, u - laneW / 2, u + len + laneW / 2, v - laneW / 2, v + dep + laneW / 2);
+              if (free(infl, qi) && free(placed, q) && okIn(q, bl.id, yardT + M - 1)) {
+                if (kd === 'lager') { hall(q, P(u, v), t, n, len, dep, yP, k < 0.5 ? 0 : 1, placed); stats.hallen++; }
+                else { fab(q, P(u, v), t, n, len, dep, yP, kd, k < 0.5 ? 0 : 1, placed); stats[kd === 'werk' ? 'werke' : 'werkhallen']++; }
+                infl.push({ q: qi, b: bbOf(qi) }); break;
+              }
+            }
+          }
+          // zweiter Durchgang: Lücken mit kleineren Bauten füllen (8 m Gassen untereinander, 9 m zu den großen)
+          for (let v = v0 + M; v < v1 - M - 10; v += 1.5) for (let u = u0 + M; u < u1 - M - 10; u += 1.5) {
+            const k = hsh(bl.id, Math.round(u / 6) + 13, Math.round(v / 6) + 29);
+            for (const [kd, len, dep] of k < 0.6 ? [['werk', 24, 13], ['werk', 21, 12], ['lager', 16, 12]] : [['lager', 18, 14], ['werk', 21, 12], ['lager', 16, 12]]) {
+              const q = rect(a, t, n, u, u + len, v, v + dep), qi = rect(a, t, n, u - 4, u + len + 4, v - 4, v + dep + 4);
+              if (free(infl, qi) && free(placed, q) && okIn(q, bl.id, yardT + M - 1)) {
+                if (kd === 'lager') { hall(q, P(u, v), t, n, len, dep, yP, k < 0.3 ? 0 : 1, placed); stats.hallen++; }
+                else { fab(q, P(u, v), t, n, len, dep, yP, kd, k < 0.3 ? 0 : 1, placed); stats.werke++; }
+                infl.push({ q: qi, b: bbOf(qi) }); break;
+              }
             }
           }
           // Zaun um einen Teil der Höfe (Julius, 2026-12-11), offen an den Zufahrten zur Straße
