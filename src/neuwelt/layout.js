@@ -47,7 +47,7 @@ export const BANK = 10;
 // Flusspromenade (Julius, 2026-12-11) zwischen Brücke 11 und Brücke 5 am Nordufer: ebene Fußgängerzone auf
 // Galerie-Höhe vom Galerie-Rand bis zu einer geraden Kaimauer (zq), am Ende je eine Treppe hoch auf die Brücke
 export const RIVERWALK = { x0: 306, x1: 470, z0: 435, zq: 452,
-  stairs: [{ road: '11', xTop: 306, dir: 1 }, { road: '5', xTop: 469.5, dir: -1 }], sz0: 448.8 };
+  stairs: [{ road: '11', xTop: 306, dir: 1 }, { road: '5', xTop: 469.5, dir: -1 }], sz0: 435.3 };   // sz0: Nordrand der Treppen (ganze Breite)
 export const inRiverwalk = (x, z) => x >= RIVERWALK.x0 && x < RIVERWALK.x1 && z >= RIVERWALK.z0 && z < RIVERWALK.zq;           // Böschungsbreite neben dem Wasser
 
 // Erhöhte Stadt zwischen 14 und 31 (Galerie 31 läuft darunter am Fluss entlang): flache Oberseite,
@@ -110,7 +110,7 @@ export const ROADS = [
   S('31', 'Galerie 31', 'gallery', [[228, 428], [300, 428], [484, 428], [515, 437]], { fixedY: G, open: 1 }),
   S('31d', 'Dach 31', 'street', [[298, 423], [484, 423]]),            // Straße auf dem Galeriedach
   S('NB', 'Uferstraße Nord', 'street', bankLine(515, 1170, -1, 22)),
-  S('SB', 'Uferstraße Süd', 'street', bankLine(228, 1170, 1, 28)),
+  S('SB', 'Uferstraße Süd', 'avenue', bankLine(228, 1170, 1, 25)),   // breit statt Häuserzeile zwischen Straße und Fluss (Julius, 2026-12-12): Stadtseite bleibt bei 35,5 m
   S('32', 'Straße 32', 'street', [[560, 425], [560, 535]]),        // gerade (quer) über den Fluss
 
   // Hafen
@@ -136,7 +136,7 @@ export const ROADS = [
   // Norden Mitte / Nordosten
   S('N64', '', 'street', [[484, 64], [640, 64]]),
   S('N560', '', 'street', [[560, 0], [560, 446]]),
-  S('N640', '', 'street', [[640, 64], [640, 200]]),
+  S('N640', '', 'street', [[640, 64], [640, 240]]),   // bis an N240 verlängert (Julius, 2026-12-11; vorher Stummel bis z 200)
   S('13', 'Straße 13', 'street', [[720, 64], [720, 700]]),
   S('N240', '', 'street', [[568, 240], [720, 240]]),
   S('N330', '', 'street', [[560, 330], [1170, 330]]),
