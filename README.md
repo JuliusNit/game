@@ -73,6 +73,8 @@ Doku: [Kernidee](docs/kernidee.md) · [Sessions](docs/sessions/)
 
 ## Änderungen
 
+- 2026-12-16 – **Neue Welt: Promenaden-Treppen aus der Ferne keine Türme mehr:** Die Treppen an Brücke 11 und 5 wurden in den groben Fern-Detailstufen (8/m ab 64 m, 4/m ab 160 m) 3- bzw. 6-mal zu hoch gebaut und standen als schmale Türme in der Stadt. Ursache: `plan()` in `src/neuwelt/promenade.js` rechnet Stufenhöhen fest in 24 Voxeln/m, die wurden ohne Umrechnung in die groben Kacheln gesetzt. Jetzt werden Stufen- und Handlaufhöhe auf die Auflösung der Kachel umgerechnet.
+
 - 2026-12-16 – **Neue Welt: Mittelhäuser im Altbau-Putz-Stil:** Vierter Stil für mittelhohe Häuser (`src/neuwelt/mittelhaus.js`), in zwei Vierteln zwischen NY-Backstein und Loft (nicht bei Tokio), rund 27 Häuser: Pastellputz in sechs Farben, schmale hohe Fenster mit weißen Faschen, Gurtgesims und Stockwerksbänder, Kranzgesims, schwarze Eisenbalkone mit Geländerstäben und Konsolen (Fenster dahinter als Balkontür), gestreifte Markisen über den Läden. Farb-IDs 100–111.
 
 - 2026-12-12 – **Neue Welt: Uferstraße Süd breit, Flussufer in der Stadt grau:** Der schmale Häuserstreifen zwischen Fluss und Uferstraße Süd ist weg; die Uferstraße Süd ist jetzt eine breite Allee (4 Spuren, doppelte Mittellinie), deren Stadtseite an derselben Stelle bleibt wie vorher. In der Stadt sind Böschung, Uferstreifen und Flussgrund grau (Kaistein bzw. Stein) statt Gras/Erde/Kies; außerhalb der Stadt (Feldgebiet) bleibt das Ufer grün/braun (`layout.js`, `welt.js`).
