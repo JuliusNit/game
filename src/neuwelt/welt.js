@@ -211,6 +211,12 @@ function lampLight() {
 // Tunnelbeleuchtung (Julius, 2026-12-12): Leuchtbänder an der Decke leuchten immer (nachts heller),
 // darunter ein Lichtfeld auf Fahrbahn und Gehweg (additiv). Eigene Farbe 120, eigenes Mesh.
 const TLAMP = 120;
+// rotes Stahl-Fachwerkgeländer mancher Brücken (eigene Farbe 121)
+const LATTICE = 121;
+PALETTE[LATTICE] = { color: 0x7e1f1b, jitter: 0.05, tile: PALETTE[B.STEEL].tile };
+// dunkles Gusseisen (schwarzgrün) für die Stabgeländer der Bogenbrücken (eigene Farbe 122)
+const IRON = 122;
+PALETTE[IRON] = { color: 0x1f2a25, jitter: 0.04, tile: PALETTE[B.STEEL].tile };
 PALETTE[TLAMP] = { color: 0xfff2d6, group: 'tun' };
 let TMc = null;
 function tunMat() {
@@ -564,6 +570,8 @@ export class NeuWelt {
       for (let i = 0; i < n; i++) { const h = y[i] - this.base[cell(i)]; R.type[i] = h < -2 ? -1 : h >= (R.cls.rail ? 0.3 : 2.5) ? 1 : 0; }
       R.style = STYLE[sp.style || (['highway', 'ramp'].includes(sp.cls) ? 'concrete' : sp.cls === 'rail' ? 'brick' : 'stone')];
       if (sp.span) R.style = { ...R.style, sp: sp.span };
+      // Geländer-Variante (Julius, 2026-12-16): manche Brücken mit rotem Stahl-Fachwerkgeländer statt Schutzwand/Brüstung
+      R.lattice = !!sp.lattice && !R.style.rail && !R.style.arch;
     }
   }
 
@@ -1256,7 +1264,37 @@ export class NeuWelt {
             continue;
           }
           if (f.oth[s]) continue;
-          if (st.arch) {
+          if (R.lattice) {
+            // Fachwerkgeländer: niedrige Kappe (Brüstungsrest bzw. Schrammbord), darauf am Außenrand das Geländer
+            const cap = 0.25;
+            if (a <= E) {
+              C.add(k, U(a > E - 0.6 ? b - 0.35 : b), top, st.slab);                                 // Randbalken
+              C.add(k, top, U(y + cap), B.GUARD);                                                    // Kappe
+            }
+            if (a > E - 0.2 && a <= E - 0.08) this.latticeVox(C, k, R.s[i] + (R.s[j] - R.s[i]) * t, y + cap, U);
+            continue;
+          }
+          if (st.arch && !R.cls.rail) {
+            // Bogenbrücke (Julius, 2026-12-16): Sandstein-Sockelmauer mit Abdeckplatte, Steinpfeiler alle 6 m,
+            // dazwischen schwarzgrünes Gusseisen-Stabgeländer (Untergurt, Handlauf, Zwischenholm, Stäbe)
+            const sAt = R.s[i] + (R.s[j] - R.s[i]) * t, l = Math.abs((((sAt + 3) % 6) + 6) % 6 - 3);
+            if (a <= E) C.add(k, U(u), top, st.slab);
+            if (l <= 0.3) {                                                                              // Pfeiler mit Deckstein
+              if (a > E - 0.5 && a <= E + 0.05) C.add(k, top, U(y + 1.15), st.wall);
+              if (l <= 0.36 && a > E - 0.56 && a <= E + 0.11) C.add(k, U(y + 1.15), U(y + 1.27), st.wall);
+            } else {
+              if (a > E - 0.45 && a <= E) C.add(k, top, U(y + 0.45), st.wall);                           // Sockelmauer
+              if (a > E - 0.5 && a <= E + 0.1) C.add(k, U(y + 0.45), U(y + 0.55), st.wall);              // Abdeckplatte
+              if (a > E - 0.3 && a <= E - 0.17) {
+                C.add(k, U(y + 0.55), U(y + 0.6), IRON);                                                  // Untergurt
+                C.add(k, U(y + 0.93), U(y + 0.96), IRON);                                                 // Zwischenholm
+                C.add(k, U(y + 1.05), U(y + 1.12), IRON);                                                 // Handlauf
+                if ((((sAt % 0.15) + 0.15) % 0.15) < 0.045) C.add(k, U(y + 0.6), U(y + 1.05), IRON);   // Stäbe
+              }
+            }
+            if (a > E && a <= E + 0.2) C.add(k, U(b - 0.05), U(b + 0.3), st.slab);                     // Gesims
+            if (a > E && a <= E + 0.14 && u < b - 0.6) C.add(k, U(u), U(Math.min(u + 0.75, b - 0.05)), st.slab);   // Bogenring
+          } else if (st.arch) {
             const pt = R.cls.rail ? 0.8 : 1.05;
             if (a <= E) { C.add(k, U(u), top, st.slab); C.add(k, top, U(y + pt - 0.14), st.wall); }
             if (a <= E + 0.1) C.add(k, U(y + pt - 0.14), U(y + pt), st.wall);                       // Abdeckplatte
@@ -1377,6 +1415,18 @@ export class NeuWelt {
       if (((sAt % 2) + 2) % 2 < 0.1) C.add(k, U(y + 0.35), U(y + 1.1), B.STEEL);
       C.add(k, U(y + 0.65), U(y + 0.72), B.STEEL); C.add(k, U(y + 1.03), U(y + 1.1), B.STEEL);
     }
+  }
+
+  // Rotes Stahl-Fachwerkgeländer (Vorbild: Foto von Julius, 2026-12-16), eine Voxelsäule an der Länge sAt, Fuß bei y0:
+  // Untergurt, Handlauf, Pfosten alle 1,8 m, dazwischen je zwei Felder mit gekreuzten Diagonalen (X)
+  latticeVox(C, k, sAt, y0, U) {
+    const P = 0.9, H = 1.0, g = 0.08, L0 = y0 + g, L1 = y0 + H - g;
+    const v = ((sAt % P) + P) % P, w = ((sAt % (2 * P)) + 2 * P) % (2 * P);
+    C.add(k, U(y0), U(L0), LATTICE);                                                               // Untergurt
+    C.add(k, U(L1), U(y0 + H), LATTICE);                                                           // Handlauf
+    if (w < 0.09 || v < 0.04 || v > P - 0.04) { C.add(k, U(L0), U(L1), LATTICE); return; }       // Pfosten / Knoten
+    const dh = (L1 - L0) * v / P, hv = 0.045 * Math.hypot(1, (L1 - L0) / P);
+    for (const h of [L0 + dh, L1 - dh]) C.add(k, U(Math.max(L0, h - hv)), U(Math.min(L1, h + hv)), LATTICE);   // Diagonalen
   }
 
   // Pfeiler. Stein/Ziegel: Sockel, Pfeiler mit Wellenbrechern im Wasser, Kämpfergesims.

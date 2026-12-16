@@ -69,7 +69,7 @@ export const inFarm = (x, z) => (x > 800 && z > 960) || z > 1115 || x > 1185;
 
 // ---------- Straßen ----------
 // pts: Eckpunkte; r: Eckenradius; style: Brückenart (stone, stoneBig, beam, concrete, brick);
-// deck: Fahrbahnhöhe auf Brücken; span: Bogenweite; open: Seite der offenen Galerie (+1 = links der Fahrtrichtung … siehe welt.js)
+// deck: Fahrbahnhöhe auf Brücken; span: Bogenweite; open: Seite der offenen Galerie (+1 = links der Fahrtrichtung … siehe welt.js); lattice: rotes Stahl-Fachwerkgeländer statt Schutzwand (nur Balkenbrücken)
 const S = (id, name, cls, pts, o = {}) => ({ id, name, cls, pts, ...o });
 
 // Fluss-Uferstraßen folgen der Kontur
@@ -148,7 +148,7 @@ export const ROADS = [
   S('S560', '', 'street', [[560, 520], [560, 875]]),
   S('29', 'Straße 29', 'street', [[390, 610], [390, 810]]),
   S('S760', '', 'street', [[228, 760], [642, 760]]),
-  S('21', 'Straße 21', 'street', [[480, 875], [1060, 875]], { style: 'beam' }),
+  S('21', 'Straße 21', 'street', [[480, 875], [1060, 875]], { style: 'beam', lattice: true }),
   S('22', 'Straße 22', 'street', [[1060, 520], [1060, 875]]),
   S('S620', '', 'street', [[1060, 620], [1170, 620]]),
   S('15', 'Straße 15', 'street', [[131, 850], [228, 850]]),
@@ -187,7 +187,7 @@ export const ROADS = [
   S('F8', '', 'street', [[890, 700], [890, 875]]),
 
   // Landstraßen (rund) mit Feldern dazwischen
-  S('33', 'Landstraße 33', 'country', [[766, 1100], [1000, 1100], [1300, 935]], { r: [0, 90, 0], style: 'beam' }),
+  S('33', 'Landstraße 33', 'country', [[766, 1100], [1000, 1100], [1300, 935]], { r: [0, 90, 0], style: 'beam', lattice: true }),
   S('34', 'Landstraße 34', 'country', [[1110, 1040], [1300, 1290]]),
 
   // Bahn (lila): vom Hafen hoch, erhöht durch die Stadt, ab Straße 22 ebenerdig nach Osten
