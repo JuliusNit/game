@@ -138,6 +138,8 @@ html, body, button { font-family: 'Pixelify Sans', 'Courier New', monospace; }
 #drift { color: #ffb627; text-shadow: 3px 3px 0 #000, -2px -2px 0 #7a3d00; font-size: 22px; }
 #toast { font-size: 17px; text-shadow: 2px 2px 0 #000, -1px -1px 0 #000; }
 #wanted { color: #ffd34d; text-shadow: 2px 2px 0 #000; font-size: 24px; }
+#wanted.lost { animation: wantedLost 0.9s steps(2) infinite; }
+@keyframes wantedLost { 50% { opacity: 0.25; } }
 
 .tbtn { border: 4px solid #0b0c0e; font-weight: 700; letter-spacing: 1px; color: #fff; text-shadow: 2px 2px 0 #000;
   box-shadow: inset -6px -6px 0 rgba(0,0,0,0.35), inset 6px 6px 0 rgba(255,255,255,0.22); }

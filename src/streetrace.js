@@ -5,16 +5,16 @@
 // Drift-Strecke: Pylonen-Parcours auf dem Driftplatz bzw. Runden im Sternplatz-Kreisel (siehe driftcourse.js),
 // Tore der Reihe nach, Punkte aus Tempo × Winkel × Kette minus Abzüge, Zeitbonus, Medaille, Bestwert.
 import * as THREE from 'three';
-import { pathAt, CLS } from './geo.js';
 import { VoxGrid, geometriesToGroup } from './voxel.js';
 import { buildMarkerIcon } from './markericon.js';
 import { COURSES, buildCourse, locate, ConeField, buildGateLine } from './driftcourse.js';
+import { POOL, buildRoute, buildTour, lenClass, tourLimit, tourNeed } from './racepool.js';
 
 const NAMES = ['Rico', 'Yuki', 'Nina', 'Emre', 'Lars', 'Kaya', 'Jonas', 'Mira', 'Tarek', 'Zoe', 'Ben', 'Ilka'];
 const TIERS = [
-  { label: 'Locker', opp: 2, cars: ['mx5', 'w201', 's14', 'e24'], parts: 0.1, bet: 400, grip: 7.0, thr: 0.9 },
-  { label: 'Ernst', opp: 3, cars: ['s14', 'rx7', 'mustang', 'e24', 'p964'], parts: 0.55, bet: 2000, grip: 8.2, thr: 1 },
-  { label: 'Profi', opp: 3, cars: ['supra', 'r34', 'nsx', 'p964'], parts: 1, bet: 6000, grip: 9.2, thr: 1 },
+  { label: 'Locker', opp: 2, cars: ['mx5', 'w201', 's14', 'e24'], parts: 0.1, bet: 400, grip: 7.0, thr: 0.9, prize: 0.8 },
+  { label: 'Ernst', opp: 3, cars: ['s14', 'rx7', 'mustang', 'e24', 'p964'], parts: 0.55, bet: 2000, grip: 8.2, thr: 1, prize: 2 },
+  { label: 'Profi', opp: 3, cars: ['supra', 'r34', 'nsx', 'p964'], parts: 1, bet: 6000, grip: 9.2, thr: 1, prize: 4.5 },
 ];
 const PERF = ['engine', 'intake', 'turbo', 'exhaust', 'gearbox', 'tires'];
 const LOOK = ['front', 'side', 'rear', 'fender', 'wing', 'rims'];
@@ -28,36 +28,102 @@ export class StreetRaces {
     this.c = ctx;
     this.race = null;   // Straßenrennen
     this.drift = null;  // Drift-Wertung
-    this.findSpots();
+    this.offerMarks = [];
     this.buildUI();
   }
 
-  // ---------------------------------------------------------------- Orte
-  findSpots() {
-    const { world } = this.c;
-    // Straßenrennen: lange, gerade Stücke breiter Straßen (2 Spuren je Richtung) für die Startaufstellung
-    const edges = world.graph.edges.filter((e) => (e.cls === 'boulevard' || e.cls === 'avenue') && e.len > 80).sort((a, b) => b.len - a.len);
-    this.streetSpots = [];
-    for (const e of edges) {
-      const s0 = (e.a.clear || 0) + 16;
-      const p = pathAt(e.path, s0 + 20), o = CLS[e.cls].lanes[0];
-      const spot = { e, s0, x: p.x + p.nx * o, z: p.z + p.nz * o, y: world.topAt(p.x + p.nx * o, p.z + p.nz * o, -100) };
-      if (this.streetSpots.some((q) => Math.hypot(q.x - spot.x, q.z - spot.z) < 120)) continue;
-      this.streetSpots.push(spot);
-      if (this.streetSpots.length >= 3) break;
+  // ---------------------------------------------------------------- Strecken-Pool, 3 Angebote
+  // Strecke eines Pool-Eintrags vorbereiten (einmal): Navi-Route, Länge, Startpunkt, Geld
+  prep(p) {
+    if (p.ready !== undefined) return p.ready;
+    const { world, nav } = this.c;
+    p.ready = false;
+    if (p.course) p.len = p.len || 440;
+    else if (p.ring) {
+      const rb = (world.rounds || []).find((r) => r.name === p.ring);
+      if (!rb) return false;
+      const cx = rb.x ?? rb.cx, cz = rb.z ?? rb.cz;
+      const near = world.roadPoints.map((q) => ({ q, d: Math.hypot(q.x - cx, q.z - cz) })).filter((o) => o.d > rb.rOut + 11 && o.d < rb.rOut + 29).sort((a, b) => a.d - b.d)[0];
+      if (!near) return false;
+      Object.assign(p, { x: near.q.x, z: near.q.z, rb, cx, cz });
+      const laps = p.laps || COURSES.ring.laps;
+      p.len = Math.round(Math.PI * (rb.rIn + rb.rOut) * laps);
+      const k = Math.min(1.6, (rb.rIn + rb.rOut) / 30);   // große Kreisel: mehr Punkte möglich
+      p.need = [7000, 4500, 2000].map((v) => Math.round(v * k * laps / 3 / 100) * 100);
+    } else {
+      const r = buildRoute(nav, p.wp, world);
+      if (!r) { console.warn('Strecke geht nicht:', p.id); return false; }
+      p.route = r;
+      p.len = Math.round(routeLen(r));
+      if (p.kind === 'drift') p.need = tourNeed(p.len, PEN.time);
+      // Marker: ein Stück auf der Strecke, rechte Fahrbahnhälfte
+      const st = this.startFrame(r, p.kind === 'street' ? 12 : 4);
+      Object.assign(p, { x: st.x, z: st.z, y: st.y });
     }
-    // Drift: Driftplatz (Rechteck) und der Sternplatz-Kreisel (Kreis)
-    this.driftSpots = [{ name: 'Driftplatz', x: 104, z: 300, cx: 71, cz: 300, need: [11000, 7000, 3500] }];
-    const rb = (world.rounds || []).map((r) => ({ r, d: Math.hypot((r.x ?? r.cx) - 200, (r.z ?? r.cz) - 300) })).sort((a, b) => a.d - b.d)[0];
-    if (rb && rb.d < 30) {
-      const cx = rb.r.x ?? rb.r.cx, cz = rb.r.z ?? rb.r.cz;
-      const near = world.roadPoints.map((q) => ({ q, d: Math.hypot(q.x - cx, q.z - cz) })).filter((o) => o.d > 30 && o.d < 48).sort((a, b) => a.d - b.d)[0];
-      if (near) this.driftSpots.push({ name: 'Sternplatz-Kreisel', x: near.q.x, z: near.q.z, ring: rb.r, cx, cz, need: [7000, 4500, 2000] });
-    }
+    p.cls = lenClass(p.len);
+    p.ready = true;
+    return true;
   }
-  markers() {
-    return [...this.streetSpots.map((s) => ({ kind: 'street', x: s.x, z: s.z, y: s.y, color: 0x2ecc71, spot: s })),
-      ...this.driftSpots.map((s) => ({ kind: 'drift', x: s.x, z: s.z, color: 0xb06bff, spot: s }))];
+  // Geld eines Angebots (für die Karte): höchstens möglicher Gewinn (Sieg gegen „Profi“ bzw. Gold-Medaille)
+  money(p) {
+    if (p.kind === 'street') { const T = TIERS[2]; return this.prize(p, T) + this.bet(p, T) * T.opp; }
+    return Math.floor(p.need[0] / 20) + this.medalPay(p, 0);
+  }
+  // Einsatz wächst mit der Streckenlänge (700 m = Grundeinsatz, 0,6- bis 2-fach)
+  bet(p, T) { return Math.round(T.bet * Math.max(0.6, Math.min(2, p.len / 700)) / 50) * 50; }
+  prize(p, T) { return Math.round(p.len * T.prize / 50) * 50; }
+  medalPay(p, mi) { return Math.round(MEDALS[mi][2] * Math.max(0.6, p.len / 400) / 50) * 50; }
+  // Punkt bei Strecken-Meter s, seitlich lat Meter rechts der Mitte (Fahrtrichtung aus der Route)
+  startFrame(r, s, lat = null) {
+    const { world } = this.c;
+    let acc = 0, i = 1;
+    while (i < r.length - 1 && acc + Math.hypot(r[i].x - r[i - 1].x, r[i].z - r[i - 1].z) < s) { acc += Math.hypot(r[i].x - r[i - 1].x, r[i].z - r[i - 1].z); i++; }
+    const g = this.gateAt(r, i, false);
+    const o = lat ?? Math.min(g.wr * 0.5, 3);
+    const x = g.x + g.rx * o, z = g.z + g.rz * o;
+    return { x, z, y: world.topAt(x, z, g.y + 0.5), h: Math.atan2(g.dx, g.dz), g, i };
+  }
+  // 3 Angebote aus dem Pool: mind. ein Rennen und eine Drift-Strecke, möglichst kurz/mittel/lang gemischt,
+  // nichts, was gerade erst dran war
+  pickOffers(exclude = []) {
+    const recent = this.c.state.raceRecent || [];
+    const shuffle = (a) => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+    let cand = shuffle(POOL.filter((p) => !exclude.includes(p.id) && this.prep(p)));
+    const fresh = cand.filter((p) => !recent.includes(p.id));
+    if (fresh.length >= 3) cand = [...fresh, ...cand.filter((p) => recent.includes(p.id))];
+    const out = [];
+    const take = (f) => { const p = cand.find((q) => !out.includes(q) && f(q)); if (p) out.push(p); };
+    take((p) => p.kind === 'street');
+    take((p) => p.kind === 'drift' && p.cls !== out[0]?.cls);
+    take((p) => !out.some((q) => q.cls === p.cls));
+    while (out.length < 3 && out.length < cand.length) take(() => true);
+    return out;
+  }
+  // Angebote aus dem Spielstand holen (oder neu würfeln) und die Kartenmarker setzen
+  initOffers() {
+    const { state, saveState } = this.c;
+    let ids = (state.raceOffers || []).filter((id) => { const p = POOL.find((q) => q.id === id); return p && this.prep(p); });
+    if (ids.length !== 3) { ids = this.pickOffers().map((p) => p.id); state.raceOffers = ids; saveState(state); }
+    this.setMarkers(ids);
+  }
+  setMarkers(ids) {
+    for (const m of this.offerMarks) this.c.removeMarker(m);
+    this.offerMarks = ids.map((id) => {
+      const p = POOL.find((q) => q.id === id);
+      const km = p.len >= 1000 ? (p.len / 1000).toFixed(1).replace('.', ',') + ' km' : p.len + ' m';
+      return this.c.addMarker({ kind: p.kind, x: p.x, z: p.z, y: p.y, color: p.kind === 'street' ? 0x2ecc71 : 0xb06bff, spot: p,
+        label: [p.name, `${p.kind === 'street' ? 'Rennen' : 'Drift'} · ${km} · bis ${this.c.fmt(this.money(p))}`], preview: p.route ? p.route.filter((_, i) => i % 3 === 0) : null });
+    });
+  }
+  // nach einer zu Ende gefahrenen Strecke: drei neue Angebote
+  reroll(done) {
+    const { state, saveState } = this.c;
+    state.raceRecent = [done.id, ...(state.raceRecent || []).filter((id) => id !== done.id)].slice(0, 6);
+    const ids = this.pickOffers([...(state.raceOffers || []), done.id]).map((p) => p.id);
+    state.raceOffers = ids;
+    saveState(state);
+    this.setMarkers(ids);
+    this.c.toast('Neue Strecken auf der Karte!', '#2ecc71');
   }
 
   // ---------------------------------------------------------------- Oberfläche
@@ -110,56 +176,35 @@ export class StreetRaces {
     if (!spot.groups || spot.groupsT < performance.now() - 120000) {
       spot.groupsT = performance.now();
       let ni = Math.floor(Math.random() * NAMES.length);
-      spot.groups = TIERS.map((T) => ({ T, opp: Array.from({ length: T.opp }, (_, k) => ({ name: NAMES[ni++ % NAMES.length], stats: this.randomBuild(T, k) })) }));
+      spot.groups = TIERS.map((T, tier) => ({ T: { ...T, bet: this.bet(spot, T), tier }, opp: Array.from({ length: T.opp }, (_, k) => ({ name: NAMES[ni++ % NAMES.length], stats: this.randomBuild(T, k) })) }));
     }
     const rows = spot.groups.map((g, i) => {
       const can = state.infinite || state.money >= g.T.bet;
       return `<button class="drag-opp${can ? '' : ' off'}" data-i="${i}"${can ? '' : ' disabled'}>
         <span class="tier t${i}">${g.T.label}</span> ${g.opp.length + 1} Autos<br>
         ${g.opp.map((o) => `<b>${o.name}</b> ${o.stats.carName}`).join(' · ')}<br>
-        Einsatz: <b>${fmt(g.T.bet)}</b> · Sieg: +${fmt(g.T.bet * g.opp.length)}</button>`;
+        Einsatz: <b>${fmt(g.T.bet)}</b> · Sieg: +${fmt(g.T.bet * g.opp.length + this.prize(spot, g.T))}</button>`;
     }).join('');
     this.show(`<div class="drag-box race-green"><div class="drag-title">STRASSENRENNEN</div>
-      <div class="drag-sub">Quer durch die Stadt zur Zielflagge. Wer zuerst ankommt, kassiert alle Einsätze. Platz 2 bekommt seinen Einsatz zurück.</div>
+      <div class="drag-sub"><b>${spot.name}</b> · ${spot.len} m · ${spot.cls}<br>${spot.desc}</div>
+      <div class="drag-sub">Durch die Checkpoints zur Zielflagge. Wer zuerst ankommt, kassiert alle Einsätze und das Preisgeld (je länger die Strecke, desto mehr). Platz 2 bekommt seinen Einsatz zurück.</div>
       ${rows}<button class="big alt" id="race-no">Lieber nicht</button></div>`);
     this.el.querySelectorAll('.drag-opp').forEach((b) => b.addEventListener('click', () => { this.hide(); this.startStreet(spot, spot.groups[+b.dataset.i]); spot.groups = null; }));
     this.el.querySelector('#race-no').addEventListener('click', () => this.hide());
   }
-  // Ziel suchen: Straßenpunkt, dessen Route 550–1100 m lang ist und vorwärts losgeht
-  pickFinish(sx, sz, sy, hx, hz) {
-    const { world, nav } = this.c;
-    let best = null;
-    for (let i = 0; i < 80; i++) {
-      const q = world.roadPoints[Math.floor(Math.random() * world.roadPoints.length)];
-      const dx = q.x - sx, dz = q.z - sz, d = Math.hypot(dx, dz);
-      if (d < 200 || d > 650) continue;
-      const r = nav.route(sx, sz, q.x, q.z, sy, q.y);
-      if (!r || r.length < 20) continue;
-      const len = routeLen(r);
-      const a = r[Math.min(r.length - 1, 6)];
-      const fwd = (a.x - sx) * hx + (a.z - sz) * hz;
-      const score = (len > 450 && len < 1100 ? 0 : 1000) + (fwd > 0 ? 0 : 500) + Math.abs(len - 700) * 0.2;
-      if (!best || score < best.score) best = { q, r, len, score };
-      if (score < 60) break;
-    }
-    return best;
-  }
   startStreet(spot, grp) {
     const { world, Car, buildCarModel, city, player } = this.c;
     this.loading('STREET<span>RACE</span>', `${grp.opp.map((o) => o.name).join(', ')} und du · Einsatz ${this.c.fmt(grp.T.bet)}`, '#2ecc71', () => {
-      const e = spot.e, lanes = CLS[e.cls].lanes;
-      const slot = (row, lane) => {
-        const p = pathAt(e.path, spot.s0 + (1 - row) * 8), o = lanes[Math.min(lane, lanes.length - 1)];
-        const x = p.x + p.nx * o, z = p.z + p.nz * o;
-        return { x, z, y: world.topAt(x, z, -100), h: Math.atan2(p.tx, p.tz) };
-      };
-      const front = pathAt(e.path, spot.s0 + 8);
-      const fin = this.pickFinish(front.x, front.z, world.topAt(front.x, front.z, -100), front.tx, front.tz);
-      if (!fin) { this.c.toast('Gerade kein Ziel frei – versuch es gleich nochmal', '#e67e22'); return; }
-      const route = fin.r, cum = cumLen(route);
+      // Startaufstellung auf der festen Strecke: zwei Reihen (12 m und 4 m nach Streckenanfang), rechte Fahrbahnhälfte;
+      // ist die zu schmal, steht die innere Spalte auf der Gegenfahrbahn
+      const g0 = this.startFrame(spot.route, 12).g, wr = g0.wr;
+      // vom rechten Bordstein aus gemessen (Mittelstreifen breiter Straßen liegt in der Mitte)
+      const l2 = Math.max(1.4, wr - 1.9), l1 = l2 - 2.8;
+      const slot = (row, lane) => { const f = this.startFrame(spot.route, row ? 4 : 12, lane ? l2 : l1); return f; };
+      const route = spot.route.slice(this.startFrame(spot.route, 12).i), cum = cumLen(route);
       const prof = speedProfile(route, cum, grp.T.grip);
       // Startaufstellung: Spieler hinten links, Gegner davor/daneben
-      const slots = [slot(0, 0), slot(0, 1), slot(1, 1), slot(1, 0)];
+      const slots = [slot(0, 0), slot(0, 1), slot(1, 1), slot(1, 0)];   // Spieler: hinten, rechte Spalte
       const ps = slots[3];
       player.reset(ps.x, ps.z, ps.h, ps.y + 0.3);
       const racers = grp.opp.map((o, i) => {
@@ -181,7 +226,7 @@ export class StreetRaces {
         cps.push(this.gateAt(route, i, k === nCp));
       }
       const flag = cps[cps.length - 1];
-      this.race = { T: grp.T, route, cum, prof, total, racers, flag, cps, cp: 0, phase: 'count', clock: 0, me: { idx: 0, s: 0, done: null, scanT: 0 }, last: -1 };
+      this.race = { spot, T: grp.T, route, cum, prof, total, racers, flag, cps, cp: 0, phase: 'count', clock: 0, me: { idx: 0, s: 0, done: null, scanT: 0 }, last: -1 };
       this.c.traffic.setClear(route); // Route in Rennrichtung verkehrsfrei, Gegenverkehr bleibt
       this.showCp();
       this.hud.classList.remove('hidden');
@@ -206,11 +251,11 @@ export class StreetRaces {
     const wl = reach(-1), wr = reach(1);
     return { i, x: c.x, z: c.z, y, dx, dz, rx, rz, wl, wr, last };
   }
-  buildGate(g) {
+  buildGate(g, col = 0x2ecc71) {
     const grp = new THREE.Group();
     const W = Math.max(8, Math.round((g.wl + g.wr) * 16)), D = 8;
     const vg = new VoxGrid(W, 1, D);
-    const pal = [, { color: 0x2ecc71, group: 'glow', jitter: 0 }, { color: 0xf2f2f2, group: 'glow', jitter: 0 }];
+    const pal = [, { color: col, group: 'glow', jitter: 0 }, { color: 0xf2f2f2, group: 'glow', jitter: 0 }];
     for (let x = 0; x < W; x++) for (let z = 0; z < D; z++) vg.set(x, 0, z, g.last ? (((x >> 2) + (z >> 2)) % 2 ? 2 : 1) : 1);
     const line = geometriesToGroup(vg.mesh(pal, 1 / 16, [-g.wl, 0, -D / 32]), { castShadow: false });
     line.position.y = 0.02;
@@ -218,7 +263,7 @@ export class StreetRaces {
     // Flaggen: Mast genau an der Fahrbahnkante, Tuch zeigt über die Straße, Vorderseite zum Fahrer
     const face = Math.atan2(-g.dx, -g.dz);
     for (const side of [-1, 1]) {
-      const f = buildMarkerIcon(this.c.flagArt, 0x2ecc71);
+      const f = buildMarkerIcon(this.c.flagArt, col);
       const edge = side < 0 ? -g.wl : g.wr;
       f.position.set(edge - side * 0.72, 1, 0);
       f.rotation.y = side < 0 ? 0 : Math.PI;
@@ -321,15 +366,16 @@ export class StreetRaces {
   finishStreet() {
     const R = this.race, { state, saveState, fmt, audio } = this.c;
     const order = this.order(), pos = order.indexOf(R.me) + 1, bet = R.T.bet, n = R.racers.length;
-    const gain = pos === 1 ? bet * n : pos === 2 ? 0 : -bet;
+    const prize = this.prize(R.spot, R.T);
+    const gain = pos === 1 ? bet * n + prize : pos === 2 ? 0 : -bet;
     if (!state.infinite) state.money += gain;
-    if (pos === 1) state.rep = Math.min(100, (state.rep || 0) + 1 + TIERS.indexOf(R.T));
+    if (pos === 1) state.rep = Math.min(100, (state.rep || 0) + 1 + R.T.tier + (R.spot.cls === 'lang' ? 1 : 0));
     saveState(state);
     const rows = order.map((o, i) => `<tr${o === R.me ? ' class="me"' : ''}><td>${i + 1}.</td><td>${o === R.me ? 'Du' : o.name}</td><td>${o === R.me ? this.c.playerStats().carName : o.stats.carName}</td><td>${o.done != null ? fmtT(o.done) : 'nicht im Ziel'}</td></tr>`).join('');
     this.hud.classList.add('hidden');
     this.show(`<div class="drag-box race-green"><div class="drag-title ${pos === 1 ? 'win' : 'lose'}">${pos === 1 ? 'SIEG!' : `PLATZ ${pos}`}</div>
       <table class="drag-tab"><tr><th></th><th>Fahrer</th><th>Auto</th><th>Zeit</th></tr>${rows}</table>
-      <div class="drag-sub">${gain > 0 ? '+' + fmt(gain) : gain < 0 ? '−' + fmt(-gain) : 'Einsatz zurück'}${state.infinite ? ' (Testmodus: Geld bleibt gleich)' : ''} · Strecke ${Math.round(R.total)} m</div>
+      <div class="drag-sub">${gain > 0 ? '+' + fmt(gain) + ` (davon Preisgeld ${fmt(prize)})` : gain < 0 ? '−' + fmt(-gain) : 'Einsatz zurück'}${state.infinite ? ' (Testmodus: Geld bleibt gleich)' : ''} · ${R.spot.name} ${Math.round(R.total)} m</div>
       <button class="big" id="race-ok">Weiter</button></div>`);
     this.el.querySelector('#race-ok').addEventListener('click', () => {
       this.hide();
@@ -337,7 +383,9 @@ export class StreetRaces {
       if (this.c.wanted() < 2) { this.c.setWanted(2); this.c.toast('Die Polizei hat das Rennen bemerkt! ★★', '#e74c3c'); }
     });
     if (pos === 1) { audio.cash?.(); audio.beep(880, 0.12); setTimeout(() => audio.beep(1320, 0.2), 140); } else audio.beep(220, 0.3, 0.12, 'square');
+    const spot = R.spot, arrived = R.me.done != null;
     this.cleanupStreet();
+    if (arrived) this.reroll(spot);   // Strecke geschafft: drei neue Angebote
   }
   cleanupStreet() {
     const R = this.race;
@@ -355,13 +403,14 @@ export class StreetRaces {
   offerDrift(spot) {
     const { state, fmt } = this.c;
     const best = (state.driftBest || {})[spot.name] || 0;
-    const C = spot.ring ? COURSES.ring : COURSES[spot.name];
+    const C = spot.route ? { laps: 1, limit: tourLimit(spot.len) } : spot.ring ? { ...COURSES.ring, laps: spot.laps || COURSES.ring.laps } : COURSES[spot.course];
+    const what = spot.route ? `Straßen-Drift · ${spot.len} m · ${spot.cls}` : `${spot.ring ? 'Kreisel' : 'Pylonen-Parcours'} · ${C.laps} Runden`;
     this.show(`<div class="drag-box race-purple"><div class="drag-title">DRIFT-STRECKE</div>
-      <div class="drag-sub"><b>${spot.name}</b> · ${spot.ring ? 'Kreisel' : 'Pylonen-Parcours'} · ${C.laps} Runden · ${C.limit} s</div>
-      <div class="drag-sub">Durch die lila Tore der Reihe nach. Punkte = Tempo × Driftwinkel × Kette, nur auf der Strecke. Anstoßen: Kette weg.</div>
+      <div class="drag-sub"><b>${spot.name}</b> · ${what} · ${C.limit} s${spot.desc ? '<br>' + spot.desc : ''}</div>
+      <div class="drag-sub">Durch die lila Tore der Reihe nach${spot.route ? ', auf der Fahrbahn bleiben' : ''}. Punkte = Tempo × Driftwinkel × Kette, nur auf der Strecke. Anstoßen: Kette weg.</div>
       <div class="drag-sub">Abzug: Pylone −${PEN.cone} · Tor verpasst −${PEN.gate} · Strecke verlassen −${PEN.off} · Bonus: ${PEN.time} je übrige Sekunde</div>
       <table class="drag-tab"><tr><th>Medaille</th><th>Punkte</th><th>Bonus</th></tr>
-      ${MEDALS.map((m, i) => `<tr><td style="color:#${m[1].toString(16)}">${m[0]}</td><td>${spot.need[i].toLocaleString('de-DE')}</td><td>+${fmt(m[2])}</td></tr>`).join('')}</table>
+      ${MEDALS.map((m, i) => `<tr><td style="color:#${m[1].toString(16)}">${m[0]}</td><td>${spot.need[i].toLocaleString('de-DE')}</td><td>+${fmt(this.medalPay(spot, i))}</td></tr>`).join('')}</table>
       <div class="drag-sub">Dazu 1 € je 20 Punkte · Dein Bestwert: ${Math.floor(best).toLocaleString('de-DE')}</div>
       <button class="big" id="drift-go">Los geht's</button><button class="big alt" id="race-no">Lieber nicht</button></div>`);
     this.el.querySelector('#drift-go').addEventListener('click', () => { this.hide(); this.startDrift(spot); });
@@ -369,16 +418,26 @@ export class StreetRaces {
   }
   startDrift(spot) {
     const { player, world, city } = this.c;
-    this.loading('DRIFT<span>STRECKE</span>', `${spot.name} · ${spot.ring ? 'Kreisel-Runden' : 'Pylonen-Parcours'}`, '#b06bff', () => {
-      const C = buildCourse(spot, world);
-      // Start 6 m vor dem ersten Punkt, in Fahrtrichtung
-      const p = C.route[C.n - 6];
-      player.reset(p.x, p.z, Math.atan2(p.tx, p.tz), p.y + 0.3);
+    this.loading('DRIFT<span>STRECKE</span>', `${spot.name} · ${spot.route ? 'Straßen-Drift ' + spot.len + ' m' : spot.ring ? 'Kreisel-Runden' : 'Pylonen-Parcours'}`, '#b06bff', () => {
+      let C;
+      if (spot.route) {
+        // Straßen-Drift: Start am Streckenanfang, Tore als lila Linie über die ganze Fahrbahn mit Fahnen
+        C = buildTour(spot.route, world);
+        const st = this.startFrame(C.route, 0);
+        player.reset(st.x, st.z, st.h, st.y + 0.3);
+        for (const g of C.gates) { Object.assign(g, this.gateAt(C.route, g.i, g.last)); g.mesh = this.buildGate(g, 0xb06bff); g.mesh.visible = false; city.add(g.mesh); }
+      } else {
+        C = buildCourse(spot.ring ? { ...spot, ring: spot.rb } : { ...spot, name: spot.course }, world);
+        if (spot.laps) C.laps = spot.laps;
+        // Start 6 m vor dem ersten Punkt, in Fahrtrichtung
+        const p = C.route[C.n - 6];
+        player.reset(p.x, p.z, Math.atan2(p.tx, p.tz), p.y + 0.3);
+        for (const g of C.gates) { g.mesh = buildGateLine(g, C.w + 0.5); g.mesh.visible = false; city.add(g.mesh); }
+      }
       const field = new ConeField(C.cones, city);
-      for (const g of C.gates) { g.mesh = buildGateLine(g, C.w + 0.5); g.mesh.visible = false; city.add(g.mesh); }
       this.drift = { spot, C, field, phase: 'count', clock: 0, last: -1, total: 0, chain: 0, combo: 1, idle: 0, best: 0, out: 0, chains: 0,
-        s: -6, gate: 0, lap: 0, pen: { cone: 0, gate: 0, off: 0 }, wasOff: false, px: player.x, pz: player.z };
-      this.c.traffic.setClear([...C.route, C.route[0]]);   // Strecke in Fahrtrichtung verkehrsfrei
+        s: C.open ? 0 : -6, gate: 0, lap: 0, pen: { cone: 0, gate: 0, off: 0 }, wasOff: false, px: player.x, pz: player.z };
+      this.c.traffic.setClear(C.open ? C.route : [...C.route, C.route[0]]);   // Strecke in Fahrtrichtung verkehrsfrei
       this.showGates();
       this.hud.classList.remove('hidden');
     });
@@ -418,7 +477,8 @@ export class StreetRaces {
     // Lage auf der Strecke, Tore der Reihe nach
     const L = locate(C, D.s, player.x, player.z);
     const lim = C.w + 1.0;                                   // Fahrzeugmitte bis 1 m über den Rand: noch auf der Strecke
-    const on = Math.abs(L.off) <= lim;
+    // Straßen-Drift: auf der Fahrbahn (gleiche Ebene) und nicht weit weg von der Strecke
+    const on = C.open ? L.d < 26 && (Math.abs(L.off) < 3 || this.c.world.isRoad(player.x, player.z, player.y + 0.5)) : Math.abs(L.off) <= lim;
     D.s = Math.max(D.s, L.s);
     const nG = C.gates.length;
     while (D.gate < nG * C.laps) {
@@ -447,7 +507,7 @@ export class StreetRaces {
     if (player.impact > 3 && D.chain > 0) this.bank(true);
     const deg = Math.round(Math.abs(player.beta || 0) * 57.3);
     const lap = Math.min(C.laps, Math.floor(D.gate / nG) + 1);
-    this.hud.innerHTML = `<span class="pos">${Math.floor(this.driftScore()).toLocaleString('de-DE')}</span> ${fmtT(Math.max(0, left)).replace(/,\d+$/, '')} s · Runde ${lap}/${C.laps} · Tor ${D.gate % nG + 1}/${nG}<br>` +
+    this.hud.innerHTML = `<span class="pos">${Math.floor(this.driftScore()).toLocaleString('de-DE')}</span> ${fmtT(Math.max(0, left)).replace(/,\d+$/, '')} s · ${C.laps > 1 ? `Runde ${lap}/${C.laps} · ` : ''}Tor ${D.gate % nG + 1}/${nG}<br>` +
       (D.chain > 0 ? `<small>Kette ${Math.floor(D.chain).toLocaleString('de-DE')} ×${D.combo.toFixed(1)} · ${deg}°</small>` : on ? '<small>Driften!</small>' : `<small class="warn">Zurück auf die Strecke! ${Math.max(0, 5 - D.out).toFixed(0)}</small>`);
     if (D.gate >= nG * C.laps) this.finishDrift(null, true);
     else if (left <= 0 || D.out > 5) this.finishDrift(D.out > 5 ? 'Strecke verlassen' : 'Zeit abgelaufen');
@@ -463,7 +523,7 @@ export class StreetRaces {
     const sc = Math.floor(this.driftScore() + bonus), sp = D.spot, P = D.pen;
     const mi = done ? sp.need.findIndex((n) => sc >= n) : -1;   // Medaille nur, wenn alle Runden geschafft
     const medal = mi >= 0 ? MEDALS[mi] : null;
-    const pay = Math.floor(sc / 20) + (medal ? medal[2] : 0);
+    const pay = Math.floor(sc / 20) + (medal ? this.medalPay(sp, mi) : 0);
     state.driftBest = state.driftBest || {};
     const rec = done && sc > (state.driftBest[sp.name] || 0);
     if (rec) state.driftBest[sp.name] = sc;
@@ -485,6 +545,7 @@ export class StreetRaces {
     if (medal) { audio.cash?.(); audio.beep(880, 0.12); } else audio.beep(220, 0.3, 0.12, 'square');
     this.last = { score: sc, bonus, pen: { ...P }, total: Math.floor(D.total), time: t, done: !!done, why };
     this.cleanupDrift();
+    if (done) this.reroll(sp);   // Strecke geschafft: drei neue Angebote
   }
   cleanupDrift() {
     const D = this.drift;
@@ -516,7 +577,7 @@ export class StreetRaces {
     if (this.drift) {
       // die nächsten 60 m der Strecke als lila Punkte
       const D = this.drift, C = D.C, pts = [], i0 = Math.max(0, Math.floor(D.s));
-      for (let k = 0; k < 60; k++) pts.push(C.route[(i0 + k) % C.n]);
+      for (let k = 0; k < 60; k++) { if (C.open && i0 + k >= C.n) break; pts.push(C.route[(i0 + k) % C.n]); }
       return { pts, from: 0, color: '#b06bff' };
     }
     return null;

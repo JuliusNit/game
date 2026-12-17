@@ -31,6 +31,7 @@ npm run build:single # eine einzige HTML-Datei nach dist-single/
 | `src/world.js` | Prozedurale Welt (640 × 640 m) auf zwei Ebenen (Boden + Highway-Deck): Gelände, Fluss, Brücken, Wüste, Bahn-Viadukt |
 | `src/dragstrip.js` | Drag-Strecke (Leitwände, Tribünen, Start-/Zielbrücke, Drag-Club-Halle) und Baumarkt |
 | `src/streetrace.js` | Straßenrennen (grüne Kreise, 3–4 Autos, Route durch die Stadt) und Drift-Strecken (lila Kreise) |
+| `src/racepool.js` | Strecken-Pool: 30 feste Straßenrennen/Drift-Strecken als Wegpunkte (Highway-Stücke und Rampen exakt), immer 3 auf der Karte |
 | `src/driftcourse.js` | Drift-Strecken: Pylonen-Parcours (Driftplatz), Kreisel-Runden (Sternplatz), Voxel-Pylonen, Tore |
 | `src/markericon.js` | Schwebende Pixel-Symbole über Marker-Kreisen (16 Voxel/m) |
 | `src/dragrace.js` | Drag-Rennen: Tuner-Treff, Rennangebot mit Wette, Ladebildschirm, Startampel, Gegner, Auswertung |
@@ -74,6 +75,7 @@ Doku: [Kernidee](docs/kernidee.md) · [Sessions](docs/sessions/)
 ## Änderungen
 
 - 2026-12-17 – **Neue Welt: Läden im Erdgeschoss, ebene Hinterhöfe, Garagen:** Läden stecken jetzt im Erdgeschoss bestehender Mittelhäuser: 2 Autohäuser (Glasfront, Autos im Schauraum, Schild AUTOHAUS), 3 Tuning-Läden (offene Rolltore, Auto auf der Hebebühne, Schild TUNING), 2 Immobilienmakler (neu; Aushänge, Schreibtische, Schild IMMOBILIEN), mit Kreis auf dem Gehweg und kleinen Symbolen auf der Minikarte. Hinterhöfe liegen flach auf Einfahrtshöhe, Rampen in den Lücken. Garagen (Optik): Startgarage im Hof bei x 424 / z 308, Hof-Garage mit 4 offenen Toren, 2 große Garagen im Gewerbe an der Autobahn, 2 Einfamilienhäuser mit offener Garage; dazu Tuning-Treffen und Reihengaragen in Höfen. Durchsichtiges Glas, Voxel-Autos (normal und Tuner). Neu: `src/neuwelt/orte.js`.
+- 2026-12-17 – **Polizei mit Sichtkontakt:** Die Polizei jagt nur, was sie sieht. Gebäude und Gelände unterbrechen die Sichtlinie (Streife 110 m, Polizisten zu Fuß 60 m); den Hubschrauber verdecken Autobahnauffahrten, Brücken und Tunnel. Ganz nah (14 m) oder mit schnellem, lautem Auto in 45 m Nähe merkt sie dich trotzdem. Ohne Sicht fährt sie zur letzten bekannten Position und sucht die Straßen ringsum ab, der Hubschrauber kreist suchend mit tastendem Scheinwerfer; die Sterne blinken. Entkommen: aus dem Suchradius raus (150 m + 30 m je Stern) oder lange ungesehen (18 s + 5 s je Stern). Die Fahndung steigt nicht mehr mit der Zeit, nur noch bei Schaden an der Polizei. Läden bleiben gesperrt, aber in die eigene Garage kommt man, wenn einen gerade niemand sieht – damit ist die Polizei abgeschüttelt (`updateSight`, `sightLine`, `searchTarget` in `src/main.js`).
 
 - 2026-12-17 – **Neue Welt: Palmen statt Küstenhäuser:** Die Häuserzeile zwischen Strand und Küstenstraße ist weg; Blöcke, die an den Strand grenzen (bis 24 m von der Wasserlinie), bekommen keine Häuser mehr, sondern lockere Palmen (rund alle 10 m, leicht versetzt, 34 Stück) auf dem Rasen (`buildHouses` in `src/neuwelt/haeuser.js`, Palmen werden in `setTowers` in `src/neuwelt/welt.js` neu einsortiert).
 

@@ -704,7 +704,7 @@ city.add(arrowHolder);
 
 // ---------- Spielzustand Stadt ----------
 const game = {
-  job: null, wanted: 0, escapeT: 0, bustT: 0,
+  job: null, wanted: 0, bustT: 0, seen: false, lostT: 0, lastSeen: null,
   drift: 0, driftCombo: 1, driftIdle: 0, driftActive: false,
   lastSafe: null, overlay: null, toastT: 0, nearMarker: null, hp: 100,
 };
@@ -758,7 +758,7 @@ function init() {
   nav = new Nav(world);
   races = new StreetRaces({ city, world, nav, traffic, get player() { return player; }, Car, buildCarModel, computeStats, defaultState, PARTS, PAINTS, audio, toast, fmt, state, saveState,
     setDialog: (v) => { game.dialog = v; }, playerStats: () => stats, wanted: () => game.wanted, resetCamera: () => { camState.init = false; }, addMarker, removeMarker, setWanted: (n) => setWanted(n), get flagArt() { return ICON_ART.street; } });
-  for (const m of races.markers()) addMarker(m);
+  races.initOffers();   // 3 Strecken aus dem Pool (racepool.js) auf der Karte
   new Barriers(city, world);
   new RoadMarks(city, world);
   new Landmarks(city, world);
@@ -1159,7 +1159,12 @@ $('b-enter').addEventListener('click', () => {
   audio.start();
   if (act.type === 'car') { enterCar(); return; }
   if (act.type === 'exit') { exitCar(); return; }
-  if (game.wanted > 0) { toast('Erst die Polizei abhängen!', '#e74c3c'); return; }
+  if (game.wanted > 0) {
+    const toGarage = act.type === 'marker' ? act.marker.kind === 'garage' : act.place?.type === 'garage';
+    if (!toGarage) { toast('Erst die Polizei abhängen!', '#e74c3c'); return; }
+    if (game.seen) { toast('Die Polizei sieht dich! Erst aus der Sicht verschwinden', '#e74c3c'); return; }
+    clearPolice(); toast('Unbemerkt in die Garage – Polizei abgeschüttelt!', '#2ecc71');
+  }
   if (act.type === 'door') { game.walkPlace = act.place; openShop(act.place.type); return; }
   const m = act.marker;
   const place = world.places.find((p) => p.type === m.kind && Math.hypot(p.x - m.x, p.z - m.z) < 1);
@@ -1602,8 +1607,7 @@ function buildOfficer(look, gunId) {
 function setWanted(n) {
   const before = game.wanted;
   game.wanted = clamp(n, 0, MAX_STARS);
-  game.escapeT = 0;
-  if (game.wanted > before) game.heatT = 0;
+  if (game.wanted > before) seenNow(); // wer die Polizei angreift, wird gesehen
   syncSquad();
   if (game.wanted > before && game.wanted >= 3) toast(['', '', '', '🚁 Polizei-Hubschrauber im Anflug!', '🛡 SWAT rückt aus!', '🪖 Militär im Einsatz!'][game.wanted], '#e74c3c');
 }
@@ -1618,13 +1622,61 @@ function syncSquad() {
   for (const p of police) if ((need[p.kind] || 0) <= 0) p.leaving = true;
   if (game.wanted >= 3 && !heli) spawnHeli();
 }
-function spawnPoint(minD = 45, maxD = 110) {
+function spawnPoint(minD = 45, maxD = 110, at = player) {
   for (let i = 0; i < 150; i++) {
     const c = spawnPool[Math.floor(Math.random() * spawnPool.length)];
-    const d = Math.hypot(c.x - player.x, c.z - player.z);
+    const d = Math.hypot(c.x - at.x, c.z - at.z);
     if (d > minD && d < maxD) return c;
   }
-  return randomRoadPoint(player, 40);
+  return randomRoadPoint(at, 40);
+}
+// ---------- Sichtkontakt ----------
+// Die Polizei kennt nur, was sie sieht: Gebäude, Gelände und Brücken unterbrechen die Sichtlinie,
+// der Hubschrauber sieht nichts unter Autobahnauffahrten, Brücken und Tunneln. Ohne Sicht fährt sie
+// zur letzten bekannten Position und sucht dort. Ganz nah (oder mit lautem Motor in der Nähe) merkt sie dich trotzdem.
+const SIGHT_CAR = 110, SIGHT_FOOT = 60, SENSE_R = 14, HEAR_R = 45, HEAR_V = 10;
+function sightLine(x0, y0, z0, x1, y1, z1) {
+  const n = Math.ceil(Math.hypot(x1 - x0, z1 - z0) / 1.2);
+  for (let i = 1; i < n; i++) {
+    const k = i / n, x = x0 + (x1 - x0) * k, z = z0 + (z1 - z0) * k, y = y0 + (y1 - y0) * k;
+    if (world.topAt(x, z, y + 0.3) > y) return false;
+  }
+  return true;
+}
+function seenNow() {
+  const T = target();
+  game.seen = true; game.lostT = 0;
+  game.lastSeen = { x: T.x, z: T.z, y: targetY() };
+}
+// Suchradius um die letzte bekannte Position: wer unbemerkt rausfährt, ist entkommen
+const searchR = () => 150 + 30 * game.wanted;
+const loseT = () => 18 + 5 * game.wanted; // so lange ohne Sichtkontakt, dann gibt die Polizei auf
+function updateSight(dt) {
+  game.sightT = (game.sightT || 0) - dt;
+  if (game.sightT > 0) { if (!game.seen) game.lostT += dt; return; }
+  const step = 0.2 + game.sightT; game.sightT = 0.2;
+  const T = target(), ty = targetY() + (game.foot ? 1.5 : 1.1);
+  const v = Math.abs(T.speed || 0);
+  const sees = (x, y, z, range) => {
+    const d = Math.hypot(T.x - x, T.z - z);
+    if (d < SENSE_R && Math.abs(ty - y) < 8) return true;
+    if (d < HEAR_R && v > HEAR_V) return true;   // laut und schnell in der Nähe: Polizei hört/peilt dich
+    return d < range && sightLine(x, y, z, T.x, ty, T.z);
+  };
+  let seen = !!(heli && heli.sees);
+  for (const p of police) if (!seen && !p.leaving && sees(p.car.x, p.car.y + 1.5, p.car.z, SIGHT_CAR)) seen = true;
+  for (const o of officers) if (!seen && !o.dead && sees(o.x, o.y + 1.6, o.z, SIGHT_FOOT)) seen = true;
+  if (seen) seenNow(); else { game.seen = false; game.lostT += step; }
+}
+// Suchziel einer Einheit ohne Sichtkontakt: erst die letzte Position, dann Straßen ringsum abfahren
+function searchTarget(p) {
+  const L = game.lastSeen;
+  if (!p.search || p.searchFrom !== L) { p.search = { x: L.x, z: L.z, ty: L.y, y: L.y, vx: 0, vy: 0, heading: 0, speed: 99 }; p.searchFrom = L; }
+  if (Math.hypot(p.search.x - p.car.x, p.search.z - p.car.z) < 14) {
+    const q = spawnPoint(15, 70, L);
+    p.search = { x: q.x, z: q.z, ty: q.y, y: q.y, vx: 0, vy: 0, heading: 0, speed: 99 };
+  }
+  return p.search;
 }
 function spawnUnit(kind) {
   const U = UNITS[kind];
@@ -1678,7 +1730,7 @@ function clearPolice() {
   shells.length = 0;
   removeHeli(false);
   game.wanted = 0;
-  game.heatT = 0;
+  game.seen = false; game.lostT = 0; game.lastSeen = null;
 }
 // Ziel der Einsatzkräfte: Figur zu Fuß oder das Auto
 function target() { return game.foot ? footProxy() : player; }
@@ -1753,6 +1805,7 @@ function updateOfficers(dt) {
     const c = o.unit.car;
     const dT = Math.hypot(T.x - o.x, T.z - o.z);
     let gx, gz, run = false;
+    if (!game.seen && o.unit.U.crew) o.back = true;
     if (o.back) { gx = c.x; gz = c.z; run = true; }
     else if (dT > 11) { gx = T.x; gz = T.z; run = true; }          // näher ran
     else if (dT < 5) { gx = o.x + (o.x - T.x); gz = o.z + (o.z - T.z); } // Abstand halten
@@ -1776,7 +1829,7 @@ function updateOfficers(dt) {
       const two = o.unit.U.gun !== 'pistole';
       P.armR.rotation.x = -1.45; P.armL.rotation.x = two ? -1.25 : -0.2; P.armL.rotation.z = two ? -0.35 : 0;
       o.fireT -= dt;
-      if (o.fireT <= 0 && dT < 35 && game.wanted >= 2) {
+      if (o.fireT <= 0 && dT < 35 && game.wanted >= 2 && game.seen) {
         o.fireT = o.unit.U.rate * (0.8 + Math.random() * 0.5);
         const s = Math.sin(o.h), co = Math.cos(o.h);
         enemyShot(o.x + s * 0.75 + co * 0.2, o.y + 1.35, o.z + co * 0.75 - s * 0.2, o.unit.U.dmg, o.unit.U.acc);
@@ -1787,9 +1840,11 @@ function updateOfficers(dt) {
 function updateHeli(dt, t) {
   if (!heli) return;
   const H = heli, T = target(), ty = targetY();
-  // Schwebepunkt: schräg hinter dem Ziel, 22 m über dem höchsten Punkt darunter
-  const off = t * 0.25;
-  const hx = T.x + Math.sin(off) * 16, hz = T.z + Math.cos(off) * 16;
+  // Schwebepunkt: schräg hinter dem Ziel, 22 m über dem höchsten Punkt darunter.
+  // Ohne Sichtkontakt kreist er suchend in weitem Bogen um die letzte bekannte Position.
+  const L = !game.seen && game.lastSeen ? game.lastSeen : T;
+  const off = t * (L === T ? 0.25 : 0.18), rr = L === T ? 16 : 45;
+  const hx = L.x + Math.sin(off) * rr, hz = L.z + Math.cos(off) * rr;
   const ground = Math.max(world.topAt(H.x, H.z, 200), world.topAt(hx, hz, 200), ty);
   const hy = ground + 22;
   const dx = hx - H.x, dz = hz - H.z, dist = Math.hypot(dx, dz);
@@ -1799,7 +1854,7 @@ function updateHeli(dt, t) {
   H.vx += ax * k; H.vz += az * k;
   H.x += H.vx * dt; H.z += H.vz * dt;
   H.y += (hy - H.y) * Math.min(1, dt * 1.2);
-  const face = Math.atan2(T.x - H.x, T.z - H.z);
+  const face = L === T ? Math.atan2(T.x - H.x, T.z - H.z) : Math.atan2(H.vx, H.vz);
   H.h += wrapAngle(face - H.h) * Math.min(1, dt * 1.5);
   const m = H.m;
   m.group.position.set(H.x, H.y, H.z);
@@ -1810,12 +1865,13 @@ function updateHeli(dt, t) {
   H.rot += dt * 42; m.rotor.rotation.y = H.rot; m.tail.rotation.x = H.rot * 1.7;
   // Sicht auf den Spieler
   const dT = Math.hypot(T.x - H.x, T.z - H.z);
-  H.sees = dT < 140 && !coveredFromAbove(T.x, ty, T.z);
-  // Suchscheinwerfer nachts
-  m.cone.visible = night && H.sees;
+  H.losT = (H.losT || 0) - dt;
+  if (H.losT <= 0) { H.losT = 0.25; H.sees = dT < 140 && !coveredFromAbove(T.x, ty, T.z) && sightLine(H.x, H.y - 1, H.z, T.x, ty + 1, T.z); }
+  // Suchscheinwerfer nachts (ohne Sicht: tastet den Boden unter sich ab)
+  m.cone.visible = night;
   if (m.cone.visible) {
     const sp = new THREE.Vector3(H.x, H.y + 0.2, H.z);
-    const tp = new THREE.Vector3(T.x, ty, T.z);
+    const tp = H.sees ? new THREE.Vector3(T.x, ty, T.z) : new THREE.Vector3(H.x + Math.sin(t * 0.9) * 10, world.topAt(H.x, H.z, H.y - 2), H.z + Math.cos(t * 1.3) * 10);
     const L = sp.distanceTo(tp);
     m.group.worldToLocal(sp); m.group.worldToLocal(tp);
     m.cone.position.copy(sp);
@@ -1895,7 +1951,7 @@ function driveUnit(p, dt, T) {
   let gx = tx, gz = tz;
   if (!p.leaving && dist > 25) {
     p.navT = (p.navT ?? Math.random()) - dt;
-    if (p.navT <= 0 || !p.route) { p.navT = 1 + Math.random() * 0.3; p.route = nav.route(c.x, c.z, T.x, T.z, c.y, targetY()); p.ri = 0; }
+    if (p.navT <= 0 || !p.route) { p.navT = 1 + Math.random() * 0.3; p.route = nav.route(c.x, c.z, T.x, T.z, c.y, T.ty ?? targetY()); p.ri = 0; }
     const R = p.route;
     if (R && R.length > 1) {
       while (p.ri < R.length - 1 && Math.hypot(R[p.ri].x - c.x, R[p.ri].z - c.z) < 9) p.ri++;
@@ -1908,7 +1964,7 @@ function driveUnit(p, dt, T) {
   let inp = { throttle: 1, brake: 0, handbrake: false, steer: clamp(-diff * 2.2, -1, 1) };
   if (Math.abs(diff) > 1.8) inp.throttle = 0.6;
   if (Math.abs(diff) > 1.2 && c.speed > 18 && p.kind !== 'tank' && p.kind !== 'army') inp.handbrake = true;
-  if (!p.leaving && dist < 9 + c.speed * c.speed / 12 && Math.abs(T.speed || 0) < 5) inp = halt(c); // einkesseln: anhalten statt rammen
+  if (!p.leaving && !T.ty && dist < 9 + c.speed * c.speed / 12 && Math.abs(T.speed || 0) < 5) inp = halt(c); // einkesseln: anhalten statt rammen
   if (!p.leaving && p.kind === 'tank' && dist < 28) inp = halt(c); // Panzer hält Abstand und schießt
   if (c.speed > p.U.vmax || (p.route && Math.abs(diff) > 0.5 && c.speed > 14)) inp.throttle = 0;
   if (p.out || p.crew.length) inp = halt(c);   // Besatzung draußen: Fahrzeug steht
@@ -1924,19 +1980,21 @@ function driveUnit(p, dt, T) {
 function updatePolice(dt, t) {
   if (game.deathWhy) { const w = game.deathWhy; game.deathWhy = null; killedInChase(w); return; }
   const T = target();
+  if (game.wanted > 0) updateSight(dt);
   for (let i = police.length - 1; i >= 0; i--) {
     const p = police[i], c = p.car;
-    const dist = driveUnit(p, dt, T);
+    const G = game.seen || p.leaving || !game.lastSeen ? T : searchTarget(p); // ohne Sicht: suchen statt jagen
+    const dist = driveUnit(p, dt, G);
     if (p.leaving && dist > 120) { removeUnit(p); police.splice(i, 1); continue; }
     if (!p.out && (dist > 150 || c.inWater)) {
-      const r = spawnPoint(50, 100);
-      c.reset(r.x, r.z, Math.atan2(T.x - r.x, T.z - r.z), r.y);
+      const r = spawnPoint(50, 100, G);
+      c.reset(r.x, r.z, Math.atan2(G.x - r.x, G.z - r.z), r.y);
     }
     c.syncModel(p.model);
     if (p.model.lightbar) { const on = Math.floor(t * 6) % 2 === 0; p.model.lightbar.blue.visible = on; p.model.lightbar.red.visible = !on; }
     if (p.leaving) continue;
     // Einkesseln -> aussteigen (ab 2 Sternen; bei 1 Stern wird festgenommen)
-    if (p.U.crew && game.wanted >= 2 && !p.out) {
+    if (p.U.crew && game.wanted >= 2 && !p.out && game.seen) {
       const boxed = dist < 16 && Math.abs(c.speed) < 2.5 && Math.abs(T.speed || 0) < 4;
       p.boxT = boxed ? p.boxT + dt : 0;
       if (p.boxT > 0.7) deployCrew(p);
@@ -1953,7 +2011,7 @@ function updatePolice(dt, t) {
       m.turret.rotation.y += clamp(d, -0.9 * dt, 0.9 * dt);
       m.gun.rotation.x = -clamp((targetY() - c.y - 1.5) / Math.max(10, dist), -0.15, 0.3);
       p.fireT -= dt;
-      if (p.fireT <= 0 && Math.abs(d) < 0.06 && dist < 95 && dist > 9) { p.fireT = 5 + Math.random() * 2; fireShell(p); }
+      if (p.fireT <= 0 && game.seen && Math.abs(d) < 0.06 && dist < 95 && dist > 9) { p.fireT = 5 + Math.random() * 2; fireShell(p); }
     }
     // Militär-LKW: Bord-MG schießt Feuerstöße
     if (p.kind === 'army') {
@@ -1964,7 +2022,7 @@ function updatePolice(dt, t) {
       animatePerson(p.gunner, t, false);
       p.gunner.userData.parts.armR.rotation.x = -1.4; p.gunner.userData.parts.armL.rotation.x = -1.4;
       p.mgT -= dt;
-      if (p.mgT <= 0 && dist < 60) {
+      if (p.mgT <= 0 && game.seen && dist < 60) {
         if (p.burst <= 0) p.burst = 8;
         p.burst--; p.mgT = p.burst > 0 ? 0.11 : 2.2;
         const yaw = c.heading + m.mg.rotation.y;
@@ -1975,14 +2033,15 @@ function updatePolice(dt, t) {
   updateOfficers(dt);
   updateHeli(dt, t);
   updateShells(dt);
-  // Fahndung: entkommen, steigern, festnehmen
+  // Fahndung: entkommen (aus dem Suchradius raus oder lange ungesehen), festnehmen.
+  // Die Stufe steigt nur, wenn man die Polizei beschädigt – nicht mit der Zeit.
   if (game.wanted > 0) {
-    const near = police.some((p) => !p.leaving && Math.hypot(p.car.x - T.x, p.car.z - T.z) < 85) || (heli && heli.sees) || officers.some((o) => !o.dead && Math.hypot(o.x - T.x, o.z - T.z) < 40);
-    game.escapeT = near ? 0 : game.escapeT + dt;
-    if (game.escapeT > 9) { clearPolice(); toast('Entkommen!', '#2ecc71'); state.rep = clamp(state.rep - 2, -100, 100); saveState(state); return; }
-    // Wer lange gejagt wird, bekommt stärkere Gegner (alle 45 s ein Stern mehr)
-    game.heatT = (game.heatT || 0) + (near ? dt : 0);
-    if (game.heatT > 45 && game.wanted < MAX_STARS) { setWanted(game.wanted + 1); toast('Die Jagd eskaliert! Fahndungsstufe ' + game.wanted, '#e74c3c'); }
+    const L = game.lastSeen;
+    const out = !game.seen && L && Math.hypot(T.x - L.x, T.z - L.z) > searchR();
+    if (out || (!game.seen && game.lostT > loseT())) {
+      clearPolice(); toast(out ? 'Entkommen! Aus dem Suchgebiet raus' : 'Abgehängt! Die Polizei gibt die Suche auf', '#2ecc71');
+      state.rep = clamp(state.rep - 2, -100, 100); saveState(state); return;
+    }
     if (game.wanted === 1) {
       const close = police.some((p) => Math.hypot(p.car.x - T.x, p.car.z - T.z) < 7);
       if (close && Math.abs(T.speed || 0) < 2.5) game.bustT += dt; else game.bustT = Math.max(0, game.bustT - dt);
@@ -2440,7 +2499,25 @@ function drawBigMap() {
   // ganze Gerätepixel je Kunst-Pixel, damit die Symbole scharf bleiben
   const dpr = S / (cv.clientWidth || S);
   const ip = Math.max(2, Math.round((mapView.zoom >= 2 ? 2.8 : 2.2) * dpr));
+  // angebotene Strecken (Straßenrennen/Drift): Verlauf blass, solange kein Rennen läuft
+  if (!(races && races.active)) for (const m of markers) {
+    if (!m.preview) continue;
+    ctx.fillStyle = m.kind === 'street' ? 'rgba(46,204,113,0.55)' : 'rgba(176,107,255,0.6)';
+    const e = Math.max(2, Math.round(s * 1.3));
+    for (const p of m.preview) { const [x, y] = toScreen(p.x, p.z); ctx.fillRect(Math.round(x - e / 2), Math.round(y - e / 2), e, e); }
+  }
   for (const m of markers) { const [x, y] = toScreen(m.x, m.z); if (x < -30 || y < -30 || x > S + 30 || y > S + 30) continue; drawIcon(ctx, m.kind, x, y, ip); }
+  // Namen, Länge und Geld der angebotenen Strecken neben dem Symbol
+  ctx.font = `bold ${Math.round(13 * dpr)}px monospace`; ctx.textBaseline = 'middle';
+  for (const m of markers) {
+    if (!m.label || (races && races.active)) continue;
+    const L = m.label, lh = 16 * dpr, w = Math.max(...L.map((t) => ctx.measureText(t).width));
+    const [x, y] = toScreen(m.x, m.z);
+    const tx = x + 16 * dpr + w + 4 * dpr > S ? x - 16 * dpr - w : x + 16 * dpr;   // am rechten Rand links vom Symbol
+    ctx.fillStyle = 'rgba(0,0,0,0.78)'; ctx.fillRect(tx - 4 * dpr, y - lh, w + 8 * dpr, lh * L.length);
+    ctx.fillStyle = m.kind === 'street' ? '#2ecc71' : '#c99bff';
+    L.forEach((t, i) => ctx.fillText(t, tx, y - lh / 2 + i * lh));
+  }
   // Spieler-Pfeil
   const [ppx, ppy] = toScreen(player.x, player.z);
   ctx.save(); ctx.translate(ppx, ppy); ctx.rotate(-player.heading + Math.PI);
@@ -2684,6 +2761,7 @@ function updateCity(dt, t) {
   nosBtn.el.style.opacity = player.nitroLeft > 0.2 ? '1' : '0.45';
   updateFlashHud(dt);
   $('wanted').textContent = '★'.repeat(game.wanted);
+  $('wanted').classList.toggle('lost', game.wanted > 0 && !game.seen); // blinkt: Polizei sucht dich, sieht dich aber nicht
   if (game.toastT > 0) { game.toastT -= dt; if (game.toastT <= 0) $('toast').style.opacity = 0; }
   if (game.foot) { const car = player; player = footProxy(); drawMinimap(); player = car; } else drawMinimap();
 }
