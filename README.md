@@ -73,6 +73,8 @@ Doku: [Kernidee](docs/kernidee.md) · [Sessions](docs/sessions/)
 
 ## Änderungen
 
+- 2026-12-17 – **Neue Welt: Läden im Erdgeschoss, ebene Hinterhöfe, Garagen:** Läden stecken jetzt im Erdgeschoss bestehender Mittelhäuser: 2 Autohäuser (Glasfront, Autos im Schauraum, Schild AUTOHAUS), 3 Tuning-Läden (offene Rolltore, Auto auf der Hebebühne, Schild TUNING), 2 Immobilienmakler (neu; Aushänge, Schreibtische, Schild IMMOBILIEN), mit Kreis auf dem Gehweg und kleinen Symbolen auf der Minikarte. Hinterhöfe liegen flach auf Einfahrtshöhe, Rampen in den Lücken. Garagen (Optik): Startgarage im Hof bei x 424 / z 308, Hof-Garage mit 4 offenen Toren, 2 große Garagen im Gewerbe an der Autobahn, 2 Einfamilienhäuser mit offener Garage; dazu Tuning-Treffen und Reihengaragen in Höfen. Durchsichtiges Glas, Voxel-Autos (normal und Tuner). Neu: `src/neuwelt/orte.js`.
+
 - 2026-12-17 – **Neue Welt: Palmen statt Küstenhäuser:** Die Häuserzeile zwischen Strand und Küstenstraße ist weg; Blöcke, die an den Strand grenzen (bis 24 m von der Wasserlinie), bekommen keine Häuser mehr, sondern lockere Palmen (rund alle 10 m, leicht versetzt, 34 Stück) auf dem Rasen (`buildHouses` in `src/neuwelt/haeuser.js`, Palmen werden in `setTowers` in `src/neuwelt/welt.js` neu einsortiert).
 
 - 2026-12-17 – **Neue Welt: weniger Backstein bei den Mittelhäusern:** Gut die Hälfte der Häuser in den NY- und Loft-Vierteln wird jetzt Putz-Altbau (Pastellputz, weiße Faschen, Balkone, Markisen). Backstein bei den mittelhohen Häusern von gut 50 % auf rund 27 % (120 von 438) (`planMid` in `src/neuwelt/mittelhaus.js`).

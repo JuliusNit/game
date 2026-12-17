@@ -17,6 +17,7 @@ import { midOps, midLOD } from './mittelhaus.js';
 import { gewVox } from './lagerhalle.js';
 import { fabVox } from './fabrik.js';
 import { kleinVox } from './kleinhaus.js';
+import { ladenOps, dekoOps, ortLOD } from './orte.js';
 
 const FL = 3.75, LOB = 5.0;
 const CEN = [540, 600];
@@ -379,7 +380,7 @@ let COL = new Uint8Array(4096), PTS = new Int32Array(1024);
 export function towerVox(C, list) {
   if (!list || !list.length) return;
   const V = C.V, ops = [];
-  LW = 0.5 / V; GT = Math.max(2 / 24, 1.01 / V); RT = Math.max(0.1, 1.01 / V); midLOD(V);
+  LW = 0.5 / V; GT = Math.max(2 / 24, 1.01 / V); RT = Math.max(0.1, 1.01 / V); midLOD(V); ortLOD(V);
   const Pf = (a, b, m) => { ops.push(a, b, m); };
   const x0 = C.x0, z0 = C.z0, X1 = x0 + C.n / V, Z1 = z0 + C.n / V;
   for (const T of list) {
@@ -388,13 +389,16 @@ export function towerVox(C, list) {
     if (T.fab) { fabVox(C, T); continue; }   // Backstein-Fabriken, Werkhallen (fabrik.js)
     if (T.gew) { gewVox(C, T); continue; }   // Lagerhallen, Requisiten, Zäune im Gewerbegebiet (lagerhalle.js)
     if (T.klein) { kleinVox(C, T); continue; }   // kleine Häuser (kleinhaus.js)
+    const cut = !!T.deko;   // Deko (orte.js) schneidet auch in andere Bauten (offene Hausgarage)
     const y00 = Math.round((T.yg - 1.2) * V), NY = Math.ceil((T.yb + T.ymax - T.yg + 1.2) * V) + 2;
     if (COL.length < NY) COL = new Uint8Array(NY * 2);
     const col = COL;
     const Y = (m) => { const y = Math.round((T.yb + m) * V) - y00; return y < 0 ? 0 : y > NY ? NY : y; };
     C.scan([[bb[0], bb[1]], [bb[2], bb[1]], [bb[2], bb[3]], [bb[0], bb[3]]], (k, x, z) => {
       ops.length = 0;
-      if (T.mid) midOps(T, x, z, Pf); else towerOps(T, x, z, Pf);   // mittelhohe Häuser: mittelhaus.js
+      if (T.deko) dekoOps(T, x, z, Pf);   // Garagen, Autos, offene Hausgaragen (orte.js)
+      else if (T.mid) midOps(T, x, z, Pf); else towerOps(T, x, z, Pf);   // mittelhohe Häuser: mittelhaus.js
+      if (T.laden) ladenOps(T.laden, x, z, Pf);   // Laden im Erdgeschoss (orte.js)
       if (!ops.length) return;
       const no = ops.length / 3;
       if (PTS.length < no * 2 + 2) PTS = new Int32Array(no * 4 + 4);
@@ -409,9 +413,9 @@ export function towerVox(C, list) {
         const p = pts[i]; if (p === prev) continue; prev = p;
         if (p >= hi) break;
         const m = col[p];
-        if (m !== runM) { if (runM !== 255 && runM !== 0) C.add(k, y00 + runA, y00 + p, runM); runA = p; runM = m; }
+        if (m !== runM) { if (runM !== 255 && (runM !== 0 || cut)) C.add(k, y00 + runA, y00 + p, runM); runA = p; runM = m; }
       }
-      if (runM !== 255 && runM !== 0) C.add(k, y00 + runA, y00 + hi, runM);
+      if (runM !== 255 && (runM !== 0 || cut)) C.add(k, y00 + runA, y00 + hi, runM);
     });
   }
 }

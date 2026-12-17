@@ -192,6 +192,16 @@ function winMat() {
   m.customProgramCacheKey = () => 'neuwelt-win';
   return (WMc = m);
 }
+// Glas der Läden (orte.js): durchsichtig, man sieht die Autos im Schauraum (Julius, 2026-12-17)
+let GLc = null;
+function glasMat() {
+  if (GLc) return GLc;
+  const m = MATERIALS.solid.clone();
+  m.onBeforeCompile = (sh, r) => MATERIALS.solid.onBeforeCompile(sh, r);
+  m.transparent = true; m.opacity = 0.3; m.depthWrite = false;
+  m.customProgramCacheKey = () => 'neuwelt-glas';
+  return (GLc = m);
+}
 // Lichtkegel und Lichtfleck der Straßenlaternen: nur nachts sichtbar (additiv, Stärke = NEON)
 let LGc = null;
 function lampLight() {
@@ -879,7 +889,7 @@ export class NeuWelt {
   // ---------- eine Kachel bauen ----------
   // chunkData läuft auch im Worker (nur Zahlenfelder), chunkGroup macht daraus Three-Objekte
   chunkData(ci, cj, V = VX) {
-    const buf = new Buf(), sbuf = new Buf(), mbuf = new Buf(), wbuf = new Buf(), nbuf = new Buf(), lbuf = new Buf(), tbuf = new Buf();
+    const buf = new Buf(), sbuf = new Buf(), mbuf = new Buf(), wbuf = new Buf(), nbuf = new Buf(), lbuf = new Buf(), tbuf = new Buf(), gbuf = new Buf();
     const F = this.fields(ci, cj), F1 = this.fields(ci, cj, 1);
     const T = this.terrainGrid(ci, cj, F);
     const C = new Cols(ci * CH - 1 / V, cj * CH - 1 / V, CH * V + 2, V);
@@ -887,17 +897,17 @@ export class NeuWelt {
     this.structures(C, ci, cj);
     bankhausVox(C);
     if (this.tw) towerVox(C, this.tw.get(ci + NC * cj));
-    C.mesh(buf, nbuf, lbuf, tbuf);
+    C.mesh(buf, nbuf, lbuf, tbuf, gbuf);
     if (F) this.surface(sbuf, ci, cj, F, T);
     if (F1) this.surface(sbuf, ci, cj, F1, T);
     this.ribbons(buf, ci, cj, mbuf);
     const lamps = (this.lb.get(ci + NC * cj) || []).map((l) => ({ x: l.x, y: l.y, z: l.z, rot: l.rot, k: l.k || 0 }));
-    return { ci, cj, V, b: [buf.data(), sbuf.data(), mbuf.data(), wbuf.data(), nbuf.data(), lbuf.data(), tbuf.data()], lamps, tl: C.tl || [] };
+    return { ci, cj, V, b: [buf.data(), sbuf.data(), mbuf.data(), wbuf.data(), nbuf.data(), lbuf.data(), tbuf.data(), gbuf.data()], lamps, tl: C.tl || [] };
   }
   chunkGroup(d) {
     const g = new THREE.Group();
     // Straßenflächen und Markierungen mit Tiefenversatz: liegen sie fast auf Höhe des Rasens, gewinnen trotzdem sie
-    const RMt = roadMats(), mats = [MATERIALS.solid, RMt.surf, RMt.mark, MATERIALS.water, neonMat(), winMat(), tunMat()];
+    const RMt = roadMats(), mats = [MATERIALS.solid, RMt.surf, RMt.mark, MATERIALS.water, neonMat(), winMat(), tunMat(), glasMat()];
     d.b.forEach((b, q) => {
       if (!b) return;
       const m = new THREE.Mesh(geoFrom(b), mats[q]); m.receiveShadow = true; m.castShadow = q === 0 || q === 4 || q === 5; g.add(m);
@@ -1010,7 +1020,7 @@ export class NeuWelt {
       const edge = i === 0 || j === 0 || i === n - 1 || j === n - 1;
       const lift = this.walk && this.walk[c] ? 0.12 : 0;   // Häuserblock: Boden auf Gehweghöhe
       const ay = this.paveAt(c, px, pz);                   // Asphalt der Gewerbehöfe/Gassen (haeuser.js pave): eben auf Hofhöhe
-      C.top[k] = Math.max(1, Math.min(Math.round((isNaN(ay) ? T.at(px, pz) + lift : ay) * V), Math.floor(edgeCap(px, pz) * V)) - (edge ? Math.round(0.5 * V) : 0));
+      C.top[k] = Math.max(1, Math.min(Math.round((isNaN(ay) ? this.yardH(px, pz, T.at(px, pz)) + lift : ay) * V), Math.floor(edgeCap(px, pz) * V)) - (edge ? Math.round(0.5 * V) : 0));
       C.surf[k] = this.quay[c] ? B.QUAY : isNaN(ay) ? this.surf[c] : B.ASPHALT;
     }
     const cx = ci * CH, cz = cj * CH;
@@ -1523,6 +1533,17 @@ export class NeuWelt {
       if (ins) return P.polys[id].y;
     }
     return NaN;
+  }
+  // Hinterhöfe eben (Julius, 2026-12-17): je Zelle Hofhöhe yy und Gewicht yw (1 im Hof, zur Straße hin 0 = Rampe in den
+  // Hauslücken); bilinear zwischen den Zellmitten, damit Rampen glatt sind und keine Stufen je Meter entstehen
+  yardH(px, pz, t) {
+    const P = this.pave; if (!P || !P.yy) return t;
+    const fx = px - 0.5, fz = pz - 0.5, gx = Math.floor(fx), gz = Math.floor(fz), u = fx - gx, v = fz - gz;
+    if (gx < 0 || gz < 0 || gx >= N - 1 || gz >= N - 1) return t;
+    const c = gx + N * gz, K = [c, c + 1, c + N, c + N + 1], wt = [(1 - u) * (1 - v), u * (1 - v), (1 - u) * v, u * v];
+    let w = 0, Y = NaN;
+    for (let q = 0; q < 4; q++) { const y = P.yy[K[q]]; if (!isNaN(y)) { Y = y; w += P.yw[K[q]] * wt[q]; } }
+    return isNaN(Y) ? t : t + (Y - t) * w;
   }
   initWorkers(make, count) {
     // Fällt ein Worker aus (z. B. von der Seite verboten), baut wieder der Hauptthread

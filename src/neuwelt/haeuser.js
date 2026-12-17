@@ -15,6 +15,7 @@ import { planMid } from './mittelhaus.js';
 import { planHall, planFence } from './lagerhalle.js';
 import { planFab } from './fabrik.js';
 import { planKlein } from './kleinhaus.js';
+import { planLaden, LADEN_MIN, planGarage, makeCar, finishDeko } from './orte.js';
 
 const N = L.SIZE, G = L.G;
 export const HCOL = { high: 0x1f5a2c, mid: 0x3f9b4a, low: 0x9edc8e };
@@ -314,7 +315,7 @@ export function buildHouses(W) {
     for (const p of samples(q)) { const t = thAt(p[0], p[1]); y0 = Math.min(y0, t); y1 = Math.max(y1, t); }
     let top = y1 + ht;
     if (ht >= 11) pend.push({ q, yb: y1, yg: y0, ht, id: stats.houses + 1 });   // Hochhaus (hochhaus.js) bzw. mittelhohes Haus (mittelhaus.js) aus Voxeln
-    else { const T = planKlein(q, fe, y1, y0, ht, stats.houses + 1); towers.push(T); top = y1 + T.ymax; stats.klein[T.st]++; }   // kleines Haus aus Voxeln (kleinhaus.js), fe = Kante zur Straße
+    else { const T = planKlein(q, fe, y1, y0, ht, stats.houses + 1); towers.push(T); top = y1 + T.ymax; stats.klein[T.st]++; if (T.gar) kleinGar.push(T); }   // kleines Haus aus Voxeln (kleinhaus.js), fe = Kante zur Straße
     placed.push({ q, b: bbOf(q), top });
     markPoly(q, ht >= 26 ? 3 : ht >= 11 ? 2 : 1);
     stats.houses++; stats[ht >= 26 ? 'high' : ht >= 11 ? 'mid' : 'low']++;
@@ -339,11 +340,87 @@ export function buildHouses(W) {
     markPoly(q, kind === 'werk' ? 2 : 1);
     stats.houses++; stats.low++;
   };
+  // Große Garage im Gewerbe an der Autobahn (Julius, 2026-12-17): statt einer Lagerhalle, offene Tore, Autos drin
+  const bigGar = [];
+  const bigGarage = (q, o, t, n, len, dep, yP, placed) => {
+    hb.add(curBl);
+    let y0 = yP; for (const p of samples(q)) y0 = Math.min(y0, thAt(p[0], p[1]));
+    const L2 = Math.min(len, 36), D2 = Math.min(dep, 16), H = 5.8, Hd = 4.3, id = stats.houses + 1;
+    const oo = [o[0] + t[0] * (len - L2) / 2, o[1] + t[1] * (len - L2) / 2];
+    const nd = Math.max(2, Math.floor((L2 - 1) / 6)), pitch = (L2 - 1) / nd, doors = [], cars = [];
+    const at = (u, w) => [oo[0] + t[0] * u + n[0] * w, oo[1] + t[1] * u + n[1] * w];
+    for (let k = 0; k < nd; k++) {
+      const c = 0.5 + (k + 0.5) * pitch; doors.push({ s0: c - 2.1, s1: c + 2.1, open: true });
+      for (const [w, dir] of [[3.4, 1], [D2 - 3.6, -1]]) if (hsh(id, k, w | 0) < 0.75) { const p = at(c, w); cars.push(makeCar(p[0], p[1], n[0] * dir, n[1] * dir, 0, id * 31 + k * 2 + (dir > 0 ? 0 : 1), hsh(id, k, 7) < 0.6)); }
+    }
+    const G = planGarage(oo, t, n, L2, D2, H, Hd, doors, { lit: 1, bench: 1, seed: id, sign: 'GARAGE' });
+    towers.push(finishDeko({ deko: 1, yb: yP, yg: y0 - 0.4, gar: [G], cars }));
+    placed.push({ q, b: bbOf(q), top: yP + H });
+    markPoly(q, 1);
+    const r = at(L2 / 2, -3);
+    bigGar.push({ x: r[0], z: r[1] });
+    orte.push({ type: 'garage', size: 'halle', name: 'Große Garage', x: r[0], z: r[1], y: yP, plaetze: 12, hebebuehnen: 3 });
+    stats.houses++;
+  };
+  // Hinterhof eben (Julius, 2026-12-17): Häuser und Gelände dürfen schräg sein, der Hof dahinter liegt flach auf der
+  // Höhe der Einfahrt (größte Lücke zur Straße). Weitere Lücken bekommen Rampen (welt.js yardH). Liefert den Hof
+  // (Kernzellen ohne Rand für Garagen und Treffen) oder null.
+  const flatYard = (bl, Z) => {
+    const x0 = bl.x0, z0 = bl.z0, wd = bl.x1 - x0 + 1, ht = bl.z1 - z0 + 1, NB = wd * ht;
+    const st = new Uint8Array(NB), dc = Z.set + Z.D + 0.5, q = [];
+    for (let z = z0; z <= bl.z1; z++) for (let x = x0; x <= bl.x1; x++) {
+      const c = x + N * z; if (lab[c] !== bl.id || mask[c]) continue;
+      const k = x - x0 + wd * (z - z0); st[k] = F[c] >= dc ? 2 : 1; if (st[k] === 2) q.push(k);
+    }
+    const nCore = q.length; if (nCore < 40) return null;
+    const seen = new Uint8Array(NB); for (const k of q) seen[k] = 1;
+    for (let h = 0; h < q.length; h++) {   // vom Hof nach außen, Gehweg-Streifen vor den Häusern nicht weiterverfolgen
+      const k = q[h], x = k % wd, z = (k / wd) | 0;
+      if (F[x0 + x + N * (z0 + z)] < Z.set + 1) continue;
+      for (const [ax, az] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        const X = x + ax, Zz = z + az; if (X < 0 || Zz < 0 || X >= wd || Zz >= ht) continue;
+        const nk = X + wd * Zz; if (st[nk] && !seen[nk]) { seen[nk] = 1; q.push(nk); }
+      }
+    }
+    const em = new Uint8Array(NB), ent = [];
+    for (const k of q) if (F[x0 + (k % wd) + N * (z0 + ((k / wd) | 0))] < Z.set + 1.5) { em[k] = 1; ent.push(k); }
+    let best = null;
+    for (const k0 of ent) {
+      if (em[k0] !== 1) continue;
+      const cl = [k0]; em[k0] = 2;
+      for (let h = 0; h < cl.length; h++) {
+        const x = cl[h] % wd, z = (cl[h] / wd) | 0;
+        for (let az = -1; az <= 1; az++) for (let ax = -1; ax <= 1; ax++) { const X = x + ax, Zz = z + az; if (X < 0 || Zz < 0 || X >= wd || Zz >= ht) continue; const nk = X + wd * Zz; if (em[nk] === 1) { em[nk] = 2; cl.push(nk); } }
+      }
+      if (!best || cl.length > best.length) best = cl;
+    }
+    const wc = (k) => [x0 + (k % wd) + 0.5, z0 + ((k / wd) | 0) + 0.5];
+    let y, ex = 0, ez = 0;
+    if (best) { y = 0; for (const k of best) { const [x, z] = wc(k); y += thAt(x, z); ex += x; ez += z; } y /= best.length; ex /= best.length; ez /= best.length; }
+    else { const ys = q.slice(0, nCore).map((k) => { const [x, z] = wc(k); return thAt(x, z); }).sort((a, b) => a - b); y = ys[ys.length >> 1]; }
+    for (let z = z0; z <= bl.z1; z++) for (let x = x0; x <= bl.x1; x++) {
+      const c = x + N * z; if (lab[c] !== bl.id) continue;
+      pv.yy[c] = y; pv.yw[c] = F[c] >= dc ? 1 : Math.max(0, Math.min(1, (F[c] - Z.set - 0.3) / (Z.D + 0.2)));
+    }
+    // Kern ohne Randzellen (für Garagen, Autos)
+    const core = [];
+    let sx = 0, sz = 0;
+    for (let i = 0; i < nCore; i++) {
+      const k = q[i], x = k % wd, z = (k / wd) | 0;
+      if (x < 1 || z < 1 || x >= wd - 1 || z >= ht - 1) continue;
+      let ok = true; for (let az = -1; az <= 1 && ok; az++) for (let ax = -1; ax <= 1; ax++) if (st[x + ax + wd * (z + az)] !== 2) { ok = false; break; }
+      if (!ok) continue;
+      core.push(x0 + x + N * (z0 + z)); sx += x0 + x + 0.5; sz += z0 + z + 0.5;
+    }
+    if (!core.length) return { id: bl.id, y, core, n: 0 };
+    return { id: bl.id, y, core, n: core.length, cx: sx / core.length, cz: sz / core.length, ent: best ? [ex, ez] : null, t: curT };
+  };
+  let curT = [1, 0];
   const ASPH = 0x4d4f54;
   // Asphaltflächen (Gewerbehöfe, Gassen, Zufahrten): der Boden selbst wird Asphalt-Voxel auf Höhe y (welt.js terrainVox),
   // nicht mehr eine Fläche darüber – sonst deckt der angehobene Gehweg der Blöcke sie zu (Julius, 2026-12-12).
   // pv.full: Zelle ganz in einer Fläche → Höhe; pv.part: Randzellen → Liste der Flächen (Punkt-im-Vieleck je Säule)
-  const pv = { polys: [], full: new Float32Array(NN).fill(NaN), part: new Map() };
+  const pv = { polys: [], full: new Float32Array(NN).fill(NaN), part: new Map(), yy: new Float32Array(NN).fill(NaN), yw: new Float32Array(NN) };
   const pave = (q, y) => {
     const id = pv.polys.length; pv.polys.push({ q: q.map((p) => [p[0], p[1]]), y });
     let x0 = 1e9, z0 = 1e9, x1 = -1e9, z1 = -1e9;
@@ -357,7 +434,7 @@ export function buildHouses(W) {
   };
 
   let bankLoops = null;
-  const towers = [], pend = [];
+  const towers = [], pend = [], shopCand = [], kleinGar = [], yards = [], orte = [];
   // Kanten der Hochhäuser, an denen ein Nachbarhaus anliegt: keine Vorsprünge, Fenster erst über dem Nachbarn
   const planPend = (placed) => {
     for (const p of pend) {
@@ -375,7 +452,13 @@ export function buildHouses(W) {
         const street = [0.25, 0.5, 0.75].filter((f) => dA[W.c(a[0] + dx * f + nx * 1.2, a[1] + dz * f + nz * 1.2)] < 1.6).length >= 2;
         return hits >= 2 ? { open: false, ct } : { open: true, street };
       });
-      towers.push(p.ht >= 26 ? planTower(p.q, p.yb, p.yg, p.ht, p.id, info) : planMid(p.q, p.yb, p.yg, p.ht, p.id, info));
+      const T = p.ht >= 26 ? planTower(p.q, p.yb, p.yg, p.ht, p.id, info) : planMid(p.q, p.yb, p.yg, p.ht, p.id, info);
+      towers.push(T);
+      if (T.mid) T.E.forEach((e, i) => {   // Straßenkanten der Mittelhäuser: mögliche Läden im Erdgeschoss (orte.js)
+        if (!e.street || !e.open || e.L < 8.5) return;
+        let dep = 0; for (const f of T.E) dep = Math.max(dep, (f.px - e.px) * e.nx + (f.pz - e.pz) * e.nz);
+        shopCand.push({ T, ei: i, L: e.L, dep, x: e.px + e.tx * e.L / 2, z: e.pz + e.tz * e.L / 2, style: T.style });
+      });
     }
     pend.length = 0;
   };
@@ -440,6 +523,7 @@ export function buildHouses(W) {
     // Hauptrichtung des Blocks = längste Kante an einer Straße (Gassen und Hallen parallel zur Straße)
     let tDom = [1, 0], lDom = 0;
     for (const lp of loops) for (let i = 0; i < lp.length; i++) { const p0 = lp[i], p1 = lp[(i + 1) % lp.length], l = Math.hypot(p1[0] - p0[0], p1[1] - p0[1]); if (l > lDom && atRoad((p0[0] + p1[0]) / 2, (p0[1] + p1[1]) / 2)) { lDom = l; tDom = [(p1[0] - p0[0]) / l, (p1[1] - p0[1]) / l]; } }
+    curT = tDom;
     if (zone === 'low') {
       const yardT = Z.D + Z.set;
       const yv = winField(bl, ox, oz, w, h, yardT);
@@ -517,7 +601,8 @@ export function buildHouses(W) {
               if (free(infl, qi) && free(placed, q) && okIn(q, bl.id, yardT + M - 1)) {
                 let cq = null;
                 if (kd === 'halle' && !(cq = court(u, len, v + dep / 2))) continue;   // Werkhalle nur mit Vorplatz zur Straße
-                if (kd === 'lager') { hall(q, P(u, v), t, n, len, dep, yP, k < 0.5 ? 0 : 1, placed); stats.hallen++; }
+                if (kd === 'lager' && hwNear && bigGar.length < 2 && bigGar.every((g) => Math.hypot(g.x - P(u, v)[0], g.z - P(u, v)[1]) > 350)) bigGarage(q, P(u, v), t, n, len, dep, yP, placed);
+                else if (kd === 'lager') { hall(q, P(u, v), t, n, len, dep, yP, k < 0.5 ? 0 : 1, placed); stats.hallen++; }
                 else { fab(q, P(u, v), t, n, len, dep, yP, kd, k < 0.5 ? 0 : 1, placed); stats[kd === 'werk' ? 'werke' : 'werkhallen']++; }
                 infl.push({ q: qi, b: bbOf(qi) }); bq.push({ q, b: bbOf(q) });
                 if (cq) { pave(cq, yP); placed.push({ q: cq, b: bbOf(cq) }); infl.push({ q: cq, b: bbOf(cq) }); lanes.push(cq); stats.vorplatz = (stats.vorplatz || 0) + 1; }
@@ -729,6 +814,7 @@ export function buildHouses(W) {
       }
     }
     for (const f of later) f();
+    if (zone !== 'low') { const Yd = flatYard(bl, Z); if (Yd) { yards.push(Yd); for (const p of pend) p.yg = Math.min(p.yg, Yd.y - 0.15); } }
     planPend(placed);
   }
 
@@ -776,6 +862,147 @@ export function buildHouses(W) {
     }
   }
 
+  // ---- Läden und Garagen (orte.js, Julius 2026-12-17) ----
+  const dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
+  // Läden im Erdgeschoss bestehender Mittelhäuser, gut über die Stadt verteilt, Stile gemischt
+  {
+    const picks = [], used = new Set();
+    for (const kind of ['autohaus', 'tuning', 'makler', 'tuning', 'autohaus', 'makler', 'tuning']) {
+      let best = null, bv = -1e9;
+      for (const c of shopCand) {
+        if (used.has(c.T) || c.L < LADEN_MIN[kind] || c.dep < 8) continue;
+        const rr = Math.hypot(c.x - CENTER[0], c.z - CENTER[1]); if (rr > 460) continue;
+        let v = picks.length ? Math.min(...picks.map((p) => dist(p, c))) : 300 - rr;
+        if (picks.some((p) => p.style === c.style)) v -= 40;
+        v += hsh(c.T.id, c.ei, 77) * 10;
+        if (v > bv) { bv = v; best = c; }
+      }
+      if (!best) continue;
+      used.add(best.T);
+      const S = planLaden(best.T, best.ei, kind, best.T.id);
+      best.T.laden = S;
+      picks.push({ x: best.x, z: best.z, style: best.style });
+      orte.push({ type: kind, name: { autohaus: 'Autohaus', tuning: 'Tuning', makler: 'Immobilienmakler' }[kind], x: S.ring.x, z: S.ring.z, y: thAt(S.ring.x, S.ring.z) + 0.15, stil: best.style });
+    }
+  }
+  // Garagen in Hinterhöfen: Startgarage (klein), Hof-Garage (mittel), Tuning-Treffen, Reihengaragen (Optik)
+  const coreMap = new Int32Array(NN).fill(-1), occ = new Uint8Array(NN);
+  for (const Y of yards) for (const c of Y.core) coreMap[c] = Y.id;
+  const freeQ = (Y, q) => {
+    let x0 = 1e9, z0 = 1e9, x1 = -1e9, z1 = -1e9, n = 0;
+    for (const p of q) { x0 = Math.min(x0, p[0]); x1 = Math.max(x1, p[0]); z0 = Math.min(z0, p[1]); z1 = Math.max(z1, p[1]); }
+    for (let z = Math.floor(z0); z <= z1; z++) for (let x = Math.floor(x0); x <= x1; x++) {
+      if (!inside(q, x + 0.5, z + 0.5)) continue;
+      if (x < 0 || z < 0 || x >= N || z >= N) return false;
+      const c = x + N * z; if (coreMap[c] !== Y.id || occ[c]) return false; n++;
+    }
+    return n > 0;
+  };
+  const takeQ = (q) => markCells(q, (c) => { occ[c] = 1; });
+  const markCells = (q, fn) => {
+    let x0 = 1e9, z0 = 1e9, x1 = -1e9, z1 = -1e9;
+    for (const p of q) { x0 = Math.min(x0, p[0]); x1 = Math.max(x1, p[0]); z0 = Math.min(z0, p[1]); z1 = Math.max(z1, p[1]); }
+    for (let z = Math.max(0, Math.floor(z0)); z <= Math.min(N - 1, z1); z++) for (let x = Math.max(0, Math.floor(x0)); x <= Math.min(N - 1, x1); x++) if (inside(q, x + 0.5, z + 0.5)) fn(x + N * z);
+  };
+  // Bau im hinteren Drittel des Hofs: Rückwand an der Hofseite gegenüber der Einfahrt, Front zur Einfahrt
+  const fitBox = (Y, L, D) => {
+    const e = Y.ent || [Y.cx, Y.cz];
+    let dx = Y.cx - e[0], dz = Y.cz - e[1]; const l = Math.hypot(dx, dz);
+    if (l < 1) { dx = -Y.t[1]; dz = Y.t[0]; } else { dx /= l; dz /= l; }
+    let n = null, bd = -2;
+    for (const c of [[-Y.t[1], Y.t[0]], [Y.t[1], -Y.t[0]], Y.t, [-Y.t[0], -Y.t[1]]]) { const d = c[0] * dx + c[1] * dz; if (d > bd) { bd = d; n = c; } }
+    const t = [n[1], -n[0]];
+    let wmax = -1e9, u0 = 1e9, u1 = -1e9;
+    for (const c of Y.core) { const x = (c % N) + 0.5 - e[0], z = ((c / N) | 0) + 0.5 - e[1], w = x * n[0] + z * n[1], u = x * t[0] + z * t[1]; wmax = Math.max(wmax, w); u0 = Math.min(u0, u); u1 = Math.max(u1, u); }
+    for (let wb = wmax; wb > wmax - 14; wb -= 0.5) for (let du = 0; du <= (u1 - u0) / 2; du += 0.5) for (const sg of [1, -1]) {
+      const uc = (u0 + u1) / 2 + sg * du, o = [e[0] + t[0] * (uc - L / 2) + n[0] * (wb - D), e[1] + t[1] * (uc - L / 2) + n[1] * (wb - D)];
+      const q = rect(o, t, n, -0.6, L + 0.6, -0.6, D + 0.6);
+      if (freeQ(Y, q)) { takeQ(q); return { o, t, n }; }
+      if (!du) break;
+    }
+    return null;
+  };
+  const carSpot = (Y, x, z, hx, hz) => {
+    const q = rect([x - hx * 2.4 + hz * 1.15, z - hz * 2.4 - hx * 1.15], [hx, hz], [-hz, hx], 0, 4.8, 0, 2.3);
+    if (!freeQ(Y, q)) return false;
+    takeQ(q); return true;
+  };
+  const yardDeko = (Y) => ({ deko: 1, yb: Y.y + 0.12, yg: Y.y - 0.3, gar: [], cars: [] });
+  const garsAt = [];
+  // Startgarage: im Hof hinter der Blockecke am Bild (Julius, 2026-12-17), klein mit einem offenen Tor
+  const START = [454, 285];
+  const usable = yards.filter((Y) => Y.n > 0).sort((a, b) => Math.hypot(a.cx - START[0], a.cz - START[1]) - Math.hypot(b.cx - START[0], b.cz - START[1]));
+  for (const Y of usable) {
+    const B = fitBox(Y, 6.5, 6.5); if (!B) continue;
+    const T = yardDeko(Y), at = (u, w) => [B.o[0] + B.t[0] * u + B.n[0] * w, B.o[1] + B.t[1] * u + B.n[1] * w];
+    T.gar.push(planGarage(B.o, B.t, B.n, 6.5, 6.5, 3.0, 2.4, [{ s0: 1.4, s1: 5.1, open: true }], { lit: 1, bench: 1, seed: 1, band: 1 }));
+    const p = at(3.25, 3.4); T.cars.push(makeCar(p[0], p[1], B.n[0], B.n[1], 0, 5, false));
+    towers.push(finishDeko(T)); Y.used = 1;
+    const r = at(3.25, -2.6);
+    garsAt.push({ x: r[0], z: r[1] });
+    orte.push({ type: 'garage', size: 'start', start: true, name: 'Startgarage', x: r[0], z: r[1], y: Y.y + 0.14, plaetze: 2, hebebuehnen: 1 });
+    break;
+  }
+  // Hof-Garage: großer Hof, einstöckiger Bau mit vier offenen Toren hinten, davor geparkte Autos (Tuner und normale)
+  for (const Y of yards.filter((Y) => !Y.used && Y.n >= 500).sort((a, b) => b.n - a.n)) {
+    if (garsAt.some((g) => Math.hypot(g.x - Y.cx, g.z - Y.cz) < 250) || Math.hypot(Y.cx - CENTER[0], Y.cz - CENTER[1]) > 470) continue;
+    const L2 = 17, D2 = 7, B = fitBox(Y, L2, D2); if (!B) continue;
+    const T = yardDeko(Y), at = (u, w) => [B.o[0] + B.t[0] * u + B.n[0] * w, B.o[1] + B.t[1] * u + B.n[1] * w];
+    const doors = [0, 1, 2, 3].map((k) => ({ s0: 0.5 + 2 + 4 * k - 1.5, s1: 0.5 + 2 + 4 * k + 1.5, open: true }));
+    T.gar.push(planGarage(B.o, B.t, B.n, L2, D2, 3.2, 2.5, doors, { lit: 1, bench: 1, seed: 2 }));
+    doors.forEach((d, k) => { if (k === 2) return; const p = at((d.s0 + d.s1) / 2, 3.7); T.cars.push(makeCar(p[0], p[1], B.n[0], B.n[1], 0, 40 + k, k !== 1)); });
+    [2.5, 7.5, 13.5].forEach((u, k) => { const p = at(u, -3.4); if (carSpot(Y, p[0], p[1], B.n[0], B.n[1])) T.cars.push(makeCar(p[0], p[1], B.n[0], B.n[1], 0, 50 + k, k !== 1)); });
+    towers.push(finishDeko(T)); Y.used = 1;
+    const r = at(L2 / 2 + 1, -1.2);
+    garsAt.push({ x: r[0], z: r[1] });
+    orte.push({ type: 'garage', size: 'hof', name: 'Hof-Garage', x: r[0], z: r[1], y: Y.y + 0.14, plaetze: 6, hebebuehnen: 2 });
+    break;
+  }
+  // Tuning-Treffen: zwei Reihen Tuner gegenüber, Gasse dazwischen
+  let treffen = 0;
+  for (const Y of yards.filter((Y) => !Y.used && Y.n >= 450).sort((a, b) => hsh(a.id, 5) - hsh(b.id, 5))) {
+    if (treffen >= 2) break;
+    if (garsAt.some((g) => Math.hypot(g.x - Y.cx, g.z - Y.cz) < 200)) continue;
+    const T = yardDeko(Y), t = Y.t, n = [-t[1], t[0]];
+    for (const sg of [-1, 1]) for (let k = -3; k <= 3; k++) {
+      const x = Y.cx + t[0] * k * 2.8 + n[0] * sg * 4.2, z = Y.cz + t[1] * k * 2.8 + n[1] * sg * 4.2;
+      if (carSpot(Y, x, z, -n[0] * sg, -n[1] * sg)) T.cars.push(makeCar(x, z, -n[0] * sg, -n[1] * sg, 0, Y.id * 13 + k * 2 + sg, hsh(Y.id, k + 9, sg + 2) < 0.85));
+    }
+    if (T.cars.length < 5) continue;
+    towers.push(finishDeko(T)); Y.used = 1; treffen++;
+    garsAt.push({ x: Y.cx, z: Y.cz });
+    orte.push({ type: 'treffen', name: 'Tuning-Treffen', x: Y.cx, z: Y.cz, y: Y.y + 0.14, karte: false });
+  }
+  // Reihengaragen (Optik): Zeile mit 3–6 Toren, meist zu, manchmal eins offen mit Auto
+  let reihen = 0;
+  for (const Y of yards.filter((Y) => !Y.used && Y.n >= 150).sort((a, b) => hsh(a.id, 6) - hsh(b.id, 6))) {
+    if (reihen >= 10) break;
+    if (garsAt.some((g) => Math.hypot(g.x - Y.cx, g.z - Y.cz) < 90)) continue;
+    for (let k = 6; k >= 3; k--) {
+      const L2 = k * 3 + 0.5, B = fitBox(Y, L2, 6); if (!B) continue;
+      const T = yardDeko(Y), at = (u, w) => [B.o[0] + B.t[0] * u + B.n[0] * w, B.o[1] + B.t[1] * u + B.n[1] * w];
+      const op = Math.floor(hsh(Y.id, 8) * k * 1.6);
+      const doors = Array.from({ length: k }, (_, i) => ({ s0: 0.25 + i * 3 + 0.3, s1: 0.25 + (i + 1) * 3 - 0.3, open: i === op }));
+      T.gar.push(planGarage(B.o, B.t, B.n, L2, 6, 2.7, 2.2, doors, { part: 1 }));
+      if (op < k) { const p = at(0.25 + op * 3 + 1.5, 3.1); T.cars.push(makeCar(p[0], p[1], B.n[0], B.n[1], 0, Y.id * 3, hsh(Y.id, 9) < 0.5)); }
+      towers.push(finishDeko(T)); Y.used = 1; reihen++;
+      garsAt.push({ x: Y.cx, z: Y.cz });
+      break;
+    }
+  }
+  // Einfamilienhäuser mit offener Garage (Immobilie): Tor auf, Auto drin
+  for (const K of kleinGar.slice().sort((a, b) => hsh(a.id, 3) - hsh(b.id, 3))) {
+    if (orte.filter((o) => o.size === 'haus').length >= 2) break;
+    const g = K.gar, dc = (g.u0 + g.u1) / 2, at = (u, w) => [K.o[0] + K.tv[0] * u + K.nv[0] * w, K.o[1] + K.tv[1] * u + K.nv[1] * w];
+    const r = at(dc, -1.8), rr = Math.hypot(r[0] - CENTER[0], r[1] - CENTER[1]);
+    if (g.dw > 3 || rr > 600 || garsAt.some((o) => Math.hypot(o.x - r[0], o.z - r[1]) < 250) || orte.some((o) => o.size === 'haus' && Math.hypot(o.x - r[0], o.z - r[1]) < 300)) continue;
+    const p = at(dc, g.d / 2 + 0.1);
+    const T = { deko: 1, yb: K.y, yg: K.y + K.yl, rooms: [{ o: K.o, t: K.tv, n: K.nv, u0: g.u0, u1: g.u1, d: g.d, dc, dw: g.dw }], cars: [makeCar(p[0], p[1], K.nv[0], K.nv[1], 0.1, K.id, hsh(K.id, 4) < 0.5)] };
+    towers.push(finishDeko(T));
+    orte.push({ type: 'garage', size: 'haus', name: 'Haus mit Garage', x: r[0], z: r[1], y: thAt(r[0], r[1]) + 0.15, plaetze: 2, hebebuehnen: 0 });
+  }
+  stats.orte = orte.length; stats.hoefe = yards.length; stats.reihengaragen = reihen; stats.treffen = treffen;
+
   // Boden der Häuserblöcke (außer Bankhaus und Bauernhöfen): Gehweg statt Rasen (Julius, 2026-12-11)
   const walk = new Uint8Array(NN);
   for (let c = 0; c < NN; c++) if (lab[c] >= 0 && hb.has(lab[c])) walk[c] = 1;
@@ -795,5 +1022,5 @@ export function buildHouses(W) {
   }
   stats.ms = Math.round(performance.now() - t0);
   stats.towers = towers.length;
-  return { group, mask, stats, bankLoops, towers, walk, pave: pv };
+  return { group, mask, stats, bankLoops, towers, walk, pave: pv, orte };
 }

@@ -51,6 +51,26 @@ window.setNight = (on) => {
 const nb = document.createElement('button'); nb.textContent = 'Nacht'; nb.onclick = () => setNight(NEON.value === 0); ui.appendChild(nb);
 for (const v of VIEWS) { const b = document.createElement('button'); b.textContent = v[0]; b.onclick = () => look(v); ui.appendChild(b); }
 
+// Läden und Garagen (orte.js): Farben wie in der alten Welt, Makler neu; Kreis auf dem Gehweg/vor dem Tor
+let orte = [];
+const ORT_COL = { garage: '#f39c12', tuning: '#e74c3c', autohaus: '#9b59b6', makler: '#16a085' };
+const ORT_ICON = {
+  autohaus: ['.....', '.###.', '#####', '#####', '.#.#.'],
+  tuning: ['#.#..', '###..', '.##..', '..##.', '...##'],
+  makler: ['..#..', '.###.', '#####', '.#.#.', '.###.'],
+  garage: ['.###.', '#####', '#...#', '#####', '#...#'],
+};
+function addRings(list) {
+  for (const o of list) {
+    const col = ORT_COL[o.type]; if (!col) continue;
+    const g = new THREE.Group();
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(1.25, 0.1, 6, 24), new THREE.MeshBasicMaterial({ color: col }));
+    ring.rotation.x = Math.PI / 2; ring.position.y = 0.12;
+    const beam = new THREE.Mesh(new THREE.CylinderGeometry(1.2, 1.2, 24, 16, 1, true), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.16, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
+    beam.position.y = 12;
+    g.add(ring, beam); g.position.set(o.x, o.y, o.z); scene.add(g);
+  }
+}
 // Minikarte
 const mini = document.getElementById('mini'), mctx = mini.getContext('2d');
 let miniImg = null;
@@ -58,6 +78,15 @@ function drawMini() {
   if (!miniImg) return;
   mctx.putImageData(miniImg, 0, 0);
   const s = mini.width / SIZE, x = cam.x * s, z = cam.z * s;
+  for (const o of orte) {   // Läden und Garagen: kleine Symbole (Julius, 2026-12-17: viel kleiner als in der alten Welt)
+    const g = ORT_ICON[o.type]; if (!g) continue;
+    const cx = Math.round(o.x * s), cz = Math.round(o.z * s);
+    mctx.fillStyle = '#000a'; mctx.beginPath(); mctx.arc(cx, cz, 9, 0, 7); mctx.fill();
+    mctx.fillStyle = ORT_COL[o.type]; mctx.beginPath(); mctx.arc(cx, cz, 7.5, 0, 7); mctx.fill();
+    if (o.start) { mctx.strokeStyle = '#fff'; mctx.lineWidth = 2; mctx.beginPath(); mctx.arc(cx, cz, 10.5, 0, 7); mctx.stroke(); }
+    mctx.fillStyle = '#fff';
+    g.forEach((row, j) => [...row].forEach((ch, i) => { if (ch === '#') mctx.fillRect(cx - 5 + i * 2, cz - 5 + j * 2, 2, 2); }));
+  }
   mctx.strokeStyle = '#ff0'; mctx.lineWidth = 4; mctx.beginPath(); mctx.arc(x, z, 8, 0, 7); mctx.stroke();
   mctx.beginPath(); mctx.moveTo(x, z); mctx.lineTo(x - Math.sin(cam.yaw) * 30, z - Math.cos(cam.yaw) * 30); mctx.stroke();
 }
@@ -118,6 +147,14 @@ setTimeout(() => {
   document.getElementById('load').remove();
   console.log('Neue Welt erzeugt in', welt.genMs, 'ms;', welt.roads.length, 'Straßen;', welt.warnings.length, 'Warnungen');
   for (const w of welt.warnings) console.warn(w);
+  orte = hs.orte || []; addRings(orte); window.orte = orte;
+  for (const o of orte) {   // Sprungpunkte zu Läden und Garagen
+    if (!ORT_COL[o.type]) continue;
+    const b = document.createElement('button'); b.textContent = o.name + (o.start ? ' ★' : '');
+    b.style.borderBottom = '3px solid ' + ORT_COL[o.type];
+    b.onclick = () => { Object.assign(cam, { x: o.x + 14, y: o.y + 9, z: o.z + 14 }); cam.yaw = Math.atan2(14, 14); cam.pitch = -0.38; };
+    ui.appendChild(b);
+  }
   window.welt = welt; window.cam = cam; window.look = look; window.VIEWS = VIEWS;
 }, 30);
 window.three = { renderer, scene, camera };

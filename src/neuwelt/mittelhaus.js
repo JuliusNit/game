@@ -502,3 +502,6 @@ export function midOps(T, x, z, P) {
   if (v >= 0) { inner(T, e, ed, v, s, P); if (v > 0.25) roofOps(T, x, z, P); }
   else outer(T, e, ed, ie, v, s, P);
 }
+
+// für Läden und Garagen (orte.js)
+export { SIGN, CREAM, IRON, WHITE, ALU, GL1, GL2, STONE, WOOD, N as NEONID };

@@ -102,6 +102,7 @@ export function planKlein(q, fe, yb, yg, ht, hid) {
 
   // ---------- Vorderseite ----------
   const T = { klein: 1, id: hid, o, tv, nv, L, D, y: yb, yl: yg - yb - 0.4, st, nst, M, vols, posts: [], pf: null, bay: null, ch: null };
+  if (gw) T.gar = { u0: gu0, u1: gu1, d: gd, dw: gw > 5 ? 4.9 : 2.6 };   // für offene Garagen (orte.js)
   const front = slots(mu0, mu1, st === 1 ? 2.4 : 2.3);
   let di = gw ? (gl ? 0 : front.length - 1) : Math.floor(h(6) * front.length);
   if (st === 1 && front.length > 1) di = gw ? (gl ? front.length - 1 : 0) : (h(6) < 0.5 ? 0 : front.length - 1);
