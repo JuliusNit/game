@@ -126,6 +126,8 @@ export function planMid(q0, yb, yg, ht, hid, info) {
   const J = MS.map((S, i) => JIT * (hsh(hid, i, 511) - 0.5) * 2), P = midStyleAt(cx, cz, J);
   // Leitstil für Entscheidungen ohne Zwischenwert (Rahmenfarbe, Gesimsform), nach Gewicht gewürfelt
   let dom = 0, dv = -1; P.w.forEach((w, i) => { const v = w * (0.6 + 0.8 * h(3 + i)); if (v > dv) { dv = v; dom = i; } });
+  // Weniger Backstein (Julius, 2026-12-17): gut die Hälfte der NY- und Loft-Häuser wird Putz-Altbau
+  if ((dom === 0 || dom === 2) && h(40) < 0.55) { dom = 3; P.bal = Math.max(P.bal, 0.45); P.awn = Math.max(P.awn, 0.6); P.cor = Math.max(P.cor, 0.9); P.lint = 1; P.ww = Math.min(P.ww, 0.48); }
   const FL = P.FL, nF = Math.max(2, Math.round((ht - LOB - 0.6) / FL)), H = LOB + nF * FL;
   const pz = dom === 3, brick = dom !== 1 && !pz, arch = brick && h(9) < P.arch, pil = brick && h(8) < (arch ? Math.max(P.pil, 0.8) : P.pil), lint = pz || (!arch && h(12) < P.lint);
   // Stile klar getrennt (Julius, 2026-12-11): Tokio immer Fliesen mit Leuchtschildern, NY und Loft immer Backstein ohne Schilder, Feuertreppen nur NY
