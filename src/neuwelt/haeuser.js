@@ -230,6 +230,7 @@ export function buildHouses(W) {
       const c = stack.pop(), x = c % N, z = (c / N) | 0;
       bl.n++; bl.sx += x; bl.sz += z; bl.maxF = Math.max(bl.maxF, F[c]); bl.hw = Math.min(bl.hw, dH[c]);
       if (dA[c] < 3 && iA[c] >= 0 && W.roads[iA[c]].spec.cls === 'promenade') bl.prom = 1;
+      if (x + 0.5 - L.coastX(z + 0.5) < 24) bl.strand = 1;   // grenzt an den Strand (Sand reicht 20 m landeinwärts)
       if (L.inFarm(x, z)) bl.farm++;
       if (x < bl.x0) bl.x0 = x; if (x > bl.x1) bl.x1 = x; if (z < bl.z0) bl.z0 = z; if (z > bl.z1) bl.z1 = z;
       for (const n of [c - 1, c + 1, c - N, c + N]) if (n >= 0 && n < NN && lab[n] < 0 && F[n] > 0) { lab[n] = id; stack.push(n); }
@@ -391,6 +392,15 @@ export function buildHouses(W) {
       const { ox, oz, w, h } = win(bl);
       bankLoops = march(winField(bl, ox, oz, w, h, 0), w, h, ox, oz).map((l) => simplify(l, 0.35));
       for (let z = bl.z0; z <= bl.z1; z++) for (let x = bl.x0; x <= bl.x1; x++) if (lab[x + N * z] === bl.id) mask[x + N * z] = 3;
+      continue;
+    }
+    if (bl.strand) {   // Küstenstreifen zwischen Strand und Küstenstraße: keine Häuser, Palmen (Julius, 2026-12-17)
+      for (let gz = bl.z0 + 4; gz <= bl.z1; gz += 10) for (let gx = bl.x0 + 4; gx <= bl.x1; gx += 10) {
+        const x = gx + (hsh(gx, gz, 21) - 0.5) * 5, z = gz + (hsh(gx, gz, 22) - 0.5) * 5, c = W.c(x, z);
+        if (lab[c] !== bl.id || F[c] < 3) continue;
+        W.lamps.push({ x, z, y: thAt(x, z), rot: hsh(gx, gz, 23) * 6.283, k: hsh(gx, gz, 24) < 0.5 ? 1 : 2 });
+        stats.palmen = (stats.palmen || 0) + 1;
+      }
       continue;
     }
     stats.blocks++; curBl = bl.id;
