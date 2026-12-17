@@ -92,6 +92,11 @@ const bankLine = (x0, x1, side, off) => {
   return pts;
 };
 
+// Wohnviertel mit mittelgroßen Häusern (Julius, 2026-12-17): Blöcke mit Mitte in diesen Rechtecken [x0, z0, x1, z1]
+// werden geschlossene Mittelhaus-Zeilen (Zone 'mid'), auch nahe am Highway; kein Gewerbehof
+export const MIDZONE = [[360, 810, 484, 940]];
+export const inMidZone = (x, z) => MIDZONE.some(([x0, z0, x1, z1]) => x >= x0 && x <= x1 && z >= z0 && z <= z1);
+
 export const ROADS = [
   // Highway (orange): kommt im Norden herein, läuft östlich herunter, im Süden nach Westen und verlässt die Karte im Südwesten
   S('H', 'Highway', 'highway', [[705, -20], [955, 300], [955, 940], [255, 940], [118, 1300]], { r: [0, 150, 120, 120, 0], style: 'concrete', fixedY: HWY }),
@@ -162,6 +167,10 @@ export const ROADS = [
   // Süden (unterhalb des Highways)
   S('6s', 'Straße 6 Süd', 'street', [[390, 1045], [390, 1100]]),
   S('30', 'Straße 30', 'street', [[480, 875], [480, 1100]]),
+  // Wohnviertel statt Gewerbehof zwischen Allee 9, Boulevard 6, Straße 30 und Highway (Julius, 2026-12-17):
+  // Straße 21 nach Westen bis Boulevard 6 verlängert, dazu eine Querstraße von Allee 9 nach Süden
+  S('21w', 'Straße 21', 'street', [[360, 875], [480, 875]]),
+  S('S422', '', 'street', [[422, 810], [422, 875]]),
   S('28', 'Straße 28', 'street', [[745, 875], [745, 1100]]),
   S('S1045', '', 'street', [[390, 1045], [642, 1045]]),
   S('20', 'Straße 20/27', 'street', [[95, 1100], [766, 1100]]),

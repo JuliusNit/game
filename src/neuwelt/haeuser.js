@@ -399,6 +399,7 @@ export function buildHouses(W) {
     let zone = r < 210 ? 'high' : r < 430 ? 'mid' : 'low';
     if (bl.hw < 70) zone = 'low';
     else if (bl.hw < 140 && zone === 'high') zone = 'mid';
+    if (L.inMidZone(cx, cz)) zone = 'mid';   // Wohnviertel mit mittelgroßen Häusern statt Gewerbe (Julius, 2026-12-17)
     if (bl.prom && zone === 'low') zone = 'mid';   // Strandpromenade: geschlossene Häuserzeile direkt an der Café-Fläche, keine Vorgärten
     const Z = ZONE[zone], hwNear = bl.hw < 70;
     // an der Küste kein Gewerbe (Julius, 2026-12-17): Wohnviertel aus mittelgroßen und kleinen Häusern
