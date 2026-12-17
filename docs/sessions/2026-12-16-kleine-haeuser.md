@@ -15,3 +15,6 @@ Julius hat drei Fotos geschickt (US-Haus mit Siding und Doppelgarage, englisches
 - Die Farmhäuser auf dem Land sind noch grüne Platzhalter.
 - Gärten, Zäune, Einfahrten und Briefkästen fehlen noch. Der Vorgarten ist Gehweg-Boden.
 - Nachtbeleuchtung der Fenster ist eingebaut, aber nicht eigens angeschaut.
+
+## Nachtrag 2026-12-17
+- Flug-Ansicht der neuen Welt (https://claude.ai/artifact/RDXBvkbQzmQ3MWTuNquTyN) war seit 2026-12-11 nicht aktualisiert. Neu gebaut (`npx vite build -c vite.neuwelt.config.js` → `dist-neuwelt/tools/neuwelt.html`) und als neue Version desselben Artifacts hochgeladen (Stand main e400526).
