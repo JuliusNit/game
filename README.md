@@ -73,6 +73,8 @@ Doku: [Kernidee](docs/kernidee.md) · [Sessions](docs/sessions/)
 
 ## Änderungen
 
+- 2026-12-17 – **Neue Welt: Palmen statt Küstenhäuser:** Die Häuserzeile zwischen Strand und Küstenstraße ist weg; Blöcke, die an den Strand grenzen (bis 24 m von der Wasserlinie), bekommen keine Häuser mehr, sondern lockere Palmen (rund alle 10 m, leicht versetzt, 34 Stück) auf dem Rasen (`buildHouses` in `src/neuwelt/haeuser.js`, Palmen werden in `setTowers` in `src/neuwelt/welt.js` neu einsortiert).
+
 - 2026-12-17 – **Neue Welt: weniger Backstein bei den Mittelhäusern:** Gut die Hälfte der Häuser in den NY- und Loft-Vierteln wird jetzt Putz-Altbau (Pastellputz, weiße Faschen, Balkone, Markisen). Backstein bei den mittelhohen Häusern von gut 50 % auf rund 27 % (120 von 438) (`planMid` in `src/neuwelt/mittelhaus.js`).
 
 - 2026-12-17 – **Neue Welt: Küstenstraße repariert, Küsten-Gewerbe wird Wohnviertel, kleine Häuser dichter:** Die Küstenstraße war von Kai Süd bis kurz vor Straße 20 nur Gras mit Markierungen – die Flächenberechnung schnitt alles „hinter dem Straßenende“ weg, und seit die Straße in einer Kurve nach Osten in Straße 20 läuft, lag fast die ganze Straße dahinter. Die Prüfung gilt jetzt nur für die Stücke direkt an den Enden (`fields()` in `src/neuwelt/welt.js`). Blöcke an der Küste (bis 150 m vom Wasser) bekommen kein Gewerbe mehr, sondern Wohngassen mit mittelgroßen (3–4 Geschosse) und kleinen Häusern gemischt. Kleine Häuser stehen überall enger: 2,5 m statt 5 m zwischen den Häusern an der Straße, 3 m statt 4 m Vorgarten, 2 m statt 4 m in den Wohngassen (Kleinhäuser 568 → 715).

@@ -1499,6 +1499,8 @@ export class NeuWelt {
   setTowers(list, walk, pave) {
     this.pave = pave || null;
     if (walk) { this.walk = walk; for (let c = 0; c < walk.length; c++) if (walk[c] && !this.wat[c]) this.surf[c] = B.SIDEWALK; }
+    this.lb = new Map();   // Lampen/Palmen neu einsortieren (haeuser.js setzt Palmen an den Küstenstreifen)
+    for (const l of this.lamps) { const ci = Math.floor(l.x / CH), cj = Math.floor(l.z / CH); if (ci < 0 || cj < 0 || ci >= NC || cj >= NC) continue; const k = ci + NC * cj; let a = this.lb.get(k); if (!a) this.lb.set(k, (a = [])); a.push(l); }
     this.towers = list; this.tw = new Map();
     for (const T of list) {
       const [x0, z0, x1, z1] = T.bb;
