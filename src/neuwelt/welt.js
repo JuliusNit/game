@@ -537,6 +537,24 @@ export class NeuWelt {
     }
     roads.forEach((R, i) => (R.idx = i));
     this.roads = roads;
+    // Knick-Stöße (Julius, 2026-12-17): enden genau zwei Straßen am selben Punkt und läuft keine dritte hindurch, bekommt
+    // das Ende eine runde Kappe statt eines flachen Schnitts – sonst bleibt außen im Knick ein Keil ohne Fahrbahn (Rasen).
+    // Endet eine Straße mitten in einer anderen (Einmündung), bleibt es flach, sonst beult der Gegenbord aus.
+    for (const R of roads) {
+      R.jA = R.jB = false;
+      if (R.closed || ['highway', 'rail', 'ramp'].includes(R.spec.cls)) continue;
+      for (const e of [0, 1]) {
+        const k = e ? R.n - 1 : 0, x = R.x[k], z = R.z[k];
+        if (L.RINGS.some((r) => Math.hypot(x - r.x, z - r.z) < r.r + 6)) continue;
+        let mates = 0, other = false;
+        for (const Q of roads) {
+          if (Q === R || Q.closed || Q.spec.cls === 'rail') continue;
+          const [, d] = this.nearest(Q, x, z); if (d > Q.half + R.half) continue;
+          if (Math.min(Math.hypot(Q.x[0] - x, Q.z[0] - z), Math.hypot(Q.x[Q.n - 1] - x, Q.z[Q.n - 1] - z)) < 1.5 && Q.spec.cls !== 'highway' && Q.spec.cls !== 'ramp') mates++; else other = true;
+        }
+        if (mates === 1 && !other) R[e ? 'jB' : 'jA'] = true;
+      }
+    }
   }
 
   // ---------- Höhen: Boden folgen, Brücken übers Wasser, feste Profile ----------
@@ -1047,10 +1065,11 @@ export class NeuWelt {
     for (const [R, list] of byRoad) if (!list.some((i) => R.cov[i] === layer)) byRoad.delete(R);
     if (!byRoad.size) return null;
     const fl = new Uint8Array(NG), Own = new Uint8Array(NG);
+    const fc = new Uint8Array(NG), Cap = new Uint8Array(NG);   // runde Kappe an einem Knick-Stoß: dort hart vereinigen (sonst beult die Rundung aus)
     // zweite Höhe je Punkt: nächste Straße, die > 0,5 m höher/tiefer liegt (für Zellen, in denen sich Ebenen treffen)
     const F2 = new Float32Array(NG).fill(1e9), W2 = new Float32Array(NG).fill(1e9), H2 = new Float32Array(NG).fill(NaN), Wa = new Float32Array(NG);
     for (const [R, list] of byRoad) {
-      fi.fill(1e9);
+      fi.fill(1e9); fc.fill(0);
       const reach = R.half + R.walk + RF + 1.5, n = R.n, open = !R.closed;
       // Richtung an den Enden aus den letzten Abtastpunkten (tx/tz kann am Ende 0 sein)
       const sx = R.x[0], sz = R.z[0], stx = R.x[Math.min(n - 1, 2)] - sx, stz = R.z[Math.min(n - 1, 2)] - sz;
@@ -1064,18 +1083,19 @@ export class NeuWelt {
         const solid = (q) => R.type[q] !== 0 && !R.flat[q], br = R.flat[i] || R.flat[j];
         // flach enden, wo Brücke/Tunnel anschließt, und an offenen Straßenenden: eine runde Kappe in der Mitte der
         // Querstraße würde über die Eckenrundung die gegenüberliegende Kante ausbeulen
-        const cutA = prev < 0 ? !R.closed : solid(prev), cutB = solid(j) || (!R.closed && j === n - 1);
+        const cutA = prev < 0 ? !R.closed && !R.jA : solid(prev), cutB = solid(j) || (!R.closed && j === n - 1 && !R.jB);
         const gx0 = Math.max(0, Math.floor(Math.min(ax, ax + dx) - reach - x0)), gx1 = Math.min(GW - 1, Math.ceil(Math.max(ax, ax + dx) + reach - x0));
         const gz0 = Math.max(0, Math.floor(Math.min(az, az + dz) - reach - z0)), gz1 = Math.min(GW - 1, Math.ceil(Math.max(az, az + dz) + reach - z0));
         for (let gz = gz0; gz <= gz1; gz++) for (let gx = gx0; gx <= gx1; gx++) {
           const px = x0 + gx - ax, pz = z0 + gz - az;
           let t = (px * dx + pz * dz) / L2;
+          const cap = (t <= 1e-6 && prev < 0 && R.jA) || (t >= 1 - 1e-6 && j === n - 1 && !R.closed && R.jB) ? 1 : 0;   // auch genau auf dem Stoßpunkt
           if (t < 0) { if (cutA) continue; t = 0; } else if (t > 1) { if (cutB) continue; t = 1; }
           // nichts hinter den Straßenenden – nur für Stücke nahe am Ende prüfen: eine Straße, die in einer Kurve zurückläuft
           // (Küstenstraße endet nach Osten), lag sonst auf langer Strecke „hinter“ ihrem eigenen Ende und verlor die Fläche
-          if (open && ((i < nE && ((x0 + gx - sx) * stx + (z0 + gz - sz) * stz) < 0) || (j > n - 1 - nE && ((x0 + gx - ex) * etx + (z0 + gz - ez) * etz) > 0))) continue;
+          if (open && ((!R.jA && i < nE && ((x0 + gx - sx) * stx + (z0 + gz - sz) * stz) < 0) || (!R.jB && j > n - 1 - nE && ((x0 + gx - ex) * etx + (z0 + gz - ez) * etz) > 0))) continue;
           const d = Math.hypot(px - dx * t, pz - dz * t) - R.half, k = gx + GW * gz;
-          if (d < fi[k]) { const q = Math.round(i + (j - i) * t); fi[k] = d; hi[k] = R.y[i] + (R.y[j] - R.y[i]) * t; fb[k] = br && R.flat[q] && R.type[q] === 1 ? 1 : 0; fw[k] = R.type[q] === -1 ? 1.5 : R.walk; fl[k] = R.cov[i]; }
+          if (d < fi[k]) { const q = Math.round(i + (j - i) * t); fi[k] = d; hi[k] = R.y[i] + (R.y[j] - R.y[i]) * t; fb[k] = br && R.flat[q] && R.type[q] === 1 ? 1 : 0; fw[k] = R.type[q] === -1 ? 1.5 : R.walk; fl[k] = R.cov[i]; fc[k] = cap; }
         }
       }
       // eine Rasterzelle Überlappung an der Naht, damit zwischen den Ebenen kein Spalt bleibt
@@ -1089,9 +1109,10 @@ export class NeuWelt {
           continue;
         } } else Own[k] = 1;
         // nur Straßen auf gleicher Höhe rund verbinden; sonst bleiben sie getrennt
-        const same = isNaN(Hh[k]) || Math.abs(hi[k] - Hh[k]) < LV;
-        U[k] = same ? ru(U[k], f, RF) : Math.min(U[k], f);
-        Wf[k] = Math.min(U[k], same ? ru(Wf[k], f - fw[k], RW) : Math.min(Wf[k], f - fw[k]));   // im Tunnel 1,5 m Gehweg bis zur Wand
+        const same = isNaN(Hh[k]) || Math.abs(hi[k] - Hh[k]) < LV, soft = same && !fc[k] && !Cap[k];
+        U[k] = soft ? ru(U[k], f, RF) : Math.min(U[k], f);
+        Wf[k] = Math.min(U[k], soft ? ru(Wf[k], f - fw[k], RW) : Math.min(Wf[k], f - fw[k]));
+        if (fc[k]) Cap[k] = 1;   // im Tunnel 1,5 m Gehweg bis zur Wand
         if (f < Fb[k]) {
           if (!isNaN(Hh[k]) && Math.abs(Hh[k] - hi[k]) > LV && Fb[k] < F2[k]) { F2[k] = Fb[k]; H2[k] = Hh[k]; W2[k] = Wa[k]; }
           if (!same) { Hs[k] = 0; Hw[k] = 0; }

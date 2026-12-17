@@ -15,3 +15,10 @@ Julius (Screenshot vom Fabrikgelände, wo Allee 16 schräg aus dem Tunnel kommt 
 - Der 11 m schmale Streifen westlich von Allee 10 ist nur eingezäunter Asphalt, weil keine Halle hineinpasst.
 - Am Tunnelportal steht im Mittelhaus-Block weiter ein dreieckiges Keilhaus (Flatiron).
 - Weitere Blöcke lassen sich mit `ZONEN` genauso festlegen.
+
+## Nachtrag: Straßen-Knicke
+- Julius: Rasenkeil an der Einmündung von Allee 16 in Allee 10, „bei anderen Stellen auch so“, aber ohne Beulen an Straßenmündungen.
+- Ursache: `fields()` schneidet jedes offene Straßenende flach ab, deshalb bleibt außen im Knick ein Keil frei.
+- Fix: Knick-Stöße erkennen (`R.jA`/`R.jB` in `buildRoads`: genau zwei Straßenenden, keine dritte Straße in der Nähe, kein Kreisel). Dort runde Kappe und harte Vereinigung (`Cap`), sonst beult die Rundung RF aus. Einmündungen bleiben unverändert.
+- Geprüft: Renders 16/10, HO/HN, N64/N640, 21/22, 6s/S1045, KS/20. Die Naht KS/20 wurde nachgemessen (U am Stoßpunkt wie daneben). 0 Warnungen.
+- Offen: Testlink noch nicht neu veröffentlicht (Nutzungslimit); kein Endbild nach dem letzten Fix.
