@@ -1045,6 +1045,7 @@ export class NeuWelt {
       // Richtung an den Enden aus den letzten Abtastpunkten (tx/tz kann am Ende 0 sein)
       const sx = R.x[0], sz = R.z[0], stx = R.x[Math.min(n - 1, 2)] - sx, stz = R.z[Math.min(n - 1, 2)] - sz;
       const ex = R.x[n - 1], ez = R.z[n - 1], etx = ex - R.x[Math.max(0, n - 3)], etz = ez - R.z[Math.max(0, n - 3)];
+      const nE = Math.ceil((2 * reach) / (Math.hypot(R.x[Math.min(n - 1, 1)] - sx, R.z[Math.min(n - 1, 1)] - sz) || 0.5)) + SEG;   // Abtastpunkte nahe den Enden
       for (const i of list) {
         const j = R.closed ? (i + SEG) % n : Math.min(n - 1, i + SEG);
         if (j === i) continue;
@@ -1060,7 +1061,9 @@ export class NeuWelt {
           const px = x0 + gx - ax, pz = z0 + gz - az;
           let t = (px * dx + pz * dz) / L2;
           if (t < 0) { if (cutA) continue; t = 0; } else if (t > 1) { if (cutB) continue; t = 1; }
-          if (open && (((x0 + gx - sx) * stx + (z0 + gz - sz) * stz) < 0 || ((x0 + gx - ex) * etx + (z0 + gz - ez) * etz) > 0)) continue;   // nichts hinter den Straßenenden
+          // nichts hinter den Straßenenden – nur für Stücke nahe am Ende prüfen: eine Straße, die in einer Kurve zurückläuft
+          // (Küstenstraße endet nach Osten), lag sonst auf langer Strecke „hinter“ ihrem eigenen Ende und verlor die Fläche
+          if (open && ((i < nE && ((x0 + gx - sx) * stx + (z0 + gz - sz) * stz) < 0) || (j > n - 1 - nE && ((x0 + gx - ex) * etx + (z0 + gz - ez) * etz) > 0))) continue;
           const d = Math.hypot(px - dx * t, pz - dz * t) - R.half, k = gx + GW * gz;
           if (d < fi[k]) { const q = Math.round(i + (j - i) * t); fi[k] = d; hi[k] = R.y[i] + (R.y[j] - R.y[i]) * t; fb[k] = br && R.flat[q] && R.type[q] === 1 ? 1 : 0; fw[k] = R.type[q] === -1 ? 1.5 : R.walk; fl[k] = R.cov[i]; }
         }

@@ -24,7 +24,7 @@ const CENTER = [540, 600];
 const ZONE = {
   high: { D: 16, W: 17, set: 0.4, gap: 0.3 },
   mid: { D: 14, W: 16, set: 0.4, gap: 0.3 },
-  low: { D: 10, W: 11, set: 4, gap: 5 },
+  low: { D: 10, W: 11, set: 3, gap: 2.5 },   // kleine Häuser dichter (Julius, 2026-12-17; vorher set 4, gap 5)
 };
 const hsh = (a, b, c = 0) => { let h = (a * 374761393 + b * 668265263 + c * 2147483647) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
 const ru = (a, b, r) => Math.max(r, Math.min(a, b)) - Math.hypot(Math.max(r - a, 0), Math.max(r - b, 0));
@@ -303,6 +303,7 @@ export function buildHouses(W) {
     const u = hsh(id, s, 9), rr = Math.hypot(p[0] - CENTER[0], p[1] - CENTER[1]);
     if (zone === 'high') return 30 + Math.round((u * u * 24 + Math.max(0, 1 - rr / 210) * 21) / 3) * 3;   // Hochhäuser 30–75 m (hochhaus.js)
     if (zone === 'mid') return 11 + Math.round(u * 4) * 3.2;
+    if (zone === 'mix') return u < 0.5 ? 11 + Math.round(u * 2) * 3.2 : 4 + Math.round((u - 0.5) * 4) * 2.5;   // Wohnviertel an der Küste: mittelgroße (3–4 Geschosse) und kleine Häuser
     return hwNear ? 4 + Math.round(u) * 2.5 : 4 + Math.round(u * 2) * 2.5;
   };
   const hb = new Set(); let curBl = -1;   // Blöcke mit mindestens einem Haus: Boden wird Gehweg (welt.js setTowers)
@@ -400,6 +401,8 @@ export function buildHouses(W) {
     else if (bl.hw < 140 && zone === 'high') zone = 'mid';
     if (bl.prom && zone === 'low') zone = 'mid';   // Strandpromenade: geschlossene Häuserzeile direkt an der Café-Fläche, keine Vorgärten
     const Z = ZONE[zone], hwNear = bl.hw < 70;
+    // an der Küste kein Gewerbe (Julius, 2026-12-17): Wohnviertel aus mittelgroßen und kleinen Häusern
+    const kueste = zone === 'low' && cx - L.coastX(cz) < 150, hz = kueste ? 'mix' : zone;
     const { ox, oz, w, h } = win(bl);
     const placed = [], later = [];
     const atRoad = (x, z) => dA[W.c(x, z)] <= Z.set + 3.5;   // +3,5 statt +2: dA ist je 1 m-Zelle gerundet, die geglättete Kante liegt bis 1 m daneben (vorher fielen Fronten direkt an der Straße weg)
@@ -434,7 +437,7 @@ export function buildHouses(W) {
       for (const Y of yl) {
         const A = area(Y); if (Math.abs(A) < 500) continue;
         // große Innenflächen außen / an der Autobahn: Gewerbe; sonst (stadtnah, kleinere Flächen) Wohngassen
-        const kind = Math.abs(A) >= 2500 && (hwNear || r > 560) ? 'gew' : 'wohn';
+        const kind = Math.abs(A) >= 2500 && (hwNear || r > 560) && !kueste ? 'gew' : 'wohn';
         if (yl.some((o) => o !== Y && inside(o, Y[0][0], Y[0][1]))) continue;   // Loch, kein Hof
         const a = Y[0], t = tDom, n = [-t[1], t[0]];
         let u0 = 1e9, u1 = -1e9, v0 = 1e9, v1 = -1e9;
@@ -550,7 +553,7 @@ export function buildHouses(W) {
                 const k = hsh(bl.id, Math.round(u), Math.round(v * side)), len = 9 + Math.round(k * 3), dep = 8 + Math.round(k * 2);
                 const vA = v + side * (laneW / 2 + 2.5), vB = v + side * (laneW / 2 + 2.5 + dep);
                 const q2 = rect(a, t, n, u, u + len, Math.min(vA, vB), Math.max(vA, vB));
-                if (okIn(q2, bl.id, Z.set + 1) && free(placed, q2)) { house(q2, heightOf('low', bl.id, s++, q2[0], false), placed, side > 0 ? 0 : 2); u += len + 4; }
+                if (okIn(q2, bl.id, Z.set + 1) && free(placed, q2)) { house(q2, heightOf(kueste ? 'mix' : 'low', bl.id, s++, q2[0], false), placed, side > 0 ? 0 : 2); u += len + 2; }   // 2 m statt 4 m Abstand (dichter)
                 else u += 2;
               }
             } });
@@ -666,7 +669,7 @@ export function buildHouses(W) {
         if (!k.ok) continue;
         if (!cornerOk(k, k.push)) { k.pa = k.pb = Math.min(k.pa, k.pb); if (!cornerOk(k, k.push)) { k.ok = false; continue; } }
         const q = cornerQ(k, k.push);
-        if (free(placed, q)) house(q, heightOf(zone, bl.id, sId++, q[0], hwNear), placed); else k.ok = false;
+        if (free(placed, q)) house(q, heightOf(hz, bl.id, sId++, q[0], hwNear), placed); else k.ok = false;
       }
       for (const R of runs) { R.s0 = R.A ? extB(R.A) : 0; R.s1 = R.B ? extA(R.B) : 0; }
 
@@ -707,7 +710,7 @@ export function buildHouses(W) {
               const d = (zone === 'low' ? Z.D - 2 + hu * 2 : Z.D) * dk;
               if (d < 6) break;
               const q = [[P0[0] + n[0] * sh, P0[1] + n[1] * sh], [P1[0] + n[0] * sh, P1[1] + n[1] * sh], [P1[0] + n[0] * (sh + d), P1[1] + n[1] * (sh + d)], [P0[0] + n[0] * (sh + d), P0[1] + n[1] * (sh + d)]];
-              if (okIn(q, bl.id, -0.05) && free(placed, q)) { house(q, heightOf(zone, bl.id, sId++, P0, hwNear), placed); done = true; break; }
+              if (okIn(q, bl.id, -0.05) && free(placed, q)) { house(q, heightOf(hz, bl.id, sId++, P0, hwNear), placed); done = true; break; }
             }
             if (done) break;
           }

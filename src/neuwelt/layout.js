@@ -29,6 +29,11 @@ export const CLS = {
 // ---------- Wasser ----------
 // Küstenlinie: Meer westlich von coastX(z)
 export const COAST = [[0, 132], [150, 130], [300, 128], [405, 125], [540, 118], [640, 112], [760, 105], [860, 95], [940, 78], [1010, 55], [1080, 25], [1140, 0], [1280, -60]];
+export function coastX(z) {   // x der Wasserlinie bei z
+  const C = COAST;
+  for (let i = 1; i < C.length; i++) if (z <= C[i][0]) return C[i - 1][1] + (C[i][1] - C[i - 1][1]) * (z - C[i - 1][0]) / (C[i][0] - C[i - 1][0]);
+  return C[C.length - 1][1];
+}
 // Hafenbecken (Industriebecken mit Betonkaimauern), nach Westen offen zum Meer
 export const BASIN = { x0: 118, x1: 215, z0: 405, z1: 530 };
 export const HARBOR = [[100, 365], [200, 285], [252, 285], [252, 614], [100, 614]];   // Kaiflächen (Julius' grüne Linien), Süden bis an die Küstenstraße
