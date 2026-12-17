@@ -31,6 +31,7 @@ npm run build:single # eine einzige HTML-Datei nach dist-single/
 | `src/world.js` | Prozedurale Welt (640 × 640 m) auf zwei Ebenen (Boden + Highway-Deck): Gelände, Fluss, Brücken, Wüste, Bahn-Viadukt |
 | `src/dragstrip.js` | Drag-Strecke (Leitwände, Tribünen, Start-/Zielbrücke, Drag-Club-Halle) und Baumarkt |
 | `src/streetrace.js` | Straßenrennen (grüne Kreise, 3–4 Autos, Route durch die Stadt) und Drift-Strecken (lila Kreise) |
+| `src/racepool.js` | Strecken-Pool: 30 feste Straßenrennen/Drift-Strecken als Wegpunkte (Highway-Stücke und Rampen exakt), immer 3 auf der Karte |
 | `src/driftcourse.js` | Drift-Strecken: Pylonen-Parcours (Driftplatz), Kreisel-Runden (Sternplatz), Voxel-Pylonen, Tore |
 | `src/markericon.js` | Schwebende Pixel-Symbole über Marker-Kreisen (16 Voxel/m) |
 | `src/dragrace.js` | Drag-Rennen: Tuner-Treff, Rennangebot mit Wette, Ladebildschirm, Startampel, Gegner, Auswertung |

@@ -36,6 +36,20 @@ function resample(pts, step, closed) {
 }
 
 // Strecken-Definitionen
+// offene Strecke (Navi-Route) im festen Abstand, Höhe wird mitgeführt
+export function resampleOpen(pts, step = 1) {
+  const out = [{ x: pts[0].x, z: pts[0].z, y: pts[0].y }];
+  let carry = 0;
+  for (let i = 1; i < pts.length; i++) {
+    const a = pts[i - 1], b = pts[i], L = Math.hypot(b.x - a.x, b.z - a.z);
+    if (L < 1e-6) continue;
+    let s = step - carry;
+    while (s <= L) { const t = s / L; out.push({ x: a.x + (b.x - a.x) * t, z: a.z + (b.z - a.z) * t, y: (a.y ?? 14) + ((b.y ?? 14) - (a.y ?? 14)) * t }); s += step; }
+    carry = L - (s - step);
+  }
+  return out;
+}
+
 export const COURSES = {
   // Driftplatz (x 31–111, z 263–337): Start Ost → Slalom (3 Pylonen) → Haarnadel West → Donut (360°) → Haarnadel Ost
   Driftplatz: {
@@ -107,7 +121,9 @@ export function buildCourse(spot, world) {
 export function locate(C, sAbs, x, z) {
   let best = sAbs, bd = 1e9;
   for (let d = -6; d <= 25; d++) {
-    const s = sAbs + d, p = C.route[((Math.round(s) % C.n) + C.n) % C.n];
+    const s = sAbs + d;
+    if (C.open && (s < 0 || s > C.n - 1)) continue;
+    const p = C.route[((Math.round(s) % C.n) + C.n) % C.n];
     const dd = (p.x - x) ** 2 + (p.z - z) ** 2;
     if (dd < bd) { bd = dd; best = Math.round(s); }
   }
