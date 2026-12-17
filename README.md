@@ -73,6 +73,8 @@ Doku: [Kernidee](docs/kernidee.md) · [Sessions](docs/sessions/)
 
 ## Änderungen
 
+- 2026-12-17 – **Polizei mit Sichtkontakt:** Die Polizei jagt nur, was sie sieht. Gebäude und Gelände unterbrechen die Sichtlinie (Streife 110 m, Polizisten zu Fuß 60 m); den Hubschrauber verdecken Autobahnauffahrten, Brücken und Tunnel. Ganz nah (14 m) oder mit schnellem, lautem Auto in 45 m Nähe merkt sie dich trotzdem. Ohne Sicht fährt sie zur letzten bekannten Position und sucht die Straßen ringsum ab, der Hubschrauber kreist suchend mit tastendem Scheinwerfer; die Sterne blinken. Entkommen: aus dem Suchradius raus (150 m + 30 m je Stern) oder lange ungesehen (18 s + 5 s je Stern). Die Fahndung steigt nicht mehr mit der Zeit, nur noch bei Schaden an der Polizei. Läden bleiben gesperrt, aber in die eigene Garage kommt man, wenn einen gerade niemand sieht – damit ist die Polizei abgeschüttelt (`updateSight`, `sightLine`, `searchTarget` in `src/main.js`).
+
 - 2026-12-17 – **Neue Welt: Palmen statt Küstenhäuser:** Die Häuserzeile zwischen Strand und Küstenstraße ist weg; Blöcke, die an den Strand grenzen (bis 24 m von der Wasserlinie), bekommen keine Häuser mehr, sondern lockere Palmen (rund alle 10 m, leicht versetzt, 34 Stück) auf dem Rasen (`buildHouses` in `src/neuwelt/haeuser.js`, Palmen werden in `setTowers` in `src/neuwelt/welt.js` neu einsortiert).
 
 - 2026-12-17 – **Neue Welt: weniger Backstein bei den Mittelhäusern:** Gut die Hälfte der Häuser in den NY- und Loft-Vierteln wird jetzt Putz-Altbau (Pastellputz, weiße Faschen, Balkone, Markisen). Backstein bei den mittelhohen Häusern von gut 50 % auf rund 27 % (120 von 438) (`planMid` in `src/neuwelt/mittelhaus.js`).
