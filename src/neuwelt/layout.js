@@ -70,6 +70,13 @@ export function plateauAt(x, z) {
 }
 
 // Felder im Südosten (zwischen den Landstraßen) und Land außerhalb der Stadt
+// Feste Zonen (Julius, 2026-12-17): Blöcke werden an den Rechteck-Grenzen geteilt.
+// 'mid' = Mittelhäuser, 'gewStr' = Gewerbehof bis an die Straße (kein Häuserstreifen, Zaun direkt am Gehweg)
+export const ZONEN = [
+  { zone: 'mid', x0: 720, z0: 330, x1: 802, z1: 455 },      // Block zwischen Straße 13, N330, Uferstraße Nord: westlich der Linie
+  { zone: 'gewStr', x0: 802, z0: 330, x1: 893, z1: 455 },   // östlich davon bis Gasse G7, beidseits Allee 16/10 (Grenzen = Straßenmitten)
+];
+export function zoneAt(x, z) { for (let i = 0; i < ZONEN.length; i++) { const Q = ZONEN[i]; if (x >= Q.x0 && x < Q.x1 && z >= Q.z0 && z < Q.z1) return i; } return -1; }
 export const inFarm = (x, z) => (x > 800 && z > 960) || z > 1115 || x > 1185;
 
 // ---------- Straßen ----------

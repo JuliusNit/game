@@ -225,7 +225,8 @@ export function buildHouses(W) {
   const lab = new Int32Array(NN).fill(-1), blocks = [], stack = [];
   for (let s = 0; s < NN; s++) {
     if (lab[s] >= 0 || F[s] <= 0) continue;
-    const id = blocks.length, bl = { id, x0: N, z0: N, x1: 0, z1: 0, n: 0, sx: 0, sz: 0, maxF: 0, farm: 0, hw: 999, prom: 0 };
+    const zv = L.zoneAt(s % N + 0.5, ((s / N) | 0) + 0.5);   // feste Zone: Block endet an deren Grenze
+    const id = blocks.length, bl = { id, x0: N, z0: N, x1: 0, z1: 0, n: 0, sx: 0, sz: 0, maxF: 0, farm: 0, hw: 999, prom: 0, zv };
     lab[s] = id; stack.push(s);
     while (stack.length) {
       const c = stack.pop(), x = c % N, z = (c / N) | 0;
@@ -234,7 +235,7 @@ export function buildHouses(W) {
       if (x + 0.5 - L.coastX(z + 0.5) < 24) bl.strand = 1;   // grenzt an den Strand (Sand reicht 20 m landeinwärts)
       if (L.inFarm(x, z)) bl.farm++;
       if (x < bl.x0) bl.x0 = x; if (x > bl.x1) bl.x1 = x; if (z < bl.z0) bl.z0 = z; if (z > bl.z1) bl.z1 = z;
-      for (const n of [c - 1, c + 1, c - N, c + N]) if (n >= 0 && n < NN && lab[n] < 0 && F[n] > 0) { lab[n] = id; stack.push(n); }
+      for (const n of [c - 1, c + 1, c - N, c + N]) if (n >= 0 && n < NN && lab[n] < 0 && F[n] > 0 && L.zoneAt(n % N + 0.5, ((n / N) | 0) + 0.5) === zv) { lab[n] = id; stack.push(n); }
     }
     blocks.push(bl);
   }
@@ -494,12 +495,17 @@ export function buildHouses(W) {
     else if (bl.hw < 140 && zone === 'high') zone = 'mid';
     if (L.inMidZone(cx, cz)) zone = 'mid';   // Wohnviertel mit mittelgroßen Häusern statt Gewerbe (Julius, 2026-12-17)
     if (bl.prom && zone === 'low') zone = 'mid';   // Strandpromenade: geschlossene Häuserzeile direkt an der Café-Fläche, keine Vorgärten
+    const fz = bl.zv >= 0 ? L.ZONEN[bl.zv].zone : null, gStr = fz === 'gewStr';   // feste Zone (layout.js ZONEN)
+    if (fz) zone = gStr ? 'low' : fz;
+    if (gStr) hb.add(bl.id);   // Rand zwischen Zaun und Gehweg befestigt statt Gras
     const Z = ZONE[zone], hwNear = bl.hw < 70;
     // an der Küste kein Gewerbe (Julius, 2026-12-17): Wohnviertel aus mittelgroßen und kleinen Häusern
     const kueste = zone === 'low' && cx - L.coastX(cz) < 150, hz = kueste ? 'mix' : zone;
     const { ox, oz, w, h } = win(bl);
     const placed = [], later = [];
-    const atRoad = (x, z) => dA[W.c(x, z)] <= Z.set + 3.5;   // +3,5 statt +2: dA ist je 1 m-Zelle gerundet, die geglättete Kante liegt bis 1 m daneben (vorher fielen Fronten direkt an der Straße weg)
+    // an der Grenze einer festen Zone (layout.js ZONEN) zählt die Blockkante wie eine Straße: Häuserzeile schließt den Block
+    const zEdge = (x, z) => bl.zv >= 0 && [[3.5, 0], [-3.5, 0], [0, 3.5], [0, -3.5]].some(([dx, dz]) => L.zoneAt(x + dx, z + dz) !== bl.zv && F[W.c(x + dx, z + dz)] > 0);
+    const atRoad = (x, z) => dA[W.c(x, z)] <= Z.set + 3.5 || zEdge(x, z);   // +3,5 statt +2: dA ist je 1 m-Zelle gerundet, die geglättete Kante liegt bis 1 m daneben (vorher fielen Fronten direkt an der Straße weg)
     // Eckhaus: Fronten entlang beider Straßen (Länge pa / pb), Seitenwände rechtwinklig zur jeweiligen Straße,
     // hinten treffen sie sich – bei 90° ein Rechteck, an schrägen Ecken ein Viereck, das beiden Straßen folgt (keine Raute)
     const cornerQ = (k, push) => {
@@ -525,14 +531,14 @@ export function buildHouses(W) {
     for (const lp of loops) for (let i = 0; i < lp.length; i++) { const p0 = lp[i], p1 = lp[(i + 1) % lp.length], l = Math.hypot(p1[0] - p0[0], p1[1] - p0[1]); if (l > lDom && atRoad((p0[0] + p1[0]) / 2, (p0[1] + p1[1]) / 2)) { lDom = l; tDom = [(p1[0] - p0[0]) / l, (p1[1] - p0[1]) / l]; } }
     curT = tDom;
     if (zone === 'low') {
-      const yardT = Z.D + Z.set;
+      const yardT = gStr ? 0.3 : Z.D + Z.set;   // Gewerbe bis an die Straße: Hof reicht bis an den Gehweg
       const yv = winField(bl, ox, oz, w, h, yardT);
-      const yl = march(yv, w, h, ox, oz).map((l) => simplify(l, 0.4)).filter((l) => l.length >= 3);
+      const yl = march(yv, w, h, ox, oz).map((l) => simplify(l, gStr ? 1.2 : 0.4)).filter((l) => l.length >= 3);   // gerade Kanten statt Treppen
 
       for (const Y of yl) {
-        const A = area(Y); if (Math.abs(A) < 500) continue;
+        const A = area(Y); if (Math.abs(A) < (gStr ? 150 : 500)) continue;
         // große Innenflächen außen / an der Autobahn: Gewerbe; sonst (stadtnah, kleinere Flächen) Wohngassen
-        const kind = Math.abs(A) >= 2500 && (hwNear || r > 560) && !kueste ? 'gew' : 'wohn';
+        const kind = gStr || (Math.abs(A) >= 2500 && (hwNear || r > 560) && !kueste) ? 'gew' : 'wohn';
         if (yl.some((o) => o !== Y && inside(o, Y[0][0], Y[0][1]))) continue;   // Loch, kein Hof
         const a = Y[0], t = tDom, n = [-t[1], t[0]];
         let u0 = 1e9, u1 = -1e9, v0 = 1e9, v1 = -1e9;
@@ -558,7 +564,7 @@ export function buildHouses(W) {
           pave(Y.slice(), yP); stats.gew++;
           const lanes = [];
           // Dichter bebaut (Julius, 2026-12-16): 4 m Abstand zum Hofrand, 10 m Gassen; Zufahrten zuerst freihalten
-          const M = 4;
+          const M = gStr ? 2 : 4;   // Hof bis an die Straße: Bauten bis 2 m an den Zaun (Platz nutzen)
           const uc = (u0 + u1) / 2, acc = [];
           const vc = [];
           for (let v = v0 + 4; v <= v1 - 4; v += 2) vc.push(v);
@@ -622,8 +628,20 @@ export function buildHouses(W) {
               }
             }
           }
+          // Hof bis an die Straße (Julius, 2026-12-17: möglichst viel Platz nutzen): Reste mit kleinen Bauten füllen, 6 m Gassen
+          if (gStr) for (let v = v0 + M; v < v1 - M - 8; v += 1) for (let u = u0 + M; u < u1 - M - 8; u += 1) {
+            const k = hsh(bl.id, Math.round(u / 5) + 37, Math.round(v / 5) + 41);
+            for (const [kd, len, dep] of k < 0.5 ? [['lager', 18, 12], ['werk', 15, 10], ['lager', 12, 9]] : [['werk', 18, 11], ['lager', 14, 10], ['lager', 12, 9]]) {
+              const q = rect(a, t, n, u, u + len, v, v + dep), qi = rect(a, t, n, u - 3, u + len + 3, v - 3, v + dep + 3);
+              if (free(infl, qi) && free(placed, q) && okIn(q, bl.id, yardT + M - 1)) {
+                if (kd === 'lager') { hall(q, P(u, v), t, n, len, dep, yP, k < 0.25 ? 0 : 1, placed); stats.hallen++; }
+                else { fab(q, P(u, v), t, n, len, dep, yP, kd, k < 0.75 ? 0 : 1, placed); stats.werke++; }
+                infl.push({ q: qi, b: bbOf(qi) }); bq.push({ q, b: bbOf(q) }); break;
+              }
+            }
+          }
           // Zaun um einen Teil der Höfe (Julius, 2026-12-11), offen an den Zufahrten zur Straße
-          if (hsh(bl.id, 51) < 0.7) {
+          if (gStr || hsh(bl.id, 51) < 0.7) {
             const nearQ = (q, x, z) => { for (let i = 0; i < 4; i++) { const p0 = q[i], p1 = q[(i + 1) % 4], dx = p1[0] - p0[0], dz = p1[1] - p0[1], f = Math.max(0, Math.min(1, ((x - p0[0]) * dx + (z - p0[1]) * dz) / (dx * dx + dz * dz))); if (Math.hypot(x - p0[0] - dx * f, z - p0[1] - dz * f) < 0.6) return true; } return false; };
             const gap = (x, z) => labAt(x, z) !== bl.id || lanes.some((q) => inside(q, x, z) || nearQ(q, x, z));
             for (const f of planFence(Y, yP, 0.6, (x, z) => inside(Y, x, z), gap)) towers.push(f);
@@ -657,6 +675,8 @@ export function buildHouses(W) {
         }
       }
     }
+
+    if (gStr) continue;   // Gewerbehof bis an die Straße: kein Häuserstreifen
 
     // ---- Häuser an der Straße: Vierecke entlang der Blockkante, Eckhäuser als Viereck in der Ecke ----
     let sId = 0;
@@ -800,7 +820,8 @@ export function buildHouses(W) {
             // vordere Kante nicht in den Gehweg (konkave Kurven): nach innen schieben
             let mn = 1e9;
             for (let f = 0; f <= 1; f += 0.25) mn = Math.min(mn, Fs(P0[0] + dx * f, P0[1] + dz * f));
-            const sh = Math.max(0, Z.set - mn + 0.05);
+            // an einer Zonengrenze liegt die Kontur bis 0,5 m im Nachbarblock: Front 0,7 m nach innen
+            const sh = Math.max(0, Z.set - mn + 0.05) + (labAt((P0[0] + P1[0]) / 2 + n[0] * 0.05, (P0[1] + P1[1]) / 2 + n[1] * 0.05) !== bl.id ? 0.7 : 0);
             if (sh > 3) continue;
             for (const dk of [1, 0.8, 0.62, 0.45]) {
               const d = (zone === 'low' ? Z.D - 2 + hu * 2 : Z.D) * dk;
