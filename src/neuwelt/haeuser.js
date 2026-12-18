@@ -550,21 +550,22 @@ export function buildHouses(W) {
       }
     }
     stats.hwFlaechen = ok.length;
-    // 2) Gewerbe neben der Fahrbahn (nicht unter dem Deck, 3 m zum Deck-Rand): neue Backstein-Werkhallen und Fabriken
+    // 2) Gewerbe neben der Fahrbahn (nicht unter dem Deck, 3 m zum Deck-Rand): nur neu aussehende
+    // Stahlhallen (lagerhalle.js: Trapezblech, Rolltore, Laderampe), keine alten Backstein-Fabriken (Julius, 2026-12-18)
     const infl = [];   // Gebäude + 7 m Fahrgasse rundum
     const noDeck = (x, z) => { const c = W.c(x, z); return W.dyLo[c] > 1e8 && W.dyLo[W.c(x + 3, z)] > 1e8 && W.dyLo[W.c(x - 3, z)] > 1e8 && W.dyLo[W.c(x, z + 3)] > 1e8 && W.dyLo[W.c(x, z - 3)] > 1e8; };
     for (const g of ok) for (let z = g.z0 + 6; z <= g.z1 - 6; z += 3) for (let x = g.x0 + 6; x <= g.x1 - 6; x += 3) {
       const c = x + N * z; if (rl[c] !== g.id || f[c] < 1.5 || W.dyLo[c] < 1e8) continue;
       let tx = hT[2 * c], tz = hT[2 * c + 1]; const l = Math.hypot(tx, tz); if (l < 0.5) continue; tx /= l; tz /= l;
       const t = [tx, tz], n = [-tz, tx], k = hsh(x, z, 71);
-      for (const [kd, len, dep] of k < 0.5 ? [['halle', 42, 20], ['werk', 33, 15], ['halle', 36, 18], ['werk', 27, 13], ['werk', 21, 12]] : [['werk', 35, 16], ['halle', 36, 18], ['werk', 27, 13], ['werk', 21, 12]]) {
+      for (const [len, dep] of k < 0.5 ? [[48, 23], [42, 20], [36, 20], [30, 20], [22, 16]] : [[36, 23], [42, 20], [30, 20], [24, 17], [22, 16]]) {
         const o = [x + 0.5 - t[0] * len / 2 - n[0] * dep / 2, z + 0.5 - t[1] * len / 2 - n[1] * dep / 2];
         const q = rect(o, t, n, 0, len, 0, dep);
         if (!free(infl, q) || !rectAll(o, t, n, -2, len + 2, -2, dep + 2, 2, (px, pz) => regAt(px, pz) === g.id && fs(px, pz) > 0.3 && noDeck(px, pz))) continue;
         // Front zur Fahrbahn (Parkplatz davor): Highway auf der Seite −n → ds 0, sonst 1
         const hx = o[0] + n[0] * dep / 2 + t[0] * len / 2, hz = o[1] + n[1] * dep / 2 + t[1] * len / 2;
         const ds = dH[W.c(hx - n[0] * 12, hz - n[1] * 12)] < dH[W.c(hx + n[0] * 12, hz + n[1] * 12)] ? 0 : 1;
-        fab(q, o, t, n, len, dep, g.y, kd, ds, infl);
+        hall(q, o, t, n, len, dep, g.y, ds, infl);
         infl[infl.length - 1] = { q: rect(o, t, n, -7, len + 7, -7, dep + 7) }; infl[infl.length - 1].b = bbOf(infl[infl.length - 1].q);
         stats.hwGewerbe = (stats.hwGewerbe || 0) + 1;
         break;

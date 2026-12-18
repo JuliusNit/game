@@ -10,6 +10,9 @@ Julius: Unter den Autobahnen soll auf den noch grünen Flächen Gewerbe und Park
 - **Parkreihen:** Sie laufen längs jeder Highway-/Rampen-Achse beidseitig in Modulen „Stellplatz 5 m | Gasse 6,5 m | Stellplatz 5 m“ bis 80 m von der Fahrbahn. Die Stellplätze sind 2,6 m breit und frei von Pfeilerbändern. Eine Gasse davor muss frei sein, Überschneidungen verhindert ein Punkt-Raster. Weiße Linien (`B.LINE_W`, 12 cm) liegen in `pave.ln/lq` und werden über `paveLine` gefärbt. Zwischen Nachbarplätzen gibt es nur eine Linie. 38 % der Plätze haben ein Auto (`makeCar`, vorwärts eingeparkt, je 64 m eine Deko-Gruppe). Ergebnis: ca. 2300 Stellplätze, 900 Autos.
 - **Geprüft** in `tools/neuwelt.html` mit `shots()`: Überblick an allen 4 Highway-Abschnitten, Draufsichten auf die Schleifen, unter der Hochstraße aus zwei Richtungen, Rand zur Straße, Gewerbe an der Rampe. Keine Konsolenfehler.
 
+## Nachtrag: Optik des Gewerbes
+Julius: „nur neue, nicht alte Gebäude, von der Optik her“. Gemeint war die Optik, nicht die Bau-Version. Die Backstein-Fabriken mit Schornsteinen und kaputten Scheiben wirken alt. Deshalb nutzt `hwPark` jetzt nur `hall()`: moderne Stahlhallen aus `lagerhalle.js`, 22–48 m lang, Laderampe zur Fahrbahn (`ds`). Ergebnis: 22 Hallen, ca. 2700 Stellplätze, 1000 Autos. Geprüft: Überblick an 3 Highway-Abschnitten, Schleife schräg, Hallenfront und Rückseite.
+
 ## Offen
 - Kleine Böschungsreste an den Rampen-Enden und schmale Streifen neben den Rampen bleiben grün (gewollt: schräg).
 - Parkplätze sind nur Optik, es gibt noch keine Kollision mit den geparkten Autos. Das Hauptspiel nutzt die neue Welt noch nicht.

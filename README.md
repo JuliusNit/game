@@ -74,6 +74,8 @@ Doku: [Kernidee](docs/kernidee.md) · [Sessions](docs/sessions/)
 
 ## Änderungen
 
+- 2026-12-18 – **Neue Welt: unter dem Highway modernes Gewerbe:** Statt der alt aussehenden Backstein-Fabriken stehen neben der Hochstraße jetzt nur neu aussehende Stahlhallen (Trapezblech, Rolltore, Laderampe zur Fahrbahn), 22 Stück. Dadurch gibt es mehr Platz für Parkreihen: ca. 2700 Stellplätze und 1000 Autos (`hwPark` in `src/neuwelt/haeuser.js`).
+
 - 2026-12-18 – **Neue Welt: Flächen unter dem Highway genutzt:** Der Rasen unter der Hochstraße, an den Rampen und in den Anschluss-Schleifen ist jetzt Asphalt. Direkt unter der Fahrbahn und an den Rampen liegen Parkreihen entlang der Kurven: 2,6 × 5 m große Stellplätze mit weißen Linien, 6,5 m breite Fahrgassen und Abstand zu den Pfeilern. Rund 38 % der Plätze sind mit Voxel-Autos belegt (insgesamt etwa 2300 Plätze und 900 Autos). Daneben (nicht unter dem Deck) stehen 42 neue Backstein-Werkhallen und Fabriken aus `fabrik.js`, ohne alte Lagerhallen. Genutzt werden nur ebene Flächen mit Zufahrt zu einer Straße und mindestens 4,5 m Durchfahrtshöhe. Der Rand zum Gehweg ist befestigt statt Rasen (`hwPark` in `src/neuwelt/haeuser.js`, Linien und Asphalt-Löcher in `paveAt`/`paveLine` in `src/neuwelt/welt.js`).
 
 - 2026-12-18 – **Neue Welt: nichts schwebt mehr über Tunneleinfahrten:** Offene Tunnel-Einschnitte zählen in `buildHouses` wieder wie Straße. Vorher wurde jedes Tunnelstück übersprungen, sodass Häuser und Hofzäune über dem offenen Einschnitt standen. Bebaubar ist nur noch der überdeckte Tunnel. Der Rand neben Einschnitt und Tunnelmund ist Gehweg statt Rasentreppe (`src/neuwelt/haeuser.js`).
