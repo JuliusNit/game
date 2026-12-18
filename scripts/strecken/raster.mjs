@@ -28,21 +28,23 @@ const data = await p.evaluate(async (SETS) => {
   const cam = g.camera.clone(); cam.aspect = W / H; cam.fov = 55; cam.near = 0.5; cam.far = 2000; cam.updateProjectionMatrix();
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   const fogN = city.fog.near, fogF = city.fog.far; city.fog.near = 5000; city.fog.far = 9000;
-  for (const [row, [id, f0, f1, deg]] of SETS.entries()) {
+  for (const [row, [id, f0, f1, deg, extW]] of SETS.entries()) {
     const spot = R.pool.find((q) => q.id === id);
-    if (spot.kind === 'street') { R.offerStreet(spot); R.el.querySelectorAll('.drag-opp')[0].click(); } else { R.offerDrift(spot); R.el.querySelector('#drift-go').click(); }
+    if (spot.kind === 'drag') { R.prep(spot); g.drag.offer(spot); g.drag.el.querySelectorAll('.drag-opp')[2].click(); }
+    else if (spot.kind === 'street') { R.offerStreet(spot); R.el.querySelectorAll('.drag-opp')[0].click(); } else { R.offerDrift(spot); R.el.querySelector('#drift-go').click(); }
     await sleep(1900);
-    const C = R.drift ? R.drift.C : { route: R.race.route, open: true }, route = C.route;
+    const C = spot.kind === 'drag' ? { route: spot.route, open: true } : R.drift ? R.drift.C : { route: R.race.route, open: true }, route = C.route;
+    if (spot.kind === 'drag') for (let k = 0; k < 90; k++) g.step(1);   // Ampel an (Vorstufe/Stufe), Autos stehen an der Linie
     // Streckenlinie: sichtbar magenta (Tiefentest), verdeckte Teile halbdurchsichtig
     const seg = route.slice(Math.floor(f0 * route.length), Math.max(2, Math.ceil(f1 * route.length)));
     const vs = (C.open ? route : [...route, route[0]]).map((q) => new T.Vector3(q.x, w.topAt(q.x, q.z, (q.y ?? 14) + 0.5) + 0.35, q.z));
     const curve = new T.CatmullRomCurve3(vs), geo = new T.TubeGeometry(curve, vs.length * 2, 0.4, 6, false);
     const tube = new T.Mesh(geo, new T.MeshBasicMaterial({ color: 0xff00ff }));
     const ghost = new T.Mesh(geo, new T.MeshBasicMaterial({ color: 0xff00ff, transparent: true, opacity: 0.35, depthTest: false }));
-    city.add(tube, ghost);
+    if (!(spot.kind === 'drag' && extW)) city.add(tube, ghost);
     let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9, ys = 0; for (const q of seg) { x0 = Math.min(x0, q.x); x1 = Math.max(x1, q.x); z0 = Math.min(z0, q.z); z1 = Math.max(z1, q.z); ys += q.y ?? 14; }
-    const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, cy = ys / seg.length, ext = Math.max(x1 - x0, z1 - z0, 30);
-    g.player.reset(cx, cz, 0, w.topAt(cx, cz, 60) + 0.3);
+    const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, cy = ys / seg.length, ext = extW || Math.max(x1 - x0, z1 - z0, 30);
+    if (spot.kind !== 'drag') g.player.reset(cx, cz, 0, w.topAt(cx, cz, 60) + 0.3);   // Drag: Spieler steht an der Startlinie
     for (let k = 0; k < 400; k++) { const left = w.updateStreaming(cx, cz, ext + 120, 30); await sleep(60); if (!left && k > 10) break; }
     const h = deg * Math.PI / 180, fx = Math.sin(h), fz = Math.cos(h), d = ext * 0.75 + 12;
     const views = [['vorne', 0, 0.9], ['schräg links', -45, 1.0], ['schräg rechts', 45, 1.0], ['Seite', 90, 0.9], ['oben', null, 0]];
@@ -55,6 +57,7 @@ const data = await p.evaluate(async (SETS) => {
       ctx.fillStyle = '#000a'; ctx.fillRect(k * W, row * H, W, 20); ctx.fillStyle = '#fff'; ctx.fillText(spot.name + ' · ' + name, k * W + 6, row * H + 15);
     }
     city.remove(tube, ghost); geo.dispose();
+    if (spot.kind === 'drag') { g.drag.hide(); g.drag.cleanup(true); }
     R.cleanup(); R.drift = null; R.race = null; R.hide(); g.game.dialog = false;
   }
   city.fog.near = fogN; city.fog.far = fogF;

@@ -39,7 +39,8 @@ export class StreetRaces {
     if (p.ready !== undefined) return p.ready;
     const { world, nav } = this.c;
     p.ready = false;
-    if (p.course) p.len = p.len || 440;
+    if (p.kind === 'drag') { if (!this.prepDrag(p)) return false; }
+    else if (p.course) p.len = p.len || 440;
     else if (p.ring) {
       const rb = (world.rounds || []).find((r) => r.name === p.ring);
       if (!rb) return false;
@@ -65,8 +66,39 @@ export class StreetRaces {
     p.ready = true;
     return true;
   }
+  // Straßen-Drag (neue Welt): gerade Strecke ab a in Richtung dir, Spuren nach Fahrbahnbreite, geprüft auf Fahrbahn
+  // samt Bremsweg (beide Spuren, keine Stufe, kein Hindernis); p.strip geht an DragRace
+  prepDrag(p) {
+    const { world } = this.c;
+    const [ax, az] = p.a, L0 = Math.hypot(...p.dir), dx = p.dir[0] / L0, dz = p.dir[1] / L0;
+    const y = world.topAt(ax, az, 14.5);
+    const at = (lat, s) => ({ x: ax + dx * s - dz * lat, z: az + dz * s + dx * lat });
+    // Fahrbahn rechts der Mitte: schmalste Stelle der Strecke (Einmündungen machen sie stellenweise breiter)
+    let wr = 1e9;
+    for (let s = 0; s <= p.len; s += 15) { const x = ax + dx * s, z = az + dz * s; wr = Math.min(wr, this.gateAt([{ x, z, y }, { x: x + dx * 10, z: z + dz * 10, y }], 0, false).wr); }
+    const g = { wr };
+    // breite Straße: beide Autos rechts der Mitte; schmal: Spieler links (Gegenfahrbahn, verkehrsfrei), Gegner rechts
+    const lanes = g.wr >= 6.4 ? [g.wr - 5, g.wr - 1.7] : [-1.75, 1.75];
+    // Bremsweg hinter dem Ziel: gemessen ~210 m aus 240 km/h (Viertelmeile), ~150 m aus 200 km/h (Achtelmeile)
+    const brake = p.brake || (p.len > 300 ? 230 : 170);
+    const S = { x: ax, z: az, y, dx, dz, lanes, tree: 0, len: p.len, brake };
+    // Ampel-Mast 6 m hinter der Startlinie auf dem Gehweg rechts; ohne Gehweg (Brücke) am rechten Fahrbahnrand
+    const wr6 = this.gateAt([{ x: ax + dx * 6, z: az + dz * 6, y }, { x: ax + dx * 16, z: az + dz * 16, y }], 0, false).wr;
+    const side = at(wr6 + 0.9, 6), ts = world.topAt(side.x, side.z, y + 3);
+    S.tree = !world.isRoad(side.x, side.z, ts + 0.3) && Math.abs(ts - y - 0.15) < 0.3 ? wr6 + 0.9 : Math.max(lanes[1] + 2, wr6 - 0.8);   // Ampel-Mast rechts am Fahrbahnrand (Gehweg)
+    for (let s = -12; s <= p.len + brake; s += 1) for (const lat of [lanes[0] - 1, lanes[0], lanes[0] + 1, lanes[1] - 1, lanes[1], lanes[1] + 1]) {
+      const q = at(lat, s), t = world.topAt(q.x, q.z, y + 0.5);
+      if (!world.isRoad(q.x, q.z, t + 0.3) || Math.abs(t - y) > 0.6) { console.warn('Drag-Strecke nicht frei:', p.id, s, lat.toFixed(1), q.x.toFixed(1), q.z.toFixed(1), t.toFixed(2)); return false; }
+    }
+    p.strip = S;
+    p.route = []; for (let s = 0; s <= p.len; s += 3) p.route.push({ ...at(0, s), y });
+    const st = at(lanes[0], -14);
+    Object.assign(p, { x: st.x, z: st.z, y });
+    return true;
+  }
   // Geld eines Angebots (für die Karte): höchstens möglicher Gewinn (Sieg gegen „Profi“ bzw. Gold-Medaille)
   money(p) {
+    if (p.kind === 'drag') return 8000;   // Wette gegen „Profi“ (dragrace.js)
     if (p.kind === 'street') { const T = TIERS[2]; return this.prize(p, T) + this.bet(p, T) * T.opp; }
     return Math.floor(p.need[0] / 20) + this.medalPay(p, 0);
   }
@@ -94,6 +126,8 @@ export class StreetRaces {
     if (fresh.length >= 3) cand = [...fresh, ...cand.filter((p) => recent.includes(p.id))];
     const out = [];
     const take = (f) => { const p = cand.find((q) => !out.includes(q) && f(q)); if (p) out.push(p); };
+    // erstes Angebot: etwa jedes dritte Mal ein Drag-Rennen (gerade Straße), sonst ein Straßenrennen
+    if (Math.random() < 0.35) take((p) => p.kind === 'drag');
     take((p) => p.kind === 'street');
     take((p) => p.kind === 'drift' && p.cls !== out[0]?.cls);
     take((p) => !out.some((q) => q.cls === p.cls));
@@ -112,8 +146,8 @@ export class StreetRaces {
     this.offerMarks = ids.map((id) => {
       const p = this.pool.find((q) => q.id === id);
       const km = p.len >= 1000 ? (p.len / 1000).toFixed(1).replace('.', ',') + ' km' : p.len + ' m';
-      return this.c.addMarker({ kind: p.kind, x: p.x, z: p.z, y: p.y, color: p.kind === 'street' ? 0x2ecc71 : 0xb06bff, spot: p,
-        label: [p.name, `${p.kind === 'street' ? 'Rennen' : 'Drift'} · ${km} · bis ${this.c.fmt(this.money(p))}`], preview: p.route ? p.route.filter((_, i) => i % 3 === 0) : null });
+      return this.c.addMarker({ kind: p.kind, x: p.x, z: p.z, y: p.y, color: { street: 0x2ecc71, drag: 0xff8c1a }[p.kind] ?? 0xb06bff, spot: p,
+        label: [p.name, `${{ street: 'Rennen', drag: 'Drag' }[p.kind] || 'Drift'} · ${km} · bis ${this.c.fmt(this.money(p))}`], preview: p.route ? p.route.filter((_, i) => i % 3 === 0) : null });
     });
   }
   // nach einer zu Ende gefahrenen Strecke: drei neue Angebote

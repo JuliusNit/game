@@ -12,8 +12,14 @@ Seit die 1280-m-Karte die Spielwelt ist, waren Straßenrennen, Drift-Strecken un
 - `welt.js pierBlocked`: kein Pfeiler mehr in die eigene, tief darunter liegende Spur (Kleeblatt-8-Abfahrt unterquert sich selbst; der Pfeiler stand in der unteren Spur).
 - Prüfung: `scripts/strecken/messen.mjs` (Node, mit `--import ./scripts/strecken/hook.mjs`): alle 36 Strecken 0 % neben der Fahrbahn, keine Höhensprünge, keine Wand im Fahrweg. Im Browser: KI-Gegner fahren alle 20 Rennen mit echter Physik ins Ziel, alle 16 Drift-Strecken ohne Strafen und ohne „Strecke verlassen“ durchfahren, Start und Ergebnis-Dialog funktionieren. Bildraster: `scripts/strecken/raster.mjs` (playwright-core, 5 Winkel je Strecke, Streckenlinie magenta).
 
+## Nachtrag: Drag-Rennen auf gerader Straße
+Julius: „mach manche Rennen zu einem Dragrennen auf gerader Straße, mit eigenem Icon“.
+- `src/dragrace.js` arbeitet mit einer Strecke `S` (Startlinie, Richtung, Spuren, Länge, Bremsweg) statt fester Drag-Club-Koordinaten; Straßen-Modus (`ctx.street`): Ampel-Mast wird mitgebracht und steht 6 m hinter der Linie auf dem rechten Gehweg (ohne Gehweg am Fahrbahnrand), Gegner je Stufe pro Strecke, Korridor frei (auch Querverkehr, `clearCorridor`), nach dem Ziel `ctx.onDone` → 3 neue Angebote. Gegner bremst nach dem Ziel voll.
+- Pool: 7 Einträge `kind: 'drag'` in `strecken.js` (a, dir, len). `StreetRaces.prepDrag` legt die Spuren nach der schmalsten Fahrbahnbreite fest und prüft beide Spuren ±1 m samt Bremsweg (230 m Viertel-, 170 m Achtelmeile) auf Fahrbahn ohne Stufe. Erstes Angebot ist mit 35 % ein Drag.
+- Karte: Ampel-Symbol (`ICON_ART.drag`) in Orange, Schild „Drag · Länge · bis 8.000 €“.
+- Geprüft: `scripts/strecken/drag.mjs` (alle 7 frei), im Spiel je Strecke 2 Läufe gegen „Profi“: keine Stöße, beide Autos 0,00 m neben der Spur, Gegner steht innerhalb der geprüften Zone, Frühstart erkannt, Ergebnis-Tafel und neue Angebote. Bild: `bilder/2026-12-18-drag-raster.png`.
+
 ## Offen
-- Drag-Rennen in der neuen Welt (`src/dragrace.js` hängt an der alten Dragstrip).
 - Gegenrichtung des Highways hat nur am Kleeblatt 8 Rampen; mehr Highway-Strecken gingen erst mit weiteren Rampen.
 - Navi: Straßen, die eine Galerie kreuzen, liegen weiter in einer gemeinsamen Bodenebene; die Höhe stimmt jetzt, aber die Wegsuche selbst kennt dort keine zwei Ebenen.
 

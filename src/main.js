@@ -759,6 +759,10 @@ function init() {
     // Teile, die fest an die alte Karte gebunden sind (Dragstrip, Bahn, Wüste, ), gibt es in der neuen Welt noch nicht; Rennen/Drift-Strecken siehe unten
     props = { update() {} };
     train = { boxes: [], update() {}, collide() { return false; } };
+    // Drag-Rennen auf geraden Straßen aus dem Strecken-Pool (kind 'drag', oranges Ampel-Symbol); fertig → 3 neue Angebote
+    drag = new DragRace({ city, world, traffic, get player() { return player; }, Car, buildCarModel, buildPerson, animatePerson, computeStats, defaultState, PARTS, PAINTS, audio, toast, fmt, state, saveState,
+      setDialog: (v) => { game.dialog = v; }, playerStats: () => stats, wanted: () => game.wanted, resetCamera: () => { camState.init = false; },
+      street: true, onDone: (spot) => races.reroll(spot) });
   } else {
     props = new Props(city, world);
     new DragProps(city, world);
@@ -2518,7 +2522,7 @@ function drawBigMap() {
   // angebotene Strecken (Straßenrennen/Drift): Verlauf blass, solange kein Rennen läuft
   if (!(races && races.active)) for (const m of markers) {
     if (!m.preview) continue;
-    ctx.fillStyle = m.kind === 'street' ? 'rgba(46,204,113,0.55)' : 'rgba(176,107,255,0.6)';
+    ctx.fillStyle = { street: 'rgba(46,204,113,0.55)', drag: 'rgba(255,140,26,0.7)' }[m.kind] || 'rgba(176,107,255,0.6)';
     const e = Math.max(2, Math.round(s * 1.3));
     for (const p of m.preview) { const [x, y] = toScreen(p.x, p.z); ctx.fillRect(Math.round(x - e / 2), Math.round(y - e / 2), e, e); }
   }
@@ -2531,7 +2535,7 @@ function drawBigMap() {
     const [x, y] = toScreen(m.x, m.z);
     const tx = x + 16 * dpr + w + 4 * dpr > S ? x - 16 * dpr - w : x + 16 * dpr;   // am rechten Rand links vom Symbol
     ctx.fillStyle = 'rgba(0,0,0,0.78)'; ctx.fillRect(tx - 4 * dpr, y - lh, w + 8 * dpr, lh * L.length);
-    ctx.fillStyle = m.kind === 'street' ? '#2ecc71' : '#c99bff';
+    ctx.fillStyle = { street: '#2ecc71', drag: '#ffa040' }[m.kind] || '#c99bff';
     L.forEach((t, i) => ctx.fillText(t, tx, y - lh / 2 + i * lh));
   }
   // Spieler-Pfeil
@@ -2726,7 +2730,7 @@ function updateCity(dt, t) {
       if (player.speed > 9) continue;
       if (SHOPS[m.kind]) continue; // Knopf „Aussteigen“
       if ((m.kind === 'legal' || m.kind === 'crime') && !game.job) { startJob(m); continue; }
-      if (m.kind === 'drag' && drag && !drag.active && !races.active) { game.ignoreMarker = m; drag.offer(); continue; }
+      if (m.kind === 'drag' && drag && !drag.active && !races.active) { game.ignoreMarker = m; drag.offer(m.spot); continue; }
       if ((m.kind === 'street' || m.kind === 'drift') && !races.active && !(drag && drag.active)) { game.ignoreMarker = m; races.offer(m); continue; }
       if (m.kind === 'target' && game.job && game.job.marker === m) { completeJob(); continue; }
     }
