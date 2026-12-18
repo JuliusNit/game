@@ -66,6 +66,8 @@ npm run build:single # eine einzige HTML-Datei nach dist-single/
 | `src/main.js` | Spielablauf, HUD, Jobs, Polizei, Minikarte |
 | `src/partsModel.js` | Motoren und Tuningteile als Voxel-Modelle (Turbos, Kompressoren, Luftfilter, Nitro-Flaschen, Auspuffe, Fahrwerk) |
 | `src/neuwelt/layout.js`, `src/neuwelt/welt.js` | Neue Welt: Layout (Wasser, Straßen, Kreisel, Rampen, Sprungpunkte) und Generator mit Kachel-Streaming |
+| `src/neuwelt/spiel.js` | Neue Welt im Spiel: Kollision (Boden, Decks, Tunnel, Brüstungen, Häuser), Straßennetz für Verkehr/Navi/Polizei, Orte, Minikarte |
+| `src/neuwelt/spiel.js` | Neue Welt im Spiel: Kollision (Boden, Decks, Tunnel, Brüstungen, Häuser), Straßennetz für Verkehr/Navi/Polizei, Orte, Minikarte |
 | `tools/neuwelt.html` | Flug-Ansicht der neuen Welt (Einzeldatei: `npx vite build -c vite.neuwelt.config.js`) |
 | `tools/karteneditor.html` | Karten-Editor für die neue, 4× größere Karte (Straßen, Zug, Wasser zeichnen; speichert `docs/karte/layout.json`) |
 | `tools/carview.html` | Prüfansicht: Auto mit Teilen aus 6 Winkeln rendern (`setCar(car, teile, kofferraumOffen, zoom)` in der Konsole) |
@@ -73,6 +75,8 @@ npm run build:single # eine einzige HTML-Datei nach dist-single/
 Doku: [Kernidee](docs/kernidee.md) · [Sessions](docs/sessions/)
 
 ## Änderungen
+
+- 2026-12-18 – **Die neue Welt ist die Spielwelt:** Das Spiel startet jetzt in der neuen 1280-m-Karte statt in der alten 640-m-Welt (die alte gibt es nur noch mit `?altwelt` in der Adresse). Neu ist `src/neuwelt/spiel.js`. Es gibt der neuen Welt die Schnittstelle der alten: Fahrfläche je Höhe (Boden, Brücken, Highway und Rampen, Tunnel und Einschnitte), Brüstungen, Mittelschutzwand und Häuser als Wände (0,5-m-Raster), Pfeiler, Wasser, Straßennetz mit Kreiseln und Ampeln für Verkehr, Fußgänger und Polizei, Highway-Verkehr, Navi, Minikarte und große Karte. Die Garage ist die Startgarage im Hinterhof (x 424 / z 308), dazu 3 Tuning-Läden und 2 Autohäuser aus `orte.js`. Leuchtschilder und Fenster gehen mit der Spiel-Nacht an. Geprüft per Raycast gegen die echte Oberfläche: Fahrbahnen im Mittel 3–7 cm Abweichung, Gehwege ~10 cm, Hauswände ±0,3 m. Noch nicht in der neuen Welt: Straßenrennen/Drift-Strecken, Drag-Rennen, Bahn mit Zug, Bank, Möbelhaus, Waffenladen.
 
 - 2026-12-18 – **Verkehr verknäuelt sich nicht mehr:** Zwei Autos, deren Abbiegebögen sich in einer Kreuzung kreuzen oder zusammenlaufen, sahen sich gegenseitig „vorn“ und warteten für immer aufeinander. Mit der Zeit stand so fast der ganze Stadtverkehr (nach 12 min 82 % der Autos). Jetzt wartet nur das Auto, das wirklich weiter hinten ist (`blockedAhead` in `src/traffic.js`). Gemessen über 12 min stehen gleichbleibend etwa 15 % (Autos an roten Ampeln), mit Verfolgungsjagden 15–17 %.
 

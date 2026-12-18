@@ -264,6 +264,7 @@ export function buildHouses(W) {
   const T = 128, NT = N / T, tiles = new Map();
   const buf = (x, z) => { const k = Math.max(0, Math.min(NT - 1, Math.floor(x / T))) + NT * Math.max(0, Math.min(NT - 1, Math.floor(z / T))); let b = tiles.get(k); if (!b) tiles.set(k, (b = new GBuf())); return b; };
   const mask = new Uint8Array(NN);   // Minikarte: 1 klein, 2 mittel, 3 hoch, 4 Asphalt (Gassen, Höfe)
+  const footprints = [];   // Grundrisse [Viereck, Wert] für die Kollision im Spiel (spiel.js)
 
   // Feld-Ausschnitt eines Blocks (Rand 2 Zellen); winField: F − thr im Block, außen negativ
   const win = (bl) => ({ ox: bl.x0 - 2, oz: bl.z0 - 2, w: bl.x1 - bl.x0 + 5, h: bl.z1 - bl.z0 + 5 });
@@ -293,6 +294,7 @@ export function buildHouses(W) {
   const labAt = (x, z) => lab[W.c(x, z)];
   // Viereck rastern (Minikarte)
   const markPoly = (q, v) => {
+    footprints.push([q, v]);
     let x0 = 1e9, z0 = 1e9, x1 = -1e9, z1 = -1e9;
     for (const p of q) { x0 = Math.min(x0, p[0]); x1 = Math.max(x1, p[0]); z0 = Math.min(z0, p[1]); z1 = Math.max(z1, p[1]); }
     for (let z = Math.max(0, Math.floor(z0)); z <= Math.min(N - 1, z1); z++) for (let x = Math.max(0, Math.floor(x0)); x <= Math.min(N - 1, x1); x++) if (inside(q, x + 0.5, z + 0.5)) mask[x + N * z] = v;
@@ -1303,5 +1305,5 @@ export function buildHouses(W) {
   }
   stats.ms = Math.round(performance.now() - t0);
   stats.towers = towers.length;
-  return { group, mask, stats, bankLoops, towers, walk, pave: pv, orte };
+  return { group, mask, stats, bankLoops, towers, walk, pave: pv, orte, footprints };
 }
