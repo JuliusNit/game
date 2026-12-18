@@ -19,6 +19,8 @@ Julius: „mach manche Rennen zu einem Dragrennen auf gerader Straße, mit eigen
 - Karte: Ampel-Symbol (`ICON_ART.drag`) in Orange, Schild „Drag · Länge · bis 8.000 €“.
 - Geprüft: `scripts/strecken/drag.mjs` (alle 7 frei), im Spiel je Strecke 2 Läufe gegen „Profi“: keine Stöße, beide Autos 0,00 m neben der Spur, Gegner steht innerhalb der geprüften Zone, Frühstart erkannt, Ergebnis-Tafel und neue Angebote. Bild: `bilder/2026-12-18-drag-raster.png`.
 
+Danach (Julius: „aber auf der Map nur die Icons ohne Text“): Beschriftung der Angebote auf der großen Karte entfernt (`drawBigMap` in `main.js`), nur noch Symbole.
+
 ## Offen
 - Gegenrichtung des Highways hat nur am Kleeblatt 8 Rampen; mehr Highway-Strecken gingen erst mit weiteren Rampen.
 - Navi: Straßen, die eine Galerie kreuzen, liegen weiter in einer gemeinsamen Bodenebene; die Höhe stimmt jetzt, aber die Wegsuche selbst kennt dort keine zwei Ebenen.

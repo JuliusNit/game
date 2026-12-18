@@ -2527,17 +2527,7 @@ function drawBigMap() {
     for (const p of m.preview) { const [x, y] = toScreen(p.x, p.z); ctx.fillRect(Math.round(x - e / 2), Math.round(y - e / 2), e, e); }
   }
   for (const m of markers) { const [x, y] = toScreen(m.x, m.z); if (x < -30 || y < -30 || x > S + 30 || y > S + 30) continue; drawIcon(ctx, m.kind, x, y, ip); }
-  // Namen, Länge und Geld der angebotenen Strecken neben dem Symbol
-  ctx.font = `bold ${Math.round(13 * dpr)}px monospace`; ctx.textBaseline = 'middle';
-  for (const m of markers) {
-    if (!m.label || (races && races.active)) continue;
-    const L = m.label, lh = 16 * dpr, w = Math.max(...L.map((t) => ctx.measureText(t).width));
-    const [x, y] = toScreen(m.x, m.z);
-    const tx = x + 16 * dpr + w + 4 * dpr > S ? x - 16 * dpr - w : x + 16 * dpr;   // am rechten Rand links vom Symbol
-    ctx.fillStyle = 'rgba(0,0,0,0.78)'; ctx.fillRect(tx - 4 * dpr, y - lh, w + 8 * dpr, lh * L.length);
-    ctx.fillStyle = { street: '#2ecc71', drag: '#ffa040' }[m.kind] || '#c99bff';
-    L.forEach((t, i) => ctx.fillText(t, tx, y - lh / 2 + i * lh));
-  }
+  // nur Symbole, keine Beschriftung (Julius 2026-12-18); Name/Länge/Geld stehen im Angebots-Dialog
   // Spieler-Pfeil
   const [ppx, ppy] = toScreen(player.x, player.z);
   ctx.save(); ctx.translate(ppx, ppy); ctx.rotate(-player.heading + Math.PI);
