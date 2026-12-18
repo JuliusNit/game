@@ -614,7 +614,8 @@ export function buildHouses(W) {
             const HAL = [['halle', 48 + Math.round(k * 3) * 6, 22 + Math.round(k * 2) * 2], ['halle', 42, 20], ['halle', 36, 18]];
             const WRK = [['werk', 35 + Math.round(k * 2) * 5, 16 + Math.round(k * 2) * 2], ['werk', 33, 15]];
             const LAG = [['lager', 30 + Math.round(k * 4) * 6, 20 + Math.round(k * 3) * 3], ['lager', 30, 20]];
-            const opts = [...(pick < 0.5 ? [...HAL, ...WRK] : pick < 0.8 ? [...WRK, ...HAL] : [...LAG, ...WRK]), ['lager', 22, 16], ['werk', 27, 13]];
+            // mehr neue statt alter Bauten (Julius, 2026-12-18): Lagerhallen nur selten zuerst, als Lückenfüller erst nach den Werken
+            const opts = [...(pick < 0.5 ? [...HAL, ...WRK] : pick < 0.92 ? [...WRK, ...HAL] : [...LAG, ...WRK]), ['werk', 27, 13], ['lager', 22, 16]];
             for (const [kd, len, dep] of opts) {
               const q = rect(a, t, n, u, u + len, v, v + dep), qi = rect(a, t, n, u - laneW / 2, u + len + laneW / 2, v - laneW / 2, v + dep + laneW / 2);
               if (free(infl, qi) && free(placed, q) && okIn(q, bl.id, yardT + M - 1)) {
@@ -632,7 +633,7 @@ export function buildHouses(W) {
           // zweiter Durchgang: Lücken mit kleineren Bauten füllen (8 m Gassen untereinander, 9 m zu den großen)
           for (let v = v0 + M; v < v1 - M - 10; v += 1.5) for (let u = u0 + M; u < u1 - M - 10; u += 1.5) {
             const k = hsh(bl.id, Math.round(u / 6) + 13, Math.round(v / 6) + 29);
-            for (const [kd, len, dep] of k < 0.6 ? [['werk', 24, 13], ['werk', 21, 12], ['lager', 16, 12]] : [['lager', 18, 14], ['werk', 21, 12], ['lager', 16, 12]]) {
+            for (const [kd, len, dep] of k < 0.88 ? [['werk', 24, 13], ['werk', 21, 12], ['werk', 18, 11], ['lager', 16, 12]] : [['lager', 18, 14], ['werk', 21, 12], ['lager', 16, 12]]) {
               const q = rect(a, t, n, u, u + len, v, v + dep), qi = rect(a, t, n, u - 4, u + len + 4, v - 4, v + dep + 4);
               if (free(infl, qi) && free(placed, q) && okIn(q, bl.id, yardT + M - 1)) {
                 if (kd === 'lager') { hall(q, P(u, v), t, n, len, dep, yP, k < 0.3 ? 0 : 1, placed); stats.hallen++; }
@@ -644,7 +645,7 @@ export function buildHouses(W) {
           // Hof bis an die Straße (Julius, 2026-12-17: möglichst viel Platz nutzen): Reste mit kleinen Bauten füllen, 6 m Gassen
           if (gStr) for (let v = v0 + M; v < v1 - M - 8; v += 1) for (let u = u0 + M; u < u1 - M - 8; u += 1) {
             const k = hsh(bl.id, Math.round(u / 5) + 37, Math.round(v / 5) + 41);
-            for (const [kd, len, dep] of k < 0.5 ? [['lager', 18, 12], ['werk', 15, 10], ['lager', 12, 9]] : [['werk', 18, 11], ['lager', 14, 10], ['lager', 12, 9]]) {
+            for (const [kd, len, dep] of k < 0.2 ? [['lager', 18, 12], ['werk', 15, 10], ['lager', 12, 9]] : [['werk', 18, 11], ['werk', 15, 10], ['lager', 14, 10], ['lager', 12, 9]]) {
               const q = rect(a, t, n, u, u + len, v, v + dep), qi = rect(a, t, n, u - 3, u + len + 3, v - 3, v + dep + 3);
               if (free(infl, qi) && free(placed, q) && okIn(q, bl.id, yardT + M - 1)) {
                 if (kd === 'lager') { hall(q, P(u, v), t, n, len, dep, yP, k < 0.25 ? 0 : 1, placed); stats.hallen++; }
