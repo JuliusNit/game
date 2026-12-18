@@ -80,6 +80,17 @@ export const POOL = [
   { id: 'n-marathon', kind: 'street', name: 'Stadt-Marathon', desc: 'Hafen, Galerie 31, Straße 32 über den Fluss, Boulevard 19, Kleeblatt 26 auf den Highway, Kleeblatt 8, Allee 10 und durch den Tunnel',
     wp: [[161, 370], [228, 370], [228, 428], [515, 437], [560, 445], [560, 610], [642, 700], [642, 1120], RAMP(7), HWY(R(7), R(4)), RAMP(4), [831, 700], [831, 423], [602, 170], [484, 170]] },
 
+  // ---------------- Drag-Rennen auf gerader Straße (dragrace.js, oranges Ampel-Symbol): Start a (Straßenmitte),
+  // Richtung dir, Länge len (Viertelmeile 402 m, Achtelmeile 201 m); dahinter muss die Straße zum Bremsen gerade und
+  // frei weitergehen (StreetRaces.prepDrag prüft 230 bzw. 170 m)
+  { id: 'n-drag-20', kind: 'drag', name: 'Viertelmeile Süd', desc: 'Straße 20 schnurgerade nach Osten', a: [125, 1100], dir: [1, 0], len: 402 },
+  { id: 'n-drag-21', kind: 'drag', name: 'Fachwerk-Drag', desc: 'Straße 21 über die Fachwerkbrücke', a: [380, 875], dir: [1, 0], len: 402 },
+  { id: 'n-drag-25', kind: 'drag', name: 'Achtelmeile Mitte', desc: 'Straße 25 quer durch die Südstadt', a: [305, 610], dir: [1, 0], len: 201 },
+  { id: 'n-drag-13', kind: 'drag', name: 'Brücken-Drag', desc: 'Straße 13 nach Süden, Ziel auf der Flussbrücke', a: [720, 290], dir: [0, 1], len: 201 },
+  { id: 'n-drag-8', kind: 'drag', name: 'Kleeblatt-Achtel', desc: 'Boulevard 8 unter dem Kleeblatt 8 durch', a: [760, 700], dir: [1, 0], len: 201 },
+  { id: 'n-drag-19', kind: 'drag', name: 'Highway-Unterführung', desc: 'Boulevard 19 nach Süden unter dem Highway durch', a: [642, 745], dir: [0, 1], len: 201 },
+  { id: 'n-drag-760', kind: 'drag', name: 'Achtelmeile West', desc: 'Die lange Gerade zwischen Hafenstraße und Boulevard 19', a: [250, 760], dir: [1, 0], len: 201 },
+
   // ---------------- Drift-Strecken auf der Straße
   { id: 'n-d-trompete', kind: 'drift', name: 'Trompete 6', desc: 'Die Schleife der Trompete 6 hoch, kurz Highway und am Kleeblatt 26 wieder runter',
     wp: [[360, 895], RAMP(10), HWY(R(10), R(6)), RAMP(6), [642, 820]] },

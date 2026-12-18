@@ -3,10 +3,13 @@
 // Ladebildschirm, dann stehen beide Autos an der Startlinie. Die Startampel („Christmas Tree“)
 // in der Mitte zählt runter (Vorstufe, Stufe, 3× Gelb, Grün). Wer vor Grün Gas gibt: Frühstart,
 // Rot, verloren. Gewinner ist, wer zuerst über die Ziellinie fährt (Zeit ab Grün).
+// Straßen-Drag (neue Welt, ctx.street): dieselbe Logik auf einer geraden Straße aus dem Strecken-Pool
+// (neuwelt/strecken.js, kind 'drag'): Ampel-Mast zwischen den Spuren, Gegner je Stufe, Strecke in beiden
+// Richtungen verkehrsfrei, danach 3 neue Angebote (ctx.onDone).
 import * as THREE from 'three';
 import { DRAG } from './geo.js';
-import { VoxGrid } from './voxel.js';
-import { TREE_LAMPS, TREE_GRID } from './dragprops.js';
+import { VoxGrid, geometriesToGroup } from './voxel.js';
+import { TREE_LAMPS, TREE_GRID, dragTreeModel } from './dragprops.js';
 
 const V = 1 / 16;
 const NAMES = ['Kenji', 'Mo', 'Lena', 'Dario', 'Jule', 'Sami', 'Ayla', 'Toni'];
@@ -27,10 +30,28 @@ export class DragRace {
     this.race = null;
     this.t = 0;
     this.beatT = 0;
-    this.spot = { x: 488, z: 97 };          // lila Kreis im Fahrerlager
-    this.buildHangout();
+    this.street = !!ctx.street;
+    if (!this.street) {
+      this.spot = { x: 488, z: 97 };          // lila Kreis im Fahrerlager
+      // Strecke: Startlinie (Mitte), Richtung, Spuren seitlich (rechts +), Länge bis zur Ziellinie
+      this.S = { x: DRAG.cx, z: DRAG.startZ, y: 14, dx: 0, dz: 1, lanes: [DRAG.cx - DRAG.lanes[0], DRAG.cx - DRAG.lanes[1]], tree: 0, len: DRAG.finishZ - DRAG.startZ };
+      this.buildHangout();
+    }
     this.buildTreeLights();
+    if (this.S) this.placeTree();
     this.buildUI();
+  }
+  // Punkt auf der Strecke: lat Meter rechts der Mitte, s Meter hinter der Startlinie
+  pos(lat, s) { const S = this.S; return { x: S.x + S.dx * s - S.dz * lat, z: S.z + S.dz * s + S.dx * lat }; }
+  along(car) { const S = this.S; return (car.x - S.x) * S.dx + (car.z - S.z) * S.dz; }
+  groundY(x, z) { return this.street ? this.c.world.topAt(x, z, this.S.y + 0.5) : this.c.world.topAt(x, z, -100); }
+  get dir() { return Math.atan2(this.S.dx, this.S.dz); }
+  // Lenken: 20 m voraus in der eigenen Spur
+  laneSteer(car, lat) { const p = this.pos(lat, this.along(car) + 20); return clamp(-wrap(Math.atan2(p.x - car.x, p.z - car.z) - car.heading) * 2.2, -1, 1); }
+  placeTree() {
+    const p = this.pos(this.S.tree, 6);
+    this.treeHolder.position.set(p.x, this.groundY(p.x, p.z), p.z);
+    this.treeHolder.rotation.y = this.dir + Math.PI;    // Lampen zeigen zu den Fahrern
   }
 
   // ---------------------------------------------------------------- Tuner-Treff
@@ -88,12 +109,12 @@ export class DragRace {
   simulate(stats) {
     const { Car, world } = this.c;
     const car = new Car(stats, world);
-    const lane = DRAG.lanes[1];
-    car.reset(lane, DRAG.startZ - 2.4, 0, world.topAt(lane, DRAG.startZ, -100));
+    const lane = this.S.lanes[1], p = this.pos(lane, -2.4);
+    car.reset(p.x, p.z, this.dir, this.groundY(p.x, p.z));
     const dt = 1 / 60;
     for (let i = 0; i < 40 * 60; i++) {
-      car.update(dt, { throttle: 1, brake: 0, handbrake: false, steer: clamp(-wrap(Math.atan2(lane - car.x, 20) - car.heading) * 2.2, -1, 1) });
-      if (car.z + 2.3 >= DRAG.finishZ) return (i + 1) * dt;
+      car.update(dt, { throttle: 1, brake: 0, handbrake: false, steer: this.laneSteer(car, lane) });
+      if (this.along(car) + 2.3 >= this.S.len) return (i + 1) * dt;
     }
     return 40;
   }
@@ -102,9 +123,9 @@ export class DragRace {
   // Leuchtende Linsen genau über den Linsen des Modells (dragprops.js, TREE_LAMPS); col 0/1 = linke/rechte Lampenreihe
   buildTreeLights() {
     const { X, LENS_Z } = TREE_GRID;
-    const holder = new THREE.Group();
-    holder.position.set(DRAG.cx, 14, DRAG.startZ + 6);
-    holder.rotation.y = Math.PI;                       // wie das Modell: Lampen zeigen zu den Fahrern
+    const holder = this.treeHolder = new THREE.Group();
+    // Straßen-Drag: der Ampel-Mast selbst kommt mit (am Drag Club steht er fest, dragprops.js)
+    if (this.street) { holder.add(geometriesToGroup(dragTreeModel())); holder.visible = false; }
     this.c.city.add(holder);
     this.lampMeshes = TREE_LAMPS.map((L) => {
       const g = new VoxGrid(X * 2, 90, 1);
@@ -158,12 +179,22 @@ export class DragRace {
     this.c.setDialog(false);
   }
   // Im lila Kreis: Gegner und Wette wählen
-  offer() {
+  offer(spot) {
     const { state, fmt, wanted, playerStats } = this.c;
     if (this.race) return;
     if (wanted() > 0) { this.c.toast('Mit der Polizei im Nacken fährt hier keiner gegen dich!', '#e74c3c'); return; }
-    if (this.myEt == null || this.myStats !== playerStats()) { this.myStats = playerStats(); this.myEt = this.simulate(this.myStats); }
-    const opts = [0, 1, 2].map((tier) => this.tuners.find((t) => t.tier === tier));
+    if (this.street) {
+      if (!spot) return;
+      this.spot = spot; this.S = spot.strip;
+      // je Strecke drei Gegner (Locker, Ernst, Profi), neu ausgewürfelt nach 2 Minuten
+      if (!spot.tuners || spot.tunersT < performance.now() - 120000) {
+        spot.tunersT = performance.now();
+        let ni = Math.floor(Math.random() * NAMES.length);
+        spot.tuners = [0, 1, 2].map((tier) => ({ tier, stats: this.randomBuild(tier, tier + ni), name: NAMES[ni++ % NAMES.length], et: null }));
+      }
+    }
+    if (this.myEt == null || this.myStats !== playerStats() || this.myS !== this.S) { this.myStats = playerStats(); this.myS = this.S; this.myEt = this.simulate(this.myStats); }
+    const opts = this.street ? spot.tuners : [0, 1, 2].map((tier) => this.tuners.find((t) => t.tier === tier));
     for (const t of opts) if (t.et == null) t.et = this.simulate(t.stats);
     const rows = opts.map((t, i) => {
       const T = TIERS[t.tier];
@@ -173,8 +204,10 @@ export class DragRace {
         ${t.stats.carName} · Bestzeit ca. ${t.et.toFixed(2).replace('.', ',')} s<br>
         Wette: <b>${fmt(T.bet)}</b></button>`;
     }).join('');
-    this.show(`<div class="drag-box"><div class="drag-title">DRAG CLUB</div>
-      <div class="drag-sub">Dein Auto: ${this.myStats.carName} · ca. ${this.myEt.toFixed(2).replace('.', ',')} s auf 201 m</div>
+    const L = Math.round(this.S.len);
+    this.show(`<div class="drag-box"><div class="drag-title">${this.street ? 'STRASSEN-DRAG' : 'DRAG CLUB'}</div>
+      ${this.street ? `<div class="drag-sub"><b>${spot.name}</b> · ${L} m geradeaus<br>${spot.desc}</div>` : ''}
+      <div class="drag-sub">Dein Auto: ${this.myStats.carName} · ca. ${this.myEt.toFixed(2).replace('.', ',')} s auf ${L} m</div>
       ${rows}
       <button class="big alt" id="drag-no">Lieber nicht</button></div>`);
     this.el.querySelectorAll('.drag-opp').forEach((b) => b.addEventListener('click', () => { this.hide(); this.start(opts[+b.dataset.i]); }));
@@ -194,16 +227,24 @@ export class DragRace {
     requestAnimationFrame(() => { bar.style.transition = 'width 1.6s linear'; bar.style.width = '100%'; });
     audio.beep(440, 0.08);
     // Startpunkt bei der Crew merken: nach dem Rennen (Sieg, Niederlage, Frühstart) geht es dorthin zurück
-    this.home = { x: player.x, z: player.z, y: player.y, h: player.heading };
+    this.home = this.street ? null : { x: player.x, z: player.z, y: player.y, h: player.heading };
     setTimeout(() => {
       // Spieler links, Gegner rechts an die Startlinie
-      const lp = DRAG.lanes[0], lo = DRAG.lanes[1], z0 = DRAG.startZ - 2.4;
-      player.reset(lp, z0, 0, world.topAt(lp, DRAG.startZ, -100));
+      const [lp, lo] = this.S.lanes, a = this.pos(lp, -2.4), b = this.pos(lo, -2.4);
+      player.reset(a.x, a.z, this.dir, this.groundY(a.x, a.z));
       const npc = new Car(t.stats, world);
-      npc.reset(lo, z0, 0, world.topAt(lo, DRAG.startZ, -100));
+      npc.reset(b.x, b.z, this.dir, this.groundY(b.x, b.z));
+      if (this.street) {
+        t.model = this.c.buildCarModel(t.stats); this.c.city.add(t.model.group);
+        this.placeTree(); this.treeHolder.visible = true;
+        // Strecke samt Bremsweg in beiden Richtungen verkehrsfrei
+        const fw = [-30, this.S.len + 160].map((s) => ({ ...this.pos(0, s), y: this.S.y }));
+        this.c.traffic.setClear([...fw, ...fw.slice().reverse()]);
+        this.clearCorridor();
+      }
       this.race = { t, T, npc, phase: 'stage', clock: 0, amberAt: 1.6 + Math.random() * 0.8, react: 0.16 + (2 - t.tier) * 0.08 + Math.random() * 0.12,
         green: null, my: null, their: null, myTrap: 0, theirTrap: 0, myReact: null, jump: false };
-      t.person.visible = false;
+      if (t.person) t.person.visible = false;
       this.c.resetCamera();
       this.setLamps({ pre: true, stage: false, amber: -1, green: false, red: false });
       this.load.classList.add('hidden');
@@ -236,7 +277,7 @@ export class DragRace {
     this.t += dt;
     const { player, audio, world } = this.c;
     // Musik aus den Boxen am Drag Club: Bass-Schlag und Hi-Hat, leiser mit Abstand
-    const d = Math.hypot(player.x - 484, player.z - 70);
+    const d = this.street ? 1e9 : Math.hypot(player.x - 484, player.z - 70);
     if (d < 70) {
       const v = (1 - d / 70) * 0.32;
       this.beatT -= dt;
@@ -250,18 +291,18 @@ export class DragRace {
     }
     // Tuner und Zuschauer bewegen sich zur Musik
     const bob = Math.sin(this.t * Math.PI * 2 * 124 / 60);
-    for (const tu of this.tuners) {
+    for (const tu of this.tuners || []) {
       const P = tu.person.userData.parts;
       if (tu.dance) { P.armL.rotation.x = -0.3 - bob * 0.25; P.armR.rotation.x = -0.3 + bob * 0.25; }
       else { P.armL.rotation.z = -0.15; P.armR.rotation.x = -0.6; }
       tu.person.position.y = world.topAt(tu.person.position.x, tu.person.position.z, -100) + Math.max(0, bob) * 0.03;
     }
-    this.crowd.forEach((p, i) => { const P = p.userData.parts; P.armR.rotation.x = i % 2 ? -2.6 - bob * 0.3 : -0.2; P.armL.rotation.x = -0.2 + bob * 0.15; });
+    (this.crowd || []).forEach((p, i) => { const P = p.userData.parts; P.armR.rotation.x = i % 2 ? -2.6 - bob * 0.3 : -0.2; P.armL.rotation.x = -0.2 + bob * 0.15; });
 
     const R = this.race;
     if (!R) return;
     R.clock += dt;
-    const npc = R.npc, lo = DRAG.lanes[1];
+    const npc = R.npc, lo = this.S.lanes[1];
     // Ampel: Vorstufe → Stufe → Gelb, Gelb, Gelb → Grün
     if (R.phase === 'stage' && R.clock > 0.7) { R.phase = 'tree'; this.setLamps({ pre: true, stage: true, amber: -1, green: false, red: false }); audio.beep(900, 0.05, 0.08); }
     if (R.phase === 'tree') {
@@ -272,21 +313,32 @@ export class DragRace {
     // Gegner: fährt nach seiner Reaktionszeit Vollgas und hält die Spur
     let thr = 0;
     if (R.green != null && R.clock - R.green > R.react && R.their == null) thr = 1;
-    const steer = clamp(-wrap(Math.atan2(lo - npc.x, 20) - npc.heading) * 2.2, -1, 1);
+    const steer = this.laneSteer(npc, lo);
     if (!thr && R.their == null) { npc.vx = 0; npc.vy = 0; npc.w = 0; }
-    npc.update(dt, R.their != null ? { throttle: 0, brake: 0.6, handbrake: false, steer } : { throttle: thr, brake: 0, handbrake: false, steer });
+    npc.update(dt, R.their != null ? { throttle: 0, brake: 1, handbrake: false, steer } : { throttle: thr, brake: 0, handbrake: false, steer });
+    if (this.street) { this.c.traffic.collide(npc); if ((R.clearT = (R.clearT || 0) - dt) <= 0) { R.clearT = 0.25; this.clearCorridor(); } }
     npc.syncModel(R.t.model);
     if (R.green != null) {
       const el = R.clock - R.green;
       if (R.myReact == null && player.speed > 0.5) R.myReact = el;
-      if (R.my == null && player.z + 2.3 >= DRAG.finishZ) { R.my = el; R.myTrap = player.kmh; }
-      if (R.their == null && npc.z + 2.3 >= DRAG.finishZ) { R.their = el; R.theirTrap = npc.kmh; }
+      if (R.my == null && this.along(player) + 2.3 >= this.S.len) { R.my = el; R.myTrap = player.kmh; }
+      if (R.their == null && this.along(npc) + 2.3 >= this.S.len) { R.their = el; R.theirTrap = npc.kmh; }
       if (R.phase === 'go') this.hud.textContent = el < 0.7 ? 'LOS!' : `${el.toFixed(2).replace('.', ',')} s · ${Math.round(player.kmh)} km/h`;
       if (R.phase === 'go' && ((R.my != null && R.their != null) || el > 30 || (R.my != null && el - R.my > 4) || (R.their != null && el - R.their > 8))) this.finish();
     }
     if (R.phase === 'done') {
       R.doneT -= dt;
       if (R.doneT <= 0) this.cleanup(true);
+    }
+  }
+  // Straßen-Drag: kein Verkehr im Korridor über die ganze Straßenbreite (auch Querverkehr an Kreuzungen),
+  // von kurz vor dem Start bis hinter den Bremsweg; Autos darin werden woanders ins Netz gesetzt
+  clearCorridor() {
+    const S = this.S, T = this.c.traffic;
+    for (const c of T.cars) {
+      if (c.mode !== 'city' || c.dead || c.hidden || Math.abs((c.y ?? S.y) - S.y) > 4) continue;
+      const s = (c.x - S.x) * S.dx + (c.z - S.z) * S.dz, lat = (c.z - S.z) * S.dx - (c.x - S.x) * S.dz;
+      if (s > -40 && s < S.len + (S.brake || 0) + 40 && Math.abs(lat) < 16) T.relocate(c, this.c.player);
     }
   }
   finish(why) {
@@ -304,12 +356,14 @@ export class DragRace {
     this.show(`<div class="drag-box"><div class="drag-title ${win ? 'win' : 'lose'}">${win ? 'GEWONNEN!' : 'VERLOREN'}</div>
       ${why ? `<div class="drag-sub">${why}</div>` : ''}
       <table class="drag-tab"><tr><th></th><th>Du</th><th>${R.t.name}</th></tr>
-      <tr><td>Zeit 201 m</td><td>${f(R.my)}</td><td>${f(R.their)}</td></tr>
+      <tr><td>Zeit ${Math.round(this.S.len)} m</td><td>${f(R.my)}</td><td>${f(R.their)}</td></tr>
       <tr><td>Reaktion</td><td>${f(R.myReact)}</td><td>${f(R.react)}</td></tr>
       <tr><td>Endtempo</td><td>${R.my != null ? Math.round(R.myTrap) + ' km/h' : '–'}</td><td>${R.their != null ? Math.round(R.theirTrap) + ' km/h' : '–'}</td></tr></table>
       <div class="drag-sub">${win ? '+' : '−'}${fmt(bet)}${state.infinite ? ' (Testmodus: Geld bleibt gleich)' : ''}</div>
       <button class="big" id="drag-ok">Weiter</button></div>`);
     this.el.querySelector('#drag-ok').addEventListener('click', () => { this.hide(); this.cleanup(true); });
+    // Straßen-Drag: ins Ziel gekommen → 3 neue Angebote auf der Karte
+    if (this.street && R.my != null && !R.jump && this.c.onDone) this.c.onDone(this.spot);
     if (win) { audio.beep(880, 0.12); setTimeout(() => audio.beep(1320, 0.2), 140); } else audio.beep(220, 0.3, 0.12, 'square');
   }
   // Gegner fährt zurück auf seinen Platz, Lichter aus; mit back = true steht der Spieler wieder
@@ -325,10 +379,16 @@ export class DragRace {
     }
     this.home = null;
     const t = R.t;
-    t.model.group.position.set(t.home.x, t.home.y, t.home.z);
-    t.model.group.rotation.set(0, Math.PI, 0);
-    t.model.body.rotation.set(0, 0, 0);
-    t.person.visible = true;
+    if (this.street) {
+      this.c.city.remove(t.model.group); t.model = null;
+      this.treeHolder.visible = false;
+      this.c.traffic.setClear(null);
+    } else {
+      t.model.group.position.set(t.home.x, t.home.y, t.home.z);
+      t.model.group.rotation.set(0, Math.PI, 0);
+      t.model.body.rotation.set(0, 0, 0);
+      t.person.visible = true;
+    }
     t.et = null; // nächstes Mal neu rechnen (Teile bleiben gleich, Werte auch)
     this.setLamps({ pre: false, stage: false, amber: -1, green: false, red: false });
     this.hud.classList.add('hidden');

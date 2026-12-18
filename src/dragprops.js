@@ -77,6 +77,8 @@ export const TREE_LAMPS = [];
   });
 })();
 export const TREE_GRID = { X: TX, NX: TNX, NZ: TNZ, LENS_Z: 5 };
+// Ampel-Mast („Christmas Tree“), auch für Straßen-Drags (dragrace.js)
+export function dragTreeModel() { return treeModel(); }
 function treeModel() {
   const g = new VoxGrid(TNX, 90, TNZ), X = TX;
   g.box(X - 5, 0, 1, X + 4, 1, 6, 6);                    // Fußplatte
