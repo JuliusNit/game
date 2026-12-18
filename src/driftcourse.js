@@ -75,7 +75,7 @@ export function buildCourse(spot, world) {
     for (const [i, p] of route.entries()) { const d = Math.hypot(p.x - spot.x, p.z - spot.z); if (d < bd) { bd = d; bi = i; } }
     route = [...route.slice(bi), ...route.slice(0, bi)];
   } else {
-    D = COURSES[spot.name];
+    D = spot.def || COURSES[spot.name];   // eigener Parcours (neue Welt: strecken.js) oder einer der alten
     route = closedSpline(D.pts.map(([x, z]) => ({ x, z })));
   }
   const n = route.length;
