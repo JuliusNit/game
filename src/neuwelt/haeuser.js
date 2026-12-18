@@ -510,6 +510,12 @@ export function buildHouses(W) {
         const nx = -R.tz[i], nz = R.tx[i];
         for (let off = -Wd; off <= Wd; off += 0.5) { const x = Math.floor(R.x[i] + nx * off), z = Math.floor(R.z[i] + nz * off); if (x >= 0 && z >= 0 && x < N && z < N) d[x + N * z] = 0; }
       }
+      // Knick-Stöße: runde Außenecke mit Gehweg gehört zur Straße (sonst reicht der Parkplatz-Asphalt bis an die Fahrbahn)
+      for (const e of [0, 1]) if (e ? R.jB : R.jA) {
+        const k = e ? R.n - 1 : 0;
+        for (let z = Math.floor(R.z[k] - Wd); z <= R.z[k] + Wd; z++) for (let x = Math.floor(R.x[k] - Wd); x <= R.x[k] + Wd; x++)
+          if (x >= 0 && z >= 0 && x < N && z < N && Math.hypot(x + 0.5 - R.x[k], z + 0.5 - R.z[k]) <= Wd) d[x + N * z] = 0;
+      }
     }
     chamfer(dS, N, N); chamfer(dO, N, N);
     for (const p of W.piers) {   // Pfeiler: quer über die ganze Brückenbreite, ±(w/2 + 0,8) m längs
@@ -632,6 +638,7 @@ export function buildHouses(W) {
     const bands = []; for (let m = 0; m < 6; m++) { const b = 0.5 + 16.5 * m; bands.push([b, b + 5, 1], [b + 11.5, b + 16.5, -1]); }   // [v0, v1, Richtung zur Gasse]
     const roadsP = W.roads.filter((R) => R.spec.cls === 'highway' || R.spec.cls === 'ramp').sort((a, b) => (a.spec.cls === 'highway' ? 0 : 1) - (b.spec.cls === 'highway' ? 0 : 1));
     let nStall = 0, nCar = 0;
+    const stl = [];   // belegte Stellplätze samt Gasse: keine Überschneidungen
     for (const R of roadsP) for (const sg of [1, -1]) for (const [b0, b1, fd] of bands) {
       if (b0 > R.half + 80) continue;
       const vc = (b0 + b1) / 2;
@@ -642,13 +649,19 @@ export function buildHouses(W) {
         px = x; pz = z;
         if (acc < 2.6) continue;
         const t = [R.tx[i], R.tz[i]], n = [nx, nz], o = [R.x[i], R.z[i]];
+        // enge Kurven (Rampen-Schleifen): Reihen weit außen fächern auf und kreuzen sich – dort keine Stellplätze
+        const i0 = Math.max(0, i - 4), i1 = Math.min(R.n - 1, i + 4), ds = R.s[i1] - R.s[i0] || 1;
+        const kap = Math.abs(Math.atan2(R.tx[i0] * R.tz[i1] - R.tz[i0] * R.tx[i1], R.tx[i0] * R.tx[i1] + R.tz[i0] * R.tz[i1])) / ds;
+        if (kap * b1 > 0.12) continue;
         const gid = regAt(x, z); if (gid < 0) continue;
         const ins = (qx, qz) => regAt(qx, qz) === gid && fs(qx, qz) > 0.15 && !pier[W.c(qx, qz)];
         if (!rectAll(o, t, n, -1.3, 1.3, b0, b1, 1.3, ins)) continue;
         const av = fd > 0 ? b1 + 3.25 : b0 - 3.25, ax = o[0] + n[0] * av, az = o[1] + n[1] * av;   // Mitte der Fahrgasse davor
         if (!rectAll(o, t, n, -1.3, 1.3, Math.min(av, fd > 0 ? b1 : b0) - (fd > 0 ? 0 : 3.25), Math.max(av, fd > 0 ? b1 : b0) + (fd > 0 ? 3.25 : 0), 1.6, (qx, qz) => regAt(qx, qz) === gid && fs(qx, qz) > 0)) continue;
         if (near(x, z, 2.5, 0) || near(x, z, 4.6, 1) || near(ax, az, 4.2, 0)) continue;
-        if (!free(infl, rect(o, t, n, -1.3, 1.3, Math.min(b0, av), Math.max(b1, av)))) continue;
+        const sq = rect(o, t, n, -1.3, 1.3, Math.min(b0, av), Math.max(b1, av));
+        if (!free(infl, sq) || !free(stl, rect(o, t, n, -1.2, 1.2, b0 + 0.1, b1 - 0.1))) continue;
+        stl.push({ q: rect(o, t, n, -1.25, 1.25, b0, b1), b: bbOf(rect(o, t, n, -1.25, 1.25, b0, b1)) });
         put(x, z, 0); put(ax, az, 1); acc = 0; nStall++;
         // Linien (12 cm) zwischen den Stellplätzen, am Gassen-Ende offen
         if (close && Math.hypot(x - prev[0], z - prev[1]) > 3.3) line(close);
