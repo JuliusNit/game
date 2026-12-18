@@ -74,6 +74,8 @@ Doku: [Kernidee](docs/kernidee.md) · [Sessions](docs/sessions/)
 
 ## Änderungen
 
+- 2026-12-18 – **Neue Welt: nichts schwebt mehr über Tunneleinfahrten:** Offene Tunnel-Einschnitte zählen in `buildHouses` wieder wie Straße. Vorher wurde jedes Tunnelstück übersprungen, sodass Häuser und Hofzäune über dem offenen Einschnitt standen. Bebaubar ist nur noch der überdeckte Tunnel. Der Rand neben Einschnitt und Tunnelmund ist Gehweg statt Rasentreppe (`src/neuwelt/haeuser.js`).
+
 - 2026-12-18 – **Neue Welt: Gassen bis zur Fahrbahn, Tunnelrampe mit Mauern:** Gassen und Zufahrten der Höfe gehen jetzt durch den Gehweg bis auf die Fahrbahn, mit geradem Bordstein an den Seiten (`pv.lanes` in `src/neuwelt/haeuser.js`, `fields` in `src/neuwelt/welt.js`). Die Rampe von Allee 16 ist schon ab 0,6 m Tiefe ein Einschnitt mit Stützmauern statt einer Erdböschung mit Rasenstufen. Gebäude halten 16 m Abstand zu Tunnelmündern. Restflächen zwischen Block und Straße neben Einschnitten werden Gehweg statt Rasen. An der Zonengrenze gibt es kein Keilhaus mehr.
 
 - 2026-12-17 – **Neue Welt: saubere Straßen-Knicke:** Wo genau zwei Straßen am selben Punkt aneinander anschließen (Knick, Ecke oder gerade Naht, z. B. Allee 16/10), hat das Ende jetzt eine runde Kappe statt eines flachen Schnitts. Dort werden die Flächen hart statt weich verschmolzen. So bleibt außen im Knick kein treppiger Rasenkeil mehr, und an Nähten entsteht keine Beule. An Einmündungen (Ende mitten in einer anderen Straße) bleibt der flache Schnitt mit Eckenrundung (`buildRoads`/`fields` in `src/neuwelt/welt.js`, 13 Stöße).
