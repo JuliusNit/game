@@ -1,13 +1,18 @@
 // Navi: kürzeste Route über das Straßennetz (A* auf einem 2-m-Raster) mit zwei Ebenen:
 // Ebene 0 = Straßen am Boden, Ebene 1 = Stelzen-Highway und Rampen. Gewechselt wird nur
 // dort, wo eine Rampe den Boden erreicht.
-import { N, GROUND } from './geo.js';
+import { N as N_ALT, GROUND } from './geo.js';
 
-const C = 2, M = N / C, MM = M * M;
+const C = 2;
+let N = N_ALT, M = N / C, MM = M * M;
 
 export class Nav {
   constructor(world) {
     this.world = world;
+    N = world.N || N_ALT; M = N / C; MM = M * M;
+    // Bodenhöhe je Zelle (neue Welt: Gelände ist nicht überall auf Stadtniveau)
+    this.gy = new Float32Array(MM).fill(GROUND);
+    if (world.gnd) for (let j = 0; j < M; j++) for (let i = 0; i < M; i++) this.gy[i + M * j] = world.gnd[i * C + N * j * C];
     this.ok = new Uint8Array(MM * 2);
     this.hgt = new Float32Array(MM);   // Deckhöhe je Zelle (Ebene 1)
     for (let j = 0; j < M; j++) for (let i = 0; i < M; i++) {
@@ -39,7 +44,7 @@ export class Nav {
     const ci = Math.floor(x / C), cj = Math.floor(z / C);
     const ii = Math.min(M - 1, Math.max(0, ci)), jj = Math.min(M - 1, Math.max(0, cj));
     let layer = 0;
-    if (y !== undefined && this.ok[MM + ii + M * jj] && y > this.hgt[ii + M * jj] - 1.5 && y > GROUND + 1.5) layer = 1;
+    if (y !== undefined && this.ok[MM + ii + M * jj] && y > this.hgt[ii + M * jj] - 1.5 && y > this.gy[ii + M * jj] + 1.5) layer = 1;
     for (let r = 0; r < 40; r++) {
       let best = -1, bd = 1e9;
       for (let dj = -r; dj <= r; dj++) for (let di = -r; di <= r; di++) {
@@ -66,7 +71,7 @@ export class Nav {
     this.g[s] = 0; this.stamp[s] = gen; this.from[s] = -1;
     push(s, h(s));
     let found = false, iter = 0;
-    const low = (c) => this.hgt[c] < GROUND + 0.9; // Rampenfuß
+    const low = (c) => this.hgt[c] < this.gy[c] + 0.9; // Rampenfuß
     while (heap.length && iter++ < 200000) {
       const n = pop();
       if (this.closed[n] === gen) continue;

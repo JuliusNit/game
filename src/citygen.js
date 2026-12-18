@@ -171,6 +171,7 @@ export function buildGraph(roads, rounds) {
         if (Math.max(p1.z, p2.z) < Math.min(q1.z, q2.z) || Math.max(q1.z, q2.z) < Math.min(p1.z, p2.z)) continue;
         const r = segX(p1.x, p1.z, p2.x, p2.z, q1.x, q1.z, q2.x, q2.z);
         if (!r) continue;
+        if (Math.abs((p1.y ?? 0) - (q1.y ?? 0)) > 2.5) continue;   // Brücke über / Tunnel unter einer Straße: keine Kreuzung
         J.push({ x: lerp(p1.x, p2.x, r[0]), z: lerp(p1.z, p2.z, r[0]), refs: [{ r: i, s: lerp(p1.s, p2.s, r[0]) }, { r: j, s: lerp(q1.s, q2.s, r[1]) }] });
       }
     }

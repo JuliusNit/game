@@ -1,6 +1,11 @@
 // Voxel Drift City – Prototyp
 import * as THREE from 'three';
-import { World, N, GROUND, CMIN, CMAX } from './world.js';
+import { World, N as N_ALT, GROUND, CMIN, CMAX } from './world.js';
+import { SpielWelt } from './neuwelt/spiel.js';
+import { NEON } from './neuwelt/welt.js';
+// Neue Welt (1280 m) ist die Spielwelt (Julius, 2026-12-18); die alte 640-m-Welt nur noch mit ?altwelt
+const NEUWELT = !/[?&]altwelt/.test(location.search);
+const N = NEUWELT ? 1280 : N_ALT;
 import { MATERIALS } from './voxel.js';
 import { Sky, Clouds, SkidMarks, LampGlow, waterTime } from './effects.js';
 import { GameClock, smoothstep } from './time.js';
@@ -734,7 +739,7 @@ function spawnJobMarkers() {
 
 // ---------- Initialisierung ----------
 function init() {
-  world = new World();
+  world = NEUWELT ? new SpielWelt() : new World();
   worldMesh = world.buildMeshes();
   city.add(worldMesh);
   sky = new Sky(city);
@@ -745,27 +750,33 @@ function init() {
   skids = new SkidMarks(city);
   lampGlow = new LampGlow(city, world.lamps || []);
   lights = new TrafficLights(city, world);
-  traffic = new Traffic(city, world, 30, 14, lights);
+  traffic = new Traffic(city, world, NEUWELT ? 60 : 30, 14, lights);
   traffic.onExplode = onTankerExplode;
   traffic.onHonk = (c) => audio.otherHorn(0.12 * Math.max(0, 1 - Math.hypot(c.x - player.x, c.z - player.z) / 40));
-  props = new Props(city, world);
-  new DragProps(city, world);
-  new ParkProps(city, world);
-  drag = new DragRace({ city, world, get player() { return player; }, Car, buildCarModel, buildPerson, animatePerson, computeStats, defaultState, PARTS, PAINTS, audio, toast, fmt, state, saveState,
-    setDialog: (v) => { game.dialog = v; }, playerStats: () => stats, wanted: () => game.wanted, resetCamera: () => { camState.init = false; },
-    backAtCrew: () => { game.ignoreMarker = markers.find((m) => m.kind === 'drag'); endDrift(); endJump(true); } });
-  addMarker({ kind: 'drag', x: drag.spot.x, z: drag.spot.z, color: 0xb06bff });
   nav = new Nav(world);
-  races = new StreetRaces({ city, world, nav, traffic, get player() { return player; }, Car, buildCarModel, computeStats, defaultState, PARTS, PAINTS, audio, toast, fmt, state, saveState,
-    setDialog: (v) => { game.dialog = v; }, playerStats: () => stats, wanted: () => game.wanted, resetCamera: () => { camState.init = false; }, addMarker, removeMarker, setWanted: (n) => setWanted(n), get flagArt() { return ICON_ART.street; } });
-  races.initOffers();   // 3 Strecken aus dem Pool (racepool.js) auf der Karte
-  new Barriers(city, world);
-  new RoadMarks(city, world);
-  new Landmarks(city, world);
-  railway = new Railway(city, world);
-  train = new Train(city, world);
-  cacti = new Cacti(city, world);
-  peds = new Pedestrians(city, world, 26);
+  if (NEUWELT) {
+    // Teile, die fest an die alte Karte gebunden sind (Dragstrip, Bahn, Wüste, alte Strecken), gibt es in der neuen Welt noch nicht
+    props = { update() {} };
+    train = { boxes: [], update() {}, collide() { return false; } };
+  } else {
+    props = new Props(city, world);
+    new DragProps(city, world);
+    new ParkProps(city, world);
+    drag = new DragRace({ city, world, get player() { return player; }, Car, buildCarModel, buildPerson, animatePerson, computeStats, defaultState, PARTS, PAINTS, audio, toast, fmt, state, saveState,
+      setDialog: (v) => { game.dialog = v; }, playerStats: () => stats, wanted: () => game.wanted, resetCamera: () => { camState.init = false; },
+      backAtCrew: () => { game.ignoreMarker = markers.find((m) => m.kind === 'drag'); endDrift(); endJump(true); } });
+    addMarker({ kind: 'drag', x: drag.spot.x, z: drag.spot.z, color: 0xb06bff });
+    races = new StreetRaces({ city, world, nav, traffic, get player() { return player; }, Car, buildCarModel, computeStats, defaultState, PARTS, PAINTS, audio, toast, fmt, state, saveState,
+      setDialog: (v) => { game.dialog = v; }, playerStats: () => stats, wanted: () => game.wanted, resetCamera: () => { camState.init = false; }, addMarker, removeMarker, setWanted: (n) => setWanted(n), get flagArt() { return ICON_ART.street; } });
+    races.initOffers();   // 3 Strecken aus dem Pool (racepool.js) auf der Karte
+    new Barriers(city, world);
+    new RoadMarks(city, world);
+    new Landmarks(city, world);
+    railway = new Railway(city, world);
+    train = new Train(city, world);
+    cacti = new Cacti(city, world);
+  }
+  peds = new Pedestrians(city, world, NEUWELT ? 40 : 26);
   // Spawnpunkte für Polizei überall im Straßennetz
   spawnPool = [...world.roadPoints];
   for (const e of world.graph.edges) for (let s = 15; s < e.len - 15; s += 30) { const q = e.path.pts[Math.min(e.path.pts.length - 1, Math.round(s * 2))]; if (world.isRoad(q.x, q.z, q.y) && !world.isWater(q.x, q.z)) spawnPool.push({ x: q.x, z: q.z, y: world.topAt(q.x, q.z, q.y + 0.5) }); }
@@ -803,6 +814,7 @@ function rebuildPlayerModel() {
 // laufen stufenlos über applyDaylight() nach der Spieluhr.
 function setNight(v) {
   night = v;
+  NEON.value = v ? 1 : 0;   // Leuchtschilder und Fenster der neuen Welt
   MATERIALS.lit.emissive.set(0xffc766);
   if (playerModel) { playerModel.headlight.visible = v; playerModel.beam.visible = v && mode === 'city'; }
   for (const p of police) if (p.model.headlight) { p.model.headlight.visible = v; p.model.beam.visible = v; }
@@ -2614,7 +2626,7 @@ function updateCity(dt, t) {
   train.update(dt, t);
   if (train.collide(player, (imp) => { camState.shake = 1; audio.burst(0.5, 120, 0.6); })) endDrift(true);
   for (const p of police) train.collide(p.car);
-  peds.update(dt, player, player.x > CMIN - 20 && player.x < CMAX + 20 && player.z > CMIN - 20 && player.z < CMAX + 20);
+  peds.update(dt, player, NEUWELT || player.x > CMIN - 20 && player.x < CMAX + 20 && player.z > CMIN - 20 && player.z < CMAX + 20);
   updateRoute(dt);
   const rideT = game.onTruck, ride0 = rideT && { x: rideT.x, z: rideT.z, y: rideT.y, h: rideT.heading };
   traffic.update(dt, focus, night);
@@ -2951,6 +2963,8 @@ function frame(now) {
     player.rpm += ((900 + Math.max(0, Math.sin(t * 0.7)) * 0) - player.rpm) * dt * 3;
     player.throttle = 0; player.boost = 0;
     audio.update(player, { garage: true, muted });
+    // neue Welt: Kacheln rund um die Garage schon im Hintergrund bauen (Worker), damit beim Losfahren alles steht
+    if (NEUWELT && world.places.length) world.preload(world.places[0].x, world.places[0].z);
     renderer.render(garage.scene, garage.camera);
     if (gv.state === 'tune' && holo.obj && !$('gv-holo').classList.contains('hidden')) {
       holo.update(dt);

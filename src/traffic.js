@@ -95,7 +95,7 @@ export class Traffic {
     this.hwA = a; this.hwB = b;
     for (let i = 0; i < hwCount; i++) {
       const dir = i % 2 ? 1 : -1;
-      const lane = HW_LANES[(i >> 1) % 2];
+      const lane = (world.hwLanes || HW_LANES)[(i >> 1) % 2];
       const c = { model: mk(i + 5), mode: 'hw', dir, lane, s: a + ((i + 0.5) / hwCount) * (b - a), speed: 20, max: lane > 3 ? 22 + (i % 3) * 2 : 27 + (i % 3) * 2, wait: 0, wheel: 0 };
       const p = pathAt(hw, c.s);
       c.x = p.x + p.nx * lane * dir; c.z = p.z + p.nz * lane * dir; c.y = p.y; c.heading = Math.atan2(p.tx * dir, p.tz * dir);
@@ -112,7 +112,7 @@ export class Traffic {
     };
     for (let i = 0; i < trucks.hw; i++) {
       const dir = i % 2 ? 1 : -1;
-      const lane = HW_LANES[1];
+      const lane = (world.hwLanes || HW_LANES)[1];
       const c = { ...mkTruck(i), mode: 'hw', dir, lane, s: a + ((i + 0.25) / trucks.hw) * (b - a), speed: 18, max: 21 + (i % 3) * 0.8, wait: 0, wheel: 0 };
       const p = pathAt(hw, c.s);
       c.x = p.x + p.nx * lane * dir; c.z = p.z + p.nz * lane * dir; c.y = p.y; c.heading = Math.atan2(p.tx * dir, p.tz * dir);
@@ -428,7 +428,7 @@ export class Traffic {
     const off = c.lane * c.dir;
     const tx = p.x + p.nx * off, tz = p.z + p.nz * off;
     const want = Math.atan2(p.tx * c.dir, p.tz * c.dir);
-    c.hidden = c.s < this.hwA - 25 || c.s > this.hwB + 25 || tx < 1 || tz < 1 || tx > N - 1 || tz > N - 1;
+    c.hidden = c.s < this.hwA - 25 || c.s > this.hwB + 25 || tx < 1 || tz < 1 || tx > (this.world.N || N) - 1 || tz > (this.world.N || N) - 1;
     if (c.hidden) { c.heading = want; c.x = tx; c.z = tz; }
     else {
       c.heading += wrap(want - c.heading) * Math.min(1, dt * 6);

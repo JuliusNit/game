@@ -673,14 +673,18 @@ export class NeuWelt {
     this.did = new Uint16Array(NN); this.dcnt = new Uint8Array(NN); this.foot = new Uint8Array(NN);
     this.dyLo = new Float32Array(NN).fill(1e9); this.dyLoId = new Uint16Array(NN); this.dyD = new Float32Array(NN);   // tiefstes Brückendeck je Zelle
     const done = new Uint8Array(NN);
+    this.rwc = new Uint8Array(NN);   // angehobene Rampe / aufgefüllte Lücke: Kante ohne Geländeglättung (Mauer statt Schräge)
     for (const R of this.roads) {
-      const id = R.idx + 1, W = R.half + R.walk;
+      const id = R.idx + 1, W = R.half + R.walk, isRamp = R.spec.cls === 'ramp';
+      R.rw = isRamp ? new Float32Array(R.n) : null;
       for (let i = 0; i < R.n; i++) {
         const t = R.type[i], y = R.y[i], nx = -R.tz[i], nz = R.tx[i];
         if (t === -1) continue;
         const lift = t === 0 ? Math.max(0, y - this.land[this.c(R.x[i], R.z[i])]) : 0;
+        // Rampe über dem Gelände: Stützmauer statt Erdböschung (Julius, 2026-12-18: Böschung mit Rasenflecken und Spitzen)
+        if (isRamp && t === 0 && lift > 0.05) R.rw[i] = lift;
         // Tunnelstraße vor dem Einschnitt (tiefer als das Gelände): keine Erdböschung, daneben bleibt der Boden eben
-        const blend = t === 0 && !(R.spec.tunnel && y < this.land[this.c(R.x[i], R.z[i])] - 0.05) ? 3 + lift * 1.5 : 0;
+        const blend = t === 0 && !(R.spec.tunnel && y < this.land[this.c(R.x[i], R.z[i])] - 0.05) && !(isRamp && lift > 0.05) ? 3 + lift * 1.5 : 0;
         for (let off = -(W + blend); off <= W + blend; off += 0.5) {
           const x = Math.floor(R.x[i] + nx * off), z = Math.floor(R.z[i] + nz * off);
           if (x < 0 || z < 0 || x >= N || z >= N) continue;
@@ -691,7 +695,7 @@ export class NeuWelt {
             continue;
           }
           if (a <= W) {
-            if (!this.wat[c]) { this.th[c] = y; done[c] = 1; }
+            if (!this.wat[c]) { this.th[c] = y; done[c] = 1; if (isRamp && lift > 0.05) this.rwc[c] = 1; }
             this.foot[c] = 1;
             if (a <= R.half) { if (this.gid[c] !== id) { this.gcnt[c]++; this.gid[c] = id; } this.gy[c] = y; }
           } else if (!done[c] && !this.wat[c]) {
@@ -701,6 +705,25 @@ export class NeuWelt {
         }
       }
     }
+    // schmale Lücken (≤ 9 m) zwischen zwei angehobenen Fahrbahnen (parallele Rampen): auffüllen statt V-Rinne mit Schotter
+    const fill = new Float32Array(NN).fill(NaN), D = [[1, 0], [0, 1], [1, 1], [1, -1]];
+    const side = (x, z, dx, dz, h0) => {
+      for (let q = 1; q <= 8; q++) {
+        const X = x + dx * q, Z = z + dz * q; if (X < 0 || Z < 0 || X >= N || Z >= N) return null;
+        const c = X + N * Z; if (this.foot[c]) return this.rwc[c] && this.th[c] > h0 + 0.3 ? [this.th[c], q * Math.hypot(dx, dz)] : null;
+      }
+      return null;
+    };
+    for (let z = 1; z < N - 1; z++) for (let x = 1; x < N - 1; x++) {
+      const c = x + N * z; if (this.foot[c] || this.wat[c]) continue;
+      const h0 = this.th[c];
+      for (const [dx, dz] of D) {
+        const a = side(x, z, dx, dz, h0); if (!a) continue;
+        const b = side(x, z, -dx, -dz, h0); if (!b || a[1] + b[1] > 10) continue;
+        const v = Math.min(a[0], b[0]); if (!(fill[c] >= v)) fill[c] = v;
+      }
+    }
+    for (let c = 0; c < NN; c++) if (!isNaN(fill[c])) { this.th[c] = fill[c]; this.surf[c] = B.CONCRETE; this.rwc[c] = 1; }
   }
   c(x, z) { return Math.max(0, Math.min(N - 1, Math.floor(x))) + N * Math.max(0, Math.min(N - 1, Math.floor(z))); }
 
@@ -868,7 +891,7 @@ export class NeuWelt {
       for (let i = 0; i < R.n; i++) {
         if (R.type[i] === -1) reg(this.sb, R.x[i] - reach, R.z[i] - reach, R.x[i] + reach, R.z[i] + reach, i * 4096 + R.idx);
         if (i % 2 === 0 && (i < R.n - 1 || R.closed)) one(this.rb, R.x[i], R.z[i], i * 4096 + R.idx);
-        if (i % 2 === 0 && R.type[i] !== 0 && (i < R.n - 1 || R.closed)) { const r = R.half + R.walk + 5; reg(this.vb, R.x[i] - r, R.z[i] - r, R.x[i] + r, R.z[i] + r, i * 4096 + R.idx); }
+        if (i % 2 === 0 && (R.type[i] !== 0 || (R.rw && (R.rw[i] || R.rw[Math.min(R.n - 1, i + 2)]))) && (i < R.n - 1 || R.closed)) { const r = R.half + R.walk + 5; reg(this.vb, R.x[i] - r, R.z[i] - r, R.x[i] + r, R.z[i] + r, i * 4096 + R.idx); }
         // Flächenraster: Bodenstücke à SEG Abtastpunkte
         if (!R.cls.rail && i % SEG === 0 && (R.type[i] === 0 || R.flat[i]) && (i < R.n - 1 || R.closed)) {
           const j = R.closed ? (i + SEG) % R.n : Math.min(R.n - 1, i + SEG);
@@ -991,7 +1014,8 @@ export class NeuWelt {
       for (let k = 0; k < 4; k++) {
         const dx = k === 1 || k === 2 ? 1 : 0, dz = k >= 2 ? 1 : 0, X = wx + dx, Z = wz + dz;
         let s = 0, n = 0;
-        for (const [ax, az] of [[X - 1, Z - 1], [X, Z - 1], [X - 1, Z], [X, Z]]) { const t = th(ax, az); if (Math.abs(t - me) <= 2.5) { s += t; n++; } }
+        const rm = this.rwc[this.c(wx, wz)];
+        for (const [ax, az] of [[X - 1, Z - 1], [X, Z - 1], [X - 1, Z], [X, Z]]) { const t = th(ax, az); if (Math.abs(t - me) <= 2.5 && !(Math.abs(t - me) > 0.3 && this.rwc[this.c(ax, az)] !== rm)) { s += t; n++; } }
         let v = Q24(s / n);
         if (F) {
           const gk = (X - x0) + GW * (Z - z0), w = F.Wf[gk], hh = F.Hh[gk];
@@ -1314,6 +1338,15 @@ export class NeuWelt {
       for (const k of touched) {
         const i = bseg[k], f = info[i], j = f.j, t = bt[k], off = bo[k], a = Math.abs(off), s = off < 0 ? 0 : 1;
         const y = R.y[i] + (R.y[j] - R.y[i]) * t;
+        if (f.t === 0) {
+          // Stützmauer der Rampe: Außenkante, vom Gelände bis 0,9 m über die Fahrbahn (wächst mit der Höhe)
+          if (!R.rw || a <= W || a > W + 1) continue;
+          const lf = R.rw[i] + (R.rw[j] - R.rw[i]) * t; if (lf <= 0.05) continue;
+          const c = this.c(C.x0 + ((k % C.n) + 0.5) / V, C.z0 + (((k / C.n) | 0) + 0.5) / V);
+          if (this.gcnt[c] && this.gid[c] !== R.idx + 1) continue;
+          C.add(k, U(y - lf - 0.6), U(y + 0.9 * Math.min(1, lf / 1.2)), B.CONCRETE);
+          continue;
+        }
         if (f.t === 1 && st.rail) { this.railVox(C, k, R, i, j, t, a, off, y, U, UP); continue; }
         if (f.t === 1) {
           const u = st.arch ? R.under[i] + (R.under[j] - R.under[i]) * t : y - st.thick, b = y - st.thick, top = UP(y);
