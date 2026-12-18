@@ -77,6 +77,8 @@ Doku: [Kernidee](docs/kernidee.md) · [Sessions](docs/sessions/)
 
 ## Änderungen
 
+- 2026-12-18 – **Straight Pipe diagonal:** Das Seitenrohr kommt jetzt schräg nach außen und hinten raus (45°, 16 cm weiter vorn vor dem Hinterrad), Flamme zeigt mit. Hologramm gleich.
+
 - 2026-12-18 – **Rohre runder:** Dünne Rohre (Hochrohre, Heckrohre, Straight Pipe, Zoomies) ohne Eckvoxel, im Querschnitt ein Plus mit Loch; Vierrohr-Endrohre ohne Eckvoxel (R 0,062). Hologramme gleich.
 
 - 2026-12-18 – **Zwei neue Heckrohre:** „Hochrohre mini“ (schräg, nur 4 cm übers Heck) und „Heckrohre waagerecht“ (zwei dünne Rohre schauen unter der Stoßstange gerade 14 cm nach hinten raus), am Auto und im Hologramm (stackH / stackFlat in src/tuning.js).

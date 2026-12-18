@@ -711,9 +711,9 @@ export function buildPartModel(kind, item, st) {
     else if (pipe === 'center') { tip(10, 1.44, () => P.CHROME, 1, 3, P.ALU); tip(14, 1.44, () => P.CHROME, 1, 3, P.ALU); for (let x = 10; x <= 14; x++) crossZ(x, 4, 4, P.STEEL); }
     else if (pipe === 'cannon') tip(12, 1.6, (z) => (z <= 1 ? P.GOLD : z <= 2 ? P.TI2 : P.TI1), 0, 3, P.GOLD);
     else if (pipe === 'side') {
-      // Knick nach außen, offenes Rohr seitlich, Ende blau angelaufen
+      // Knick nach außen, Ende schräg nach außen/hinten, offen (normaler Stahl)
       for (let x = 12; x <= 17; x++) crossZ(x, 4, 4, P.STEEL); crossZ(12, 4, 5, P.WELD);
-      for (let x = 18; x <= 20; x++) ringX(x, 4, 4, 1, P.STEEL); g.set(18, 4, 4, P.SOOT);
+      for (let x = 18; x <= 20; x++) ringX(x, 4, 21 - x, 1, P.STEEL); g.set(18, 4, 3, P.SOOT);
     } else if (pipe === 'stack') {
       // Zwei Rohre steigen schräg nach oben, oben offen und blau angelaufen
       for (let x = 9; x <= 15; x++) crossZ(x, 4, 4, P.STEEL);

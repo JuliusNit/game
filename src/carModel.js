@@ -862,13 +862,13 @@ export function buildCarModel(st, opts = {}) {
   for (const [tx0] of tipSet[0]) for (const sd of tipSet[1]) exOut.push([sd * snapT(tx0), tipY, tipZ0, 0, 0, -1]);
   // Dünne Stahlrohre (3 × 3 Voxel in 48/m = Ø 6 cm, innen 1 Voxel hohl), achsparallel mit sauberem Knick
   const PS = fine ? FP : tS, ptp = fine ? pput : tput, vc = (v) => (Math.floor(v / PS) + 0.5) * PS, TR = 0.024; // ohne Eckvoxel: Querschnitt wie ein Plus, wirkt runder
-  if (tipStyle === 'side') { // Straight Pipe: gerades Rohr kommt vor dem rechten Hinterrad unter dem Schweller seitlich raus
-    const zs = vc(zR + WR + 0.2), yS = vc(0.125), R = TR, yU = Math.max(-2 * r, MIN_CLEAR - rideRef); // Mitte auf Voxelmitte, 5 Voxel breit: rund und hohl
+  if (tipStyle === 'side') { // Straight Pipe: kommt vor dem rechten Hinterrad unter dem Schweller schräg nach außen/hinten raus
+    const zs = vc(zR + WR + 0.36), yS = vc(0.125), R = 0.03, yU = Math.max(-2 * r, MIN_CLEAR - rideRef); // R 0,03: auch schräg ohne Lücken
     let xo = planHW(b, zs) + flare * 0.7;             // Außenkante der Karosserie (mit Schweller/Bodykit) an der Stelle messen
     for (let iz = cell(zs - 0.06 + PAD); iz <= cell(zs + 0.06 + PAD); iz++) for (let iy = cell(yS - R); iy <= cell(yS + R); iy++) for (let ix = GX - 1; ix >= 0; ix--)
       if (inG(ix, iy, iz) && reg[I(ix, iy, iz)]) { xo = Math.max(xo, X(ix) + r / 2); break; }
     tubeSeg([planHW(b, zs) - 0.2, yS, zs], [xo - 0.06, yS, zs], R, () => C.CHROME, false, 0.01, PS, ptp); tubeSeg([planHW(b, zs) - 0.2, yU + R, zs], [planHW(b, zs) - 0.2, yS + R, zs], R, () => C.CHROME, false, 0.01, PS, ptp);   // Bogen vom Unterboden-Rohr hoch
-    tubeSeg([xo - 0.1, yS, zs], [xo + 0.1, yS, zs], R, () => C.CHROME, true, 0.01, PS, ptp); // normaler Stahl
+    tubeSeg([xo - 0.1, yS, zs], [xo + 0.08, yS, zs - 0.18], R, () => C.CHROME, true, 0.01, PS, ptp); // diagonal, normaler Stahl
   }
   const steel = (u, e) => (e ? C.CHROME : C.CHROME);
   if (tipStyle === 'stack') { // Hochrohre: unter der Stoßstange nach hinten, Knick, dann schräg nach hinten hoch übers Heck
@@ -1460,7 +1460,7 @@ export function buildCarModel(st, opts = {}) {
         if (serie) { pot(0.37, zEnd, zEnd + 0.38, 0.25, mufM, mufC); pot(-0.37, zEnd, zEnd + 0.38, 0.25, mufM, mufC, false); tubeZ(xp, zEnd + 0.38, zR + 0.9); } // großer Endtopf
         else if (pipe === 'dual') { tubeZ(-xp, zEnd + 0.26, zR + 0.9); tubeZ(xp, zEnd + 0.26, zR + 0.9); pot(0.32, zEnd, zEnd + 0.26, 0.1, mufM, mufC); pot(-0.32, zEnd, zEnd + 0.26, 0.1, mufM, mufC); } // zwei Töpfe
         else { tubeZ(xp, zEnd + 0.3, zR + 0.9); pot(0.32, zEnd, zEnd + 0.3, 0.12, mufM, mufC); pot(-0.32, zEnd, zEnd + 0.3, 0.12, mufM, mufC); } // ein Topf (Titan bei der Kanone)
-      } else { const zs = zR + WR + 0.2; tubeZ(xp, zs, zR + 0.9); tubeX(xp, planHW(b, zs) - 0.15, zs); }
+      } else { const zs = zR + WR + 0.36; tubeZ(xp, zs, zR + 0.9); tubeX(xp, planHW(b, zs) - 0.15, zs); }
     } else {
       // Heck-/Mittelmotor: kurzer Weg vom Motor zum Topf hinter der Hinterachse
       pot(0.35, zEnd, zEnd + 0.3, 0.25, mufM, mufC); pot(-0.35, zEnd, zEnd + 0.3, 0.25, mufM, mufC, false);
