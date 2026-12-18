@@ -639,7 +639,8 @@ export class NeuWelt {
     }
     for (const R of this.roads) for (let i = 0; i < R.n; i++) {
       const h = R.y[i] - this.base[this.c(R.x[i], R.z[i])];
-      R.type[i] = h < -2 ? -1 : h >= (R.cls.rail ? 0.3 : 2.5) ? 1 : 0;   // Bahn: schon kleine Steigung als gemauerte Rampe (kein Erdhügel mit schwebendem Gleis)
+      // Tunnelrampen schon ab 0,6 m Tiefe als Einschnitt mit Stützmauern (Julius, 2026-12-18: vorher Erdböschung mit Rasenstufen)
+      R.type[i] = h < (R.spec.tunnel ? -0.6 : -2) ? -1 : h >= (R.cls.rail ? 0.3 : 2.5) ? 1 : 0;   // Bahn: schon kleine Steigung als gemauerte Rampe (kein Erdhügel mit schwebendem Gleis)
     }
     // bündige Brücken: Deck auf Höhe der anschließenden Straße – Fahrbahn läuft ohne Naht durch (Bodenraster deckt sie mit ab)
     for (const R of this.roads) {
@@ -1132,6 +1133,22 @@ export class NeuWelt {
         if (d > ri + RF + 2) continue;
         U[k] = Math.max(U[k], ri - d);
         Wf[k] = Math.max(Wf[k], ri - ring.walk - d);
+      }
+    }
+    // Gassen/Zufahrten der Höfe gehen bis auf die Fahrbahn (Julius, 2026-12-18): im Gehweg wird die Gassenfläche Fahrbahn,
+    // an ihren Seiten entsteht ein gerader Bordstein (haeuser.js pv.lanes)
+    const LN = layer === 0 && this.pave && this.pave.lanes;
+    if (LN) for (const q of LN) {
+      let bx0 = 1e9, bz0 = 1e9, bx1 = -1e9, bz1 = -1e9, cx = 0, cz = 0;
+      for (const p of q) { bx0 = Math.min(bx0, p[0]); bx1 = Math.max(bx1, p[0]); bz0 = Math.min(bz0, p[1]); bz1 = Math.max(bz1, p[1]); cx += p[0] / q.length; cz += p[1] / q.length; }
+      if (bx1 < x0 - 1 || bx0 > x0 + GW + 1 || bz1 < z0 - 1 || bz0 > z0 + GW + 1) continue;
+      const E = q.map((a, i) => { const b = q[(i + 1) % q.length], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; let nx = -(b[1] - a[1]) / l, nz = (b[0] - a[0]) / l; if ((cx - a[0]) * nx + (cz - a[1]) * nz > 0) { nx = -nx; nz = -nz; } return [a[0], a[1], nx, nz]; });
+      for (let gz = Math.max(0, Math.floor(bz0 - z0) - 2); gz <= Math.min(GW - 1, Math.ceil(bz1 - z0) + 2); gz++) for (let gx = Math.max(0, Math.floor(bx0 - x0) - 2); gx <= Math.min(GW - 1, Math.ceil(bx1 - x0) + 2); gx++) {
+        const k = gx + GW * gz; if (U[k] > 1e8 || isNaN(Hh[k]) || Wf[k] > 2) continue;
+        const px = x0 + gx, pz = z0 + gz;
+        let dl = -1e9; for (const e of E) dl = Math.max(dl, (px - e[0]) * e[2] + (pz - e[1]) * e[3]);
+        const v = Math.max(dl, Wf[k] - 0.6);
+        if (v < U[k]) { U[k] = v; Wf[k] = Math.min(Wf[k], v); }
       }
     }
     for (let k = 0; k < NG; k++) if (Hw[k] > 0) Hh[k] = Hs[k] / Hw[k];

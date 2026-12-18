@@ -301,7 +301,17 @@ export function buildHouses(W) {
     for (let i = 0; i < 4; i++) { const a = q[i], b = q[(i + 1) % 4]; s.push([(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]); m[0] += a[0] / 4; m[1] += a[1] / 4; }
     s.push(m); return s;
   };
-  const okIn = (q, id, minF) => samples(q).every((p) => labAt(p[0], p[1]) === id && Fs(p[0], p[1]) >= minF);
+  // Tunnelmünder freihalten (Julius, 2026-12-18): kein Gebäude näher als 16 m an einem Portal (sonst fährt man in ein Hallentor)
+  const portals = [];
+  for (const Rd of W.roads) if (Rd.cov) for (let i = 0; i + 1 < Rd.n; i++) if (Rd.type[i] === -1 && Rd.type[i + 1] === -1 && Rd.cov[i] !== Rd.cov[i + 1]) portals.push([Rd.x[i], Rd.z[i]]);
+  const polyDist = (q, x, z) => {
+    if (inside(q, x, z)) return 0;
+    let d = 1e9;
+    for (let i = 0; i < q.length; i++) { const a = q[i], b = q[(i + 1) % q.length], dx = b[0] - a[0], dz = b[1] - a[1], f = Math.max(0, Math.min(1, ((x - a[0]) * dx + (z - a[1]) * dz) / (dx * dx + dz * dz || 1))); d = Math.min(d, Math.hypot(x - a[0] - dx * f, z - a[1] - dz * f)); }
+    return d;
+  };
+  const noPortal = (q) => portals.every((p) => polyDist(q, p[0], p[1]) > 16);
+  const okIn = (q, id, minF) => noPortal(q) && samples(q).every((p) => labAt(p[0], p[1]) === id && Fs(p[0], p[1]) >= minF);
   const rect = (o, t, n, u0, u1, v0, v1) => [0, 1, 2, 3].map((k) => { const u = k === 0 || k === 3 ? u0 : u1, v = k < 2 ? v0 : v1; return [o[0] + t[0] * u + n[0] * v, o[1] + t[1] * u + n[1] * v]; });
   const heightOf = (zone, id, s, p, hwNear) => {
     const u = hsh(id, s, 9), rr = Math.hypot(p[0] - CENTER[0], p[1] - CENTER[1]);
@@ -423,7 +433,10 @@ export function buildHouses(W) {
   // nicht mehr eine Fläche darüber – sonst deckt der angehobene Gehweg der Blöcke sie zu (Julius, 2026-12-12).
   // pv.full: Zelle ganz in einer Fläche → Höhe; pv.part: Randzellen → Liste der Flächen (Punkt-im-Vieleck je Säule)
   // pv.ln: weiße Linien auf dem Asphalt (Parkplätze): Zelle → Liste von Vierecken
-  const pv = { polys: [], full: new Float32Array(NN).fill(NaN), part: new Map(), yy: new Float32Array(NN).fill(NaN), yw: new Float32Array(NN), ln: new Map() };
+  const pv = { polys: [], full: new Float32Array(NN).fill(NaN), part: new Map(), yy: new Float32Array(NN).fill(NaN), yw: new Float32Array(NN), lanes: [], ln: new Map() };
+  // Gassen/Zufahrten bis auf die Fahrbahn (Julius, 2026-12-18): Stück vom Gassenende (uR, Richtung dir zur Straße) quer durch
+  // den Gehweg; welt.js fields() macht dort aus dem Gehweg Fahrbahn (Bordstein an den Seiten wie an einer Einfahrt)
+  const laneOut = (a, t, n, uR, dir, v0, v1) => pv.lanes.push(rect(a, t, n, Math.min(uR - dir * 2, uR + dir * 6), Math.max(uR - dir * 2, uR + dir * 6), v0, v1));
   const pave = (q, y) => {
     const id = pv.polys.length; pv.polys.push({ q: q.map((p) => [p[0], p[1]]), y });
     let x0 = 1e9, z0 = 1e9, x1 = -1e9, z1 = -1e9;
@@ -696,7 +709,7 @@ export function buildHouses(W) {
       }
       return [c, B1, [B1[0] + nb[0] * sP, B1[1] + nb[1] * sP], A1];
     };
-    const cornerOk = (k, push) => samples(cornerQ(k, push)).every((s) => Fs(s[0], s[1]) >= Z.set - 0.15 && labAt(s[0], s[1]) === bl.id);
+    const cornerOk = (k, push) => noPortal(cornerQ(k, push)) && samples(cornerQ(k, push)).every((s) => Fs(s[0], s[1]) >= Z.set - 0.15 && labAt(s[0], s[1]) === bl.id);
 
     // ---- Innenflächen locker bebauter Blöcke: stadtnah Wohngassen mit kleinen Häusern, außen/an der Autobahn Gewerbe ----
     const fv = winField(bl, ox, oz, w, h, Z.set);
@@ -753,7 +766,7 @@ export function buildHouses(W) {
               const e = ext(ue, va, dir);
               if (e < 0) continue;
               const q = rect(a, t, n, Math.min(ue - dir * 3, ue + dir * e), Math.max(ue - dir * 3, ue + dir * e), va - laneW / 2, va + laneW / 2);
-              pave(q, yP); placed.push({ q, b: bbOf(q) }); acc.push(va); lanes.push(q); break;
+              pave(q, yP); placed.push({ q, b: bbOf(q) }); acc.push(va); lanes.push(q); laneOut(a, t, n, ue + dir * e, dir, va - laneW / 2, va + laneW / 2); break;
             }
           }
           // Gebäude gierig im Raster: je Gebäude rundum laneW/2 frei (aufgeblähtes Rechteck); Zufahrten (Mitte ±1,5 m) bleiben frei
@@ -766,7 +779,7 @@ export function buildHouses(W) {
               let ue = ub; while (inY(ue + dir, vc, 0) && Math.abs(ue - ub) < 80) ue += dir;
               const e = ext(ue, vc, dir); if (e < 0) continue;
               const uf = ue + dir * e, cq = rect(a, t, n, Math.min(ub, uf), Math.max(ub, uf), vc - 6, vc + 6);
-              if (free(bq, cq)) return cq;
+              if (free(bq, cq)) { cq.out = [uf, dir, vc]; return cq; }
             }
             return null;
           };
@@ -787,7 +800,7 @@ export function buildHouses(W) {
                 else if (kd === 'lager') { hall(q, P(u, v), t, n, len, dep, yP, k < 0.5 ? 0 : 1, placed); stats.hallen++; }
                 else { fab(q, P(u, v), t, n, len, dep, yP, kd, k < 0.5 ? 0 : 1, placed); stats[kd === 'werk' ? 'werke' : 'werkhallen']++; }
                 infl.push({ q: qi, b: bbOf(qi) }); bq.push({ q, b: bbOf(q) });
-                if (cq) { pave(cq, yP); placed.push({ q: cq, b: bbOf(cq) }); infl.push({ q: cq, b: bbOf(cq) }); lanes.push(cq); stats.vorplatz = (stats.vorplatz || 0) + 1; }
+                if (cq) { laneOut(a, t, n, cq.out[0], cq.out[1], cq.out[2] - 6, cq.out[2] + 6); pave(cq, yP); placed.push({ q: cq, b: bbOf(cq) }); infl.push({ q: cq, b: bbOf(cq) }); lanes.push(cq); stats.vorplatz = (stats.vorplatz || 0) + 1; }
                 break;
               }
             }
@@ -837,6 +850,8 @@ export function buildHouses(W) {
             if (e0 < 0 && e1 < 0) continue;
             const q = rect(a, t, n, e0 >= 0 ? ls - e0 : ls, e1 >= 0 ? le + e1 : le, v - laneW / 2, v + laneW / 2);
             pave(q, yP); placed.push({ q, b: bbOf(q) });
+            if (e0 >= 0) laneOut(a, t, n, ls - e0, -1, v - laneW / 2, v + laneW / 2);
+            if (e1 >= 0) laneOut(a, t, n, le + e1, 1, v - laneW / 2, v + laneW / 2);
             later.push(() => { for (const side of [-1, 1]) {
               let u = ls + 3;
               while (u < le - 6) {
@@ -915,6 +930,8 @@ export function buildHouses(W) {
         k.pa = k.pb = p;
         // nur an echten Straßen (nicht am Highway-Abstand oder an der Böschung)
         if (!atRoad(k.C[0] - k.a[0] * 4, k.C[1] - k.a[1] * 4) || !atRoad(k.C[0] + k.b[0] * 4, k.C[1] + k.b[1] * 4)) { k.ok = false; continue; }
+        // spitze Ecke an einer Zonengrenze (keine Straße): kein Keilhaus (Julius, 2026-12-18: am Tunnelportal unschön)
+        if (k.alpha < 1.22 && (zEdge(k.C[0] - k.a[0] * 4, k.C[1] - k.a[1] * 4) || zEdge(k.C[0] + k.b[0] * 4, k.C[1] + k.b[1] * 4))) { k.ok = false; continue; }
         if (k.alpha < 1.22) {               // unter 70°: Keil statt Raute
           k.trap = true; k.dep = Z.D * (zone === 'low' ? 0.9 : 1);
           k.pa = k.dep / Math.sin(k.alpha); k.pb = Math.max(p, k.dep / Math.tan(k.alpha) + Z.W * 0.5);
@@ -1207,6 +1224,11 @@ export function buildHouses(W) {
   for (let c = 0; c < NN; c++) if ((lab[c] >= 0 && hb.has(lab[c])) || hwCell[c]) walk[c] = 1;
   // 3 m nach außen unter den Gehweg erweitern (bleibt unter der glatten Fläche), damit kein Rasenstreifen/keine Stufen am Rand bleiben
   for (let it = 1; it <= 3; it++) for (let c = N; c < NN - N; c++) if (!walk[c] && lab[c] < 0 && (walk[c - 1] === it || walk[c + 1] === it || walk[c - N] === it || walk[c + N] === it)) walk[c] = it + 1;
+  // Restflächen zwischen Block und Straße (z. B. neben Tunnelrampen, wo der Hang den Block abschneidet) bis 10 m weiter
+  // füllen, damit dort kein Rasen durch den Gehweg schaut (Julius, 2026-12-18); nicht über die Fahrbahn, nicht in Senken
+  // (im Straßenbereich nur oben neben einem Einschnitt: dort liegt die Fahrbahn tiefer und deckt den Boden nicht ab)
+  const ditch = (c) => { for (let d = 1; d <= 10; d++) for (const o of [d, d * N]) for (const q of [c + o, c - o]) if (q >= 0 && q < NN && W.th[q] < G - 1.2 && !W.wat[q]) return true; return false; };
+  for (let it = 4; it <= 10; it++) for (let c = 10 * N; c < NN - 10 * N; c++) if (!walk[c] && lab[c] < 0 && !W.wat[c] && !W.quay[c] && W.surf[c] !== B.SAND && W.th[c] >= G - 0.5 && dA[c] < 8 && (dA[c] > -0.5 || ditch(c)) && (walk[c - 1] === it || walk[c + 1] === it || walk[c - N] === it || walk[c + N] === it)) walk[c] = it + 1;
   // Meshes
   const mat = new THREE.MeshLambertMaterial({ vertexColors: true });
   const group = new THREE.Group(); group.name = 'haeuser';

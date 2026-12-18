@@ -1,0 +1,16 @@
+# 2026-12-18 – Knick Allee 16/10 sauber, Gassen bis zur Fahrbahn
+
+## Gewünscht
+Julius: Der Knick links (Allee 16/10) ist immer noch hässlich, der Gehweg ist teilweise grün. Gassen sollen bis zur Straße gehen, der Gehweg soll dort weg.
+
+## Umgesetzt
+- **Ursache „hässlich/grün“:** Die Rampe von Allee 16 galt erst ab 2 m Tiefe als Einschnitt (`type -1`). Im flacheren Teil stempelte `stamp()` eine 3 m breite Erdböschung mit Schotter und treppigen Rasen-Voxeln. Jetzt gilt bei Tunnelstraßen (`spec.tunnel`) schon 0,6 m Tiefe als Einschnitt, und der Einschnitt hat Stützmauern mit Zaun (`src/neuwelt/welt.js`).
+- **Folge davon:** Der Hof reichte danach bis an den Tunnelmund, und eine Werkhalle stand mit dem Tor vor dem Tunnel. Deshalb hält jetzt jedes Gebäude 16 m Abstand zu einem Portal (`noPortal` in `okIn`/`cornerOk`, `src/neuwelt/haeuser.js`).
+- **Rasen neben Einschnitten:** Die Gehweg-Füllung (`walk`) reicht neben Einschnitten bis 10 m weit (nicht über Fahrbahnen, nicht in Senken).
+- **Keilhaus:** An einer spitzen Ecke an einer Zonengrenze entsteht kein Eckhaus mehr.
+- **Gassen bis zur Fahrbahn:** Für jede Gewerbe-Zufahrt, jeden Werkhallen-Vorplatz und jedes Wohngassen-Ende merkt `haeuser.js` ein Stück quer durch den Gehweg (`pv.lanes`). `fields()` macht dort aus dem Gehweg Fahrbahn, `max(Abstand zur Gasse, Wf − 0,6)`. An den Seiten entsteht ein gerader Bordstein. 68 Stücke.
+- Geprüft: Knick von oben, aus Julius' Blickwinkel, von Süden aus Fahrerhöhe, von NO, SW und SO; vier Gassen/Zufahrten von oben und schräg. 0 Warnungen. Bilder: `bilder/2026-12-18-knick-gassen.jpg`, `bilder/2026-12-18-zufahrten.jpg`.
+
+## Offen
+- Im Mittelhaus-Block westlich der Rampe bleibt ein großer leerer Platz (Abstand zum Portal, Ecke ohne Keilhaus).
+- Neben dem Tunnelmund steht ein Werk über dem überdeckten Tunnel (16 m Abstand eingehalten).
