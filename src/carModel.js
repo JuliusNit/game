@@ -817,7 +817,7 @@ export function buildCarModel(st, opts = {}) {
   const tipStyle = st.exhaust || b.tips || (st.cyl === 8 ? 'v8' : st.turbo ? 'turbo' : 'single');
   // Außenradien wie im Hologramm (partsModel, TIP_R): groß genug, dass das Rohr bei 32 Voxel/m rund und hohl ist
   const tipSet = { single: [[[0.5, 0.08]], [1]], dual1: [[[0.36, 0.08], [0.56, 0.08]], [1]], dual: [[[0.5, 0.095]], [1, -1]], titan: [[[0.48, 0.11]], [1]],
-    quad: [[[0.36, 0.085], [0.56, 0.085]], [1, -1]], cannon: [[[0.45, 0.08]], [1]], center: [[[0.1, 0.09]], [1, -1]],
+    quad: [[[0.36, 0.07], [0.56, 0.07]], [1, -1]], cannon: [[[0.45, 0.1]], [1]], center: [[[0.1, 0.09]], [1, -1]],
     v8: [[[0.36, 0.09], [0.56, 0.09]], [1, -1]], turbo: [[[0.5, 0.1]], [1, -1]], side: [[], []], stack: [[], []], zoomies: [[], []] }[tipStyle] || [[[0.5, 0.08]], [1]];
   const tipY = fine ? Math.round(0.13 / FR) * FR : 0.13, snapT = (v) => (fine ? Math.round(v / FR) * FR : v); // Mitte auf Voxelgrenze: Kreis symmetrisch
   const tipZ0 = (tipStyle === 'cannon' ? -0.15 : -0.09) - (KR ? Math.max(0, prof(KR.rear.prof, 0.13 / yTR) - kitNoseR) : 0);
@@ -871,12 +871,13 @@ export function buildCarModel(st, opts = {}) {
     tubeSeg([xo - 0.1, yS, zs], [xo + 0.1, yS, zs], R, () => C.CHROME, true, 0.01, PS, ptp); // normaler Stahl
   }
   const steel = (u, e) => (e ? C.CHROME : C.CHROME);
-  if (tipStyle === 'stack') { // Hochrohre: unter der Stoßstange nach hinten, Knick, dann senkrecht hoch übers Heck
+  if (tipStyle === 'stack') { // Hochrohre: unter der Stoßstange nach hinten, Knick, dann schräg nach hinten hoch übers Heck
     const yTop = vc(deckTop + (st.exStack ?? 0.3)), yb = vc(0.09), zs = vc(tipZ0 + 0.01);
     for (const sx of [1, -1]) { const x = vc(sx * 0.5);
       tubeSeg([x, yb, 0.12], [x, yb, zs - TR], TR, () => C.CHROME, false, 0.01, PS, ptp);
       for (const y of [yb + 0.05]) for (const dx of [-2, -1, 0, 1, 2]) for (const dz of [-2, -1, 0, 1, 2]) if (Math.abs(dx) === 2 || Math.abs(dz) === 2) if (Math.hypot(dx, dz) < 2.6) ptp(x + dx * PS, y, zs + dz * PS, C.HUB); // Schelle
-      tubeSeg([x, yb - TR, zs], [x, yTop, zs], TR, steel, true, 0.01, PS, ptp);
+      const lean = 0.24 * Math.min(1.3, (yTop - yb) / 0.95);   // gleiche Neigung bei jeder Länge
+      tubeSeg([x, yb - TR, zs], [x, yTop, zs - lean], TR, steel, true, 0.01, PS, ptp);
     }
   }
   if (tipStyle === 'zoomies' && !opts._noPoke) {
@@ -885,10 +886,12 @@ export function buildCarModel(st, opts = {}) {
     const sides = engL === 'V8' || engL === 'V6' || engL === 'B6' ? [1, -1] : [1];
     const span = Math.min(engZ[1] - engZ[0] - 0.1, nPer * 0.12);
     for (const sx of sides) for (let i = 0; i < nPer; i++) {
-      const pz = vc(engC - span / 2 + (i + 0.5) * span / nPer), t = topAt(b, pz), x = vc(sx * 0.26), yc = vc(t + 0.12);
-      tubeSeg([x, t - 0.14, pz], [x, yc + TR, pz], TR, () => C.CHROME, false, 0.01, PS, ptp);
-      tubeSeg([x - sx * TR, yc, pz], [x + sx * 0.1, yc, pz], TR, steel, true, 0.01, PS, ptp);
-      if (!bay) fillM(x - 0.1, x + 0.1, t - 0.05, t, pz - 0.1, pz + 0.1, (xx, y, z) => (Math.max(Math.abs(xx - x), Math.abs(z - pz)) < TR + 0.025 ? C.GAP : 0), false);
+      // Zoomies in Teile-Auflösung 32 Voxel/m (Julius): 3 × 3 Voxel, Mitte hohl
+      const v32 = (v) => (Math.floor(v / tS) + 0.5) * tS, ZR = fine ? 0.047 : r * 0.6;
+      const pz = v32(engC - span / 2 + (i + 0.5) * span / nPer), t = topAt(b, pz), x = v32(sx * 0.26), yc = v32(t + 0.12);
+      tubeSeg([x, t - 0.14, pz], [x, yc + ZR, pz], ZR, () => C.CHROME, false, 0.01);
+      tubeSeg([x - sx * ZR, yc, pz], [x + sx * 0.1, yc, pz], ZR, steel, true, 0.01);
+      if (!bay) fillM(x - 0.1, x + 0.1, t - 0.05, t, pz - 0.1, pz + 0.1, (xx, y, z) => (Math.max(Math.abs(xx - x), Math.abs(z - pz)) < ZR + 0.025 ? C.GAP : 0), false);
     }
   }
   // F) Nitro-Flaschen: Pickup auf der Ladefläche, sonst im Kofferraum (in Garage/Laden mit offenem Deckel)
