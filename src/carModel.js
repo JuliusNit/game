@@ -816,8 +816,8 @@ export function buildCarModel(st, opts = {}) {
   // E) Auspuff: Serie je Auto (b.tips) oder Tuning-Anlage (st.exhaust)
   const tipStyle = st.exhaust || b.tips || (st.cyl === 8 ? 'v8' : st.turbo ? 'turbo' : 'single');
   // Außenradien wie im Hologramm (partsModel, TIP_R): groß genug, dass das Rohr bei 32 Voxel/m rund und hohl ist
-  const tipSet = { single: [[[0.5, 0.08]], [1]], dual1: [[[0.36, 0.08], [0.56, 0.08]], [1]], dual: [[[0.5, 0.095]], [1, -1]], titan: [[[0.48, 0.11]], [1]],
-    quad: [[[0.36, 0.062], [0.56, 0.062]], [1, -1]], cannon: [[[0.45, 0.1]], [1]], center: [[[0.1, 0.09]], [1, -1]],
+  const tipSet = { single: [[[0.5, 0.08]], [1]], dual1: [[[0.36, 0.08], [0.56, 0.08]], [1]], dual: [[[0.5, 0.062]], [1, -1]], titan: [[[0.48, 0.11]], [1]],
+    quad: [[[0.36, 0.062], [0.56, 0.062]], [1, -1]], cannon: [[[0.45, 0.1]], [1]], center: [[[0.1, 0.062]], [1, -1]],
     v8: [[[0.36, 0.09], [0.56, 0.09]], [1, -1]], turbo: [[[0.5, 0.1]], [1, -1]], side: [[], []], stack: [[], []], zoomies: [[], []] }[tipStyle] || [[[0.5, 0.08]], [1]];
   const tipY = fine ? Math.round(0.13 / FR) * FR : 0.13, snapT = (v) => (fine ? Math.round(v / FR) * FR : v); // Mitte auf Voxelgrenze: Kreis symmetrisch
   const tipZ0 = (tipStyle === 'cannon' ? -0.15 : -0.09) - (KR ? Math.max(0, prof(KR.rear.prof, 0.13 / yTR) - kitNoseR) : 0);

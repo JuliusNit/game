@@ -77,6 +77,8 @@ Doku: [Kernidee](docs/kernidee.md) · [Sessions](docs/sessions/)
 
 ## Änderungen
 
+- 2026-12-18 – **Kleinere Endrohre:** Sport-Doppelrohr und Mittelauspuff haben jetzt dieselben kleinen Endrohre wie die Vierrohr-Anlage (R 0,062, ohne Eckvoxel, Loch in der Mitte), am Auto und im Hologramm.
+
 - 2026-12-18 – **Hochrohr-Längen neu:** kurz 6 cm, mittel 12 cm, lang 30 cm, extralang 50 cm übers Heck; „Hochrohre mini“ wieder raus (Heckrohre waagerecht rückt eins nach vorn).
 
 - 2026-12-18 – **Straight Pipe diagonal:** Das Seitenrohr kommt jetzt schräg nach außen und hinten raus (45°, 16 cm weiter vorn vor dem Hinterrad), Flamme zeigt mit. Hologramm gleich.

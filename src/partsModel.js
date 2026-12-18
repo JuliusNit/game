@@ -706,9 +706,9 @@ export function buildPartModel(kind, item, st) {
       if (serie) for (const [x, y, z] of [[10, 5, 9], [14, 3, 11], [11, 2, 10], [13, 6, 8]]) g.set(x, y, z, P.IRON);
       else for (const x of [9, 15]) for (let y = 3; y <= 5; y++) for (let z = 9; z <= 11; z++) g.set(x, y, z, y === 4 && z === 10 ? P.RED : P.LABEL);
     }
-    if (pipe === 'dual') { tip(9, 1.52, () => P.CHROME); tip(15, 1.52, () => P.CHROME); for (let x = 9; x <= 15; x++) crossZ(x, 4, 4, P.STEEL); }
+    if (pipe === 'dual') { tip(9, 0.99, () => P.CHROME); tip(15, 0.99, () => P.CHROME); for (let x = 9; x <= 15; x++) crossZ(x, 4, 4, P.STEEL); }
     else if (pipe === 'quad') { for (const x of [5, 9, 15, 19]) tip(x, 0.99, () => P.CHROME); for (let x = 5; x <= 19; x++) crossZ(x, 4, 4, P.STEEL); }
-    else if (pipe === 'center') { tip(10, 1.44, () => P.CHROME, 1, 3, P.ALU); tip(14, 1.44, () => P.CHROME, 1, 3, P.ALU); for (let x = 10; x <= 14; x++) crossZ(x, 4, 4, P.STEEL); }
+    else if (pipe === 'center') { tip(10, 0.99, () => P.CHROME, 1, 3, P.ALU); tip(14, 0.99, () => P.CHROME, 1, 3, P.ALU); for (let x = 10; x <= 14; x++) crossZ(x, 4, 4, P.STEEL); }
     else if (pipe === 'cannon') tip(12, 1.6, (z) => (z <= 1 ? P.GOLD : z <= 2 ? P.TI2 : P.TI1), 0, 3, P.GOLD);
     else if (pipe === 'side') {
       // Knick nach außen, Ende schräg nach außen/hinten, offen (normaler Stahl)
