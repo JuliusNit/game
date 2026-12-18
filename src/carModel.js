@@ -838,28 +838,49 @@ export function buildCarModel(st, opts = {}) {
       tput(x, y, z, id);
     }
   } }
-  if (tipStyle === 'side') { // Straight Pipe: Rohr kommt vor dem rechten Hinterrad seitlich raus
-    const zs = zR + WR + 0.2, xs = planHW(b, zs) + 0.02 + flare * 0.7;
-    for (const x of cellsIn(xs - 0.3, xs + 0.07)) for (const y of cellsIn(0.07, 0.17)) for (const z of cellsIn(zs - 0.05, zs + 0.05)) { const d = Math.hypot(y - 0.12, z - zs); if (d > 0.05) continue; tput(x, y, z, d < 0.05 - tS && x > xs ? C.TRIM : C.CHROME); }
-  }
-  if (tipStyle === 'stack') { // Hochrohre: kommen unter der Stoßstange raus und steigen schräg übers Heck
-    const yTop = deckTop + 0.34, R = 0.04;
-    for (const sx of [1, -1]) for (let u = 0; u <= 1; u += 0.01) {
-      const cy = 0.12 + u * (yTop - 0.12), cz = 0.02 - u * 0.26, cx = sx * 0.5;
-      for (let dx = -R; dx <= R; dx += tS) for (let dy = -R; dy <= R; dy += tS) if (Math.hypot(dx, dy) <= R + 0.005) tput(cx + dx, cy + dy, cz, u > 0.93 ? (Math.hypot(dx, dy) < R - tS * 0.9 ? C.TRIM : C.TITAN) : C.CHROME);
+  // Rundes, hohles Rohr von p0 nach p1 (Teile-Auflösung): Wand 1 Voxel, Farbe je Lage col(u, Rand), offenes Ende mit Ruß.
+  // Rohrenden (Auslässe) merken für die Fehlzündungs-Flamme im Spiel.
+  const exOut = [];
+  const tubeSeg = (p0, p1, R, col, open = true) => {
+    const dx = p1[0] - p0[0], dy = p1[1] - p0[1], dz = p1[2] - p0[2], L = Math.hypot(dx, dy, dz), ux = dx / L, uy = dy / L, uz = dz / L;
+    const lo = (k) => Math.min(p0[k], p1[k]) - R - tS, hi = (k) => Math.max(p0[k], p1[k]) + R + tS;
+    for (const x of cellsIn(lo(0), hi(0))) for (const y of cellsIn(lo(1), hi(1))) for (const z of cellsIn(lo(2), hi(2))) {
+      const qx = x - p0[0], qy = y - p0[1], qz = z - p0[2], t = qx * ux + qy * uy + qz * uz;
+      if (t < 0 || t > L) continue;
+      const d = Math.hypot(qx - t * ux, qy - t * uy, qz - t * uz);
+      if (d > R + 0.004) continue;
+      if (d < R - tS * 1.05 && fine) { if (!open || t < L - 4 * tS) tput(x, y, z, C.TRIM); continue; } // innen hohl, Ruß in der Tiefe
+      tput(x, y, z, col(t / L, t > L - tS));
     }
+    if (open) exOut.push([p1[0], p1[1], p1[2], ux, uy, uz]);
+  };
+  for (const [tx0] of tipSet[0]) for (const sd of tipSet[1]) exOut.push([sd * snapT(tx0), tipY, tipZ0, 0, 0, -1]);
+  if (tipStyle === 'side') { // Straight Pipe: gerades Rohr kommt vor dem rechten Hinterrad unter dem Schweller seitlich raus
+    const zs = snapT(zR + WR + 0.2) + tS / 2, yS = 0.125 + tS / 2, R = 0.066, yU = Math.max(-2 * r, MIN_CLEAR - rideRef); // Mitte auf Voxelmitte, 5 Voxel breit: rund und hohl
+    let xo = planHW(b, zs) + flare * 0.7;             // Außenkante der Karosserie (mit Schweller/Bodykit) an der Stelle messen
+    for (let iz = cell(zs - 0.06 + PAD); iz <= cell(zs + 0.06 + PAD); iz++) for (let iy = cell(yS - R); iy <= cell(yS + R); iy++) for (let ix = GX - 1; ix >= 0; ix--)
+      if (inG(ix, iy, iz) && reg[I(ix, iy, iz)]) { xo = Math.max(xo, X(ix) + r / 2); break; }
+    tubeSeg([planHW(b, zs) - 0.2, yU + R, zs], [xo - 0.06, yS, zs], R, () => C.CHROME, false);   // Bogen vom Unterboden-Rohr hoch
+    tubeSeg([xo - 0.1, yS, zs], [xo + 0.1, yS, zs], R, (u, e) => (e ? C.TITAN : u > 0.65 ? C.TITAN : u > 0.45 ? C.TITAN2 : C.CHROME)); // Ende blau angelaufen wie im Hologramm
   }
-  if (tipStyle === 'zoomies' && !bay && !opts._noPoke) {
-    // Kurze Rohre direkt vom Krümmer schräg nach oben/außen durch Haube bzw. Motordeckel
+  if (tipStyle === 'stack') { // Hochrohre: kommen unter der Stoßstange raus und steigen schräg übers Heck, oben blau angelaufen
+    const yTop = deckTop + 0.34;
+    for (const sx of [1, -1]) tubeSeg([sx * 0.5, 0.09, 0.04], [sx * 0.5, yTop, -0.24], 0.066, (u, e) => (e ? C.TITAN : u > 0.88 ? C.TITAN : u > 0.78 ? C.TITAN2 : C.CHROME));
+  }
+  if (tipStyle === 'zoomies' && !opts._noPoke) {
+    // Kurze Rohre direkt vom Krümmer schräg nach oben/außen/hinten durch Haube bzw. Motordeckel (wie im Hologramm:
+    // ein Rohr je Zylinder, Ø 6 cm, gold → lila → blau angelaufen, oben offen mit Ruß). Haube bekommt je Rohr ein Loch.
     const nPer = engL === 'I6' ? 6 : engL === 'V8' ? 4 : engL === 'V6' || engL === 'B6' ? 3 : engL === 'ROT' ? 2 : 4;
     const sides = engL === 'V8' || engL === 'V6' || engL === 'B6' ? [1, -1] : [1];
-    const span = Math.min(engZ[1] - engZ[0] - 0.1, nPer * 0.11);
+    const span = Math.min(engZ[1] - engZ[0] - 0.1, nPer * 0.16), R = Math.min(0.055, span / nPer * 0.34), back = bayKind === 'front' ? -1 : 1; // Rohre zeigen nach hinten
+    const dl = Math.hypot(0.5, 0.78, 0.38), D = [0.5 / dl, 0.78 / dl, 0.38 * back / dl];
     for (const sx of sides) for (let i = 0; i < nPer; i++) {
-      const pz = engC - span / 2 + (i + 0.5) * span / nPer, t = topAt(b, pz), x0 = 0.3;
-      for (let u = 0; u <= 1; u += 0.02) {   // rundes Rohr (Ø 5 cm), oben offen mit Ruß
-        const cx = sx * (x0 + u * 0.1), cy = t - 0.1 + u * 0.28, cz = pz - u * 0.12;
-        for (let a = -0.025; a <= 0.025; a += tS) for (let c = -0.025; c <= 0.025; c += tS) { const dd = Math.hypot(a, c); if (dd > 0.027) continue;
-          tput(cx + a, cy, cz + c, u > 0.97 && dd < 0.012 ? C.TRIM : u > 0.86 ? (u > 0.95 ? C.TITAN2 : C.TITAN) : C.CHROME); }
+      const pz = engC - span / 2 + (i + 0.5) * span / nPer, t = topAt(b, pz);
+      const p0 = [sx * 0.26, t - 0.14, pz], len = 0.42, p1 = [p0[0] + sx * D[0] * len, p0[1] + D[1] * len, p0[2] + D[2] * len];
+      tubeSeg(p0, p1, R, (u, e) => (e ? C.TITAN : u < 0.5 ? C.GOLD : u < 0.72 ? C.TITAN2 : C.TITAN)); // über der Haube gold → lila → blau
+      if (!bay) { // Loch in der Haube, wo das Rohr durchgeht
+        const k = (t - 0.02 - p0[1]) / D[1], hx = p0[0] + sx * D[0] * k, hz = p0[2] + D[2] * k;
+        fillM(hx - 0.1, hx + 0.1, t - 0.05, t, hz - 0.1, hz + 0.1, (x, y, z) => (Math.hypot(x - hx, z - hz) < R + 0.035 ? C.GAP : 0), false);
       }
     }
   }
@@ -1428,7 +1449,7 @@ export function buildCarModel(st, opts = {}) {
         if (serie) { pot(0.37, zEnd, zEnd + 0.38, 0.25, mufM, mufC); pot(-0.37, zEnd, zEnd + 0.38, 0.25, mufM, mufC, false); tubeZ(xp, zEnd + 0.38, zR + 0.9); } // großer Endtopf
         else if (pipe === 'dual') { tubeZ(-xp, zEnd + 0.26, zR + 0.9); tubeZ(xp, zEnd + 0.26, zR + 0.9); pot(0.32, zEnd, zEnd + 0.26, 0.1, mufM, mufC); pot(-0.32, zEnd, zEnd + 0.26, 0.1, mufM, mufC); } // zwei Töpfe
         else { tubeZ(xp, zEnd + 0.3, zR + 0.9); pot(0.32, zEnd, zEnd + 0.3, 0.12, mufM, mufC); pot(-0.32, zEnd, zEnd + 0.3, 0.12, mufM, mufC); } // ein Topf (Titan bei der Kanone)
-      } else { const zs = zR + WR + 0.2; tubeZ(xp, zs, zR + 0.9); tubeX(xp, planHW(b, zs) - 0.04, zs); }
+      } else { const zs = zR + WR + 0.2; tubeZ(xp, zs, zR + 0.9); tubeX(xp, planHW(b, zs) - 0.15, zs); }
     } else {
       // Heck-/Mittelmotor: kurzer Weg vom Motor zum Topf hinter der Hinterachse
       pot(0.35, zEnd, zEnd + 0.3, 0.25, mufM, mufC); pot(-0.35, zEnd, zEnd + 0.3, 0.25, mufM, mufC, false);
@@ -1668,7 +1689,7 @@ export function buildCarModel(st, opts = {}) {
   beam.visible = false;
   group.add(beam);
 
-  return { group, body, hood, trunk, wheels, steerVis, headlight, underglow, lightbar, beam, tailMat: beam.userData.tailMat, tailLight: headlight.userData?.tail, dims: { L: b.L, W: b.W, rear: -zc, front: b.L - zc } };
+  return { group, body, hood, trunk, wheels, steerVis, headlight, underglow, lightbar, beam, tailMat: beam.userData.tailMat, tailLight: headlight.userData?.tail, exOut: exOut.map(([x, y, z, ...d]) => [x, y + rideH, z - zc, ...d]), dims: { L: b.L, W: b.W, rear: -zc, front: b.L - zc } };
 }
 
 let ugTex = null;

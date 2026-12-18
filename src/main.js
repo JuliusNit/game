@@ -2680,9 +2680,17 @@ function updateCity(dt, t) {
     // Knall und Nitro-Rauschen macht audio.js; Serienauspuff: keine Fehlzündung
     if ((player.backfire > 0 && stats.exhaust) || player.nitroOn) {
       flame.visible = Math.random() < (player.nitroOn ? 0.95 : 0.8);
-      const back = -playerModel.dims.rear + 0.12;
-      flame.position.set(player.x - s * back + c * exSide, player.y + player.st.rideHeight + 0.13, player.z - c * back - s * exSide);
-      flame.rotation.set(0, player.heading, 0);
+      // Flamme kommt aus einem echten Rohrende (Endrohr hinten, Seitenrohr, Hochrohre, Zoomies), zeigt in Rohrrichtung
+      const outs = playerModel.exOut || [], o = outs[(Math.random() * outs.length) | 0];
+      if (o) {
+        playerModel.body.updateMatrixWorld(true);
+        const pos = playerModel.body.localToWorld(new THREE.Vector3(o[0], o[1], o[2])), dir = new THREE.Vector3(o[3], o[4], o[5]).transformDirection(playerModel.body.matrixWorld);
+        flame.position.copy(pos).addScaledVector(dir, 0.22); flame.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), dir);
+      } else {
+        const back = -playerModel.dims.rear + 0.12;
+        flame.position.set(player.x - s * back + c * exSide, player.y + player.st.rideHeight + 0.13, player.z - c * back - s * exSide);
+        flame.rotation.set(0, player.heading, 0);
+      }
       flame.scale.setScalar(0.7 + Math.random() * 0.8);
     } else flame.visible = false;
   }
