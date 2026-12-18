@@ -999,7 +999,7 @@ function renderGv() {
   if (x.inst) btn = '<button class="act" disabled>EINGEBAUT</button>';
   else if (x.tool) btn = `<button class="act" disabled>WERKZEUG STUFE ${x.tool} NÖTIG</button>`;
   else if (inShop && x.owned) btn = `<button class="act" disabled>${gv.sub === 'kit' ? 'GEKAUFT · TEILE EINZELN EINBAUEN' : 'GEKAUFT · EINBAU IN DER GARAGE'}</button>`;
-  else if (x.it?.fromKit) btn = `<button class="act" disabled>NUR IM BODYKIT-SET „${PARTS.kit.items[x.it.fromKit].name.toUpperCase()}“</button>`;
+  else if (x.it?.fromKit && !x.owned) btn = `<button class="act" disabled>NUR IM BODYKIT-SET „${PARTS.kit.items[x.it.fromKit].name.toUpperCase()}“</button>`;
   else if (inShop) btn = `<button class="act" data-buy="1" ${canAfford(x.price) ? '' : 'disabled'}>KAUFEN · ${fmt(x.price)}</button>`;
   else if (!x.owned) btn = `<button class="act" disabled>IM TUNING-SHOP KAUFEN · ${fmt(x.price)}</button>`;
   else btn = '<button class="act" data-install="1">EINBAUEN</button>';
