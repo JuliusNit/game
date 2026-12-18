@@ -15,6 +15,7 @@ Stand: 2026-12-09 (Spielerautos 24, Motorteile 32, Felgen 48 Voxel/m).
 
 | Was | Datei | Ist | Soll | Notiz |
 |---|---|---|---|---|
+| Dünne Auspuffrohre (Hochrohre, Zoomies, Straight Pipe) | `src/carModel.js`, `src/partsModel.js` | **48 Voxel/m** | 32 (Teile) | bewusst feiner (2026-12-18): bei 32/m ist ein hohles Rohr mindestens 9 cm dick, Julius wollte sie dünner; 3 × 3 Voxel in 48/m = Ø 6 cm mit Loch |
 | ~~Garage: Raum + Einrichtung~~ | `src/garage.js` | ~~0,125 m~~ → **0,0625 m** | 0,0625 m | erledigt 2026-12-07 (Ziegel, Fliesen, Poster, Fugen jetzt in 16 px/m) |
 | ~~Welt-Texturen (Atlas)~~ | `src/textures.js` | ~~8 px pro Block~~ → **16 px pro Block** | 16 px pro Block | erledigt 2026-12-08 (alle Kacheln + Fassaden-Overlays neu, Wasser ebenfalls 16 px) |
 | ~~Fassadendetails, Straßenmarkierungen~~ | `src/props.js`, `src/roadmarks.js`, `src/landmarks.js` | – | 0,0625 m | neu 2026-12-08 direkt in 0,0625 m (Gesimse, Balkone, Markisen, Vordächer, Tanks, Schilder, Statue, Brunnen, Uhr) |

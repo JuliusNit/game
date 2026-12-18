@@ -350,6 +350,8 @@ export function buildCarModel(st, opts = {}) {
   const partMeshes = [];   // fertige Teile-Modelle aus partsModel (gleich wie im Hologramm): [mesh, x, y, z]
   const FR = 1 / 32, fineV = new Map(), fineU = new Map(); let fineUy = 0; // fineU: Unterboden-Auspuff mit eigener Raster-Unterkante
   const fput = (x, y, z, id) => { fineV.set(Math.floor(x / FR) + ',' + Math.floor(y / FR) + ',' + Math.floor(z / FR), id); };
+  // Dünne Auspuffrohre (Hochrohre, Zoomies) in 48 Voxel/m wie die Felgen: nur so ist ein Ø-6-cm-Rohr innen hohl (Julius, 2026-12-18)
+  const FP = 1 / 48, fineP = new Map(), pput = (x, y, z, id) => { fineP.set(Math.floor(x / FP) + ',' + Math.floor(y / FP) + ',' + Math.floor(z / FP), id); };
   const tS = fine ? FR : r, tput = fine ? fput : put;
   const cellsIn = (a, b2) => { const out = []; for (let i = Math.floor(a / tS); (i + 0.5) * tS < b2; i++) out.push((i + 0.5) * tS); return out; };
   const boxM = (xa, xb, ya, yb, za, zb, id, sym = true) => {
@@ -815,10 +817,10 @@ export function buildCarModel(st, opts = {}) {
   const tipStyle = st.exhaust || b.tips || (st.cyl === 8 ? 'v8' : st.turbo ? 'turbo' : 'single');
   // Außenradien wie im Hologramm (partsModel, TIP_R): groß genug, dass das Rohr bei 32 Voxel/m rund und hohl ist
   const tipSet = { single: [[[0.5, 0.08]], [1]], dual1: [[[0.36, 0.08], [0.56, 0.08]], [1]], dual: [[[0.5, 0.095]], [1, -1]], titan: [[[0.48, 0.11]], [1]],
-    quad: [[[0.36, 0.085], [0.56, 0.085]], [1, -1]], cannon: [[[0.45, 0.12]], [1]], center: [[[0.1, 0.09]], [1, -1]],
+    quad: [[[0.36, 0.085], [0.56, 0.085]], [1, -1]], cannon: [[[0.45, 0.08]], [1]], center: [[[0.1, 0.09]], [1, -1]],
     v8: [[[0.36, 0.09], [0.56, 0.09]], [1, -1]], turbo: [[[0.5, 0.1]], [1, -1]], side: [[], []], stack: [[], []], zoomies: [[], []] }[tipStyle] || [[[0.5, 0.08]], [1]];
   const tipY = fine ? Math.round(0.13 / FR) * FR : 0.13, snapT = (v) => (fine ? Math.round(v / FR) * FR : v); // Mitte auf Voxelgrenze: Kreis symmetrisch
-  const tipZ0 = (tipStyle === 'cannon' ? -0.24 : -0.09) - (KR ? Math.max(0, prof(KR.rear.prof, 0.13 / yTR) - kitNoseR) : 0);
+  const tipZ0 = (tipStyle === 'cannon' ? -0.15 : -0.09) - (KR ? Math.max(0, prof(KR.rear.prof, 0.13 / yTR) - kitNoseR) : 0);
   if (KR && KR.rear.tipCut) for (const [tx, tr] of tipSet[0]) for (const sd of tipSet[1]) { // Ausschnitt in der Stoßstange um jedes Endrohr
     const c = KR.rear.tipCut;
     bore('B', (ix, iy) => { const dx = X(ix) - sd * tx, dy = Y(iy) - 0.13; return (KR.rear.tipBox ? Math.max(Math.abs(dx), Math.abs(dy)) : Math.hypot(dx, dy)) < tr + c ? { d: 0.14, back: () => C.INTAKE } : null; });
@@ -828,7 +830,9 @@ export function buildCarModel(st, opts = {}) {
   for (const [tx0, tr] of tipSet[0]) for (const sd of tipSet[1]) { const tx = snapT(tx0); for (const y of cellsIn(tipY - tr, tipY + tr)) for (const x of cellsIn(sd * tx - tr, sd * tx + tr)) {
     const d = Math.hypot(x - sd * tx, y - tipY);
     if (d > tr + 0.004) continue;
-    const wall = d > tr - tS * 1.05 || !fine;
+    // Wand ohne Diagonal-Lücken: hohl nur, wenn alle vier Nachbarn noch im Rohr liegen (sonst sieht man schräg durch die Wand aufs Auto)
+    const inR = (a, c) => Math.hypot(a - sd * tx, c - tipY) <= tr + 0.004;
+    const wall = d > tr - tS * 1.05 || !fine || !inR(x + tS, y) || !inR(x - tS, y) || !inR(x, y + tS) || !inR(x, y - tS);
     for (const z of cellsIn(tipZ0, 0.06)) {
       const k = Math.floor((z - tipZ0) / tS + 1e-6);                  // Lage ab der Öffnung
       if (!wall) { if (k >= 4) tput(x, y, z, C.TRIM); continue; }     // innen hohl, Ruß ab der 5. Lage
@@ -841,47 +845,50 @@ export function buildCarModel(st, opts = {}) {
   // Rundes, hohles Rohr von p0 nach p1 (Teile-Auflösung): Wand 1 Voxel, Farbe je Lage col(u, Rand), offenes Ende mit Ruß.
   // Rohrenden (Auslässe) merken für die Fehlzündungs-Flamme im Spiel.
   const exOut = [];
-  const tubeSeg = (p0, p1, R, col, open = true) => {
+  const tubeSeg = (p0, p1, R, col, open = true, hr = R - tS * 1.5, S = tS, tp = tput) => {
+    const cellsIn = (a, b2) => { const out = []; for (let i = Math.floor(a / S); (i + 0.5) * S < b2; i++) out.push((i + 0.5) * S); return out; };
     const dx = p1[0] - p0[0], dy = p1[1] - p0[1], dz = p1[2] - p0[2], L = Math.hypot(dx, dy, dz), ux = dx / L, uy = dy / L, uz = dz / L;
-    const lo = (k) => Math.min(p0[k], p1[k]) - R - tS, hi = (k) => Math.max(p0[k], p1[k]) + R + tS;
+    const lo = (k) => Math.min(p0[k], p1[k]) - R - S, hi = (k) => Math.max(p0[k], p1[k]) + R + S;
     for (const x of cellsIn(lo(0), hi(0))) for (const y of cellsIn(lo(1), hi(1))) for (const z of cellsIn(lo(2), hi(2))) {
       const qx = x - p0[0], qy = y - p0[1], qz = z - p0[2], t = qx * ux + qy * uy + qz * uz;
       if (t < 0 || t > L) continue;
       const d = Math.hypot(qx - t * ux, qy - t * uy, qz - t * uz);
       if (d > R + 0.004) continue;
-      if (d < R - tS * 1.05 && fine) { if (!open || t < L - 4 * tS) tput(x, y, z, C.TRIM); continue; } // innen hohl, Ruß in der Tiefe
-      tput(x, y, z, col(t / L, t > L - tS));
+      if (d < hr && fine) { if (!open || t < L - 4 * S) tp(x, y, z, C.TRIM); continue; } // innen hohl, Ruß in der Tiefe
+      tp(x, y, z, col(t / L, t > L - S));
     }
     if (open) exOut.push([p1[0], p1[1], p1[2], ux, uy, uz]);
   };
   for (const [tx0] of tipSet[0]) for (const sd of tipSet[1]) exOut.push([sd * snapT(tx0), tipY, tipZ0, 0, 0, -1]);
+  // Dünne Stahlrohre (3 × 3 Voxel in 48/m = Ø 6 cm, innen 1 Voxel hohl), achsparallel mit sauberem Knick
+  const PS = fine ? FP : tS, ptp = fine ? pput : tput, vc = (v) => (Math.floor(v / PS) + 0.5) * PS, TR = 0.03;
   if (tipStyle === 'side') { // Straight Pipe: gerades Rohr kommt vor dem rechten Hinterrad unter dem Schweller seitlich raus
-    const zs = snapT(zR + WR + 0.2) + tS / 2, yS = 0.125 + tS / 2, R = 0.066, yU = Math.max(-2 * r, MIN_CLEAR - rideRef); // Mitte auf Voxelmitte, 5 Voxel breit: rund und hohl
+    const zs = vc(zR + WR + 0.2), yS = vc(0.125), R = TR, yU = Math.max(-2 * r, MIN_CLEAR - rideRef); // Mitte auf Voxelmitte, 5 Voxel breit: rund und hohl
     let xo = planHW(b, zs) + flare * 0.7;             // Außenkante der Karosserie (mit Schweller/Bodykit) an der Stelle messen
     for (let iz = cell(zs - 0.06 + PAD); iz <= cell(zs + 0.06 + PAD); iz++) for (let iy = cell(yS - R); iy <= cell(yS + R); iy++) for (let ix = GX - 1; ix >= 0; ix--)
       if (inG(ix, iy, iz) && reg[I(ix, iy, iz)]) { xo = Math.max(xo, X(ix) + r / 2); break; }
-    tubeSeg([planHW(b, zs) - 0.2, yU + R, zs], [xo - 0.06, yS, zs], R, () => C.CHROME, false);   // Bogen vom Unterboden-Rohr hoch
-    tubeSeg([xo - 0.1, yS, zs], [xo + 0.1, yS, zs], R, (u, e) => (e ? C.TITAN : u > 0.65 ? C.TITAN : u > 0.45 ? C.TITAN2 : C.CHROME)); // Ende blau angelaufen wie im Hologramm
+    tubeSeg([planHW(b, zs) - 0.2, yS, zs], [xo - 0.06, yS, zs], R, () => C.CHROME, false, 0.01, PS, ptp); tubeSeg([planHW(b, zs) - 0.2, yU + R, zs], [planHW(b, zs) - 0.2, yS + R, zs], R, () => C.CHROME, false, 0.01, PS, ptp);   // Bogen vom Unterboden-Rohr hoch
+    tubeSeg([xo - 0.1, yS, zs], [xo + 0.1, yS, zs], R, () => C.CHROME, true, 0.01, PS, ptp); // normaler Stahl
   }
-  if (tipStyle === 'stack') { // Hochrohre: kommen unter der Stoßstange raus und steigen schräg übers Heck, oben blau angelaufen
-    const yTop = deckTop + 0.34;
-    for (const sx of [1, -1]) tubeSeg([sx * 0.5, 0.09, 0.04], [sx * 0.5, yTop, -0.24], 0.066, (u, e) => (e ? C.TITAN : u > 0.88 ? C.TITAN : u > 0.78 ? C.TITAN2 : C.CHROME));
+  const steel = (u, e) => (e ? C.CHROME : C.CHROME);
+  if (tipStyle === 'stack') { // Hochrohre: unter der Stoßstange nach hinten, Knick, dann senkrecht hoch übers Heck
+    const yTop = vc(deckTop + (st.exStack ?? 0.3)), yb = vc(0.09), zs = vc(tipZ0 + 0.01);
+    for (const sx of [1, -1]) { const x = vc(sx * 0.5);
+      tubeSeg([x, yb, 0.12], [x, yb, zs - TR], TR, () => C.CHROME, false, 0.01, PS, ptp);
+      for (const y of [yb + 0.05]) for (const dx of [-2, -1, 0, 1, 2]) for (const dz of [-2, -1, 0, 1, 2]) if (Math.abs(dx) === 2 || Math.abs(dz) === 2) if (Math.hypot(dx, dz) < 2.6) ptp(x + dx * PS, y, zs + dz * PS, C.HUB); // Schelle
+      tubeSeg([x, yb - TR, zs], [x, yTop, zs], TR, steel, true, 0.01, PS, ptp);
+    }
   }
   if (tipStyle === 'zoomies' && !opts._noPoke) {
-    // Kurze Rohre direkt vom Krümmer schräg nach oben/außen/hinten durch Haube bzw. Motordeckel (wie im Hologramm:
-    // ein Rohr je Zylinder, Ø 6 cm, gold → lila → blau angelaufen, oben offen mit Ruß). Haube bekommt je Rohr ein Loch.
+    // Je Zylinder ein Rohr: senkrecht durch die Haube, dann Knick nach außen, offen mit Ruß. Haube hat je Rohr ein Loch.
     const nPer = engL === 'I6' ? 6 : engL === 'V8' ? 4 : engL === 'V6' || engL === 'B6' ? 3 : engL === 'ROT' ? 2 : 4;
     const sides = engL === 'V8' || engL === 'V6' || engL === 'B6' ? [1, -1] : [1];
-    const span = Math.min(engZ[1] - engZ[0] - 0.1, nPer * 0.16), R = Math.min(0.055, span / nPer * 0.34), back = bayKind === 'front' ? -1 : 1; // Rohre zeigen nach hinten
-    const dl = Math.hypot(0.5, 0.78, 0.38), D = [0.5 / dl, 0.78 / dl, 0.38 * back / dl];
+    const span = Math.min(engZ[1] - engZ[0] - 0.1, nPer * 0.12);
     for (const sx of sides) for (let i = 0; i < nPer; i++) {
-      const pz = engC - span / 2 + (i + 0.5) * span / nPer, t = topAt(b, pz);
-      const p0 = [sx * 0.26, t - 0.14, pz], len = 0.42, p1 = [p0[0] + sx * D[0] * len, p0[1] + D[1] * len, p0[2] + D[2] * len];
-      tubeSeg(p0, p1, R, (u, e) => (e ? C.TITAN : u < 0.5 ? C.GOLD : u < 0.72 ? C.TITAN2 : C.TITAN)); // über der Haube gold → lila → blau
-      if (!bay) { // Loch in der Haube, wo das Rohr durchgeht
-        const k = (t - 0.02 - p0[1]) / D[1], hx = p0[0] + sx * D[0] * k, hz = p0[2] + D[2] * k;
-        fillM(hx - 0.1, hx + 0.1, t - 0.05, t, hz - 0.1, hz + 0.1, (x, y, z) => (Math.hypot(x - hx, z - hz) < R + 0.035 ? C.GAP : 0), false);
-      }
+      const pz = vc(engC - span / 2 + (i + 0.5) * span / nPer), t = topAt(b, pz), x = vc(sx * 0.26), yc = vc(t + 0.12);
+      tubeSeg([x, t - 0.14, pz], [x, yc + TR, pz], TR, () => C.CHROME, false, 0.01, PS, ptp);
+      tubeSeg([x - sx * TR, yc, pz], [x + sx * 0.1, yc, pz], TR, steel, true, 0.01, PS, ptp);
+      if (!bay) fillM(x - 0.1, x + 0.1, t - 0.05, t, pz - 0.1, pz + 0.1, (xx, y, z) => (Math.max(Math.abs(xx - x), Math.abs(z - pz)) < TR + 0.025 ? C.GAP : 0), false);
     }
   }
   // F) Nitro-Flaschen: Pickup auf der Ladefläche, sonst im Kofferraum (in Garage/Laden mit offenem Deckel)
@@ -1461,7 +1468,7 @@ export function buildCarModel(st, opts = {}) {
     body.add(geometriesToGroup(ug.mesh(pal, r, [offset[0], ugY, offset[2]]), { receiveShadow: false }));
   }
   for (const [m, x, y, z] of partMeshes) { m.position.set(x, y, z - zc); body.add(m); }
-  for (const [fm, yo] of [[fineV, 0], [fineU, fineUy]]) if (fm.size) { // Teile in 32 Voxel/m
+  for (const [fm, yo, FR] of [[fineV, 0, 1 / 32], [fineU, fineUy, 1 / 32], [fineP, 0, FP]]) if (fm.size) { // Teile in 32 Voxel/m, dünne Rohre 48
     let x0 = 1e9, y0 = 1e9, z0 = 1e9, x1 = -1e9, y1 = -1e9, z1 = -1e9; const pts = [];
     for (const [k, id] of fm) { const [a, b2, c] = k.split(',').map(Number); pts.push(a, b2, c, id); x0 = Math.min(x0, a); x1 = Math.max(x1, a); y0 = Math.min(y0, b2); y1 = Math.max(y1, b2); z0 = Math.min(z0, c); z1 = Math.max(z1, c); }
     const fg = new VoxGrid(x1 - x0 + 1, y1 - y0 + 1, z1 - z0 + 1);

@@ -636,6 +636,8 @@ function gearbox(g, cu, cv, z0, L, o) {
 export function buildPartModel(kind, item, st) {
   if (kind === 'engine') return buildEngineModel(item.swap || st.engineId, { stage: item.stage || 0, intake: st.intake }).group;
   const g = new FG(24, 18, 24);
+  // dünne Auspuffrohre (Hochrohre, Zoomies) in 48 Voxel/m wie am Auto: Koordinaten in 1/48 m
+  const tg = new VoxGrid(72, 60, 72), tset = (x, y, z, v) => { if (x >= 0 && y >= 0 && z >= 0 && x < 72 && y < 60 && z < 72) tg.set(x, y, z, v); };
   let pal = palette(ENGINES.jz2.col);
   if (kind === 'turbo' && item.comp) {
     if (item.comp === 'centri') centri(g, 12, 7, 12);
@@ -707,32 +709,37 @@ export function buildPartModel(kind, item, st) {
     if (pipe === 'dual') { tip(9, 1.52, () => P.CHROME); tip(15, 1.52, () => P.CHROME); for (let x = 9; x <= 15; x++) crossZ(x, 4, 4, P.STEEL); }
     else if (pipe === 'quad') { for (const x of [5, 9, 15, 19]) tip(x, 1.36, () => P.CHROME); for (let x = 5; x <= 19; x++) crossZ(x, 4, 4, P.STEEL); }
     else if (pipe === 'center') { tip(10, 1.44, () => P.CHROME, 1, 3, P.ALU); tip(14, 1.44, () => P.CHROME, 1, 3, P.ALU); for (let x = 10; x <= 14; x++) crossZ(x, 4, 4, P.STEEL); }
-    else if (pipe === 'cannon') tip(12, 1.92, (z) => (z <= 1 ? P.GOLD : z <= 2 ? P.TI2 : P.TI1), 0, 4, P.GOLD);
+    else if (pipe === 'cannon') tip(12, 1.28, (z) => (z <= 1 ? P.GOLD : z <= 2 ? P.TI2 : P.TI1), 0, 3, P.GOLD);
     else if (pipe === 'side') {
       // Knick nach außen, offenes Rohr seitlich, Ende blau angelaufen
       for (let x = 12; x <= 17; x++) crossZ(x, 4, 4, P.STEEL); crossZ(12, 4, 5, P.WELD);
-      for (let x = 18; x <= 20; x++) ringX(x, 4, 4, 1, x === 20 ? P.TI1 : x === 19 ? P.TI2 : P.STEEL); g.set(18, 4, 4, P.SOOT);
+      for (let x = 18; x <= 20; x++) ringX(x, 4, 4, 1, P.STEEL); g.set(18, 4, 4, P.SOOT);
     } else if (pipe === 'stack') {
       // Zwei Rohre steigen schräg nach oben, oben offen und blau angelaufen
       for (let x = 9; x <= 15; x++) crossZ(x, 4, 4, P.STEEL);
-      for (const x of [9, 15]) for (let k = 0; k <= 12; k++) {
-        const y = 4 + k, z = 4 - Math.floor(k / 3), top = k >= 11, col = k >= 10 ? P.TI1 : k >= 8 ? P.TI2 : P.CHROME;
-        for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]]) if (top || Math.abs(a) + Math.abs(b) < 2) g.set(x + a, y, z + b, col);
-        g.set(x, y, z, top ? (k === 11 ? P.SOOT : 0) : col);
+      // dünne Rohre wie am Auto: 3 × 3 Voxel in 48/m (Ø 6 cm), senkrecht, Länge je Anlage, oben offen mit Ruß
+      const F = Math.round((0.45 + (item.stackH ?? 0.3)) * 48);
+      for (const cx of [28, 46]) for (let f = 0; f <= F; f++) { const y = 12 + f;
+        for (let a = -1; a <= 1; a++) for (let c = -1; c <= 1; c++) if (a || c) tset(cx + a, y, 13 + c, P.CHROME);
+        tset(cx, y, 13, f > F - 4 ? 0 : P.SOOT);
+        if (f === 5) for (let a = -2; a <= 2; a++) for (let c = -2; c <= 2; c++) if ((Math.abs(a) === 2 || Math.abs(c) === 2) && Math.hypot(a, c) < 2.6) tset(cx + a, y, 13 + c, P.STEEL); // Schelle
       }
     } else if (pipe === 'zoomies') {
-      // Zylinderkopf-Flansch mit Schrauben, vier kurze Rohre schräg nach oben, offen mit Ruß
+      // Zylinderkopf-Flansch mit Schrauben, vier dünne Stahlrohre (3 feine Voxel): senkrecht hoch, Knick nach hinten, offen mit Ruß
       for (let z = 4; z <= 17; z++) for (let x = 6; x <= 8; x++) g.set(x, 1, z, P.IRON);
       for (let z = 4; z <= 17; z += 3) g.set(7, 2, z, P.CHROME);
-      for (let i = 0; i < 4; i++) for (let k = 0; k <= 6; k++) {
-        const z = 6 + i * 3, col = k <= 1 ? P.GOLD : k <= 3 ? P.BRONZE : P.TI1;
-        if (k < 6) { g.set(8 + k, 2 + k, z, col); g.set(8 + k, 3 + k, z, col); g.set(8 + k, 2 + k, z - 1, col); g.set(8 + k, 2 + k, z + 1, col); }
-        else { for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) g.set(8 + k, 2 + k + a, z + b, P.TI1); g.set(8 + k, 2 + k, z, P.SOOT); }
+      for (let i = 0; i < 4; i++) {   // wie am Auto: 3 × 3 Voxel in 48/m, 26 cm senkrecht, Knick, 10 cm nach außen (+x)
+        const cz = (6 + i * 3) * 3 + 1, cx = 22, top = 6 + 12;
+        for (let y = 6; y <= top + 1; y++) { for (let q = -1; q <= 1; q++) for (let c = -1; c <= 1; c++) if (q || c) tset(cx + q, y, cz + c, P.CHROME); tset(cx, y, cz, P.SOOT); }
+        for (let q = -1; q <= 1; q++) for (let c = -1; c <= 1; c++) tset(cx + q, top + 2, cz + c, P.CHROME); // Bogen oben zu
+        for (let k = 1; k <= 5; k++) { const x = cx + 1 + k; for (let q = -1; q <= 1; q++) for (let c = -1; c <= 1; c++) if (q || c) tset(x, top + q, cz + c, P.CHROME); tset(x, top, cz, k >= 3 ? 0 : P.SOOT); }
       }
     } else tip(12, 1.28, () => P.STEEL, 1, 3, P.STEEL);
   } else if (kind === 'gearbox') {
     // gleiche Bau-Funktion wie unter dem Auto (gearboxMesh), hier ganz mit Schaltknauf
     return gearboxMesh(0.62, { n: item.n, lsd: item.lsd });
   } else return null;
-  return geometriesToGroup(g.f.mesh(pal, H, [-12 * VS, 0, -12 * VS]), { receiveShadow: false });
+  const grp = geometriesToGroup(g.f.mesh(pal, H, [-12 * VS, 0, -12 * VS]), { receiveShadow: false });
+  if (tg.d.some((v) => v)) grp.add(geometriesToGroup(tg.mesh(pal, 1 / 48, [-12 * VS, 0, -12 * VS]), { receiveShadow: false }));
+  return grp;
 }
