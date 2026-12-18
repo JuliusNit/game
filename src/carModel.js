@@ -854,7 +854,7 @@ export function buildCarModel(st, opts = {}) {
       if (t < 0 || t > L) continue;
       const d = Math.hypot(qx - t * ux, qy - t * uy, qz - t * uz);
       if (d > R + 0.004) continue;
-      if (d < hr && fine) { if (!open || t < L - 4 * S) tp(x, y, z, C.TRIM); continue; } // innen hohl, Ruß in der Tiefe
+      if (d < hr && fine) { if (!open) tp(x, y, z, col(t / L, false)); else if (t < L - 4 * S) tp(x, y, z, C.TRIM); continue; } // offen: innen hohl, Ruß in der Tiefe; zu: voll (kein Schwarz an Knicken)
       tp(x, y, z, col(t / L, t > L - S));
     }
     if (open) exOut.push([p1[0], p1[1], p1[2], ux, uy, uz]);
@@ -868,7 +868,7 @@ export function buildCarModel(st, opts = {}) {
     for (let iz = cell(zs - 0.06 + PAD); iz <= cell(zs + 0.06 + PAD); iz++) for (let iy = cell(yS - R); iy <= cell(yS + R); iy++) for (let ix = GX - 1; ix >= 0; ix--)
       if (inG(ix, iy, iz) && reg[I(ix, iy, iz)]) { xo = Math.max(xo, X(ix) + r / 2); break; }
     tubeSeg([planHW(b, zs) - 0.2, yS, zs], [xo - 0.06, yS, zs], R, () => C.CHROME, false, 0.01, PS, ptp); tubeSeg([planHW(b, zs) - 0.2, yU + R, zs], [planHW(b, zs) - 0.2, yS + R, zs], R, () => C.CHROME, false, 0.01, PS, ptp);   // Bogen vom Unterboden-Rohr hoch
-    tubeSeg([xo - 0.1, yS, zs], [xo + 0.08, yS, zs - 0.18], R, () => C.CHROME, true, 0.01, PS, ptp); // diagonal, normaler Stahl
+    { const xd = vc(xo - 0.1); tubeSeg([xd, yS, zs], [xd + 0.18, yS, zs - 0.18], R, () => C.CHROME, true, 0.016, PS, ptp); } // diagonal, Achse durch Voxelmitten: Loch sichtbar
   }
   const steel = (u, e) => (e ? C.CHROME : C.CHROME);
   if (tipStyle === 'stack') { // Hochrohre: unter der Stoßstange nach hinten, Knick, dann schräg nach hinten hoch übers Heck
@@ -890,8 +890,8 @@ export function buildCarModel(st, opts = {}) {
       // Zoomies in Teile-Auflösung 32 Voxel/m (Julius): 3 × 3 Voxel, Mitte hohl
       const v32 = (v) => (Math.floor(v / tS) + 0.5) * tS, ZR = fine ? 0.036 : r * 0.6;
       const pz = v32(engC - span / 2 + (i + 0.5) * span / nPer), t = topAt(b, pz), x = v32(sx * 0.26), yc = v32(t + 0.12);
-      tubeSeg([x, t - 0.14, pz], [x, yc + ZR, pz], ZR, () => C.CHROME, false, 0.01);
-      tubeSeg([x - sx * ZR, yc, pz], [x + sx * 0.1, yc, pz], ZR, steel, true, 0.01);
+      tubeSeg([x, t - 0.14, pz], [x, yc, pz], ZR, () => C.CHROME, false, 0.01);
+      tubeSeg([x, yc, pz], [x + sx * 0.1, yc, pz], ZR, steel, true, 0.01);
       if (!bay) fillM(x - 0.1, x + 0.1, t - 0.05, t, pz - 0.1, pz + 0.1, (xx, y, z) => (Math.max(Math.abs(xx - x), Math.abs(z - pz)) < ZR + 0.025 ? C.GAP : 0), false);
     }
   }

@@ -735,8 +735,8 @@ export function buildPartModel(kind, item, st) {
       for (let z = 4; z <= 17; z += 3) g.set(7, 2, z, P.CHROME);
       for (let i = 0; i < 4; i++) {   // wie am Auto: 3 × 3 Voxel in 32/m, 26 cm senkrecht, Knick, 10 cm nach außen (+x)
         const cz = (6 + i * 3) * 2 + 1, cx = 15, top = 4 + 8;
-        for (let y = 4; y <= top + 1; y++) { for (let q = -1; q <= 1; q++) for (let c = -1; c <= 1; c++) if ((q || c) && !(q && c)) g.fset(cx + q, y, cz + c, P.CHROME); g.fset(cx, y, cz, P.SOOT); }
-        for (let q = -1; q <= 1; q++) for (let c = -1; c <= 1; c++) g.fset(cx + q, top + 2, cz + c, P.CHROME); // Bogen oben zu
+        for (let y = 4; y <= top + 1; y++) { for (let q = -1; q <= 1; q++) for (let c = -1; c <= 1; c++) if ((q || c) && !(q && c)) g.fset(cx + q, y, cz + c, P.CHROME); g.fset(cx, y, cz, P.CHROME); }
+        for (let q = -1; q <= 1; q++) for (let c = -1; c <= 1; c++) if (!(q && c)) g.fset(cx + q, top + 2, cz + c, P.CHROME); // Bogen oben zu
         for (let k = 1; k <= 3; k++) { const x = cx + 1 + k; for (let q = -1; q <= 1; q++) for (let c = -1; c <= 1; c++) if ((q || c) && !(q && c)) g.fset(x, top + q, cz + c, P.CHROME); g.fset(x, top, cz, k >= 2 ? 0 : P.SOOT); }
       }
     } else tip(12, 1.28, () => P.STEEL, 1, 3, P.STEEL);
