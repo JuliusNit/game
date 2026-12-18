@@ -77,6 +77,8 @@ Doku: [Kernidee](docs/kernidee.md) · [Sessions](docs/sessions/)
 
 ## Änderungen
 
+- 2026-12-18 – **Testmodus schaltet alles frei:** Mit „Unendlich Geld“ (an unter „Werte“) besitzt man alle Teile, Lacke, Lackarten, Folien und Garagen-Deko, und die Werkzeugstufe zählt als höchste, also keine Schlösser mehr (unlockAll/toolLevel in src/tuning.js). Autos kauft man weiter im Autohaus.
+
 - 2026-12-18 – **Luftfilter und Ansaugtrompeten bei allen Motoren sichtbar:** Bei Reihenmotoren (MX-5, F-150, 190E, E24, S14, R34, Supra) fielen Luftkasten, Tauschfilter, Pilzfilter und Kaltluft aus dem Motor-Raster und fehlten; beim Wankel teilweise. Motoren im Raster verschoben (Raster 28 breit). Porsche-Boxer hat jetzt Trompeten (je Bank drei), Tauschfilter, Pilzfilter und Kaltluft. Kasten/Filter rücken je Auto nach hinten/innen/oben, statt im Rad oder Kühler abgeschnitten zu werden; Trompeten werden unter flachen Hauben kürzer statt gekappt. Kaltluft-Rohr blau wie beschrieben. Prüfansicht: bay(i) zeigt den Motorraum aller Autos.
 
 - 2026-12-18 – **Bodykit-Teile einbaubar:** Nach dem Kauf eines Bodykit-Sets lassen sich Front, Schweller, Heck und Kotflügel in der Garage einzeln einbauen. Vorher stand dort fälschlich „Nur im Bodykit-Set“, weil diese Prüfung vor „gekauft“ kam (src/main.js, renderGv).

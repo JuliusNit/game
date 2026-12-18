@@ -29,7 +29,7 @@ import { Controls } from './controls.js';
 import { Garage } from './garage.js';
 import { Audio } from './audio.js';
 import { Music } from './music.js';
-import { PARTS, RIM_COLORS, CALIPER_COLORS, FINISHES, LIVERIES, tuneRanges, PAINTS, NEONS, DECOR, CARS, ENGINES, carById, switchCar, loadState, saveState, computeStats, toolLevel, repTitle, defaultState, partPrice, carPrice, carRating, engineOf, grantKit, withPart } from './tuning.js';
+import { PARTS, RIM_COLORS, CALIPER_COLORS, FINISHES, LIVERIES, tuneRanges, PAINTS, NEONS, DECOR, CARS, ENGINES, carById, switchCar, loadState, saveState, computeStats, toolLevel, repTitle, defaultState, partPrice, carPrice, carRating, engineOf, grantKit, withPart, unlockAll } from './tuning.js';
 import { measure, BAR_SCALE } from './perf.js';
 import { buildPartModel } from './partsModel.js';
 import { Holo, buildHoloPart } from './holo.js';
@@ -54,6 +54,7 @@ const wrapAngle = (a) => { while (a > Math.PI) a -= 2 * Math.PI; while (a < -Mat
 // ---------- Grundgerüst ----------
 const state = loadState();
 if (state.infinite === undefined) state.infinite = true; // Testmodus (Julius' Wunsch), abschaltbar unter „Werte“
+if (state.infinite) unlockAll(state); // Testmodus: alles freigeschaltet
 const canAfford = (p) => state.infinite || state.money >= p;
 const spend = (p) => { if (!canAfford(p)) return false; if (!state.infinite) state.money -= p; return true; };
 const moneyText = () => (state.infinite ? '∞ €' : fmt(state.money));
@@ -1335,7 +1336,7 @@ function renderUI() {
     h += `<div class="stat"><span>Grip vorne / hinten</span><b>${stats.muF.toFixed(2)} / ${stats.muR.toFixed(2)}</b></div><div class="stat"><span>Schaltzeit</span><b>${Math.round(stats.shiftTime * 1000)} ms</b></div><div class="stat"><span>Höchstdrehzahl</span><b>${stats.maxRpm} U/min</b></div>`;
     h += `<div class="cat">Eingebaut</div>`;
     for (const [k, cat] of Object.entries(PARTS)) h += `<div class="stat"><span>${cat.name}</span><span>${cat.items[state.installed[k]].name}</span></div>`;
-    h += `<div class="cat">Testmodus</div><div class="item ${state.infinite ? 'inst' : ''}"><div class="nm">Unendlich Geld<div class="ds">Alles kaufen ohne zu bezahlen. Zum Testen.</div></div><button class="own" data-act="inf">${state.infinite ? 'An' : 'Aus'}</button></div>`;
+    h += `<div class="cat">Testmodus</div><div class="item ${state.infinite ? 'inst' : ''}"><div class="nm">Unendlich Geld<div class="ds">Alles kaufen ohne zu bezahlen, alle Teile freigeschaltet. Zum Testen.</div></div><button class="own" data-act="inf">${state.infinite ? 'An' : 'Aus'}</button></div>`;
     h += `<div class="cat">Spielstand</div><div class="item"><div class="nm">Neues Spiel<div class="ds">Löscht Geld, Teile und Garage.</div></div><button class="lock" data-act="reset" style="background:#c0392b;color:#fff">Zurücksetzen</button></div>`;
   } else if (uiTab === 'waffen') {
     const selId = preview && preview.k === 'gun' ? preview.i : null;
@@ -1385,7 +1386,7 @@ $('tab-body').addEventListener('click', (e) => {
     if (btn.dataset.confirm) { Object.assign(state, defaultState()); state.quality = 'pixel'; saveState(state); rebuildPlayerModel(); garage.build(state); renderUI(); return; }
     btn.dataset.confirm = 1; btn.textContent = 'Wirklich?'; return;
   }
-  if (act === 'inf') { state.infinite = !state.infinite; saveState(state); renderUI(); return; }
+  if (act === 'inf') { state.infinite = !state.infinite; if (state.infinite) unlockAll(state); saveState(state); renderUI(); return; }
   if (act === 'dep' || act === 'wd' || act === 'dep1' || act === 'wd1') {
     if (act === 'dep') { state.bank += state.money; state.money = 0; }
     if (act === 'wd') { state.money += state.bank; state.bank = 0; }
