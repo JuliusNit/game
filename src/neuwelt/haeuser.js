@@ -185,6 +185,7 @@ export function buildHouses(W) {
   // 1) Abstand zur Straßen-Außenkante (Gehweg), die zwei nächsten Straßen getrennt (für runde Ecken)
   const dA = new Float32Array(NN).fill(99), dB = new Float32Array(NN).fill(99), iA = new Int16Array(NN).fill(-1);
   const dH = new Float32Array(NN).fill(999);   // Abstand zum Highway / zu Rampen (Zonen)
+  const hT = new Float32Array(NN * 2);           // Richtung der nächsten Highway-/Rampen-Stelle (Parkplätze darunter)
   const MAXD = 44;
   for (const R of W.roads) {
     const hw = R.spec.cls === 'highway' || R.spec.cls === 'ramp';
@@ -197,7 +198,7 @@ export function buildHouses(W) {
         const x = Math.floor(R.x[i] + nx * off), z = Math.floor(R.z[i] + nz * off);
         if (x < 0 || z < 0 || x >= N || z >= N) continue;
         const c = x + N * z, d = Math.abs(off) - Wi;
-        if (hw && Math.abs(off) < dH[c]) dH[c] = Math.abs(off);
+        if (hw && Math.abs(off) < dH[c]) { dH[c] = Math.abs(off); hT[2 * c] = R.tx[i]; hT[2 * c + 1] = R.tz[i]; }
         if (iA[c] === R.idx) { if (d < dA[c]) dA[c] = d; }
         else if (d < dA[c]) { dB[c] = dA[c]; dA[c] = d; iA[c] = R.idx; }
         else if (d < dB[c]) dB[c] = d;
@@ -421,7 +422,8 @@ export function buildHouses(W) {
   // Asphaltflächen (Gewerbehöfe, Gassen, Zufahrten): der Boden selbst wird Asphalt-Voxel auf Höhe y (welt.js terrainVox),
   // nicht mehr eine Fläche darüber – sonst deckt der angehobene Gehweg der Blöcke sie zu (Julius, 2026-12-12).
   // pv.full: Zelle ganz in einer Fläche → Höhe; pv.part: Randzellen → Liste der Flächen (Punkt-im-Vieleck je Säule)
-  const pv = { polys: [], full: new Float32Array(NN).fill(NaN), part: new Map(), yy: new Float32Array(NN).fill(NaN), yw: new Float32Array(NN) };
+  // pv.ln: weiße Linien auf dem Asphalt (Parkplätze): Zelle → Liste von Vierecken
+  const pv = { polys: [], full: new Float32Array(NN).fill(NaN), part: new Map(), yy: new Float32Array(NN).fill(NaN), yw: new Float32Array(NN), ln: new Map() };
   const pave = (q, y) => {
     const id = pv.polys.length; pv.polys.push({ q: q.map((p) => [p[0], p[1]]), y });
     let x0 = 1e9, z0 = 1e9, x1 = -1e9, z1 = -1e9;
@@ -432,6 +434,179 @@ export function buildHouses(W) {
       else if (k > 0 || inside(q, x + 0.5, z) || inside(q, x, z + 0.5) || inside(q, x + 1, z + 0.5) || inside(q, x + 0.5, z + 1)) { let a = pv.part.get(c); if (!a) pv.part.set(c, (a = [])); a.push(id); }
     }
     markPoly(q, 4);
+  };
+
+  // ---- Unter und neben dem Highway (Julius, 2026-12-18): die Rasenflächen unter der Hochstraße, an den Rampen und in den
+  // Anschluss-Schleifen werden genutzt – Asphalt, daneben neues Backstein-Gewerbe (fabrik.js), darunter Parkreihen mit
+  // weißen Linien und geparkten Autos entlang der Fahrbahn. Nur Flächen mit Zufahrt zu einer Straße und ≥ 4,5 m Durchfahrtshöhe.
+  const hwCell = new Uint8Array(NN);
+  const hwPark = () => {
+    curBl = -1; const tP = performance.now();
+    const STREET = new Set(['boulevard', 'avenue', 'street', 'lane', 'country', 'ring']);
+    const dS = new Float32Array(NN).fill(999), dO = new Float32Array(NN).fill(999), pier = new Uint8Array(NN);
+    for (const R of W.roads) {
+      const st = STREET.has(R.spec.cls), d = st ? dS : dO, Wd = R.half + R.walk;
+      for (let i = 0; i < R.n; i++) {
+        if (R.type[i] !== 0 && !R.flat?.[i]) continue;
+        const nx = -R.tz[i], nz = R.tx[i];
+        for (let off = -Wd; off <= Wd; off += 0.5) { const x = Math.floor(R.x[i] + nx * off), z = Math.floor(R.z[i] + nz * off); if (x >= 0 && z >= 0 && x < N && z < N) d[x + N * z] = 0; }
+      }
+    }
+    chamfer(dS, N, N); chamfer(dO, N, N);
+    for (const p of W.piers) {   // Pfeiler: quer über die ganze Brückenbreite, ±(w/2 + 0,8) m längs
+      const R = p.R, k = p.k, tx = R.tx[k], tz = R.tz[k], Wd = R.half + R.walk + 1;
+      for (let a = -(p.w / 2 + 0.8); a <= p.w / 2 + 0.8; a += 0.5) for (let off = -Wd; off <= Wd; off += 0.5) {
+        const x = Math.floor(R.x[k] + tx * a - tz * off), z = Math.floor(R.z[k] + tz * a + tx * off);
+        if (x >= 0 && z >= 0 && x < N && z < N) pier[x + N * z] = 1;
+      }
+    }
+    const hwDeck = (c) => { const id = W.dyLoId[c]; if (!id) return false; const cl = W.roads[id - 1].spec.cls; return cl === 'highway' || cl === 'ramp'; };
+    // Feld f > 0: nutzbar; glatte Ränder an Straßen (dS), Rampen/Highway am Boden (dO) und Baublöcken (−F)
+    const f = new Float32Array(NN).fill(-1);
+    for (let z = 3; z < N - 3; z++) for (let x = 3; x < N - 3; x++) {
+      const c = x + N * z;
+      if (F[c] > 0 || lab[c] >= 0 || mask[c]) continue;
+      const deck = W.dyLo[c] < 1e8;
+      if (deck ? !hwDeck(c) : dH[c] > 45) continue;
+      if (W.wat[c] || W.quay[c] || W.surf[c] === B.SAND || W.th[c] < G - 1.2 || L.inHarbor(x + 0.5, z + 0.5) || L.inRiverwalk(x + 0.5, z + 0.5) || L.inFarm(x, z)) continue;
+      if (Math.abs(W.th[c + 1] - W.th[c - 1]) + Math.abs(W.th[c + N] - W.th[c - N]) > 1.4) continue;
+      if (L.RINGS.some((k) => Math.hypot(x + 0.5 - k.x, z + 0.5 - k.z) < k.r + 2)) continue;
+      const clr = deck ? W.dyLo[c] - W.th[c] - 6 : 9;   // Deck-Oberkante − 1,5 m Platte − 4,5 m frei
+      f[c] = Math.min(2, dS[c] - 0.3, dO[c] - 1.5, -F[c], clr);
+    }
+    // zusammenhängende Flächen
+    const rl = new Int32Array(NN), st = [];
+    let regs;
+    const label = () => {
+      rl.fill(-1); regs = [];
+      for (let s = 0; s < NN; s++) {
+        if (rl[s] >= 0 || f[s] <= 0) continue;
+        const g = { id: regs.length, x0: N, z0: N, x1: 0, z1: 0, n: 0, acc: 0, y0: 1e9, y1: -1e9, ys: 0, hist: new Map() };
+        rl[s] = g.id; st.push(s);
+        while (st.length) {
+          const c = st.pop(), x = c % N, z = (c / N) | 0, y = W.th[c];
+          g.n++; g.ys += y; g.y0 = Math.min(g.y0, y); g.y1 = Math.max(g.y1, y); if (dS[c] < 1.2) g.acc++;
+          const hk = Math.round(y * 4); g.hist.set(hk, (g.hist.get(hk) || 0) + 1);
+          if (x < g.x0) g.x0 = x; if (x > g.x1) g.x1 = x; if (z < g.z0) g.z0 = z; if (z > g.z1) g.z1 = z;
+          for (const nb of [c - 1, c + 1, c - N, c + N]) if (rl[nb] < 0 && f[nb] > 0) { rl[nb] = g.id; st.push(nb); }
+        }
+        regs.push(g);
+      }
+    };
+    label();
+    // schräge Teile (Böschungen an den Rampen-Enden) abschneiden: nur ±0,5 m um die häufigste Höhe der Fläche
+    const mode = regs.map((g) => { let b = 0, k = 0; for (const [hk, cnt] of g.hist) if (cnt > b) { b = cnt; k = hk; } return k / 4; });
+    let cut = 0;
+    for (let c = 0; c < NN; c++) if (rl[c] >= 0) { const d = (0.5 - Math.abs(W.th[c] - mode[rl[c]])) * 6; if (d < f[c]) { f[c] = d; if (d <= 0) cut++; } }
+    if (cut) label();
+    const ok = regs.filter((g) => g.n >= 250 && g.acc >= 4 && g.y1 - g.y0 <= 1.2);
+    const use = new Uint8Array(regs.length); for (const g of ok) use[g.id] = 1;
+    for (let c = 0; c < NN; c++) if (rl[c] >= 0 && use[rl[c]]) hwCell[c] = 1;   // Rand zum Gehweg befestigt statt Rasenstreifen (walk)
+    const fs = (x, z) => {   // f bilinear, nur in genutzten Flächen
+      const fx = x - 0.5, fz = z - 0.5, i = Math.floor(fx), j = Math.floor(fz), u = fx - i, v = fz - j;
+      if (i < 0 || j < 0 || i >= N - 1 || j >= N - 1) return -1;
+      const c = i + N * j, g = (k) => (rl[k] >= 0 && use[rl[k]] ? f[k] : Math.min(f[k], -0.01));
+      return (g(c) * (1 - u) + g(c + 1) * u) * (1 - v) + (g(c + N) * (1 - u) + g(c + N + 1) * u) * v;
+    };
+    const regAt = (x, z) => { const c = W.c(x, z); return rl[c] >= 0 && use[rl[c]] ? rl[c] : -1; };
+    // Rechteck im Rahmen (o, t, n): alle Prüfpunkte (Raster ≤ step m) erfüllen pred
+    const rectAll = (o, t, n, u0, u1, v0, v1, step, pred) => {
+      const nu = Math.max(1, Math.ceil((u1 - u0) / step)), nv = Math.max(1, Math.ceil((v1 - v0) / step));
+      for (let a = 0; a <= nu; a++) for (let b = 0; b <= nv; b++) {
+        const u = u0 + (u1 - u0) * a / nu, v = v0 + (v1 - v0) * b / nv;
+        if (!pred(o[0] + t[0] * u + n[0] * v, o[1] + t[1] * u + n[1] * v)) return false;
+      }
+      return true;
+    };
+    for (const g of ok) g.y = g.ys / g.n + 0.06;
+    const yOf = (gid) => regs[gid].y;
+    // 1) Asphalt: Umriss je Fläche (mit Löchern)
+    for (const g of ok) {
+      const ox = g.x0 - 2, oz = g.z0 - 2, w = g.x1 - g.x0 + 5, h = g.z1 - g.z0 + 5, fv = new Float32Array(w * h).fill(-1);
+      for (let j = 1; j < h - 1; j++) for (let i = 1; i < w - 1; i++) { const c = ox + i + N * (oz + j); fv[i + w * j] = rl[c] === g.id ? f[c] : Math.min(-0.01, f[c]); }
+      const loops = march(fv, w, h, ox, oz).map((l) => simplify(l, 0.35)).filter((l) => l.length >= 3 && Math.abs(area(l)) > 4);
+      if (!loops.length) continue;
+      // eine Fläche aus allen Umrissen (gerade/ungerade = Löcher), Innenzellen direkt aus dem Raster, nur Randzellen mit Vieleck-Test
+      const id = pv.polys.length; pv.polys.push({ q: loops[0], y: g.y, h: loops.slice(1) });
+      for (let j = 1; j < h - 1; j++) for (let i = 1; i < w - 1; i++) {
+        const k = i + w * j, c = ox + i + N * (oz + j);
+        let pos = 0; for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) if (fv[k + a + w * b] > 0) pos++;
+        if (pos === 9 && fv[k] > 0.8) { pv.full[c] = g.y; mask[c] = 4; }
+        else if (pos > 0) { let a = pv.part.get(c); if (!a) pv.part.set(c, (a = [])); a.push(id); if (fv[k] > 0) mask[c] = 4; }
+      }
+    }
+    stats.hwFlaechen = ok.length;
+    // 2) Gewerbe neben der Fahrbahn (nicht unter dem Deck, 3 m zum Deck-Rand): neue Backstein-Werkhallen und Fabriken
+    const infl = [];   // Gebäude + 7 m Fahrgasse rundum
+    const noDeck = (x, z) => { const c = W.c(x, z); return W.dyLo[c] > 1e8 && W.dyLo[W.c(x + 3, z)] > 1e8 && W.dyLo[W.c(x - 3, z)] > 1e8 && W.dyLo[W.c(x, z + 3)] > 1e8 && W.dyLo[W.c(x, z - 3)] > 1e8; };
+    for (const g of ok) for (let z = g.z0 + 6; z <= g.z1 - 6; z += 3) for (let x = g.x0 + 6; x <= g.x1 - 6; x += 3) {
+      const c = x + N * z; if (rl[c] !== g.id || f[c] < 1.5 || W.dyLo[c] < 1e8) continue;
+      let tx = hT[2 * c], tz = hT[2 * c + 1]; const l = Math.hypot(tx, tz); if (l < 0.5) continue; tx /= l; tz /= l;
+      const t = [tx, tz], n = [-tz, tx], k = hsh(x, z, 71);
+      for (const [kd, len, dep] of k < 0.5 ? [['halle', 42, 20], ['werk', 33, 15], ['halle', 36, 18], ['werk', 27, 13], ['werk', 21, 12]] : [['werk', 35, 16], ['halle', 36, 18], ['werk', 27, 13], ['werk', 21, 12]]) {
+        const o = [x + 0.5 - t[0] * len / 2 - n[0] * dep / 2, z + 0.5 - t[1] * len / 2 - n[1] * dep / 2];
+        const q = rect(o, t, n, 0, len, 0, dep);
+        if (!free(infl, q) || !rectAll(o, t, n, -2, len + 2, -2, dep + 2, 2, (px, pz) => regAt(px, pz) === g.id && fs(px, pz) > 0.3 && noDeck(px, pz))) continue;
+        // Front zur Fahrbahn (Parkplatz davor): Highway auf der Seite −n → ds 0, sonst 1
+        const hx = o[0] + n[0] * dep / 2 + t[0] * len / 2, hz = o[1] + n[1] * dep / 2 + t[1] * len / 2;
+        const ds = dH[W.c(hx - n[0] * 12, hz - n[1] * 12)] < dH[W.c(hx + n[0] * 12, hz + n[1] * 12)] ? 0 : 1;
+        fab(q, o, t, n, len, dep, g.y, kd, ds, infl);
+        infl[infl.length - 1] = { q: rect(o, t, n, -7, len + 7, -7, dep + 7) }; infl[infl.length - 1].b = bbOf(infl[infl.length - 1].q);
+        stats.hwGewerbe = (stats.hwGewerbe || 0) + 1;
+        break;
+      }
+    }
+    // 3) Parkreihen längs Highway und Rampen: Stellplätze 2,6 × 5 m, Fahrgasse 6,5 m; Module 0,5–5,5 | Gasse | 12–17 …
+    const HS = 4, hash = new Map(), hkey = (x, z) => Math.floor(x / HS) + 4096 * Math.floor(z / HS);
+    const near = (x, z, r, typ) => {
+      for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) { const a = hash.get(hkey(x + i * HS, z + j * HS)); if (a) for (const p of a) if ((typ < 0 || p[2] === typ) && Math.hypot(p[0] - x, p[1] - z) < r) return true; }
+      return false;
+    };
+    const put = (x, z, typ) => { const k = hkey(x, z); let a = hash.get(k); if (!a) hash.set(k, (a = [])); a.push([x, z, typ]); };
+    const line = (q) => {
+      const id = pv.lq ? pv.lq.length : (pv.lq = [], 0); pv.lq.push(q);
+      const b = bbOf(q);
+      for (let z = Math.floor(b[1]); z <= b[3]; z++) for (let x = Math.floor(b[0]); x <= b[2]; x++) { const c = x + N * z; let a = pv.ln.get(c); if (!a) pv.ln.set(c, (a = [])); a.push(id); }
+    };
+    const carT = new Map();
+    const bands = []; for (let m = 0; m < 6; m++) { const b = 0.5 + 16.5 * m; bands.push([b, b + 5, 1], [b + 11.5, b + 16.5, -1]); }   // [v0, v1, Richtung zur Gasse]
+    const roadsP = W.roads.filter((R) => R.spec.cls === 'highway' || R.spec.cls === 'ramp').sort((a, b) => (a.spec.cls === 'highway' ? 0 : 1) - (b.spec.cls === 'highway' ? 0 : 1));
+    let nStall = 0, nCar = 0;
+    for (const R of roadsP) for (const sg of [1, -1]) for (const [b0, b1, fd] of bands) {
+      if (b0 > R.half + 80) continue;
+      const vc = (b0 + b1) / 2;
+      let acc = 0, px = null, pz = null, prev = null, close = null;   // Linien: zwischen Nachbarn nur eine, am Reihenende schließen
+      for (let i = 0; i < R.n; i++) {
+        const nx = -R.tz[i] * sg, nz = R.tx[i] * sg, x = R.x[i] + nx * vc, z = R.z[i] + nz * vc;
+        if (px !== null) acc += Math.hypot(x - px, z - pz);
+        px = x; pz = z;
+        if (acc < 2.6) continue;
+        const t = [R.tx[i], R.tz[i]], n = [nx, nz], o = [R.x[i], R.z[i]];
+        const gid = regAt(x, z); if (gid < 0) continue;
+        const ins = (qx, qz) => regAt(qx, qz) === gid && fs(qx, qz) > 0.15 && !pier[W.c(qx, qz)];
+        if (!rectAll(o, t, n, -1.3, 1.3, b0, b1, 1.3, ins)) continue;
+        const av = fd > 0 ? b1 + 3.25 : b0 - 3.25, ax = o[0] + n[0] * av, az = o[1] + n[1] * av;   // Mitte der Fahrgasse davor
+        if (!rectAll(o, t, n, -1.3, 1.3, Math.min(av, fd > 0 ? b1 : b0) - (fd > 0 ? 0 : 3.25), Math.max(av, fd > 0 ? b1 : b0) + (fd > 0 ? 3.25 : 0), 1.6, (qx, qz) => regAt(qx, qz) === gid && fs(qx, qz) > 0)) continue;
+        if (near(x, z, 2.5, 0) || near(x, z, 4.6, 1) || near(ax, az, 4.2, 0)) continue;
+        if (!free(infl, rect(o, t, n, -1.3, 1.3, Math.min(b0, av), Math.max(b1, av)))) continue;
+        put(x, z, 0); put(ax, az, 1); acc = 0; nStall++;
+        // Linien (12 cm) zwischen den Stellplätzen, am Gassen-Ende offen
+        if (close && Math.hypot(x - prev[0], z - prev[1]) > 3.3) line(close);
+        line(rect(o, t, n, -1.36, -1.24, b0 + 0.2, b1 - 0.1));
+        prev = [x, z]; close = rect(o, t, n, 1.24, 1.36, b0 + 0.2, b1 - 0.1);
+        const k = hsh(Math.round(x * 2), Math.round(z * 2), 93);
+        if (k < 0.38) {
+          const dv = fd > 0 ? -1 : 1;   // vorwärts eingeparkt: Front zum Stellplatz-Ende
+          const cp = [o[0] + n[0] * (vc + 0.1 * dv), o[1] + n[1] * (vc + 0.1 * dv)];
+          const key = gid + ':' + Math.floor(cp[0] / 64) + ':' + Math.floor(cp[1] / 64);
+          let T = carT.get(key); if (!T) carT.set(key, (T = { deko: 1, yb: yOf(gid), yg: yOf(gid) - 0.4, cars: [] }));
+          T.cars.push(makeCar(cp[0], cp[1], n[0] * dv, n[1] * dv, 0, Math.round(x * 7 + z * 13), k < 0.05)); nCar++;
+        }
+      }
+      if (close) line(close);
+    }
+    for (const T of carT.values()) towers.push(finishDeko(T));
+    stats.hwStell = nStall; stats.hwAutos = nCar; stats.hwMs = Math.round(performance.now() - tP);
   };
 
   let bankLoops = null;
@@ -601,7 +776,8 @@ export function buildHouses(W) {
             const HAL = [['halle', 48 + Math.round(k * 3) * 6, 22 + Math.round(k * 2) * 2], ['halle', 42, 20], ['halle', 36, 18]];
             const WRK = [['werk', 35 + Math.round(k * 2) * 5, 16 + Math.round(k * 2) * 2], ['werk', 33, 15]];
             const LAG = [['lager', 30 + Math.round(k * 4) * 6, 20 + Math.round(k * 3) * 3], ['lager', 30, 20]];
-            const opts = [...(pick < 0.5 ? [...HAL, ...WRK] : pick < 0.8 ? [...WRK, ...HAL] : [...LAG, ...WRK]), ['lager', 22, 16], ['werk', 27, 13]];
+            // mehr neue statt alter Bauten (Julius, 2026-12-18): Lagerhallen nur selten zuerst, als Lückenfüller erst nach den Werken
+            const opts = [...(pick < 0.5 ? [...HAL, ...WRK] : pick < 0.92 ? [...WRK, ...HAL] : [...LAG, ...WRK]), ['werk', 27, 13], ['lager', 22, 16]];
             for (const [kd, len, dep] of opts) {
               const q = rect(a, t, n, u, u + len, v, v + dep), qi = rect(a, t, n, u - laneW / 2, u + len + laneW / 2, v - laneW / 2, v + dep + laneW / 2);
               if (free(infl, qi) && free(placed, q) && okIn(q, bl.id, yardT + M - 1)) {
@@ -619,7 +795,7 @@ export function buildHouses(W) {
           // zweiter Durchgang: Lücken mit kleineren Bauten füllen (8 m Gassen untereinander, 9 m zu den großen)
           for (let v = v0 + M; v < v1 - M - 10; v += 1.5) for (let u = u0 + M; u < u1 - M - 10; u += 1.5) {
             const k = hsh(bl.id, Math.round(u / 6) + 13, Math.round(v / 6) + 29);
-            for (const [kd, len, dep] of k < 0.6 ? [['werk', 24, 13], ['werk', 21, 12], ['lager', 16, 12]] : [['lager', 18, 14], ['werk', 21, 12], ['lager', 16, 12]]) {
+            for (const [kd, len, dep] of k < 0.88 ? [['werk', 24, 13], ['werk', 21, 12], ['werk', 18, 11], ['lager', 16, 12]] : [['lager', 18, 14], ['werk', 21, 12], ['lager', 16, 12]]) {
               const q = rect(a, t, n, u, u + len, v, v + dep), qi = rect(a, t, n, u - 4, u + len + 4, v - 4, v + dep + 4);
               if (free(infl, qi) && free(placed, q) && okIn(q, bl.id, yardT + M - 1)) {
                 if (kd === 'lager') { hall(q, P(u, v), t, n, len, dep, yP, k < 0.3 ? 0 : 1, placed); stats.hallen++; }
@@ -631,7 +807,7 @@ export function buildHouses(W) {
           // Hof bis an die Straße (Julius, 2026-12-17: möglichst viel Platz nutzen): Reste mit kleinen Bauten füllen, 6 m Gassen
           if (gStr) for (let v = v0 + M; v < v1 - M - 8; v += 1) for (let u = u0 + M; u < u1 - M - 8; u += 1) {
             const k = hsh(bl.id, Math.round(u / 5) + 37, Math.round(v / 5) + 41);
-            for (const [kd, len, dep] of k < 0.5 ? [['lager', 18, 12], ['werk', 15, 10], ['lager', 12, 9]] : [['werk', 18, 11], ['lager', 14, 10], ['lager', 12, 9]]) {
+            for (const [kd, len, dep] of k < 0.2 ? [['lager', 18, 12], ['werk', 15, 10], ['lager', 12, 9]] : [['werk', 18, 11], ['werk', 15, 10], ['lager', 14, 10], ['lager', 12, 9]]) {
               const q = rect(a, t, n, u, u + len, v, v + dep), qi = rect(a, t, n, u - 3, u + len + 3, v - 3, v + dep + 3);
               if (free(infl, qi) && free(placed, q) && okIn(q, bl.id, yardT + M - 1)) {
                 if (kd === 'lager') { hall(q, P(u, v), t, n, len, dep, yP, k < 0.25 ? 0 : 1, placed); stats.hallen++; }
@@ -1024,9 +1200,11 @@ export function buildHouses(W) {
   }
   stats.orte = orte.length; stats.hoefe = yards.length; stats.reihengaragen = reihen; stats.treffen = treffen;
 
+  hwPark();
+
   // Boden der Häuserblöcke (außer Bankhaus und Bauernhöfen): Gehweg statt Rasen (Julius, 2026-12-11)
   const walk = new Uint8Array(NN);
-  for (let c = 0; c < NN; c++) if (lab[c] >= 0 && hb.has(lab[c])) walk[c] = 1;
+  for (let c = 0; c < NN; c++) if ((lab[c] >= 0 && hb.has(lab[c])) || hwCell[c]) walk[c] = 1;
   // 3 m nach außen unter den Gehweg erweitern (bleibt unter der glatten Fläche), damit kein Rasenstreifen/keine Stufen am Rand bleiben
   for (let it = 1; it <= 3; it++) for (let c = N; c < NN - N; c++) if (!walk[c] && lab[c] < 0 && (walk[c - 1] === it || walk[c + 1] === it || walk[c - N] === it || walk[c + N] === it)) walk[c] = it + 1;
   // Meshes

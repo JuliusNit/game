@@ -1039,7 +1039,7 @@ export class NeuWelt {
       const lift = this.walk && this.walk[c] ? 0.12 : 0;   // Häuserblock: Boden auf Gehweghöhe
       const ay = this.paveAt(c, px, pz);                   // Asphalt der Gewerbehöfe/Gassen (haeuser.js pave): eben auf Hofhöhe
       C.top[k] = Math.max(1, Math.min(Math.round((isNaN(ay) ? this.yardH(px, pz, T.at(px, pz)) + lift : ay) * V), Math.floor(edgeCap(px, pz) * V)) - (edge ? Math.round(0.5 * V) : 0));
-      C.surf[k] = this.quay[c] ? B.QUAY : isNaN(ay) ? this.surf[c] : B.ASPHALT;
+      C.surf[k] = this.quay[c] ? B.QUAY : isNaN(ay) ? this.surf[c] : this.paveLine(c, px, pz) ? B.LINE_W : B.ASPHALT;
     }
     const cx = ci * CH, cz = cj * CH;
     for (let z = cz; z < cz + CH; z++) for (let x = cx; x < cx + CH; x++) {
@@ -1548,12 +1548,24 @@ export class NeuWelt {
     const P = this.pave; if (!P) return NaN;
     const f = P.full[c]; if (!isNaN(f)) return f;
     const a = P.part.get(c); if (!a) return NaN;
+    const inq = (q) => { let ins = false; for (let i = 0, j = q.length - 1; i < q.length; j = i++) if ((q[i][1] > pz) !== (q[j][1] > pz) && px < (q[j][0] - q[i][0]) * (pz - q[i][1]) / (q[j][1] - q[i][1]) + q[i][0]) ins = !ins; return ins; };
     for (const id of a) {
-      const q = P.polys[id].q; let ins = false;
-      for (let i = 0, j = q.length - 1; i < q.length; j = i++) if ((q[i][1] > pz) !== (q[j][1] > pz) && px < (q[j][0] - q[i][0]) * (pz - q[i][1]) / (q[j][1] - q[i][1]) + q[i][0]) ins = !ins;
-      if (ins) return P.polys[id].y;
+      const p = P.polys[id];
+      let ins = inq(p.q);
+      if (p.h) for (const h of p.h) if (inq(h)) ins = !ins;   // h: weitere Umrisse, gerade/ungerade (Löcher der Parkplätze unter dem Highway)
+      if (ins) return p.y;
     }
     return NaN;
+  }
+  // weiße Linie auf dem Asphalt (Parkplätze, haeuser.js hwPark)
+  paveLine(c, px, pz) {
+    const P = this.pave, a = P && P.ln && P.ln.get(c); if (!a) return false;
+    for (const id of a) {
+      const q = P.lq[id]; let ins = false;
+      for (let i = 0, j = q.length - 1; i < q.length; j = i++) if ((q[i][1] > pz) !== (q[j][1] > pz) && px < (q[j][0] - q[i][0]) * (pz - q[i][1]) / (q[j][1] - q[i][1]) + q[i][0]) ins = !ins;
+      if (ins) return true;
+    }
+    return false;
   }
   // Hinterhöfe eben (Julius, 2026-12-17): je Zelle Hofhöhe yy und Gewicht yw (1 im Hof, zur Straße hin 0 = Rampe in den
   // Hauslücken); bilinear zwischen den Zellmitten, damit Rampen glatt sind und keine Stufen je Meter entstehen
