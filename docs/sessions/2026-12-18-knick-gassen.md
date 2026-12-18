@@ -32,3 +32,14 @@ Julius: Der Knick links (Allee 16/10) ist immer noch hässlich, der Gehweg ist t
 - Nebenwirkung: Die Hausfarben im Viertel sind neu ausgewürfelt (Zufallsfolge).
 - Offen: Am Knick 6s/S1045 reicht ein Hof-Asphalt bis an die Straße. Das war schon vorher so und ist noch nicht angefasst.
 - Bild: `bilder/2026-12-18-einschnitt-sauber.jpg`.
+
+## Nachtrag 3: Knick 6s/S1045 und Rampen unter dem Highway
+- Julius: „Ja, aufräumen“ (Knick 6s/S1045).
+- Befund: Die Ecke selbst war in Ordnung (Gehweg um die Außenecke). Unschön waren die Schotterböschung der Rampen R92/R93 mit Rasenflecken und Spitze, die V-Rinne zwischen den beiden Rampen und sich kreuzende Stellplatzlinien in der Rampenkurve.
+- Fixes:
+  - `stamp`: Rampen mit Hub > 5 cm haben keine Böschung mehr (`R.rw`). `structures` baut eine Stützmauer bei a ∈ (W, W+1] vom Gelände bis 0,9 m × min(1, Hub/1,2 m) über die Fahrbahn.
+  - `this.rwc`: Diese Zellen werden bei der Eckenglättung des Geländes nicht mit tieferen Nachbarn gemittelt (vorher 1–2 m Treppenschräge).
+  - Lücken ≤ 9 m zwischen zwei angehobenen Rampen werden mit Beton aufgefüllt.
+  - `hwPark`: Krümmung × Reihenabstand ≤ 0,12, und es gibt eine Überschneidungsprüfung gegen bereits gesetzte Stellplätze. Knick-Außenecken zählen als Straße.
+- Offen: Bei R85/R86 bleibt unter einer Brücke ein Schrägstück zwischen Rampenmauer und Brückenrand (Brücken sind kein `foot`, daher keine Füllung). Das war vorher auch so.
+- Bild: `bilder/2026-12-18-knick-6s-rampen.jpg`.
