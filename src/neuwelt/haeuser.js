@@ -187,6 +187,13 @@ export function buildHouses(W) {
   const dH = new Float32Array(NN).fill(999);   // Abstand zum Highway / zu Rampen (Zonen)
   const hT = new Float32Array(NN * 2);           // Richtung der nächsten Highway-/Rampen-Stelle (Parkplätze darunter)
   const MAXD = 44;
+  // an Knick-Stößen angeschlossene Straßen zählen als eine (sonst rundet ru() die Blockkante an der Naht ein)
+  const grp = W.roads.map((_, i) => i);
+  for (const R of W.roads) for (const e of [0, 1]) {
+    if (!(e ? R.jB : R.jA)) continue;
+    const k = e ? R.n - 1 : 0;
+    for (const Q of W.roads) if (Q !== R && (Q.jA || Q.jB) && [0, Q.n - 1].some((q) => Math.hypot(Q.x[q] - R.x[k], Q.z[q] - R.z[k]) < 1.5)) { const g = Math.min(grp[R.idx], grp[Q.idx]); grp[R.idx] = grp[Q.idx] = g; }
+  }
   for (const R of W.roads) {
     const hw = R.spec.cls === 'highway' || R.spec.cls === 'ramp';
     const Wd = R.half + R.walk + (R.type && R.spec.cls !== 'ring' ? 0 : 0);
@@ -194,13 +201,25 @@ export function buildHouses(W) {
       // überdeckte Tunnelstücke: darüber darf gebaut werden; offene Einschnitte zählen wie Straße (sonst schweben Häuser über dem Loch)
       if (R.type[i] === -1 && (!R.cov || R.cov[i])) continue;
       const elev = R.type[i] === 1 && !R.flat?.[i];
-      const Wi = Wd + (elev ? 2 : 0), nx = -R.tz[i], nz = R.tx[i], lim = Wi + MAXD;
+      const Wi = Wd + (elev ? 2 : 0) + (R.type[i] === -1 ? 1.6 : 0), nx = -R.tz[i], nz = R.tx[i], lim = Wi + MAXD;   // offener Einschnitt: Block erst hinter der Mauer
       for (let off = -lim; off <= lim; off += 0.5) {
         const x = Math.floor(R.x[i] + nx * off), z = Math.floor(R.z[i] + nz * off);
         if (x < 0 || z < 0 || x >= N || z >= N) continue;
         const c = x + N * z, d = Math.abs(off) - Wi;
         if (hw && Math.abs(off) < dH[c]) { dH[c] = Math.abs(off); hT[2 * c] = R.tx[i]; hT[2 * c + 1] = R.tz[i]; }
-        if (iA[c] === R.idx) { if (d < dA[c]) dA[c] = d; }
+        if (iA[c] >= 0 && grp[iA[c]] === grp[R.idx]) { if (d < dA[c]) { dA[c] = d; iA[c] = R.idx; } }
+        else if (d < dA[c]) { dB[c] = dA[c]; dA[c] = d; iA[c] = R.idx; }
+        else if (d < dB[c]) dB[c] = d;
+      }
+    }
+    // Knick-Stöße (welt.js R.jA/R.jB): runde Kappe wie die Fahrbahn, sonst bleibt außen im Knick ein Keil „ohne Straße“
+    for (const e of [0, 1]) {
+      if (!(e ? R.jB : R.jA)) continue;
+      const k = e ? R.n - 1 : 0, ex = R.x[k], ez = R.z[k], Wi = R.half + R.walk, lim = Wi + MAXD;
+      for (let z = Math.floor(ez - lim); z <= ez + lim; z++) for (let x = Math.floor(ex - lim); x <= ex + lim; x++) {
+        if (x < 0 || z < 0 || x >= N || z >= N) continue;
+        const c = x + N * z, d = Math.hypot(x + 0.5 - ex, z + 0.5 - ez) - Wi;
+        if (iA[c] >= 0 && grp[iA[c]] === grp[R.idx]) { if (d < dA[c]) { dA[c] = d; iA[c] = R.idx; } }
         else if (d < dA[c]) { dB[c] = dA[c]; dA[c] = d; iA[c] = R.idx; }
         else if (d < dB[c]) dB[c] = d;
       }
@@ -312,6 +331,16 @@ export function buildHouses(W) {
     return d;
   };
   const noPortal = (q) => portals.every((p) => polyDist(q, p[0], p[1]) > 16);
+  // Tunnelrampen (Fahrbahn unter Gelände, offen): dort mündet keine Gasse (sonst schräger Asphaltfleck neben dem Mauerbeginn)
+  const rampS = [];
+  for (const R of W.roads) if (R.spec.tunnel) for (let i = 0; i < R.n; i += 2) {
+    if (R.type[i] === -1 && R.cov && R.cov[i]) continue;
+    const c = Math.floor(R.x[i]) + N * Math.floor(R.z[i]);
+    if (R.y[i] < W.land[c] - 0.3) rampS.push([R.x[i], R.z[i], R.half + R.walk + 4]);
+  }
+  // Knick-Stöße: Gasse träfe die runde Außenecke statt einer geraden Bordkante
+  for (const R of W.roads) for (const e of [0, 1]) if (e ? R.jB : R.jA) { const k = e ? R.n - 1 : 0; rampS.push([R.x[k], R.z[k], R.half + R.walk + 6]); }
+  const offRamp = (q) => rampS.every((p) => polyDist(q, p[0], p[1]) > p[2]);
   const okIn = (q, id, minF) => noPortal(q) && samples(q).every((p) => labAt(p[0], p[1]) === id && Fs(p[0], p[1]) >= minF);
   const rect = (o, t, n, u0, u1, v0, v1) => [0, 1, 2, 3].map((k) => { const u = k === 0 || k === 3 ? u0 : u1, v = k < 2 ? v0 : v1; return [o[0] + t[0] * u + n[0] * v, o[1] + t[1] * u + n[1] * v]; });
   const heightOf = (zone, id, s, p, hwNear) => {
@@ -452,7 +481,8 @@ export function buildHouses(W) {
   const pv = { polys: [], full: new Float32Array(NN).fill(NaN), part: new Map(), yy: new Float32Array(NN).fill(NaN), yw: new Float32Array(NN), lanes: [], ln: new Map() };
   // Gassen/Zufahrten bis auf die Fahrbahn (Julius, 2026-12-18): Stück vom Gassenende (uR, Richtung dir zur Straße) quer durch
   // den Gehweg; welt.js fields() macht dort aus dem Gehweg Fahrbahn (Bordstein an den Seiten wie an einer Einfahrt)
-  const laneOut = (a, t, n, uR, dir, v0, v1) => pv.lanes.push(rect(a, t, n, Math.min(uR - dir * 2, uR + dir * 6), Math.max(uR - dir * 2, uR + dir * 6), v0, v1));
+  const outQ = (a, t, n, uR, dir, v0, v1) => rect(a, t, n, Math.min(uR - dir * 2, uR + dir * 6), Math.max(uR - dir * 2, uR + dir * 6), v0, v1);
+  const laneOut = (a, t, n, uR, dir, v0, v1) => { const q = outQ(a, t, n, uR, dir, v0, v1); if (offRamp(q)) pv.lanes.push(q); };
   const pave = (q, y) => {
     const id = pv.polys.length; pv.polys.push({ q: q.map((p) => [p[0], p[1]]), y });
     let x0 = 1e9, z0 = 1e9, x1 = -1e9, z1 = -1e9;
@@ -784,7 +814,7 @@ export function buildHouses(W) {
               for (let u = u0; u <= u1; u += 1) if (inY(u, va, 0) && (ue == null || (dir > 0 ? u > ue : u < ue))) ue = u;
               if (ue == null) continue;
               const e = ext(ue, va, dir);
-              if (e < 0) continue;
+              if (e < 0 || !offRamp(outQ(a, t, n, ue + dir * e, dir, va - laneW / 2, va + laneW / 2))) continue;
               const q = rect(a, t, n, Math.min(ue - dir * 3, ue + dir * e), Math.max(ue - dir * 3, ue + dir * e), va - laneW / 2, va + laneW / 2);
               pave(q, yP); placed.push({ q, b: bbOf(q) }); acc.push(va); lanes.push(q); laneOut(a, t, n, ue + dir * e, dir, va - laneW / 2, va + laneW / 2); break;
             }
