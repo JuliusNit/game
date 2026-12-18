@@ -817,7 +817,7 @@ export function buildCarModel(st, opts = {}) {
   const tipStyle = st.exhaust || b.tips || (st.cyl === 8 ? 'v8' : st.turbo ? 'turbo' : 'single');
   // Außenradien wie im Hologramm (partsModel, TIP_R): groß genug, dass das Rohr bei 32 Voxel/m rund und hohl ist
   const tipSet = { single: [[[0.5, 0.08]], [1]], dual1: [[[0.36, 0.08], [0.56, 0.08]], [1]], dual: [[[0.5, 0.095]], [1, -1]], titan: [[[0.48, 0.11]], [1]],
-    quad: [[[0.36, 0.07], [0.56, 0.07]], [1, -1]], cannon: [[[0.45, 0.1]], [1]], center: [[[0.1, 0.09]], [1, -1]],
+    quad: [[[0.36, 0.062], [0.56, 0.062]], [1, -1]], cannon: [[[0.45, 0.1]], [1]], center: [[[0.1, 0.09]], [1, -1]],
     v8: [[[0.36, 0.09], [0.56, 0.09]], [1, -1]], turbo: [[[0.5, 0.1]], [1, -1]], side: [[], []], stack: [[], []], zoomies: [[], []] }[tipStyle] || [[[0.5, 0.08]], [1]];
   const tipY = fine ? Math.round(0.13 / FR) * FR : 0.13, snapT = (v) => (fine ? Math.round(v / FR) * FR : v); // Mitte auf Voxelgrenze: Kreis symmetrisch
   const tipZ0 = (tipStyle === 'cannon' ? -0.15 : -0.09) - (KR ? Math.max(0, prof(KR.rear.prof, 0.13 / yTR) - kitNoseR) : 0);
@@ -861,7 +861,7 @@ export function buildCarModel(st, opts = {}) {
   };
   for (const [tx0] of tipSet[0]) for (const sd of tipSet[1]) exOut.push([sd * snapT(tx0), tipY, tipZ0, 0, 0, -1]);
   // Dünne Stahlrohre (3 × 3 Voxel in 48/m = Ø 6 cm, innen 1 Voxel hohl), achsparallel mit sauberem Knick
-  const PS = fine ? FP : tS, ptp = fine ? pput : tput, vc = (v) => (Math.floor(v / PS) + 0.5) * PS, TR = 0.03;
+  const PS = fine ? FP : tS, ptp = fine ? pput : tput, vc = (v) => (Math.floor(v / PS) + 0.5) * PS, TR = 0.024; // ohne Eckvoxel: Querschnitt wie ein Plus, wirkt runder
   if (tipStyle === 'side') { // Straight Pipe: gerades Rohr kommt vor dem rechten Hinterrad unter dem Schweller seitlich raus
     const zs = vc(zR + WR + 0.2), yS = vc(0.125), R = TR, yU = Math.max(-2 * r, MIN_CLEAR - rideRef); // Mitte auf Voxelmitte, 5 Voxel breit: rund und hohl
     let xo = planHW(b, zs) + flare * 0.7;             // Außenkante der Karosserie (mit Schweller/Bodykit) an der Stelle messen
@@ -888,7 +888,7 @@ export function buildCarModel(st, opts = {}) {
     const span = Math.min(engZ[1] - engZ[0] - 0.1, nPer * 0.12);
     for (const sx of sides) for (let i = 0; i < nPer; i++) {
       // Zoomies in Teile-Auflösung 32 Voxel/m (Julius): 3 × 3 Voxel, Mitte hohl
-      const v32 = (v) => (Math.floor(v / tS) + 0.5) * tS, ZR = fine ? 0.047 : r * 0.6;
+      const v32 = (v) => (Math.floor(v / tS) + 0.5) * tS, ZR = fine ? 0.036 : r * 0.6;
       const pz = v32(engC - span / 2 + (i + 0.5) * span / nPer), t = topAt(b, pz), x = v32(sx * 0.26), yc = v32(t + 0.12);
       tubeSeg([x, t - 0.14, pz], [x, yc + ZR, pz], ZR, () => C.CHROME, false, 0.01);
       tubeSeg([x - sx * ZR, yc, pz], [x + sx * 0.1, yc, pz], ZR, steel, true, 0.01);

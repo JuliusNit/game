@@ -707,7 +707,7 @@ export function buildPartModel(kind, item, st) {
       else for (const x of [9, 15]) for (let y = 3; y <= 5; y++) for (let z = 9; z <= 11; z++) g.set(x, y, z, y === 4 && z === 10 ? P.RED : P.LABEL);
     }
     if (pipe === 'dual') { tip(9, 1.52, () => P.CHROME); tip(15, 1.52, () => P.CHROME); for (let x = 9; x <= 15; x++) crossZ(x, 4, 4, P.STEEL); }
-    else if (pipe === 'quad') { for (const x of [5, 9, 15, 19]) tip(x, 1.12, () => P.CHROME); for (let x = 5; x <= 19; x++) crossZ(x, 4, 4, P.STEEL); }
+    else if (pipe === 'quad') { for (const x of [5, 9, 15, 19]) tip(x, 0.99, () => P.CHROME); for (let x = 5; x <= 19; x++) crossZ(x, 4, 4, P.STEEL); }
     else if (pipe === 'center') { tip(10, 1.44, () => P.CHROME, 1, 3, P.ALU); tip(14, 1.44, () => P.CHROME, 1, 3, P.ALU); for (let x = 10; x <= 14; x++) crossZ(x, 4, 4, P.STEEL); }
     else if (pipe === 'cannon') tip(12, 1.6, (z) => (z <= 1 ? P.GOLD : z <= 2 ? P.TI2 : P.TI1), 0, 3, P.GOLD);
     else if (pipe === 'side') {
@@ -719,13 +719,13 @@ export function buildPartModel(kind, item, st) {
       for (let x = 9; x <= 15; x++) crossZ(x, 4, 4, P.STEEL);
       // dünne Rohre wie am Auto: 3 × 3 Voxel in 48/m (Ø 6 cm), senkrecht, Länge je Anlage, oben offen mit Ruß
       if (item.stackFlat) for (const cx of [28, 46]) for (let z = 0; z <= 14; z++) { // waagerecht nach hinten (–z), hinten offen
-        for (let a = -1; a <= 1; a++) for (let c = -1; c <= 1; c++) if (a || c) tset(cx + a, 12 + c, z, P.CHROME);
+        for (let a = -1; a <= 1; a++) for (let c = -1; c <= 1; c++) if ((a || c) && !(a && c)) tset(cx + a, 12 + c, z, P.CHROME);
         tset(cx, 12, z, z < 3 ? 0 : P.SOOT);
       }
       const F = item.stackFlat ? -1 : Math.round((0.45 + (item.stackH ?? 0.3)) * 48);
       const lean = Math.round(0.24 * Math.min(1.3, F / 48 / 0.95) * 48);   // schräg nach hinten wie am Auto
       for (const cx of [28, 46]) for (let f = 0; f <= F; f++) { const y = 12 + f, cz = 13 - Math.round(f / F * lean);
-        for (let a = -1; a <= 1; a++) for (let c = -1; c <= 1; c++) if (a || c) tset(cx + a, y, cz + c, P.CHROME);
+        for (let a = -1; a <= 1; a++) for (let c = -1; c <= 1; c++) if ((a || c) && !(a && c)) tset(cx + a, y, cz + c, P.CHROME);
         tset(cx, y, cz, f > F - 4 ? 0 : P.SOOT);
         if (f === 5) for (let a = -2; a <= 2; a++) for (let c = -2; c <= 2; c++) if ((Math.abs(a) === 2 || Math.abs(c) === 2) && Math.hypot(a, c) < 2.6) tset(cx + a, y, cz + c, P.STEEL); // Schelle
       }
@@ -735,9 +735,9 @@ export function buildPartModel(kind, item, st) {
       for (let z = 4; z <= 17; z += 3) g.set(7, 2, z, P.CHROME);
       for (let i = 0; i < 4; i++) {   // wie am Auto: 3 × 3 Voxel in 32/m, 26 cm senkrecht, Knick, 10 cm nach außen (+x)
         const cz = (6 + i * 3) * 2 + 1, cx = 15, top = 4 + 8;
-        for (let y = 4; y <= top + 1; y++) { for (let q = -1; q <= 1; q++) for (let c = -1; c <= 1; c++) if (q || c) g.fset(cx + q, y, cz + c, P.CHROME); g.fset(cx, y, cz, P.SOOT); }
+        for (let y = 4; y <= top + 1; y++) { for (let q = -1; q <= 1; q++) for (let c = -1; c <= 1; c++) if ((q || c) && !(q && c)) g.fset(cx + q, y, cz + c, P.CHROME); g.fset(cx, y, cz, P.SOOT); }
         for (let q = -1; q <= 1; q++) for (let c = -1; c <= 1; c++) g.fset(cx + q, top + 2, cz + c, P.CHROME); // Bogen oben zu
-        for (let k = 1; k <= 3; k++) { const x = cx + 1 + k; for (let q = -1; q <= 1; q++) for (let c = -1; c <= 1; c++) if (q || c) g.fset(x, top + q, cz + c, P.CHROME); g.fset(x, top, cz, k >= 2 ? 0 : P.SOOT); }
+        for (let k = 1; k <= 3; k++) { const x = cx + 1 + k; for (let q = -1; q <= 1; q++) for (let c = -1; c <= 1; c++) if ((q || c) && !(q && c)) g.fset(x, top + q, cz + c, P.CHROME); g.fset(x, top, cz, k >= 2 ? 0 : P.SOOT); }
       }
     } else tip(12, 1.28, () => P.STEEL, 1, 3, P.STEEL);
   } else if (kind === 'gearbox') {

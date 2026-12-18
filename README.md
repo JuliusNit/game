@@ -77,7 +77,9 @@ Doku: [Kernidee](docs/kernidee.md) · [Sessions](docs/sessions/)
 
 ## Änderungen
 
-- 2026-12-18 – **Zwei neue Heckrohre:** „Hochrohre mini“ (schräg, nur 4 cm übers Heck) und „Heckrohre waagerecht“ (zwei dünne Rohre schauen unter der Stoßstange gerade 14 cm nach hinten raus), am Auto und im Hologramm (/ in ).
+- 2026-12-18 – **Rohre runder:** Dünne Rohre (Hochrohre, Heckrohre, Straight Pipe, Zoomies) ohne Eckvoxel, im Querschnitt ein Plus mit Loch; Vierrohr-Endrohre ohne Eckvoxel (R 0,062). Hologramme gleich.
+
+- 2026-12-18 – **Zwei neue Heckrohre:** „Hochrohre mini“ (schräg, nur 4 cm übers Heck) und „Heckrohre waagerecht“ (zwei dünne Rohre schauen unter der Stoßstange gerade 14 cm nach hinten raus), am Auto und im Hologramm (stackH / stackFlat in src/tuning.js).
 
 - 2026-12-18 – **Große Karte nur mit Symbolen:** Neben den angebotenen Rennen, Drift-Strecken und Drags steht kein Text mehr (Name, Länge, Geld); das steht im Angebots-Dialog.
 - 2026-12-18 – **Auspuffe nachgebessert:** Hochrohre wieder schräg nach hinten (dünn, gleiche Neigung bei jeder Länge), Zoomies in Teile-Auflösung 32 Voxel/m (3 × 3 Voxel, innen hohl), Titan-Kanone mit großem Loch und dünner Wand, Vierrohr-Endrohre kleiner (eckiger erlaubt). Hologramme passen dazu.
