@@ -35,6 +35,7 @@ function racerStats(i) {
   s.rimColor = Math.floor(Math.random() * 4);
   return computeStats(s);
 }
+let tieId = 0;
 const STOP_BACK = 6.6; // Wagenmitte bis Knotenrand beim Halten (Zebra 3,4 m + Haltelinie + halbe Wagenlänge)
 
 // Polylinie mit Bogenlängen
@@ -296,8 +297,20 @@ export class Traffic {
       if (Math.abs(o.y - c.y) > 3 || o.onTruck === c) return; // Spieler auf der eigenen Rampe
       const rx = o.x - c.x, rz = o.z - c.z;
       // Abstand auf Pkw-Länge umrechnen: lange LKW (eigener oder vorausfahrender) brauchen mehr Platz
-      const along = rx * fx + rz * fz - ((o.hl ?? 2.3) - 2.3) - ((c.hl ?? 2.3) - 2.3), side = Math.abs(rx * fz - rz * fx);
-      if (along > -2 && along < look && side < 1.9 + ((o.hl ?? 2.3) > 3 || (c.hl ?? 2.3) > 3 ? 0.4 : 0)) gap = Math.min(gap, Math.max(0, along));
+      const lenK = ((o.hl ?? 2.3) - 2.3) + ((c.hl ?? 2.3) - 2.3), wid = 1.9 + ((o.hl ?? 2.3) > 3 || (c.hl ?? 2.3) > 3 ? 0.4 : 0);
+      const along = rx * fx + rz * fz - lenK, side = Math.abs(rx * fz - rz * fx);
+      if (!(along > -2 && along < look && side < wid)) return;
+      // Sehen sich zwei Autos gegenseitig „vorn“ (sich kreuzende oder zusammenlaufende Bögen in der Kreuzung),
+      // wartet nur das, das wirklich weiter hinten ist – sonst stehen beide für immer (Knäuel)
+      if (o.heading !== undefined && o !== player) {
+        const ox = Math.sin(o.heading), oz = Math.cos(o.heading);
+        const back = -(rx * ox + rz * oz) - lenK, oside = Math.abs(rx * oz - rz * ox);
+        if (back > -2 && back < look && oside < wid) {
+          c.tid ??= ++tieId; o.tid ??= ++tieId;
+          if (along < back || (along === back && c.tid < o.tid)) return; // ich bin weiter vorn: ich fahre
+        }
+      }
+      gap = Math.min(gap, Math.max(0, along));
     };
     check(player);
     c.gapP = gap; gap = Infinity; // Abstand zum Spieler getrennt merken (fürs Hupen)
