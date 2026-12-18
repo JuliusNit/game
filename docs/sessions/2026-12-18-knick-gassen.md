@@ -14,3 +14,9 @@ Julius: Der Knick links (Allee 16/10) ist immer noch hässlich, der Gehweg ist t
 ## Offen
 - Im Mittelhaus-Block westlich der Rampe bleibt ein großer leerer Platz (Abstand zum Portal, Ecke ohne Keilhaus).
 - Neben dem Tunnelmund steht ein Werk über dem überdeckten Tunnel (16 m Abstand eingehalten).
+
+## Nachtrag: schwebende Häuser und Zäune über der Tunneleinfahrt
+- Julius: „warum schweben Häuser über der Tunneleinfahrt“, „und Absperrungen auch“.
+- Ursache: `buildHouses` übersprang beim Straßenabstand `dA` jedes Tunnelstück (`type -1`), auch die offenen. Seit die Rampe schon ab 0,6 m Einschnitt ist, war der offene Teil Bauland. Häuser und Hofzäune standen über dem Loch.
+- Fix: Nur überdeckte Stücke (`cov`) werden übersprungen. Offene Einschnitte zählen wie Straße. Entlang aller Tunnelstücke wird der Rand (half + walk + 1) Gehweg statt Rasen.
+- Geprüft: Ostende von oben, NW und Süden, Westende schräg. 0 Warnungen. Bild `bilder/2026-12-18-tunnel-frei.jpg`.

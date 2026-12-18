@@ -191,7 +191,8 @@ export function buildHouses(W) {
     const hw = R.spec.cls === 'highway' || R.spec.cls === 'ramp';
     const Wd = R.half + R.walk + (R.type && R.spec.cls !== 'ring' ? 0 : 0);
     for (let i = 0; i < R.n; i++) {
-      if (R.type[i] === -1) continue;
+      // überdeckte Tunnelstücke: darüber darf gebaut werden; offene Einschnitte zählen wie Straße (sonst schweben Häuser über dem Loch)
+      if (R.type[i] === -1 && (!R.cov || R.cov[i])) continue;
       const elev = R.type[i] === 1 && !R.flat?.[i];
       const Wi = Wd + (elev ? 2 : 0), nx = -R.tz[i], nz = R.tx[i], lim = Wi + MAXD;
       for (let off = -lim; off <= lim; off += 0.5) {
@@ -1224,6 +1225,16 @@ export function buildHouses(W) {
   for (let c = 0; c < NN; c++) if ((lab[c] >= 0 && hb.has(lab[c])) || hwCell[c]) walk[c] = 1;
   // 3 m nach außen unter den Gehweg erweitern (bleibt unter der glatten Fläche), damit kein Rasenstreifen/keine Stufen am Rand bleiben
   for (let it = 1; it <= 3; it++) for (let c = N; c < NN - N; c++) if (!walk[c] && lab[c] < 0 && (walk[c - 1] === it || walk[c + 1] === it || walk[c - N] === it || walk[c + N] === it)) walk[c] = it + 1;
+  // Tunnel-Einschnitte und Tunnel: Rand zwischen Mauer und Block (und das Ende am Portal) Gehweg statt Rasen
+  for (const Rd of W.roads) if (Rd.cov) for (let i = 0; i < Rd.n; i++) {
+    if (Rd.type[i] !== -1) continue;   // auch über dem überdeckten Teil (Portal-Oberseite)
+    const Wo = Rd.half + Rd.walk + 1;
+    for (let off = -Wo; off <= Wo; off += 0.5) for (const along of [-1, 0, 1]) {
+      const x = Math.floor(Rd.x[i] - Rd.tz[i] * off + Rd.tx[i] * along), z = Math.floor(Rd.z[i] + Rd.tx[i] * off + Rd.tz[i] * along);
+      if (x < 0 || z < 0 || x >= N || z >= N) continue;
+      const c = x + N * z; if (!walk[c] && !W.wat[c]) walk[c] = 2;
+    }
+  }
   // Restflächen zwischen Block und Straße (z. B. neben Tunnelrampen, wo der Hang den Block abschneidet) bis 10 m weiter
   // füllen, damit dort kein Rasen durch den Gehweg schaut (Julius, 2026-12-18); nicht über die Fahrbahn, nicht in Senken
   // (im Straßenbereich nur oben neben einem Einschnitt: dort liegt die Fahrbahn tiefer und deckt den Boden nicht ab)
