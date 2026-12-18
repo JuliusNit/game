@@ -70,6 +70,8 @@ export const PARTS = {
       { name: 'Hochrohre kurz', price: 0, tool: 2, tq: 1.04, loud: 1.6, kg: -6, pipe: 'stack', stackH: 0.12, desc: 'Zwei dünne Rohre (Ø 9 cm), schauen nur 12 cm übers Heck.' },
       { name: 'Hochrohre lang', price: 0, tool: 3, tq: 1.05, loud: 1.75, kg: -9, pipe: 'stack', stackH: 0.5, desc: 'Zwei dünne Rohre (Ø 9 cm), ragen 50 cm übers Heck.' },
       { name: 'Hochrohre extralang', price: 0, tool: 3, tq: 1.05, loud: 1.8, kg: -10, pipe: 'stack', stackH: 0.75, desc: 'Zwei dünne Rohre (Ø 9 cm), ragen 75 cm übers Heck wie bei Rat-Rods.' },
+      { name: 'Hochrohre mini', price: 0, tool: 2, tq: 1.04, loud: 1.55, kg: -5, pipe: 'stack', stackH: 0.04, desc: 'Zwei dünne Rohre (Ø 6 cm), schräg, schauen nur 4 cm übers Heck.' },
+      { name: 'Heckrohre waagerecht', price: 0, tool: 2, tq: 1.04, loud: 1.55, kg: -5, pipe: 'stack', stackFlat: true, desc: 'Zwei dünne Rohre (Ø 6 cm) schauen unter der Stoßstange gerade 14 cm nach hinten raus.' },
     ],
   },
   gearbox: {
@@ -489,7 +491,7 @@ export function computeStats(s) {
     boost: t.boost, lag: t.lag, turbo: t.boost > 0 || eng.turbos > 0, turboKind: t.turbo || null, stockTurbos: eng.turbos,
     cBoost, cKind: t.ckind || null, compKind: t.comp || null, intake: ik.intake || 'box',
     nitroShot: nx.shot || 0, nitroCap: nx.cap || 0, nitroBottles: nx.bottles || null, nitroHeater: !!nx.heater, nitroPurge: !!nx.purge,
-    exhaust: ex.pipe || null, exStack: ex.stackH, exLoud: ex.loud,
+    exhaust: ex.pipe || null, exStack: ex.stackH, exStackFlat: !!ex.stackFlat, exLoud: ex.loud,
     rideHeight: Math.max(0.05, (car.ride ?? 0.14) + susH), roll,
     rideBase: Math.max(0.05, (car.ride ?? 0.14) + minH), // Karosserie-Bezug: tiefstes Fahrwerk
     rideStock: Math.max(0.05, car.ride ?? 0.14),           // Serienhöhe: Form des sichtbaren Radlaufs

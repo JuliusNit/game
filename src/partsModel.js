@@ -718,7 +718,11 @@ export function buildPartModel(kind, item, st) {
       // Zwei Rohre steigen schräg nach oben, oben offen und blau angelaufen
       for (let x = 9; x <= 15; x++) crossZ(x, 4, 4, P.STEEL);
       // dünne Rohre wie am Auto: 3 × 3 Voxel in 48/m (Ø 6 cm), senkrecht, Länge je Anlage, oben offen mit Ruß
-      const F = Math.round((0.45 + (item.stackH ?? 0.3)) * 48);
+      if (item.stackFlat) for (const cx of [28, 46]) for (let z = 0; z <= 14; z++) { // waagerecht nach hinten (–z), hinten offen
+        for (let a = -1; a <= 1; a++) for (let c = -1; c <= 1; c++) if (a || c) tset(cx + a, 12 + c, z, P.CHROME);
+        tset(cx, 12, z, z < 3 ? 0 : P.SOOT);
+      }
+      const F = item.stackFlat ? -1 : Math.round((0.45 + (item.stackH ?? 0.3)) * 48);
       const lean = Math.round(0.24 * Math.min(1.3, F / 48 / 0.95) * 48);   // schräg nach hinten wie am Auto
       for (const cx of [28, 46]) for (let f = 0; f <= F; f++) { const y = 12 + f, cz = 13 - Math.round(f / F * lean);
         for (let a = -1; a <= 1; a++) for (let c = -1; c <= 1; c++) if (a || c) tset(cx + a, y, cz + c, P.CHROME);

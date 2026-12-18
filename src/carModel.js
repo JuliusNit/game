@@ -874,6 +874,7 @@ export function buildCarModel(st, opts = {}) {
   if (tipStyle === 'stack') { // Hochrohre: unter der Stoßstange nach hinten, Knick, dann schräg nach hinten hoch übers Heck
     const yTop = vc(deckTop + (st.exStack ?? 0.3)), yb = vc(0.09), zs = vc(tipZ0 + 0.01);
     for (const sx of [1, -1]) { const x = vc(sx * 0.5);
+      if (st.exStackFlat) { tubeSeg([x, yb, 0.12], [x, yb, zs - 0.14], TR, steel, true, 0.01, PS, ptp); continue; } // waagerecht nach hinten raus
       tubeSeg([x, yb, 0.12], [x, yb, zs - TR], TR, () => C.CHROME, false, 0.01, PS, ptp);
       for (const y of [yb + 0.05]) for (const dx of [-2, -1, 0, 1, 2]) for (const dz of [-2, -1, 0, 1, 2]) if (Math.abs(dx) === 2 || Math.abs(dz) === 2) if (Math.hypot(dx, dz) < 2.6) ptp(x + dx * PS, y, zs + dz * PS, C.HUB); // Schelle
       const lean = 0.24 * Math.min(1.3, (yTop - yb) / 0.95);   // gleiche Neigung bei jeder Länge
