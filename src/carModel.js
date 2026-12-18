@@ -143,6 +143,7 @@ function planHW(b, z, boost = 0) {
 }
 
 // ---------------------------------------------------------------------------
+const INTAKE_SHIFT = new Map(); // Versatz der Ansaugteile je Auto/Motor/Filter (Suche ist teuer)
 const ENG_MOUNT = new Map();   // feste Motor-Einbauhöhe je Auto (Cache)
 export function buildCarModel(st, opts = {}) {
   const { police = false, traffic = false, res, _grid = false, showcase = false } = opts;
@@ -937,7 +938,8 @@ export function buildCarModel(st, opts = {}) {
   const hoodHole = new Set();
   if (bay && !_grid) {
     const front = bayKind === 'front', rot = bayKind === 'mid' ? Math.PI / 2 : bayKind === 'rear' ? Math.PI : 0;
-    const em = prepareEngine(st.engineId, { stage: st.engineStage, turboKind: st.turboKind, compKind: st.compKind, intake: st.intake });
+    const eOpt = { stage: st.engineStage, turboKind: st.turboKind, compKind: st.compKind, intake: st.intake };
+    let em = prepareEngine(st.engineId, eOpt);
     const cs = Math.round(Math.cos(rot)), sn = Math.round(Math.sin(rot));
     const eb = front ? [bay[0] - 0.2, b.L - 0.43] : bayKind === 'rear' ? [0.3, bay[1]] : bay; // vorn darf der Motor ein Stück unter das Windlauf-Blech
     const lenZ = rot ? em.size.x : em.size.z;
@@ -975,7 +977,8 @@ export function buildCarModel(st, opts = {}) {
     // Lage längs: alle Stellen im Motorraum durchprobieren, die mit dem wenigsten Abschneiden gewinnt
     // (bei Gleichstand möglichst weit zur Spritzwand = Frontmittelmotor wie bei echten Sportwagen)
     const zLo = eb[0] + lenZ / 2 + 0.02, zHi = Math.max(zLo, eb[1] - lenZ / 2);
-    const fitAt = (zm, dx = 0) => {
+    const fitAt = (zm, dx = 0, em_ = em) => {
+      const em = em_;
       const toC = (x, z) => [x * cs + z * sn + dx, -x * sn + z * cs + zm];
       let e = 9;
       em.each((x, y, z, poke) => { if (poke && !st.noHood) return; const [cx, cz] = toC(x, z); e = Math.min(e, hoodIn(cx, cz) - y - 0.5 * em.res); });
@@ -992,17 +995,44 @@ export function buildCarModel(st, opts = {}) {
     }
     // Quer: großer Turbo auf einer Seite? Motor bis 8 cm zur anderen Seite schieben, wenn das weniger abschneidet
     for (const dx of [0.04, -0.04, 0.08, -0.08]) { const f = fitAt(best.zm, dx); if (f.bad < best.bad - 40) best = f; }
+    // Luftkasten/Filter würden im Rad, vor dem Kühler oder in der Haube stecken? Dann nach hinten, innen, oben rücken
+    // (wie beim echten Einbau), statt sie halb abzuschneiden. Trompeten sitzen fest auf dem Kopf.
+    if (st.intake && st.intake !== 'itb' && best.bad > 0) {
+      const key = [mkey, st.engineId, st.engineStage, st.turboKind, st.compKind, st.intake, best.zm.toFixed(3), best.dx].join('|');
+      let sh = INTAKE_SHIFT.get(key);
+      if (sh === undefined) {
+        sh = null; let lo = best.bad;
+        for (const dz of st.intake === 'cold' ? [0, -6, -12, -18, -24, -30, -36] : [0, -6, -12, -18, -24]) for (const dx of [0, 6]) for (const dy of st.intake === 'cold' ? [0, 4, 8] : [0, 4]) {
+          if (!dz && !dx && !dy) continue;
+          const f = fitAt(best.zm, best.dx, prepareEngine(st.engineId, { ...eOpt, intakeShift: [dx, dy, dz] }));
+          if (f.bad < lo - 4) { lo = f.bad; sh = [dx, dy, dz]; }
+        }
+        INTAKE_SHIFT.set(key, sh);
+      }
+      if (sh) { em = prepareEngine(st.engineId, { ...eOpt, intakeShift: sh }); best = fitAt(best.zm, best.dx); }
+    }
+    // Trompeten stoßen an die Haube? Dann kürzer bauen statt oben abschneiden (ganze Trichter mit Rand bleiben sichtbar)
+    if (st.intake === 'itb' && best.bad > 0) {
+      const key = [mkey, st.engineId, st.engineStage, st.turboKind, st.compKind, 'itb', best.zm.toFixed(3), best.dx].join('|');
+      let tr = INTAKE_SHIFT.get(key);
+      if (tr === undefined) {
+        tr = 0; let lo = best.bad;
+        for (const k of [2, 4, 6]) { const f = fitAt(best.zm, best.dx, prepareEngine(st.engineId, { ...eOpt, itbTrim: k })); if (f.bad < lo - 4) { lo = f.bad; tr = k; } }
+        INTAKE_SHIFT.set(key, tr);
+      }
+      if (tr) { em = prepareEngine(st.engineId, { ...eOpt, itbTrim: tr }); best = fitAt(best.zm, best.dx); }
+    }
     const zMid = best.zm, dxE = best.dx, ey = best.ey, eyWant = best.want;
     const toCar = (x, z) => [x * cs + z * sn + dxE, -x * sn + z * cs + zMid];
     // Abschneiden, was nicht passt; Loch-Stellen für die Haube sammeln
     let zFront = -9;
-    const occ = new Map(), cut = { bottom: 0, top: 0, side: 0, tire: 0, front: 0, poke: 0, n: 0 };
-    em.each((x, y, z, poke, k) => {
+    const occ = new Map(), cut = { bottom: 0, top: 0, side: 0, tire: 0, front: 0, poke: 0, n: 0, byId: {} };
+    em.each((x, y, z, poke, k, vid) => {
       const [cx, cz] = toCar(x, z), cy = y + ey;
       const over = !st.noHood && cy > hoodIn(cx, cz);
       cut.n++;
       const why = over && !poke ? 'top' : cy - 0.5 * em.res < floorY ? 'bottom' : Math.abs(cx) > sideIn(cz) ? 'side' : inTire(cx, cy, cz) ? 'tire' : front && cz > b.L - 0.27 ? 'front' : null;
-      if (why) { cut[why]++; em.drop(k); return; }
+      if (why) { cut[why]++; (cut.byId[vid] ??= {})[why] = (cut.byId[vid][why] || 0) + 1; em.drop(k); return; } // byId: welche Teile (Farbe) wo abgeschnitten (Prüfansicht)
       if (over) cut.poke++;
       if (cz > zFront) zFront = cz;
       const ix = cell(cx + GX * r / 2), iy = cell(cy), iz = cell(cz + PAD);

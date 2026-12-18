@@ -127,3 +127,24 @@ window.carShots = (list, cols = 3) => {
     renderer.setViewport(x, y, w - 2, h - 2); renderer.setScissor(x, y, w - 2, h - 2); renderer.render(scene, cam);
   });
 };
+
+// Motorraum aller Autos in einem Raster (Haube/Deckel ausgeblendet): bay(Teil-Index, {kind: 'intake'}, [Autos])
+window.bay = async (ii, kind = 'intake', list) => {
+  const cars = await import('/src/cars.js'); const P = Math.PI; const imgs = []; const cv = renderer.domElement;
+  document.getElementById('cmp')?.remove(); list = list || cars.CARS.map((c) => c.id); window.hood = 1;
+  for (const car of list) {
+    setCar(car, { [kind]: ii });
+    const e = model.body.children.find((c) => c.children.length === 1 && c.position.y < 0.3 && c.position.y > -0.5 && Math.abs(c.position.z) > 0.3);
+    if (!e) { imgs.push(null); continue; }
+    for (const c of model.body.children) if (c !== e && c.position.y > 0.3 && c.children.length <= 2) c.visible = false;
+    const back = e.position.z < 0, mid = Math.abs(Math.abs(e.rotation.y) - P / 2) < 0.1;
+    shots([[back ? P - 0.9 : 0.9, 0.85, 1.6]], e.position.z + (back ? -0.15 : 0.15), 0.4, 1, mid ? 0 : back ? 0.28 : -0.28);
+    imgs.push(cv.toDataURL('image/jpeg', 0.7));
+  }
+  const W = cv.width / 2, H = cv.height / 2, c2 = document.createElement('canvas'); c2.width = W * 4; c2.height = H * 3;
+  const x = c2.getContext('2d'); x.fillStyle = '#fff'; x.font = '28px sans-serif';
+  await Promise.all(imgs.map((s, i) => s && new Promise((r) => { const im = new Image(); im.onload = () => { x.drawImage(im, (i % 4) * W, Math.floor(i / 4) * H, W, H); x.fillText(list[i], (i % 4) * W + 8, Math.floor(i / 4) * H + 30); r(); }; im.src = s; })));
+  const big = new Image(); big.src = c2.toDataURL('image/jpeg', 0.8); big.id = 'cmp';
+  big.style = 'position:fixed;left:0;top:0;width:100vw;height:100vh;z-index:99'; document.body.appendChild(big);
+  return imgs.map((s, i) => (s ? '' : list[i])).join(' ');
+};

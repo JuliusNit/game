@@ -242,7 +242,7 @@ function beltDrive(g, z, pulleys) {
 // Einzelrohr-Krümmer, Steuerdeckel mit Nockenwellen-Buckeln, Schwingungsdämpfer, Lichtmaschine, Servopumpe, Klima,
 // Ölfilter, Peilstab, Motorlager, Getriebeflansch hinten.
 function inline(g, eng, o) {
-  const n = eng.layout === 'I6' ? 6 : 4, L = n * 2 + 3, cx = 6;
+  const n = eng.layout === 'I6' ? 6 : 4, L = n * 2 + 3, cx = 10; // cx 10: Ansaugseite (Sammler, Luftkasten, Filter) liegt links noch im Raster
   const z0 = 3, z1 = z0 + L - 1, C = 2 * cx + 1, Z0 = 2 * z0, Z1 = 2 * z1 + 1, Zm = (Z0 + Z1 + 1) / 2;
   const cyl = (i) => 2 * (z0 + 2 + i * 2) + 1;
   const dohc = !eng.tall && !['m102', 'm30'].includes(o.id);
@@ -390,7 +390,7 @@ function boxer(g, eng, o) {
 // Wankelmotor (13B-REW): Scheiben-Stapel aus Gehäusen (Alu) und Zwischenplatten (Guss) mit Zugankern, großer
 // Ansaugkrümmer oben mit Kanälen je Scheibe, Exzenterwellen-Scheibe vorn, Register-Biturbo.
 function rotary(g, eng, o) {
-  const cx = 6, z0 = 3, z1 = z0 + 7, C = 2 * cx + 1, Z0 = 2 * z0, Z1 = 2 * z1 + 1;
+  const cx = 8, z0 = 3, z1 = z0 + 7, C = 2 * cx + 1, Z0 = 2 * z0, Z1 = 2 * z1 + 1;
   const layer = (z) => { const k = z - Z0; return k < 2 || (k >= 7 && k < 9) || k >= 14 ? P.COVER2 : P.BLOCK; };
   for (let z = Z0; z <= Z1; z++) for (let y = 1; y <= 14; y++) for (let x = C - 7; x <= C + 6; x++) {
     const e = Math.hypot((x + 0.5 - C) / 7.2, (y + 0.5 - 7.5) / 6.6); if (e > 1) continue;
@@ -421,19 +421,22 @@ function coneFilter(g, ax, a0, a1, cu, cv, Rb) {
 }
 function intakeParts(g, eng, info, kind) {
   const L = eng.layout, fz = info.z1 - 1, ix = info.intakeX, top = info.top;
-  if (L === 'B6' || (eng.col.aircleaner && kind === 'box')) return;
+  if (eng.col.aircleaner && kind === 'box') return;
+  if (L === 'B6' && kind === 'box') return;                                                     // Boxer: Serie = Sammler + Gebläse, kein Kasten
   if (kind === 'itb') {
     // Ansaugtrompeten: je Zylinder ein Chrom-Trichter, echt hohl (Wand 1 Voxel), oben ausgestellt mit Rand,
     // unten im Schacht die dunkle Drosselklappe; darunter die Alu-Drosselkörper-Leiste mit Gestänge
     const n = L === 'I6' ? 6 : L === 'V12' ? 12 : L === 'V10' ? 10 : L === 'V8' ? 8 : L === 'V6' ? 6 : L === 'ROT' ? 2 : 4;
-    const rows = L === 'V8' || L === 'V6' ? [info.cx - 1, info.cx + 1] : [ix + 1];
-    const per = Math.ceil(n / rows.length), y0 = (top - 2) * 2, y1 = (top + 1) * 2 + 1;
-    for (const xr of rows) {
-      const cxF = xr * 2 + 1, zA = (info.z0 + 2) * 2, zB = (info.z0 + 2 + (per - 1) * 2) * 2 + 2;
+    const C6 = info.cx * 2 + 1;                                                                   // Boxer: je Bank drei Trompeten über den Ansaugrohren
+    const rows = L === 'B6' ? [2 * C6 - 1 - (C6 + 9), C6 + 9] : (L === 'V8' || L === 'V6' ? [info.cx - 1, info.cx + 1] : [ix + 1]).map((xr) => xr * 2 + 1);
+    const per = Math.ceil(n / rows.length), y0 = (top - 2) * 2, y1 = (top + 1) * 2 + 1 - (info.itbTrim || 0); // itbTrim: kürzer unter flachen Hauben
+    const zOf = (i) => (L === 'B6' ? Math.round(info.z0 * 2 + 3.5 + i * 7) : (info.z0 + 2 + i * 2) * 2 + 1);
+    for (const cxF of rows) {
+      const zA = zOf(0) - 1, zB = zOf(per - 1) + 1;
       fb(g, cxF - 2, y0 - 2, zA - 1, cxF + 1, y0 - 1, zB, P.ALU);                              // Drosselkörper-Leiste
       for (let z = zA - 1; z <= zB; z++) g.fset(cxF + 2, y0 - 1, z, P.STEEL);                    // Gestänge
       for (let i = 0; i < per; i++) {
-        const czF = (info.z0 + 2 + i * 2) * 2 + 1;
+        const czF = zOf(i);
         for (let yy = y0; yy <= y1; yy++) {
           const R = 2.0;                                                                          // Bohrung 2×2, Trichter getrennt (Ecken frei)
           fcyl(g, 'y', yy, yy, cxF, czF, R, (d) => (d >= R - 1 ? (yy === y1 ? P.CHROME : yy === y0 ? P.ALU : P.CHROME) : yy === y0 ? P.SOOT : -1));
@@ -444,9 +447,9 @@ function intakeParts(g, eng, info, kind) {
   }
   if (kind === 'cone' || kind === 'cold') {
     if (kind === 'cold') {
-      // Kaltluft: poliertes Alu-Rohr mit schwarzen Silikonmuffen, im Bogen nach vorn unten, Pilzfilter ganz vorn
+      // Kaltluft: blaues Rohr mit schwarzen Silikonmuffen, im Bogen nach vorn unten, Pilzfilter ganz vorn
       const zE = Math.min(23, info.z1 + 6) * 2 + 1, px = (ix - 2) * 2 + 1, py = (top - 2) * 2 + 1;
-      ftube(g, [[ix * 2 - 1, py, fz * 2 + 1], [px, py, fz * 2 + 3], [px, py - 2, zE - 9]], 1.5, (i, t) => ((i === 0 && t < 0.35) || (i === 1 && t > 0.85) ? P.RUBBER : P.ALU));
+      ftube(g, [[ix * 2 - 1, py, fz * 2 + 1], [px, py, fz * 2 + 3], [px, py - 2, zE - 9]], 1.5, (i, t) => ((i === 0 && t < 0.35) || (i === 1 && t > 0.85) ? P.RUBBER : P.ANOD)); // blau eloxiert (wie in der Beschreibung)
       coneFilter(g, 'z', zE, zE - 6, px, py - 2, 3.4);
       return;
     }
@@ -485,15 +488,17 @@ export function buildEngineModel(id, opts = {}) {
 // Wie buildEngineModel, aber in zwei Schritten: erst bauen und vermessen (size, each), dann einzelne
 // Voxel entfernen (drop, z. B. was durch Haube/Karosserie/Reifen ragen würde) und erst dann vernetzen (finish).
 // each(fn): fn(x, y, z, poke, k) mit x/y/z in Metern relativ zum Ursprung (Mitte unten), k = Index für drop.
-export function prepareEngine(id, { stage = 0, turboKind = null, compKind = null, intake = null } = {}) {
+export function prepareEngine(id, { stage = 0, turboKind = null, compKind = null, intake = null, intakeShift = null, itbTrim = 0 } = {}) {
   const eng = { ...ENGINES[id], id };
-  const g = new FG(24, 20, 26);
+  const g = new FG(28, 20, 26);
   g.flat = true;
   const ik = intake || (stage >= 1 ? 'cone' : 'box');
   const o = { stage, id, intake: ik, noStockTurbo: !!turboKind };
   const L = eng.layout;
   const info = L === 'V8' || L === 'V6' || L === 'V10' || L === 'V12' ? vee(g, eng, o) : L === 'B6' ? boxer(g, eng, o) : L === 'ROT' ? rotary(g, eng, o) : inline(g, eng, o);
-  intakeParts(g, eng, info, ik);
+  // intakeShift [dx, dy, dz] (feine Voxel): Kasten/Filter versetzt, damit sie im Auto nicht im Rad oder Kühler stecken
+  const gi = intakeShift ? Object.assign(Object.create(g), { fset: (x, y, z, v) => g.fset(x + intakeShift[0], y + intakeShift[1], z + intakeShift[2], v) }) : g;
+  intakeParts(gi, eng, { ...info, itbTrim }, ik);
   // Tuning-Turbos: Größe nach Stufe, Biturbo = zwei mittlere; Ladeluftrohr nach vorn
   const size = { t25: 1, t28: 2, t35: 3, t42: 4, twin: 2 }[turboKind];
   if (size) {
@@ -529,7 +534,7 @@ function finishFine(g, pal, ox, oz, centerX = null) {
     each(fn) {
       for (let z = z0; z <= z1; z++) for (let y = 0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
         const k = x + f.sx * (y + f.sy * z); if (!f.d[k]) continue;
-        fn((x + 0.5) * H + offX, (y + 0.5) * H, (z + 0.5) * H + offZ, g.mask[k], k);
+        fn((x + 0.5) * H + offX, (y + 0.5) * H, (z + 0.5) * H + offZ, g.mask[k], k, f.d[k]);
       }
     },
     drop(k) { f.d[k] = 0; },
