@@ -76,6 +76,8 @@ export class SpielWelt {
       }
     }
     fill(L.BANKHAUS.poly);
+    // Container im Hafen (unterste Lage) als Wände, damit die Containergassen echte Gassen sind
+    for (const h of W.hafen || []) if (h.t === 'cont' && h.y0 < G + 1) { const [x0, z0, x1, z1] = h.bb; fill([[x0, z0], [x1, z0], [x1, z1], [x0, z1]]); }
     // Ebenen: Decks, Tunnel, Einschnitte
     const dy = this.dy = new Float32Array(NN * K).fill(NaN), dk = this.dk = new Uint8Array(NN * K);   // dk: 1 Deck, 3 offener Einschnitt, 4 überdeckter Tunnel
     const put = (c, y, kind) => {
@@ -165,6 +167,9 @@ export class SpielWelt {
       for (let q = 0; q < K; q++) {
         const e = dy[o + q]; if (isNaN(e)) break;
         if (dk[o + q] === 1 && e > gnd[c] + 2.5) { this.deckF[c] = Math.max(this.deckF[c], e); this.deckRail[c] = 0; }
+        // überdeckter Tunnel tief unter dem Gelände: für das Navi eigene Ebene (sonst „fährt“ die Route oben durch
+        // die Häuser über dem Tunnel bzw. springt an Kreuzungen in den Tunnel); Übergang an den Portalen
+        else if (dk[o + q] === 4 && e < gnd[c] - 2.5) { if (this.deckF[c] < 0) this.deckF[c] = e; }
         else road[c] = 1;
       }
     }
@@ -284,7 +289,18 @@ export class SpielWelt {
     // Highway (Mittellinie, beide Richtungen) für den Highway-Verkehr
     const H = W.roads.find((R) => R.spec.id === 'H');
     if (H) { this.hwPath = finishPath(ptsOf(H)); this.hwLanes = [2.9, 8.2]; }
+    // Auf-/Abfahrten (Trompeten, Kleeblätter) für Rennstrecken (racepool.js): Punkte in Fahrtrichtung,
+    // auf = Boden → Highway, dir = befahrene Highway-Richtung (+1 = mit wachsendem s, rechte Fahrbahn +n), hw = Anschluss am Highway
     this.ramps = [];
+    if (H) for (const R of W.roads) {
+      if (R.spec.cls !== 'ramp') continue;
+      const hi = R.y[R.n - 1] > R.y[0] ? R.n - 1 : 0, sg = hi ? -1 : 1;
+      const tx = R.x[hi] - R.x[hi + sg * 6], tz = R.z[hi] - R.z[hi + sg * 6];
+      let p = null, bd = 1e9; for (const q of this.hwPath.pts) { const d = (q.x - R.x[hi]) ** 2 + (q.z - R.z[hi]) ** 2; if (d < bd) { bd = d; p = q; } }
+      const dir = Math.sign((R.x[hi] - p.x) * p.nx + (R.z[hi] - p.z) * p.nz), auf = Math.sign(tx * p.tx + tz * p.tz) === dir;
+      const pts = ptsOf(R); if (auf !== (hi === R.n - 1)) pts.reverse();
+      this.ramps.push({ name: R.spec.name, auf, dir, pts, hw: [R.x[hi], R.z[hi]] });
+    }
   }
   spots() {
     const g = this.graph;

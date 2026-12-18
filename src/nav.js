@@ -15,6 +15,7 @@ export class Nav {
     if (world.gnd) for (let j = 0; j < M; j++) for (let i = 0; i < M; i++) this.gy[i + M * j] = world.gnd[i * C + N * j * C];
     this.ok = new Uint8Array(MM * 2);
     this.hgt = new Float32Array(MM);   // Deckhöhe je Zelle (Ebene 1)
+    this.sy = new Float32Array(MM).fill(NaN);   // Fahrfläche am Boden (für Brückenköpfe, wird bei Bedarf gefüllt)
     for (let j = 0; j < M; j++) for (let i = 0; i < M; i++) {
       let r = 0, d = 0, h = 0;
       for (let dz = 0; dz < C; dz++) for (let dx = 0; dx < C; dx++) {
@@ -23,7 +24,8 @@ export class Nav {
         if (world.deckF[c] >= 0 && !world.deckRail[c]) { d++; h += world.deckF[c]; }
       }
       this.ok[i + M * j] = r >= 4 ? 1 : 0;
-      if (d >= 3) { this.ok[MM + i + M * j] = 1; this.hgt[i + M * j] = h / d; }
+      // Deck-Ebene: ganz Deck, oder halb Deck und halb Straße (Brückenkopf, die Zelle schließt die Lücke)
+      if (d >= 3 || (d >= 2 && d + r >= 4)) { this.ok[MM + i + M * j] = 1; this.hgt[i + M * j] = h / d; }
     }
     // Kosten: Ränder teurer, damit die Route in der Straßenmitte bleibt
     this.cost = new Float32Array(MM * 2).fill(1);
@@ -71,7 +73,11 @@ export class Nav {
     this.g[s] = 0; this.stamp[s] = gen; this.from[s] = -1;
     push(s, h(s));
     let found = false, iter = 0;
-    const low = (c) => this.hgt[c] < this.gy[c] + 0.9; // Rampenfuß
+    const low = (c) => Math.abs(this.hgt[c] - this.gy[c]) < 0.9; // Rampenfuß (Deck bzw. Tunnel auf Bodenhöhe)
+    // Brückenkopf (neue Welt): das Deck beginnt erst, wo das Gelände schon zur Böschung abfällt; Wechsel geht,
+    // wenn das Deck stufenlos an die Fahrfläche der Nachbarzelle (Boden oder flaches Deck darauf) anschließt
+    const surf = (c) => { if (isNaN(this.sy[c])) this.sy[c] = this.world.topAt((c % M) * C + C / 2, ((c / M) | 0) * C + C / 2, this.gy[c] + 1); return this.sy[c]; };
+    const joins = (dc, gc) => low(dc) || Math.abs(this.hgt[dc] - surf(gc)) < 0.9;
     while (heap.length && iter++ < 200000) {
       const n = pop();
       if (this.closed[n] === gen) continue;
@@ -87,7 +93,7 @@ export class Nav {
           if (!di && !dj && L2 === L) continue;
           const m = L2 * MM + mc;
           if (!this.ok[m] || this.closed[m] === gen) continue;
-          if (L2 !== L && !(L ? low(c) : low(mc))) continue;           // Ebenenwechsel nur am Rampenfuß
+          if (L2 !== L && !(L ? joins(c, mc) : joins(mc, c))) continue;   // Ebenenwechsel nur am Rampenfuß/Brückenkopf
           if (L && L2 && Math.abs(this.hgt[c] - this.hgt[mc]) > 1.2) continue; // keine Sprünge zwischen Deckteilen
           if (L2 === L && di && dj && (!this.ok[L * MM + i + di + M * j] || !this.ok[L * MM + i + M * (j + dj)])) continue;
           const ng = this.g[n] + (di && dj ? Math.SQRT2 : 1) * this.cost[m];
@@ -100,10 +106,17 @@ export class Nav {
     for (let n = t; n >= 0; n = this.from[n]) {
       const c = n % MM;
       const x = (c % M) * C + C / 2, z = ((c / M) | 0) * C + C / 2;
-      out.push({ x, z, y: n >= MM ? this.hgt[c] : this.world.topAt(x, z, -100) });
+      out.push({ x, z, y: n >= MM ? this.hgt[c] : NaN, L: n >= MM });
       if (n === s) break;
     }
     out.reverse();
+    // Bodenebene: Höhe läuft stetig vom vorigen Punkt weiter (neue Welt: Straße über Galerie/Tunnel, sonst
+    // landete die Route auf der untersten Fläche); am Start die Fläche nahe sy, ohne sy die unterste
+    let py = sy;
+    for (const p of out) {
+      if (!p.L) p.y = this.world.topAt(p.x, p.z, py === undefined ? -100 : py + 1);
+      py = p.y; delete p.L;
+    }
     out.push({ x: tx, z: tz, y: ty ?? out[out.length - 1].y });
     return out;
   }

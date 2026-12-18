@@ -825,6 +825,8 @@ export class NeuWelt {
       const i = Math.max(0, Math.min(R.n - 1, k + al));
       const c = this.c(R.x[i] - R.tz[i] * off, R.z[i] + R.tx[i] * off);
       if (this.foot[c] && this.gid[c] !== own) return true;
+      // eigene Fahrbahn tief darunter (Kleeblatt-Schleife unterquert sich selbst): kein Pfeiler in die untere Spur
+      if (this.gcnt[c] && this.gid[c] === own && this.gy[c] < R.y[k] - 2.5) return true;
       if (this.dyLoId[c] && this.dyLoId[c] !== own && this.dyLo[c] < R.y[k] - 1) return true;
     }
     return false;

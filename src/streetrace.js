@@ -26,6 +26,7 @@ export class StreetRaces {
   //        state, saveState, setDialog(bool), playerStats(), wanted(), resetCamera(), addMarker(m), removeMarker(m) }
   constructor(ctx) {
     this.c = ctx;
+    this.pool = ctx.pool || POOL;   // Strecken-Pool: alte Welt racepool.js, neue Welt neuwelt/strecken.js
     this.race = null;   // Straßenrennen
     this.drift = null;  // Drift-Wertung
     this.offerMarks = [];
@@ -88,7 +89,7 @@ export class StreetRaces {
   pickOffers(exclude = []) {
     const recent = this.c.state.raceRecent || [];
     const shuffle = (a) => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
-    let cand = shuffle(POOL.filter((p) => !exclude.includes(p.id) && this.prep(p)));
+    let cand = shuffle(this.pool.filter((p) => !exclude.includes(p.id) && this.prep(p)));
     const fresh = cand.filter((p) => !recent.includes(p.id));
     if (fresh.length >= 3) cand = [...fresh, ...cand.filter((p) => recent.includes(p.id))];
     const out = [];
@@ -102,14 +103,14 @@ export class StreetRaces {
   // Angebote aus dem Spielstand holen (oder neu würfeln) und die Kartenmarker setzen
   initOffers() {
     const { state, saveState } = this.c;
-    let ids = (state.raceOffers || []).filter((id) => { const p = POOL.find((q) => q.id === id); return p && this.prep(p); });
+    let ids = (state.raceOffers || []).filter((id) => { const p = this.pool.find((q) => q.id === id); return p && this.prep(p); });
     if (ids.length !== 3) { ids = this.pickOffers().map((p) => p.id); state.raceOffers = ids; saveState(state); }
     this.setMarkers(ids);
   }
   setMarkers(ids) {
     for (const m of this.offerMarks) this.c.removeMarker(m);
     this.offerMarks = ids.map((id) => {
-      const p = POOL.find((q) => q.id === id);
+      const p = this.pool.find((q) => q.id === id);
       const km = p.len >= 1000 ? (p.len / 1000).toFixed(1).replace('.', ',') + ' km' : p.len + ' m';
       return this.c.addMarker({ kind: p.kind, x: p.x, z: p.z, y: p.y, color: p.kind === 'street' ? 0x2ecc71 : 0xb06bff, spot: p,
         label: [p.name, `${p.kind === 'street' ? 'Rennen' : 'Drift'} · ${km} · bis ${this.c.fmt(this.money(p))}`], preview: p.route ? p.route.filter((_, i) => i % 3 === 0) : null });
@@ -403,7 +404,7 @@ export class StreetRaces {
   offerDrift(spot) {
     const { state, fmt } = this.c;
     const best = (state.driftBest || {})[spot.name] || 0;
-    const C = spot.route ? { laps: 1, limit: tourLimit(spot.len) } : spot.ring ? { ...COURSES.ring, laps: spot.laps || COURSES.ring.laps } : COURSES[spot.course];
+    const C = spot.route ? { laps: 1, limit: tourLimit(spot.len) } : spot.ring ? { ...COURSES.ring, laps: spot.laps || COURSES.ring.laps } : spot.def || COURSES[spot.course];
     const what = spot.route ? `Straßen-Drift · ${spot.len} m · ${spot.cls}` : `${spot.ring ? 'Kreisel' : 'Pylonen-Parcours'} · ${C.laps} Runden`;
     this.show(`<div class="drag-box race-purple"><div class="drag-title">DRIFT-STRECKE</div>
       <div class="drag-sub"><b>${spot.name}</b> · ${what} · ${C.limit} s${spot.desc ? '<br>' + spot.desc : ''}</div>

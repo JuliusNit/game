@@ -84,9 +84,14 @@ export function buildRoute(nav, wp, world) {
   // feste Stücke (Highway, Rampen) als Punktlisten; alles andere sind Navi-Ziele
   const piece = (w) => {
     if (w.ramp !== undefined) { const r = world.ramps[w.ramp]; return r ? r.pts.filter((_, i) => i % 2 === 0).map((p) => ({ x: p.x, z: p.z, y: p.y })) : null; }
-    const H = world.hwPath.pts, i0 = near(H, ...w.hw[0]), i1 = near(H, ...w.hw[1]), d = i1 >= i0 ? 1 : -1, o = [];
-    // +s fährt nach Westen, rechte Fahrbahnhälfte = +n; −s nach Osten = −n
-    for (let i = i0; d > 0 ? i <= i1 : i >= i1; i += 2 * d) { const p = H[i]; o.push({ x: p.x + p.nx * 4 * d, z: p.z + p.nz * 4 * d, y: p.y }); }
+    // Enden als [x, z] oder { ramp: i } (Anschlusspunkt dieser Rampe am Highway, neue Welt)
+    const end = (e) => (Array.isArray(e) ? e : world.ramps[e.ramp]?.hw);
+    const e0 = end(w.hw[0]), e1 = end(w.hw[1]);
+    if (!e0 || !e1) return null;
+    const H = world.hwPath.pts, i0 = near(H, ...e0), i1 = near(H, ...e1), d = i1 >= i0 ? 1 : -1, o = [];
+    // +s: rechte Fahrbahnhälfte = +n; −s = −n (alte Welt: +s nach Westen). Mitte der Richtungsfahrbahn
+    const lat = world.hwLanes ? (world.hwLanes[0] + world.hwLanes[1]) / 2 : 4;
+    for (let i = i0; d > 0 ? i <= i1 : i >= i1; i += 2 * d) { const p = H[i]; o.push({ x: p.x + p.nx * lat * d, z: p.z + p.nz * lat * d, y: p.y }); }
     return o;
   };
   let out = [];

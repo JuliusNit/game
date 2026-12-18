@@ -38,6 +38,7 @@ import { WEAPONS, weaponById, buildWeaponModel } from './weapons.js';
 import { DragRace } from './dragrace.js';
 import { CARRIER_KICK } from './trucks.js';
 import { StreetRaces } from './streetrace.js';
+import { POOL as NEU_POOL } from './neuwelt/strecken.js';
 import { buildMarkerIcon } from './markericon.js';
 import { buildTankModel, buildArmyTruckModel, buildHeliModel, TANK, ARMY, LOOKS } from './military.js';
 
@@ -755,7 +756,7 @@ function init() {
   traffic.onHonk = (c) => audio.otherHorn(0.12 * Math.max(0, 1 - Math.hypot(c.x - player.x, c.z - player.z) / 40));
   nav = new Nav(world);
   if (NEUWELT) {
-    // Teile, die fest an die alte Karte gebunden sind (Dragstrip, Bahn, Wüste, alte Strecken), gibt es in der neuen Welt noch nicht
+    // Teile, die fest an die alte Karte gebunden sind (Dragstrip, Bahn, Wüste, ), gibt es in der neuen Welt noch nicht; Rennen/Drift-Strecken siehe unten
     props = { update() {} };
     train = { boxes: [], update() {}, collide() { return false; } };
   } else {
@@ -766,9 +767,6 @@ function init() {
       setDialog: (v) => { game.dialog = v; }, playerStats: () => stats, wanted: () => game.wanted, resetCamera: () => { camState.init = false; },
       backAtCrew: () => { game.ignoreMarker = markers.find((m) => m.kind === 'drag'); endDrift(); endJump(true); } });
     addMarker({ kind: 'drag', x: drag.spot.x, z: drag.spot.z, color: 0xb06bff });
-    races = new StreetRaces({ city, world, nav, traffic, get player() { return player; }, Car, buildCarModel, computeStats, defaultState, PARTS, PAINTS, audio, toast, fmt, state, saveState,
-      setDialog: (v) => { game.dialog = v; }, playerStats: () => stats, wanted: () => game.wanted, resetCamera: () => { camState.init = false; }, addMarker, removeMarker, setWanted: (n) => setWanted(n), get flagArt() { return ICON_ART.street; } });
-    races.initOffers();   // 3 Strecken aus dem Pool (racepool.js) auf der Karte
     new Barriers(city, world);
     new RoadMarks(city, world);
     new Landmarks(city, world);
@@ -776,6 +774,12 @@ function init() {
     train = new Train(city, world);
     cacti = new Cacti(city, world);
   }
+  // Straßenrennen und Drift-Strecken: 3 Angebote auf der Karte aus dem Pool der jeweiligen Welt
+  // (alte Welt racepool.js, neue Welt neuwelt/strecken.js)
+  races = new StreetRaces({ city, world, nav, traffic, get player() { return player; }, Car, buildCarModel, computeStats, defaultState, PARTS, PAINTS, audio, toast, fmt, state, saveState,
+    setDialog: (v) => { game.dialog = v; }, playerStats: () => stats, wanted: () => game.wanted, resetCamera: () => { camState.init = false; }, addMarker, removeMarker, setWanted: (n) => setWanted(n), get flagArt() { return ICON_ART.street; },
+    pool: NEUWELT ? NEU_POOL : undefined });
+  races.initOffers();
   peds = new Pedestrians(city, world, NEUWELT ? 40 : 26);
   // Spawnpunkte für Polizei überall im Straßennetz
   spawnPool = [...world.roadPoints];
