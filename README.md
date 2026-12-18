@@ -77,6 +77,8 @@ Doku: [Kernidee](docs/kernidee.md) · [Sessions](docs/sessions/)
 
 ## Änderungen
 
+- 2026-12-18 – **Hochrohre kurz kürzer, Reihenfolge:** „Hochrohre kurz“ endet jetzt 13 cm unter der Kofferraumkante. Auswahl in der Garage: Zoomies, waagerechte Heckrohre, dann Hochrohre kurz → mittel → lang → extralang (Feld ord in src/tuning.js, Sortierung in gvItems, Spielstände bleiben gültig).
+
 - 2026-12-18 – **Saubere Knicke, Loch im Straight Pipe:** Zoomies-Knick ohne überstehende Voxel und ohne sichtbares Schwarz (geschlossene Rohrstücke innen voll Stahl statt Ruß). Straight Pipe: Achse durch Voxelmitten und breiteres Loch, das Ende ist jetzt sichtbar hohl.
 
 - 2026-12-18 – **Kleinere Endrohre:** Sport-Doppelrohr und Mittelauspuff haben jetzt dieselben kleinen Endrohre wie die Vierrohr-Anlage (R 0,062, ohne Eckvoxel, Loch in der Mitte), am Auto und im Hologramm.
