@@ -114,15 +114,15 @@ window.grid = (list, cols = 2, sp = 1.6) => {
 window.carShots = (list, cols = 3) => {
   const rows = Math.ceil(list.length / cols), w = W / cols, h = H / rows;
   renderer.setScissorTest(true); renderer.setViewport(0, 0, W, H); renderer.setScissor(0, 0, W, H); renderer.clear();
-  list.forEach(({ car = 's14', p = {}, a = 0.8, el = 0.3, d = 3, fz = 0, fy = 0.4, hinge = false, hood = null }, i) => {
+  list.forEach(({ car = 's14', p = {}, a = 0.8, el = 0.3, d = 3, fz = 0, fy = 0.4, hinge = false, hood = null, fx = 0 }, i) => {
     const s = defaultState(); s.car = car; s.cars = [car]; s.starterPending = false;
     for (const [k, v] of Object.entries(p)) { if (k in s.installed) s.installed[k] = v; else s[k] = v; }
     if (model) scene.remove(model.group);
     model = buildCarModel(computeStats(s), { hinge, showcase: hinge }); if (hood != null) model.hood?.set(hood);
     scene.add(model.group); window.model = model;
-    const z = fz === 'front' ? model.dims.front - 0.9 : fz === 'rear' ? model.dims.rear + 0.9 : fz;
+    const z = fz === 'front' ? model.dims.front - 0.9 : fz === 'rear' ? model.dims.rear + 0.9 : fz === 'tail' ? model.dims.rear : fz;
     const cam = new THREE.PerspectiveCamera(34, w / h, 0.05, 100);
-    cam.position.set(Math.sin(a) * d * Math.cos(el), fy + Math.sin(el) * d, z + Math.cos(a) * d * Math.cos(el)); cam.lookAt(0, fy, z);
+    cam.position.set(fx + Math.sin(a) * d * Math.cos(el), fy + Math.sin(el) * d, z + Math.cos(a) * d * Math.cos(el)); cam.lookAt(fx, fy, z);
     const x = (i % cols) * w, y = H - (Math.floor(i / cols) + 1) * h;
     renderer.setViewport(x, y, w - 2, h - 2); renderer.setScissor(x, y, w - 2, h - 2); renderer.render(scene, cam);
   });

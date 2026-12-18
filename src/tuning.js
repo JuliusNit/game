@@ -65,8 +65,11 @@ export const PARTS = {
       { name: 'Titan-Kanone', price: 0, tool: 2, tq: 1.05, loud: 1.5, kg: -12, pipe: 'cannon', desc: 'Ein dickes Endrohr (15 cm), ragt 15 cm raus, blau-gold angelaufen.' },
       { name: 'Mittelauspuff', price: 0, tool: 2, tq: 1.04, loud: 1.45, kg: -9, pipe: 'center', desc: 'Zwei Rohre mittig unter dem Nummernschild, wie bei Rennwagen.' },
       { name: 'Straight Pipe (Seitenausgang)', price: 0, tool: 3, tq: 1.06, loud: 1.8, kg: -15, pipe: 'side', desc: 'Kein Topf, Rohr kommt vor dem Hinterrad raus. Extrem laut.' },
-      { name: 'Hochrohre am Heck', price: 0, tool: 3, tq: 1.05, loud: 1.7, kg: -8, pipe: 'stack', desc: 'Zwei Rohre steigen hinter der Stoßstange schräg nach oben und schauen übers Heck.' },
+      { name: 'Hochrohre mittel', price: 0, tool: 3, tq: 1.05, loud: 1.7, kg: -8, pipe: 'stack', stackH: 0.3, desc: 'Zwei dünne Rohre (Ø 9 cm) steigen hinter der Stoßstange schräg hoch, 30 cm übers Heck.' },
       { name: 'Zoomies aus der Haube', price: 0, tool: 3, tq: 1.07, loud: 2.0, kg: -16, pipe: 'zoomies', desc: 'Kurze Rohre direkt vom Krümmer schräg nach oben durch die Haube. Flammen inklusive.' },
+      { name: 'Hochrohre kurz', price: 0, tool: 2, tq: 1.04, loud: 1.6, kg: -6, pipe: 'stack', stackH: 0.12, desc: 'Zwei dünne Rohre (Ø 9 cm), schauen nur 12 cm übers Heck.' },
+      { name: 'Hochrohre lang', price: 0, tool: 3, tq: 1.05, loud: 1.75, kg: -9, pipe: 'stack', stackH: 0.5, desc: 'Zwei dünne Rohre (Ø 9 cm), ragen 50 cm übers Heck.' },
+      { name: 'Hochrohre extralang', price: 0, tool: 3, tq: 1.05, loud: 1.8, kg: -10, pipe: 'stack', stackH: 0.75, desc: 'Zwei dünne Rohre (Ø 9 cm), ragen 75 cm übers Heck wie bei Rat-Rods.' },
     ],
   },
   gearbox: {
@@ -486,7 +489,7 @@ export function computeStats(s) {
     boost: t.boost, lag: t.lag, turbo: t.boost > 0 || eng.turbos > 0, turboKind: t.turbo || null, stockTurbos: eng.turbos,
     cBoost, cKind: t.ckind || null, compKind: t.comp || null, intake: ik.intake || 'box',
     nitroShot: nx.shot || 0, nitroCap: nx.cap || 0, nitroBottles: nx.bottles || null, nitroHeater: !!nx.heater, nitroPurge: !!nx.purge,
-    exhaust: ex.pipe || null, exLoud: ex.loud,
+    exhaust: ex.pipe || null, exStack: ex.stackH, exLoud: ex.loud,
     rideHeight: Math.max(0.05, (car.ride ?? 0.14) + susH), roll,
     rideBase: Math.max(0.05, (car.ride ?? 0.14) + minH), // Karosserie-Bezug: tiefstes Fahrwerk
     rideStock: Math.max(0.05, car.ride ?? 0.14),           // Serienhöhe: Form des sichtbaren Radlaufs
