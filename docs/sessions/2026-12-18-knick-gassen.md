@@ -20,3 +20,15 @@ Julius: Der Knick links (Allee 16/10) ist immer noch hässlich, der Gehweg ist t
 - Ursache: `buildHouses` übersprang beim Straßenabstand `dA` jedes Tunnelstück (`type -1`), auch die offenen. Seit die Rampe schon ab 0,6 m Einschnitt ist, war der offene Teil Bauland. Häuser und Hofzäune standen über dem Loch.
 - Fix: Nur überdeckte Stücke (`cov`) werden übersprungen. Offene Einschnitte zählen wie Straße. Entlang aller Tunnelstücke wird der Rand (half + walk + 1) Gehweg statt Rasen.
 - Geprüft: Ostende von oben, NW und Süden, Westende schräg. 0 Warnungen. Bild `bilder/2026-12-18-tunnel-frei.jpg`.
+
+## Nachtrag 2: Einschnitt Allee 16 „bis es sauber ist“
+- Julius: Der Einschnitt ist noch nicht sauber, keine Überschneidungen.
+- Ursachen und Fixes:
+  - Die Einschnittmauern standen 1,5 m neben der Fahrbahn, mitten im 3,5 m breiten Gehweg. Jetzt: Gehweg in voller Breite, Mauer an der Außenkante, oben bündig, Brüstung wächst mit der Tiefe.
+  - Die Erdböschung neben der Rampe ist weg (`blend` = 0, wo die Tunnelstraße unter dem Gelände liegt).
+  - Die Tunneldecke ragte bis 0,5 m aus dem Platz und bildete Stufen vor dem Portal. Sie ist jetzt auf Bodenhöhe gekappt.
+  - Knick-Partner (`R.jm`) werden hart vereinigt, ohne `ru()`-Innenrundung (vorher Stufe in der Bordkante am Rampenbeginn). In `haeuser.js` zählen sie als eine Straße (`grp`), und am Stoß gibt es eine runde Kappe.
+  - Eine Hofgasse mündete schräg neben dem Mauerbeginn. Gassen an Tunnelrampen und Knick-Ecken fallen jetzt weg (`offRamp`). Das betraf auch N640, wo ein Asphaltstummel in die Außenecke ragte.
+- Nebenwirkung: Die Hausfarben im Viertel sind neu ausgewürfelt (Zufallsfolge).
+- Offen: Am Knick 6s/S1045 reicht ein Hof-Asphalt bis an die Straße. Das war schon vorher so und ist noch nicht angefasst.
+- Bild: `bilder/2026-12-18-einschnitt-sauber.jpg`.

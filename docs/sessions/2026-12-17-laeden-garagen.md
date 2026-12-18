@@ -26,3 +26,9 @@ Julius (zwei Screenshots der Flug-Ansicht: Tokio-Häuserzeile mit „TUNING“ e
 - Höfe am Hang: Liegt die Einfahrt unten, wird der Hof bis zu 7 m tiefer als das Gelände; die Häuser zeigen dort hinten hohe Sockel, und Lücken auf der hohen Seite werden steile Rampen. Falls das stört: Hof auf eine mittlere Höhe legen oder steile Lücken schließen.
 - Läden nur in Mittelhäusern (alle vier Stile), nicht in Hochhäusern.
 - Bilder: `docs/sessions/bilder/2026-12-17-laeden/`. Flug-Ansicht (https://claude.ai/artifact/RDXBvkbQzmQ3MWTuNquTyN) neu hochgeladen (main c2d1576); Testlink war schon auf demselben Build (Spiel unverändert).
+
+## Nachtrag 2026-12-18: Hoffassaden bis zum Boden, Höfe am Hang
+- Julius: „ja, aber die Häuserfronten im Hof bis zum Boden“.
+- Liegt der Hof tiefer als das Erdgeschoss eines Hauses, geht die Hoffassade jetzt bis zum Hofboden hinunter (`orte.js downSpec/downOps`): Wand im Material des Hauses, Fensterreihen im Raster und Stockwerksmaß des Hauses (Laibung, Rahmen, bei Backstein/Putz Sturz und Sohlbank), unten eine Hoftür. Für Mittelhäuser und Hochhäuser, 36 Kanten, bis 6,9 m tief. Bilder: `hoffassade-backstein.jpg`, `hoffassade-fliesen.jpg`.
+- Höfe mit mehreren Einfahrten auf verschiedener Höhe liegen jetzt auf der Mitte zwischen höchster und tiefster Einfahrt, damit keine Rampe steil wird. Höfe mit nur einer Einfahrt bleiben auf deren Höhe.
+- Nach Merge von main (mehr Backstein-Gewerbe, weniger Lagerhallen) darf auch eine Werkhalle zur großen Garage werden, damit es wieder 2 sind.

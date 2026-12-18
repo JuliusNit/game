@@ -541,18 +541,18 @@ export class NeuWelt {
     // das Ende eine runde Kappe statt eines flachen Schnitts – sonst bleibt außen im Knick ein Keil ohne Fahrbahn (Rasen).
     // Endet eine Straße mitten in einer anderen (Einmündung), bleibt es flach, sonst beult der Gegenbord aus.
     for (const R of roads) {
-      R.jA = R.jB = false;
+      R.jA = R.jB = false; R.jm = [];
       if (R.closed || ['highway', 'rail', 'ramp'].includes(R.spec.cls)) continue;
       for (const e of [0, 1]) {
         const k = e ? R.n - 1 : 0, x = R.x[k], z = R.z[k];
         if (L.RINGS.some((r) => Math.hypot(x - r.x, z - r.z) < r.r + 6)) continue;
-        let mates = 0, other = false;
+        let mates = 0, other = false, mate = -1;
         for (const Q of roads) {
           if (Q === R || Q.closed || Q.spec.cls === 'rail') continue;
           const [, d] = this.nearest(Q, x, z); if (d > Q.half + R.half) continue;
-          if (Math.min(Math.hypot(Q.x[0] - x, Q.z[0] - z), Math.hypot(Q.x[Q.n - 1] - x, Q.z[Q.n - 1] - z)) < 1.5 && Q.spec.cls !== 'highway' && Q.spec.cls !== 'ramp') mates++; else other = true;
+          if (Math.min(Math.hypot(Q.x[0] - x, Q.z[0] - z), Math.hypot(Q.x[Q.n - 1] - x, Q.z[Q.n - 1] - z)) < 1.5 && Q.spec.cls !== 'highway' && Q.spec.cls !== 'ramp') { mates++; mate = Q.idx; } else other = true;
         }
-        if (mates === 1 && !other) R[e ? 'jB' : 'jA'] = true;
+        if (mates === 1 && !other) { R[e ? 'jB' : 'jA'] = true; R.jm.push(mate); }
       }
     }
   }
@@ -679,7 +679,8 @@ export class NeuWelt {
         const t = R.type[i], y = R.y[i], nx = -R.tz[i], nz = R.tx[i];
         if (t === -1) continue;
         const lift = t === 0 ? Math.max(0, y - this.land[this.c(R.x[i], R.z[i])]) : 0;
-        const blend = t === 0 ? 3 + lift * 1.5 : 0;
+        // Tunnelstraße vor dem Einschnitt (tiefer als das Gelände): keine Erdböschung, daneben bleibt der Boden eben
+        const blend = t === 0 && !(R.spec.tunnel && y < this.land[this.c(R.x[i], R.z[i])] - 0.05) ? 3 + lift * 1.5 : 0;
         for (let off = -(W + blend); off <= W + blend; off += 0.5) {
           const x = Math.floor(R.x[i] + nx * off), z = Math.floor(R.z[i] + nz * off);
           if (x < 0 || z < 0 || x >= N || z >= N) continue;
@@ -973,7 +974,7 @@ export class NeuWelt {
     for (const v of this.sb.get(ci + NC * cj) || []) {
       const R = this.roads[v % 4096], i = (v / 4096) | 0;
       if (R.type[i] !== -1) continue;
-      const fl = Math.floor(R.y[i] + 1e-3), covered = this.base[this.c(R.x[i], R.z[i])] - fl >= 6, Wt = R.half + 1.5;
+      const fl = Math.floor(R.y[i] + 1e-3), covered = this.base[this.c(R.x[i], R.z[i])] - fl >= 6, Wt = !covered && R.spec.tunnel ? R.half + R.walk : R.half + 1.5;   // offener Einschnitt einer Tunnelstraße: Gehweg in voller Breite
       // über überdeckten Stücken bleibt das Gelände bis 3 m neben die Wand stehen (das Straßenraster darf es nicht absenken)
       if (covered) for (let off = -(Wt + 3); off <= Wt + 3; off += 0.5) {
         const x = Math.floor(R.x[i] - R.tz[i] * off) - x0, z = Math.floor(R.z[i] + R.tx[i] * off) - z0;
@@ -1056,6 +1057,7 @@ export class NeuWelt {
     const x0 = ci * CH - 1, z0 = cj * CH - 1, GW = CH + 3;
     const segs = this.gb.get(ci + NC * cj); if (!segs) return null;
     const NG = GW * GW;
+    const Ur = new Int16Array(NG).fill(-1);   // Straße, die U hier bestimmt (Knick-Partner werden hart verbunden)
     const U = new Float32Array(NG).fill(1e9), Wf = new Float32Array(NG).fill(1e9), Fb = new Float32Array(NG).fill(1e9), Hh = new Float32Array(NG).fill(NaN);
     const fi = new Float32Array(NG), hi = new Float32Array(NG), fb = new Uint8Array(NG), Bf = new Uint8Array(NG), fw = new Float32Array(NG);
     const Hs = new Float32Array(NG), Hw = new Float32Array(NG), LV = 1.5;   // LV: ab diesem Höhenunterschied getrennte Ebenen (Kreuzungen über-/untereinander sind ≥ 4 m)
@@ -1096,7 +1098,7 @@ export class NeuWelt {
           // (Küstenstraße endet nach Osten), lag sonst auf langer Strecke „hinter“ ihrem eigenen Ende und verlor die Fläche
           if (open && ((!R.jA && i < nE && ((x0 + gx - sx) * stx + (z0 + gz - sz) * stz) < 0) || (!R.jB && j > n - 1 - nE && ((x0 + gx - ex) * etx + (z0 + gz - ez) * etz) > 0))) continue;
           const d = Math.hypot(px - dx * t, pz - dz * t) - R.half, k = gx + GW * gz;
-          if (d < fi[k]) { const q = Math.round(i + (j - i) * t); fi[k] = d; hi[k] = R.y[i] + (R.y[j] - R.y[i]) * t; fb[k] = br && R.flat[q] && R.type[q] === 1 ? 1 : 0; fw[k] = R.type[q] === -1 ? 1.5 : R.walk; fl[k] = R.cov[i]; fc[k] = cap; }
+          if (d < fi[k]) { const q = Math.round(i + (j - i) * t); fi[k] = d; hi[k] = R.y[i] + (R.y[j] - R.y[i]) * t; fb[k] = br && R.flat[q] && R.type[q] === 1 ? 1 : 0; fw[k] = R.type[q] === -1 && (R.cov[q] || !R.spec.tunnel) ? 1.5 : R.walk; fl[k] = R.cov[i]; fc[k] = cap; }
         }
       }
       // eine Rasterzelle Überlappung an der Naht, damit zwischen den Ebenen kein Spalt bleibt
@@ -1110,7 +1112,10 @@ export class NeuWelt {
           continue;
         } } else Own[k] = 1;
         // nur Straßen auf gleicher Höhe rund verbinden; sonst bleiben sie getrennt
-        const same = isNaN(Hh[k]) || Math.abs(hi[k] - Hh[k]) < LV, soft = same && !fc[k] && !Cap[k];
+        // Knick-Partner (zwei Straßen, die nur aneinander anschließen) sind eine Straße: Innenecke ohne Rundung (sonst Stufe in der Bordkante)
+        const mate = Ur[k] >= 0 && R.jm && R.jm.includes(Ur[k]);
+        const same = isNaN(Hh[k]) || Math.abs(hi[k] - Hh[k]) < LV, soft = same && !fc[k] && !Cap[k] && !mate;
+        if (f < U[k]) Ur[k] = R.idx;
         U[k] = soft ? ru(U[k], f, RF) : Math.min(U[k], f);
         Wf[k] = Math.min(U[k], soft ? ru(Wf[k], f - fw[k], RW) : Math.min(Wf[k], f - fw[k]));
         if (fc[k]) Cap[k] = 1;   // im Tunnel 1,5 m Gehweg bis zur Wand
@@ -1281,7 +1286,8 @@ export class NeuWelt {
     const portals = [], lateTun = [], tlSeen = new Set();
     for (const [R, list] of byRoad) {
       const st = R.style, W = R.half + R.walk, E = W + 0.5, Wt = R.half + 1.5;
-      const reach = Math.max(E + 0.3, Wt + 1.7), touched = [], tag = R.idx + 1;
+      const Wo = R.spec.tunnel ? W : Wt;   // offener Einschnitt einer Tunnelstraße: Mauer an der Gehweg-Außenkante (Julius, 2026-12-18)
+      const reach = Math.max(E + 0.3, Wt + 1.7, Wo + 1.7), touched = [], tag = R.idx + 1;
       const cellAt = (k, off) => this.c(R.x[k] - R.tz[k] * off, R.z[k] + R.tx[k] * off);
       const cov = (k) => this.base[this.c(R.x[k], R.z[k])] - Math.floor(R.y[k] + 1e-3) >= 6;
       const info = [], gs = st.arch ? [] : this.girders(R);
@@ -1362,12 +1368,12 @@ export class NeuWelt {
           continue;
         }
         // Tunnel / Galerie
-        const covd = t < 0.5 ? f.ci : f.cj, yF = UP(y), cU = U(y + 5), sAt = R.s[i] + (R.s[j] - R.s[i]) * t, sg = s ? 1 : -1;
-        if (a <= Wt) {
+        const covd = t < 0.5 ? f.ci : f.cj, yF = UP(y), cU = U(y + 5), cT = Math.max(cU + 1, Math.min(U(y + 5.5), U(this.base[this.c(R.x[i], R.z[i])]))), sAt = R.s[i] + (R.s[j] - R.s[i]) * t, sg = s ? 1 : -1;
+        if (a <= (covd ? Wt : Wo)) {
           // Fahrraum: zum Schluss noch einmal (lateTun), damit kein Brückenbogen oder Pfeiler von oben hineinragt
           const ops = [[yF, covd ? cU : 8000, 0], [yF - U(0.5), yF, B.CONCRETE]];
           if (covd) {
-            ops.push([cU, U(y + 5.5), B.CONCRETE]);
+            ops.push([cU, cT, B.CONCRETE]);   // Decke höchstens bis Bodenhöhe (sonst Stufen im Platz vor dem Portal)
             const sm = ((sAt % 8) + 8) % 8;
             if (a <= 0.3 && sm < 2.5) ops.push([cU - 2, cU + 1, TLAMP]);   // Leuchtband 0,6 × 2,5 m, ragt 2 Voxel unter die Decke
             // Lichtfeld je Lampe einmal (in der Kachel, in der die Lampenmitte liegt)
@@ -1392,7 +1398,12 @@ export class NeuWelt {
           if (a >= Wt + 0.1 && a <= Wt + 0.9 && (m < 0.4 || m > 8.6)) C.add(k, U(y - 0.2), cU, B.CONCRETE);
           continue;
         }
-        if (covd) { if (a <= Wt + 0.5) C.add(k, yF - U(0.5), U(y + 5.5), B.CONCRETE); }
+        if (covd) { if (a <= Wt + 0.5) C.add(k, yF - U(0.5), cT, B.CONCRETE); }
+        else if (R.spec.tunnel) {
+          // Stützmauer: oben bündig mit dem Boden (1,6 m Betonstreifen), außen an der Gehwegkante eine schmale Brüstung
+          // Brüstung wächst mit der Tiefe (am Anfang des Einschnitts kein Klotz)
+          if (a <= Wo + 1.6) { const bs = this.base[this.c(R.x[i], R.z[i])], ph = 0.9 * Math.max(0, Math.min(1, (bs - y - 0.6) / 1.4)); C.add(k, yF - U(0.5), U(a <= Wo + 0.3 ? bs + ph : bs), B.CONCRETE); }
+        }
         else if (a <= Wt + 1.6) {
           const bs = this.base[this.c(R.x[i], R.z[i])];
           C.add(k, yF - U(0.5), U(Math.max(y + 1, bs + 0.9)), B.CONCRETE);                            // Wand mit Abdeckung
@@ -1404,7 +1415,7 @@ export class NeuWelt {
       // Unterkante folgt der höchsten Fahrbahn unter der Stirnwand (Rampe vor dem Portal)
       let yb = R.y[k]; for (let q = 1; q <= 4; q++) { const kq = k + sg * q; if (kq >= 0 && kq < R.n) yb = Math.max(yb, R.y[kq]); }
       const Wt = R.half + 1.5, y = R.y[k], top = Math.max(y + 6.2, Math.floor(this.base[this.c(R.x[k], R.z[k])] + 1e-3) + 0.9);
-      const tx = R.tx[k] * sg, tz = R.tz[k] * sg, nx = -R.tz[k], nz = R.tx[k], ox = R.x[k], oz = R.z[k], w = Wt + 1.6, d = 1.5;
+      const tx = R.tx[k] * sg, tz = R.tz[k] * sg, nx = -R.tz[k], nz = R.tx[k], ox = R.x[k], oz = R.z[k], w = Math.max(Wt, R.spec.tunnel ? R.half + R.walk : 0) + 1.6, d = 1.5;
       C.scan([[ox - nx * w, oz - nz * w], [ox + tx * d - nx * w, oz + tz * d - nz * w], [ox + tx * d + nx * w, oz + tz * d + nz * w], [ox + nx * w, oz + nz * w]],
         (kk) => C.add(kk, U(yb + 5), U(top), B.CONCRETE));
     }
