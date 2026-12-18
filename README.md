@@ -77,6 +77,8 @@ Doku: [Kernidee](docs/kernidee.md) · [Sessions](docs/sessions/)
 
 ## Änderungen
 
+- 2026-12-18 – **Hochrohr-Längen neu:** kurz 6 cm, mittel 12 cm, lang 30 cm, extralang 50 cm übers Heck; „Hochrohre mini“ wieder raus (Heckrohre waagerecht rückt eins nach vorn).
+
 - 2026-12-18 – **Straight Pipe diagonal:** Das Seitenrohr kommt jetzt schräg nach außen und hinten raus (45°, 16 cm weiter vorn vor dem Hinterrad), Flamme zeigt mit. Hologramm gleich.
 
 - 2026-12-18 – **Rohre runder:** Dünne Rohre (Hochrohre, Heckrohre, Straight Pipe, Zoomies) ohne Eckvoxel, im Querschnitt ein Plus mit Loch; Vierrohr-Endrohre ohne Eckvoxel (R 0,062). Hologramme gleich.
