@@ -4,7 +4,7 @@
 // Sackgassen. Highway-Autos fahren auf dem Stelzen-Highway und wenden im Tunnel.
 import { N, CLS, pathAt } from './geo.js';
 import { buildCarModel } from './carModel.js';
-import { computeStats, defaultState } from './tuning.js';
+import { computeStats, defaultState, PARTS, PAINTS } from './tuning.js';
 import { boxContact, resolve, carBody, writeCar, knock, rayBox } from './physics.js';
 import { buildTruckModel, setBurnt, carrierDeck } from './trucks.js';
 
@@ -20,6 +20,21 @@ const COLORS = [0xd8d8d0, 0x2b2f36, 0x6b7c8f, 0x8a2b2b, 0x2d5a8a, 0xc9a24a, 0x3d
 const BODIES = ['kompakt', 'limo', 'kompakt', 'van', 'kombi', 'limo'];
 const wrap = (a) => { while (a > Math.PI) a -= 2 * Math.PI; while (a < -Math.PI) a += 2 * Math.PI; return a; };
 const HW_LANES = [1.85, 5.5];
+// Verfolgungsjagden: getunte Raser mit Streifenwagen dahinter (beide bleiben in ihrer Spur)
+const CHASES = 2;
+const RACER_CARS = ['s14', 'rx7', 'mustang', 'supra', 'r34', 'nsx', 'p964', 'e24'];
+const R_PERF = ['engine', 'intake', 'turbo', 'exhaust', 'gearbox', 'tires'], R_LOOK = ['front', 'side', 'rear', 'fender', 'wing', 'rims'];
+function racerStats(i) {
+  const s = defaultState();
+  s.car = RACER_CARS[(i * 3 + Math.floor(Math.random() * RACER_CARS.length)) % RACER_CARS.length]; s.cars = [s.car];
+  const pick = (key, lo) => { const n = PARTS[key].items.length; return Math.min(n - 1, Math.round((n - 1) * (lo + Math.random() * (1 - lo)))); };
+  for (const k of R_PERF) s.installed[k] = pick(k, 0.5);
+  for (const k of R_LOOK) s.installed[k] = pick(k, 0.6);
+  s.installed.suspension = pick('suspension', 0.6);
+  s.paint = 1 + Math.floor(Math.random() * (PAINTS.length - 1));
+  s.rimColor = Math.floor(Math.random() * 4);
+  return computeStats(s);
+}
 const STOP_BACK = 6.6; // Wagenmitte bis Knotenrand beim Halten (Zebra 3,4 m + Haltelinie + halbe Wagenlänge)
 
 // Polylinie mit Bogenlängen
@@ -111,6 +126,69 @@ export class Traffic {
       c.x = p.x; c.z = p.z; c.y = p.y; c.heading = Math.atan2(q.x - p.x, q.z - p.z);
       this.cars.push(c);
     }
+    this.chases = [];
+    for (let i = 0; i < CHASES; i++) this.addChase(i);
+  }
+
+  // ---------- Verfolgungsjagd: Raser + Streifenwagen ----------
+  addChase(i) {
+    const rm = buildCarModel(racerStats(i)); rm.headlight.clear(); this.scene.add(rm.group);
+    const cs = { ...computeStats(defaultState()), body: 'limo', wheelR: undefined, wb: undefined, rideHeight: 0.2, exhaust: null, scoop: false };
+    const pm = buildCarModel(cs, { police: true }); pm.headlight.clear(); this.scene.add(pm.group);
+    pm.st = cs; pm.opts = { police: true }; // nah: feines Modell wie die übrigen Verkehrsautos (updateLod)
+    const r = { model: rm, mode: 'city', speed: 0, max: 17 + Math.random() * 3, wait: 0, wheel: 0, y: 0, racer: true, trail: [] };
+    const p = { model: pm, mode: 'city', speed: 0, max: 22, wait: 0, wheel: 0, y: 0, cop: true, lead: r, flash: i * 0.5 };
+    const ch = { r, p };
+    r.chase = p.chase = ch;
+    this.chases.push(ch);
+    this.cars.push(r, p);
+    this.spawnChase(ch, null);
+  }
+  // Paar auf eine lange Stadtstraße setzen, Raser vorne, Polizei 16 m dahinter (in Sichtweite, aber nicht direkt beim Spieler)
+  spawnChase(ch, player) {
+    const { r, p } = ch;
+    const edges = this.graph.edges.filter((e) => e.len > 50 && e.cls !== 'country');
+    let e, dir;
+    for (let k = 0; k < 60; k++) {
+      e = edges[Math.floor(Math.random() * edges.length)]; dir = Math.random() < 0.5 ? 1 : -1;
+      const m = pathAt(e.path, e.len / 2);
+      if (this.clear && this.onRoute(m.x, m.z, m.y, Math.atan2(m.tx * dir, m.tz * dir))) continue;
+      if (!player) break;
+      // keine Autos auf dem Stück, wo das Paar eingesetzt wird
+      const q = pathAt(e.path, dir > 0 ? e.len * 0.6 : e.len * 0.4);
+      if (this.cars.some((o) => o !== r && o !== p && Math.hypot(o.x - q.x, o.z - q.z) < 22)) continue;
+      if (!player) break;
+      const d = Math.hypot(m.x - player.x, m.z - player.z);
+      if (d > 90 && d < 220) break;
+    }
+    for (const c of [r, p]) {
+      this.enterEdge(c, e, dir, 0, 0);
+      c.u = c === r ? c.P.len * 0.8 : Math.max(0, c.P.len * 0.8 - 12);
+      const a = polyAt(c.P, c.u), b = polyAt(c.P, c.u + 1);
+      c.x = a.x; c.z = a.z; c.y = a.y; c.yT = a.y; c.heading = Math.atan2(b.x - a.x, b.z - a.z);
+      c.knock = null; c.wait = 0; c.speed = c.max * 0.6;
+    }
+    r.trail = []; p.lost = false; ch.farT = 0;
+  }
+  updateChases(dt, player) {
+    for (const ch of this.chases) {
+      const { r, p } = ch;
+      const dr = Math.hypot(r.x - player.x, r.z - player.z), dp = Math.hypot(p.x - player.x, p.z - player.z);
+      const split = Math.hypot(r.x - p.x, r.z - p.z) > 70 || p.lost;
+      // weit weg (lange nicht zu sehen) oder auseinandergerissen: abseits vom Spieler neu einsetzen
+      ch.farT = Math.min(dr, dp) > 260 ? ch.farT + dt : 0;
+      if ((split && Math.min(dr, dp) > 90) || ch.farT > 20) this.spawnChase(ch, player);
+    }
+  }
+  junctionBusy(c) {
+    const n = c.stop.node, R = (n.clear || 8) + 4, pair = c.chase;
+    return this.cars.some((o) => o !== pair.r && o !== pair.p && !o.hidden && Math.hypot(o.x - n.x, o.z - n.z) < R && (o.speed > 0.5 || !o.onEdge));
+  }
+  // Sirene der Streifenwagen: 0..1 je nach Abstand zum Spieler
+  sirenNear(player) {
+    let v = 0;
+    for (const { p } of this.chases) v = Math.max(v, 1 - Math.hypot(p.x - player.x, p.z - player.z) / 90);
+    return Math.max(0, v) * 0.8;
   }
 
   // ---------- Stadt: Kante befahren ----------
@@ -156,10 +234,16 @@ export class Traffic {
       });
       if (free.length) opts = free;
     }
-    const nx = opts[Math.floor(Math.random() * opts.length)];
+    let nx = null, nlane = 0;
+    // Streifenwagen nimmt an jeder Kreuzung denselben Weg wie sein Raser
+    if (c.lead) {
+      const k = c.lead.trail.findIndex((t) => t.node === n);
+      if (k >= 0) { ({ nx, nlane } = c.lead.trail[k]); c.lead.trail.splice(0, k + 1); } else c.lost = true;
+    }
+    if (!nx) { nx = opts[Math.floor(Math.random() * opts.length)]; nlane = Math.floor(Math.random() * CLS[nx.e.cls].lanes.length); }
+    if (c.racer) { c.trail.push({ node: n, nx, nlane }); if (c.trail.length > 12) c.trail.shift(); }
     const ndir = nx.end === 0 ? 1 : -1; // vom Knoten weg
     const lanes = CLS[nx.e.cls].lanes;
-    const nlane = Math.floor(Math.random() * lanes.length);
     const p0 = polyAt(c.P, c.P.len);
     const last = c.P.pts[c.P.pts.length - 2] || c.P.pts[0];
     const t0x = p0.x - last.x, t0z = p0.z - last.z, l0 = Math.hypot(t0x, t0z) || 1;
@@ -217,7 +301,7 @@ export class Traffic {
     };
     check(player);
     c.gapP = gap; gap = Infinity; // Abstand zum Spieler getrennt merken (fürs Hupen)
-    for (const o of this.cars) if (o !== c && !o.hidden && Math.abs(o.x - c.x) < 30 && Math.abs(o.z - c.z) < 30) check(o);
+    if (!(c.ghost > 0)) for (const o of this.cars) if (o !== c && o.lead !== c && o !== c.lead && !o.hidden && Math.abs(o.x - c.x) < 30 && Math.abs(o.z - c.z) < 30) check(o);
     c.gapO = gap;
     return Math.min(gap, c.gapP);
   }
@@ -254,7 +338,7 @@ export class Traffic {
     let built = false;
     for (const c of this.cars) {
       const want = near.includes(c);
-      if (want && !c.fine && !built) { c.fine = buildCarModel(c.model.st, { traffic: true, res: 1 / 16 }); this.scene.add(c.fine.group); built = true; }
+      if (want && !c.fine && !built) { c.fine = buildCarModel(c.model.st, { ...(c.model.opts || { traffic: true }), res: 1 / 16 }); c.fine.headlight.clear(); this.scene.add(c.fine.group); built = true; }
       c.fineOn = want && !!c.fine;
     }
   }
@@ -272,17 +356,27 @@ export class Traffic {
       let target = c.max;
       if (c.gapO < Infinity) target = Math.min(target, Math.max(0, (c.gapO - 5.5) * 1.2));
       if (c.wait > 0) { c.wait -= dt; target = 0; }
-      if (!c.onEdge) target = Math.min(target, 7); // im Knoten langsam abbiegen
-      else if (c.P.len - c.u < 14) target = Math.min(target, 7 + (c.P.len - c.u) * 0.4);
-      // Ampel: vor der Haltelinie bei Rot/Gelb stehen bleiben
-      if (c.stop && this.lights) {
+      // Streifenwagen: Abstand zum eigenen Raser direkt halten (auch in Kurven, wo der Blick nach vorn ihn verliert)
+      if (c.lead) target = Math.min(target, Math.max(0, (Math.hypot(c.lead.x - c.x, c.lead.z - c.z) - 8) * 1.5));
+      const turn = c.lead ? 12 : c.chase ? 10 : 7; // Raser und Polizei nehmen Kurven schneller
+      if (!c.onEdge) target = Math.min(target, turn); // im Knoten langsam abbiegen
+      else if (c.P.len - c.u < 14) target = Math.min(target, turn + (c.P.len - c.u) * (c.chase ? 0.7 : 0.4));
+      // Ampel: vor der Haltelinie bei Rot/Gelb stehen bleiben. Raser und Polizei fahren bei Rot durch,
+      // aber nur, wenn die Kreuzung frei ist (sonst Knäuel mit dem Querverkehr)
+      if (c.stop && this.lights && (!c.chase || this.junctionBusy(c))) {
         const st = this.lights.state(c.stop.node, c.stop.phase);
         const ds = c.stop.u - c.u;
         if (ds > -0.5 && st !== 'g' && !(st === 'y' && ds < 5)) target = Math.min(target, Math.max(0, ds * 0.9));
       }
       this.honkCheck(c, player, target);
       if (c.gapP < Infinity) target = Math.min(target, Math.max(0, (c.gapP - 5.5) * 1.2));
-      c.speed += Math.max(-12 * dt, Math.min(4 * dt, target - c.speed));
+      // Raser/Polizei, die im Kreuzungs-Knäuel feststecken, drängeln sich kurz durch
+      if (c.chase) {
+        c.ghost = Math.max(0, (c.ghost || 0) - dt);
+        c.stuckT = c.speed < 0.5 && c.gapO < 8 && c.wait <= 0 ? (c.stuckT || 0) + dt : 0;
+        if (c.stuckT > 2.5) { c.ghost = 3; c.stuckT = 0; }
+      }
+      c.speed += Math.max(-12 * dt, Math.min((c.lead ? 10 : c.chase ? 7 : 4) * dt, target - c.speed));
       c.u += c.speed * dt;
       if (c.u >= c.P.len) {
         const rest = c.u - c.P.len;
@@ -296,6 +390,7 @@ export class Traffic {
       c.yT = p.y;
       this.place(c, dt, night);
     }
+    this.updateChases(dt, player);
   }
 
   updateHw(c, dt, player, night) {
@@ -343,6 +438,7 @@ export class Traffic {
       for (const w of m.wheels) w.spin.rotation.x = c.wheel;
       m.beam.visible = night && !c.dead; // Wrack: Licht aus
       if (m.headlight) m.headlight.visible = false;
+      if (m.lightbar) { const on = Math.floor(performance.now() / 1000 * 6 + c.flash) % 2 === 0; m.lightbar.blue.visible = on; m.lightbar.red.visible = !on; }
     }
   }
 
@@ -439,6 +535,7 @@ export class Traffic {
     return false;
   }
   relocate(c, player) {
+    if (c.chase) { this.spawnChase(c.chase, player); return; }
     c.knock = null; c.wait = 0;
     if (c.mode === 'hw') { c.dir = -1; c.s = Math.min(this.world.hwPath.len - 1, this.hwB + 35); c.speed = c.max * 0.8; return; }
     c.speed = 0;
