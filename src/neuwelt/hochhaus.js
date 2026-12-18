@@ -17,7 +17,7 @@ import { midOps, midLOD } from './mittelhaus.js';
 import { gewVox } from './lagerhalle.js';
 import { fabVox } from './fabrik.js';
 import { kleinVox } from './kleinhaus.js';
-import { ladenOps, dekoOps, ortLOD } from './orte.js';
+import { ladenOps, dekoOps, ortLOD, downOps } from './orte.js';
 
 const FL = 3.75, LOB = 5.0;
 const CEN = [540, 600];
@@ -399,6 +399,7 @@ export function towerVox(C, list) {
       if (T.deko) dekoOps(T, x, z, Pf);   // Garagen, Autos, offene Hausgaragen (orte.js)
       else if (T.mid) midOps(T, x, z, Pf); else towerOps(T, x, z, Pf);   // mittelhohe Häuser: mittelhaus.js
       if (T.laden) ladenOps(T.laden, x, z, Pf);   // Laden im Erdgeschoss (orte.js)
+      if (T.down) for (const d of T.down) downOps(d, x, z, Pf);   // Fassade bis zum tieferen Hof (orte.js)
       if (!ops.length) return;
       const no = ops.length / 3;
       if (PTS.length < no * 2 + 2) PTS = new Int32Array(no * 4 + 4);

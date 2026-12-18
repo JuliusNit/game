@@ -314,3 +314,48 @@ export function finishDeko(T) {
   T.bb = [x0, z0, x1, z1]; T.ymax = top + 0.5;
   return T;
 }
+
+// ---------- Fassade bis zum Hofboden (Julius, 2026-12-18) ----------
+// d: Kante (px, pz, tx, tz, nx innen), L, y (Hofboden relativ zum Erdgeschoss, negativ). Wand und Fensterreihen
+// im Raster des Hauses von y bis 0, Fenster mit Laibung, Rahmen und Fensterbank; unten eine Hoftür je Kante.
+export function downSpec(T, d) {
+  if (T.mid) {
+    const ed = T.ed.find((e) => e), bw = ed ? ed.bw : 1.6, ww = ed ? ed.ww : 0.9;
+    Object.assign(d, { wall: T.wall, frame: T.frame, glass: T.shopGlass || GL1, trim: T.lint ? T.trim : 0, FL: T.FL, wh: T.wh, bw, ww });
+  } else {
+    const tr = T.tiers[0];
+    Object.assign(d, { wall: tr.stone, frame: tr.frame, glass: tr.glass, trim: 0, FL: 3.4, wh: 2.0, bw: 1.8, ww: 1.2 });
+  }
+  const nb = Math.max(1, Math.round((d.L - 1.2) / d.bw));
+  d.cm = (d.L - nb * d.bw) / 2; d.nb = nb; d.door = Math.floor(nb / 2);
+  return d;
+}
+export function downOps(d, x, z, P) {
+  const dx = x - d.px, dz = z - d.pz, v = dx * d.nx + dz * d.nz, s = dx * d.tx + dz * d.tz;
+  if (v < -0.12 || v > 0.35 || s < 0 || s > d.L) return;
+  if (v < 0) {   // Fensterbänke
+    if (!d.trim) return;
+    const r = s - d.cm, k = Math.floor(r / d.bw), u = r - (k + 0.5) * d.bw;
+    if (k < 0 || k >= d.nb || Math.abs(u) > d.ww / 2 + 0.1) return;
+    for (let f = 1; ; f++) { const y0 = -f * d.FL + (d.FL - d.wh) / 2; if (y0 < d.y + 0.4) break; if (k === d.door && y0 < d.y + 2.5) continue; P(y0 - 0.1, y0, d.trim); P(y0 + d.wh, y0 + d.wh + 0.2, d.trim); }
+    return;
+  }
+  P(d.y - 0.3, 0, d.wall);
+  const r = s - d.cm, k = Math.floor(r / d.bw), u = r - (k + 0.5) * d.bw, au = Math.abs(u);
+  if (k < 0 || k >= d.nb || v > 0.12 + GT) return;
+  const fw = Math.max(0.05, LW), hw = d.ww / 2;
+  if (k === d.door && au < 0.55) {   // Hoftür unten
+    if (v < 0.12) P(d.y, d.y + 2.15, 0);
+    else P(d.y, d.y + 2.15, 0.55 - au < fw ? d.frame : WOOD);
+  }
+  if (au >= hw) return;
+  for (let f = 1; ; f++) {
+    const y0 = -f * d.FL + (d.FL - d.wh) / 2, y1 = y0 + d.wh;
+    if (y0 < d.y + 0.4) break;
+    if (k === d.door && y0 < d.y + 2.5) continue;
+    if (v < 0.12) { P(y0, y1, 0); continue; }
+    P(y0, y1, d.glass);
+    if (hw - au < fw || au < fw * 0.6) P(y0, y1, d.frame);
+    P(y0, y0 + fw, d.frame); P(y1 - fw, y1, d.frame);
+  }
+}

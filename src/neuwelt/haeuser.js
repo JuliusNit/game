@@ -15,7 +15,7 @@ import { planMid } from './mittelhaus.js';
 import { planHall, planFence } from './lagerhalle.js';
 import { planFab } from './fabrik.js';
 import { planKlein } from './kleinhaus.js';
-import { planLaden, LADEN_MIN, planGarage, makeCar, finishDeko } from './orte.js';
+import { planLaden, LADEN_MIN, planGarage, makeCar, finishDeko, downSpec } from './orte.js';
 
 const N = L.SIZE, G = L.G;
 export const HCOL = { high: 0x1f5a2c, mid: 0x3f9b4a, low: 0x9edc8e };
@@ -398,6 +398,7 @@ export function buildHouses(W) {
     const em = new Uint8Array(NB), ent = [];
     for (const k of q) if (F[x0 + (k % wd) + N * (z0 + ((k / wd) | 0))] < Z.set + 1.5) { em[k] = 1; ent.push(k); }
     let best = null;
+    const gapY = [];   // mittlere Höhe je Einfahrt
     for (const k0 of ent) {
       if (em[k0] !== 1) continue;
       const cl = [k0]; em[k0] = 2;
@@ -405,12 +406,15 @@ export function buildHouses(W) {
         const x = cl[h] % wd, z = (cl[h] / wd) | 0;
         for (let az = -1; az <= 1; az++) for (let ax = -1; ax <= 1; ax++) { const X = x + ax, Zz = z + az; if (X < 0 || Zz < 0 || X >= wd || Zz >= ht) continue; const nk = X + wd * Zz; if (em[nk] === 1) { em[nk] = 2; cl.push(nk); } }
       }
+      if (cl.length >= 3) { let m = 0; for (const k of cl) m += thAt(x0 + (k % wd) + 0.5, z0 + ((k / wd) | 0) + 0.5); gapY.push(m / cl.length); }
       if (!best || cl.length > best.length) best = cl;
     }
     const wc = (k) => [x0 + (k % wd) + 0.5, z0 + ((k / wd) | 0) + 0.5];
     let y, ex = 0, ez = 0;
     if (best) { y = 0; for (const k of best) { const [x, z] = wc(k); y += thAt(x, z); ex += x; ez += z; } y /= best.length; ex /= best.length; ez /= best.length; }
-    else { const ys = q.slice(0, nCore).map((k) => { const [x, z] = wc(k); return thAt(x, z); }).sort((a, b) => a - b); y = ys[ys.length >> 1]; }
+    // Hang (Julius, 2026-12-18): mehrere Einfahrten auf verschiedenen Höhen → Hof in die Mitte, damit keine Rampe steil wird
+    if (gapY.length > 1) y = (Math.min(...gapY) + Math.max(...gapY)) / 2;
+    else if (!best) { const ys = q.slice(0, nCore).map((k) => { const [x, z] = wc(k); return thAt(x, z); }).sort((a, b) => a - b); y = ys[ys.length >> 1]; }
     for (let z = z0; z <= bl.z1; z++) for (let x = x0; x <= bl.x1; x++) {
       const c = x + N * z; if (lab[c] !== bl.id) continue;
       pv.yy[c] = y; pv.yw[c] = F[c] >= dc ? 1 : Math.max(0, Math.min(1, (F[c] - Z.set - 0.3) / (Z.D + 0.2)));
@@ -429,6 +433,17 @@ export function buildHouses(W) {
     return { id: bl.id, y, core, n: core.length, cx: sx / core.length, cz: sz / core.length, ent: best ? [ex, ez] : null, t: curT };
   };
   let curT = [1, 0];
+  // Häuserfronten zum Hof bis zum Boden (Julius, 2026-12-18): liegt der Hof tiefer als das Erdgeschoss, geht die Fassade
+  // mit Fensterreihen bis zum Hofboden hinunter statt eines Steinsockels
+  const downFacade = (T, p, info) => {
+    const n = p.q.length; let cx = 0, cz = 0; for (const a of p.q) { cx += a[0] / n; cz += a[1] / n; }
+    p.q.forEach((a, i) => {
+      const I = info[i]; if (!I || !I.open || isNaN(I.yard) || I.yard > p.yb - 0.6) return;
+      const b = p.q[(i + 1) % n], dx = b[0] - a[0], dz = b[1] - a[1], L = Math.hypot(dx, dz); if (L < 2) return;
+      const tx = dx / L, tz = dz / L; let nx = -tz, nz = tx; if ((cx - a[0]) * nx + (cz - a[1]) * nz < 0) { nx = -nx; nz = -nz; }
+      (T.down || (T.down = [])).push(downSpec(T, { px: a[0], pz: a[1], tx, tz, nx, nz, L, y: I.yard - p.yb }));
+    });
+  };
   const ASPH = 0x4d4f54;
   // Asphaltflächen (Gewerbehöfe, Gassen, Zufahrten): der Boden selbst wird Asphalt-Voxel auf Höhe y (welt.js terrainVox),
   // nicht mehr eine Fläche darüber – sonst deckt der angehobene Gehweg der Blöcke sie zu (Julius, 2026-12-12).
@@ -641,10 +656,13 @@ export function buildHouses(W) {
           if (o) { hits++; ct = Math.max(ct, o.top); }
         }
         const street = [0.25, 0.5, 0.75].filter((f) => dA[W.c(a[0] + dx * f + nx * 1.2, a[1] + dz * f + nz * 1.2)] < 1.6).length >= 2;
-        return hits >= 2 ? { open: false, ct } : { open: true, street };
+        let yard = NaN;   // Kante zum tieferen Hof: Fassade bis zum Hofboden (orte.js downOps)
+        if (hits < 2 && !street) { const c = W.c(a[0] + dx * 0.5 + nx * 1.5, a[1] + dz * 0.5 + nz * 1.5); if (!isNaN(pv.yy[c]) && pv.yw[c] > 0.8) yard = pv.yy[c] + 0.12; }
+        return hits >= 2 ? { open: false, ct } : { open: true, street, yard };
       });
       const T = p.ht >= 26 ? planTower(p.q, p.yb, p.yg, p.ht, p.id, info) : planMid(p.q, p.yb, p.yg, p.ht, p.id, info);
       towers.push(T);
+      downFacade(T, p, info);
       if (T.mid) T.E.forEach((e, i) => {   // Straßenkanten der Mittelhäuser: mögliche Läden im Erdgeschoss (orte.js)
         if (!e.street || !e.open || e.L < 8.5) return;
         let dep = 0; for (const f of T.E) dep = Math.max(dep, (f.px - e.px) * e.nx + (f.pz - e.pz) * e.nz);
@@ -798,7 +816,7 @@ export function buildHouses(W) {
               if (free(infl, qi) && free(placed, q) && okIn(q, bl.id, yardT + M - 1)) {
                 let cq = null;
                 if (kd === 'halle' && !(cq = court(u, len, v + dep / 2))) continue;   // Werkhalle nur mit Vorplatz zur Straße
-                if (kd === 'lager' && hwNear && bigGar.length < 2 && bigGar.every((g) => Math.hypot(g.x - P(u, v)[0], g.z - P(u, v)[1]) > 350)) bigGarage(q, P(u, v), t, n, len, dep, yP, placed);
+                if ((kd === 'lager' || kd === 'werk') && hwNear && bigGar.length < 2 && bigGar.every((g) => Math.hypot(g.x - P(u, v)[0], g.z - P(u, v)[1]) > 350)) bigGarage(q, P(u, v), t, n, len, dep, yP, placed);
                 else if (kd === 'lager') { hall(q, P(u, v), t, n, len, dep, yP, k < 0.5 ? 0 : 1, placed); stats.hallen++; }
                 else { fab(q, P(u, v), t, n, len, dep, yP, kd, k < 0.5 ? 0 : 1, placed); stats[kd === 'werk' ? 'werke' : 'werkhallen']++; }
                 infl.push({ q: qi, b: bbOf(qi) }); bq.push({ q, b: bbOf(q) });

@@ -74,6 +74,8 @@ Doku: [Kernidee](docs/kernidee.md) · [Sessions](docs/sessions/)
 
 ## Änderungen
 
+- 2026-12-18 – **Neue Welt: Hoffassaden bis zum Boden:** Liegt ein Hinterhof tiefer als das Erdgeschoss, gehen die Hausfronten zum Hof mit Fensterreihen und Hoftür bis zum Hofboden hinunter (kein Steinsockel mehr). Höfe mit mehreren Einfahrten auf verschiedener Höhe liegen in der Mitte, damit keine Rampe steil wird.
+
 - 2026-12-18 – **Neue Welt: unter dem Highway modernes Gewerbe:** Statt der alt aussehenden Backstein-Fabriken stehen neben der Hochstraße jetzt nur neu aussehende Stahlhallen (Trapezblech, Rolltore, Laderampe zur Fahrbahn), 22 Stück. Dadurch gibt es mehr Platz für Parkreihen: ca. 2700 Stellplätze und 1000 Autos (`hwPark` in `src/neuwelt/haeuser.js`).
 
 - 2026-12-18 – **Neue Welt: Flächen unter dem Highway genutzt:** Der Rasen unter der Hochstraße, an den Rampen und in den Anschluss-Schleifen ist jetzt Asphalt. Direkt unter der Fahrbahn und an den Rampen liegen Parkreihen entlang der Kurven: 2,6 × 5 m große Stellplätze mit weißen Linien, 6,5 m breite Fahrgassen und Abstand zu den Pfeilern. Rund 38 % der Plätze sind mit Voxel-Autos belegt (insgesamt etwa 2300 Plätze und 900 Autos). Daneben (nicht unter dem Deck) stehen 42 neue Backstein-Werkhallen und Fabriken aus `fabrik.js`, ohne alte Lagerhallen. Genutzt werden nur ebene Flächen mit Zufahrt zu einer Straße und mindestens 4,5 m Durchfahrtshöhe. Der Rand zum Gehweg ist befestigt statt Rasen (`hwPark` in `src/neuwelt/haeuser.js`, Linien und Asphalt-Löcher in `paveAt`/`paveLine` in `src/neuwelt/welt.js`).
