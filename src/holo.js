@@ -23,19 +23,17 @@ function coilover(item) {
   }
   return vox(g, pal);
 }
-// Sprühdose in 32 Voxel/m (Teile-Auflösung): Dose mit Falz oben/unten, Schulter, Ventilkappe, Sprühkopf mit Düse
+// Sprühdose fein (64 Voxel/m, damit sie rund wirkt), schlank wie eine echte Dose (Ø : Höhe ≈ 1 : 3,6):
+// Dose und Kappe glänzend in der Lackfarbe, Chrom-Falz unten und oben, dünne weiße Etikett-Linien.
+// Profil von unten nach oben als [Höhe bis, Radius, Farbe] (1 Lack, 2 Chrom, 3 Kappe, 4 Etikett)
+const CAN_PROFILE = [[1, 10.0, 2], [2, 10.6, 2], [18, 10.8, 1], [19, 10.8, 4], [44, 10.8, 1], [45, 10.8, 4], [56, 10.8, 1], [57, 10.6, 2], [58, 10.1, 2], [59, 9.8, 2], [75, 9.4, 3], [76, 9.0, 3], [77, 8.2, 3]];
 function sprayCan(color) {
-  const F = 1 / 32, g = new VoxGrid(16, 36, 16), c = 7.5;
-  const pal = [, { color, jitter: 0.02 }, { color: 0xc4c8ce, jitter: 0.03 }, { color: 0x1c1d20, jitter: 0.02 }, { color: 0xeeeeee, jitter: 0.02 }];
-  for (let y = 0; y < 36; y++) for (let x = 0; x < 16; x++) for (let z = 0; z < 16; z++) {
-    const d = Math.hypot(x - c, z - c);
-    if (y < 25 && d < 6.6) g.set(x, y, z, y < 1 || y === 24 ? 2 : y >= 10 && y <= 13 ? 4 : 1); // Dose, Falze, weißes Etikett-Band
-    else if (y < 28 && d < 6.6 - (y - 24) * 1.4) g.set(x, y, z, 2);                          // Schulter
-    else if (y < 32 && d < 2.6) g.set(x, y, z, 3);                                            // Ventilkappe
-    else if (y < 35 && d < 1.6) g.set(x, y, z, 2);                                            // Sprühkopf
-  }
-  g.set(10, 33, 7, 3); g.set(10, 33, 8, 3);                                                   // Düse
-  return geometriesToGroup(g.mesh(pal, F, [-8 * F, 0, -8 * F]), { receiveShadow: false });
+  const F = 1 / 64, N = 24, c = (N - 1) / 2, H = CAN_PROFILE.at(-1)[0], g = new VoxGrid(N, H, N);
+  const cap = new THREE.Color(color).lerp(new THREE.Color(0xffffff), 0.07).getHex();       // Kappe etwas heller, damit man sie von der Dose trennt
+  const pal = [, { color, jitter: 0.015, group: 'shiny' }, { color: 0xc4c8ce, jitter: 0.02, group: 'shiny' }, { color: cap, jitter: 0.015, group: 'shiny' }, { color: 0xf2f2f2, jitter: 0.01 }];
+  let y = 0;
+  for (const [y1, r, id] of CAN_PROFILE) for (; y < y1; y++) for (let x = 0; x < N; x++) for (let z = 0; z < N; z++) if (Math.hypot(x - c, z - c) < r) g.set(x, y, z, id);
+  return geometriesToGroup(g.mesh(pal, F, [-N / 2 * F, 0, -N / 2 * F]), { receiveShadow: false });
 }
 // Neon-Leiste in 24 Voxel/m wie die Leiste am Auto: schwarzes Profil, leuchtende Röhre unten, Halteclips
 function neonStrip(color) {

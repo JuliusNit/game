@@ -40,6 +40,7 @@ import { CARRIER_KICK } from './trucks.js';
 import { StreetRaces } from './streetrace.js';
 import { POOL as NEU_POOL } from './neuwelt/strecken.js';
 import { buildMarkerIcon } from './markericon.js';
+import { Messung } from './messung.js';
 import { buildTankModel, buildArmyTruckModel, buildHeliModel, TANK, ARMY, LOOKS } from './military.js';
 
 const $ = (id) => document.getElementById(id);
@@ -76,6 +77,7 @@ renderer.shadowMap.type = THREE.PCFShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.15;
 const audio = new Audio();
+const mess = new Messung(renderer, () => audio.ctx);
 const music = new Music(audio); // 2000er-Rennspiel-Musik (src/music.js)
 const controls = new Controls();
 let muted = false;
@@ -976,8 +978,9 @@ function renderGv() {
   $('gv-title').textContent = inShop ? (sub ? sub[1] : 'Tuning-Shop') : !inTune ? 'Deine Garage' : sub ? sub[1] : cat ? cat.name : 'Tuning';
   let h = '';
   if (inShop && !sub) h = TUNE.flatMap((c) => c.subs).filter(([k]) => k !== 'setup' && k !== 'neon').map(([k, n, ic]) => `<button class="pxbtn tile" data-sub="${k}">${icon(ic)}${n}</button>`).join('');
-  else if (inTune && !cat && !inShop) h = TUNE.map((c) => `<button class="pxbtn tile" data-cat="${c.id}">${icon(c.icon)}${c.name}</button>`).join('') + `<button class="pxbtn tile" data-setup="1">${icon('setup')}Einstellen</button>`;
-  else if (inTune && !sub && !inShop) h = cat.subs.filter(([k]) => !PARTS[k]?.buyOnly).map(([k, n, ic]) => `<button class="pxbtn tile" data-sub="${k}">${icon(ic)}${n}</button>`).join('');
+  else if (inTune && !cat && !inShop) h = TUNE.map((c) => `<button class="pxbtn tile" data-cat="${c.id}">${icon(c.icon)}${c.name}</button>`).join('');
+  else if (inTune && !sub && !inShop) h = cat.subs.filter(([k]) => !PARTS[k]?.buyOnly).map(([k, n, ic]) => `<button class="pxbtn tile" data-sub="${k}">${icon(ic)}${n}</button>`).join('')
+    + (cat.id === 'chassis' ? `<button class="pxbtn tile" data-setup="1">${icon('suspension')}Einstellen</button>` : '');
   else if (inTune) {
     for (const x of gvItems(gv.sub)) {
       const badge = x.inst ? '' : (!x.owned || x.tool) ? `<img class="badge" src="${iconURL('lock')}">` : '';
@@ -2866,6 +2869,7 @@ function renderPause() {
     const k = el.dataset.k, v = Math.round(state.vol[k] * 10);
     el.innerHTML = '<button data-d="-1">−</button>' + Array.from({ length: 10 }, (_, i) => `<i data-i="${i + 1}" class="${i < v ? 'on' : ''}"></i>`).join('') + '<button data-d="1">+</button>';
   }
+  $('p-perf').textContent = mess.on ? 'An' : 'Aus';
   $('p-quality').textContent = { pixel: 'Pixel', sharp: 'Scharf', fast: 'Schnell' }[state.quality] || 'Pixel';
   $('p-cam').textContent = CAM_LEVELS[state.cam ?? 1].n;
   $('p-touch').textContent = document.body.classList.contains('desktop') ? 'Tastatur' : 'Touch';
@@ -2895,6 +2899,7 @@ $('p-quality').addEventListener('click', () => {
   const order = ['pixel', 'sharp', 'fast'];
   state.quality = order[(order.indexOf(state.quality) + 1) % 3]; saveState(state); applyQuality(); renderPause();
 });
+$('p-perf').addEventListener('click', () => { mess.toggle(); renderPause(); });
 $('p-cam').addEventListener('click', () => { state.cam = ((state.cam ?? 1) + 1) % CAM_LEVELS.length; saveState(state); renderPause(); });
 $('p-touch').addEventListener('click', () => { document.body.classList.toggle('desktop'); renderPause(); });
 $('p-next').addEventListener('click', () => { audio.start(); if (music.on) music.next(); });
@@ -2976,8 +2981,9 @@ function frame(now) {
   const realDt = Math.min(1, (now - last) / 1000); // echte Zeit für die Spieluhr (auch bei Rucklern)
   const dt = Math.min(0.05, realDt);
   last = now; t += dt;
+  mess.begin(now);
   if (!world) return;
-  if ((game.paused || game.dialog) && mode === 'city') { renderer.render(city, camera); return; }
+  if ((game.paused || game.dialog) && mode === 'city') { renderer.render(city, camera); mess.end(); return; }
   // Spieluhr läuft immer (auch in Garage und Läden)
   tod = clock.update(realDt);
   seasonSt = seasonState(tod, clock.daysPerSeason);
@@ -3013,16 +3019,21 @@ function frame(now) {
       renderer.setViewport(0, 0, window.innerWidth, window.innerHeight);
     }
   } else {
+    mess.mark('Uhr/Musik');
     updateCity(dt, t);
+    mess.mark('Spiel');
     // Sichtweite nur so weit wie nötig: hinter dem Nebelende ist alles schon Nebelfarbe,
     // also dort aufhören zu zeichnen (spart die Stadtteile dahinter)
     const far = Math.ceil(city.fog.far + 6);
     if (camera.far !== far) { camera.far = far; camera.updateProjectionMatrix(); }
     // Welt-Kacheln nur im Umkreis der Sichtweite (Streaming); beim ersten Bild alles Sichtbare auf einmal
     world.updateStreaming(camera.position.x, camera.position.z, far + 16, streamWarm ? 4 : Infinity); streamWarm = true;
+    mess.mark('Welt');
     if (isTouch) setShadowRes(game.foot ? 2048 : 1024);
     renderer.render(city, camera);
+    mess.mark('Zeichnen');
   }
+  mess.end();
 }
 requestAnimationFrame(frame);
 
