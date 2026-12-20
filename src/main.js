@@ -980,7 +980,7 @@ function renderGv() {
   if (inShop && !sub) h = TUNE.flatMap((c) => c.subs).filter(([k]) => k !== 'setup' && k !== 'neon').map(([k, n, ic]) => `<button class="pxbtn tile" data-sub="${k}">${icon(ic)}${n}</button>`).join('');
   else if (inTune && !cat && !inShop) h = TUNE.map((c) => `<button class="pxbtn tile" data-cat="${c.id}">${icon(c.icon)}${c.name}</button>`).join('');
   else if (inTune && !sub && !inShop) h = cat.subs.filter(([k]) => !PARTS[k]?.buyOnly).map(([k, n, ic]) => `<button class="pxbtn tile" data-sub="${k}">${icon(ic)}${n}</button>`).join('')
-    + (cat.id === 'chassis' ? `<button class="pxbtn tile" data-setup="1">${icon('suspension')}Einstellen</button>` : '');
+    + (cat.id === 'chassis' ? `<button class="pxbtn tile" data-setup="1">${icon('setup')}Einstellen</button>` : '');
   else if (inTune) {
     for (const x of gvItems(gv.sub)) {
       const badge = x.inst ? '' : (!x.owned || x.tool) ? `<img class="badge" src="${iconURL('lock')}">` : '';
