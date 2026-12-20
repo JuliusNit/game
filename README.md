@@ -78,6 +78,7 @@ Doku: [Kernidee](docs/kernidee.md) · [Sessions](docs/sessions/)
 
 ## Änderungen
 
+- 2026-12-20 – **Karte ganz rausgezoomt, Symbole kleiner:** Ein Klick auf die Minimap öffnet die große Karte jetzt ganz rausgezoomt (ganze Stadt sichtbar). Alle Kartensymbole sind kleiner (große Karte und Minimap), das Autohaus-Auto ist neu gezeichnet (Seitenansicht mit Fenstern und Rädern), Tuning ist jetzt Schraubenschlüssel und Schraubendreher gekreuzt.
 - 2026-12-20 – **Unendlich Geld = alle Autos:** Im Testmodus „Unendlich Geld“ stehen jetzt auch alle Autos in der Garage (nach der Startauto-Wahl bzw. beim Einschalten und Laden).
 - 2026-12-20 – **Einstellungs-Regler grau:** Die Schieberegler unter Fahrwerk → Einstellen (Sturz, Spurplatten, Radstand) sind jetzt grau wie die Tuning-Icons statt rot.
 - 2026-12-20 – **Lader und Kofferraumdeckel wie echt:** Roots, Schraubenlader und T42 schauen jetzt auch beim normalen Auto als echte Teile des Motormodells durch ein Loch in der Haube (statt eines gezeichneten Ersatz-Laders), dadurch sieht das Auto auf der Straße und in der Garage (Haube zu) gleich aus. Der Kofferraumdeckel (Garage mit Nitro) ist nur noch der echte Deckel zwischen den hinteren Kotflügeln, mit Fuge; die Kotflügelkanten bleiben beim Öffnen stehen.

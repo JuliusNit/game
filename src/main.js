@@ -2422,9 +2422,11 @@ function updateRoute(dt, force = false) {
 const ICON_ART = {
   waffen: ['................', '................', '................', '..#..........#..', '.##############.', '.##############.', '.#############..', '.####.##........', '.####.#.#.......', '.####..##.......', '.####...........', '.#####..........', '.#####..........', '.#####..........', '................', '................'],
   garage: ['.......##.......', '.....######.....', '...##########...', '.##############.', '################', '#..............#', '#.############.#', '#..............#', '#.############.#', '#..............#', '#.############.#', '#..............#', '#.############.#', '#..............#', '################', '................'],
-  autohaus: ['................', '................', '.....######.....', '....#..#...#....', '...#...#....#...', '..#....#.....#..', '.##############.', '################', '################', '##....####....##', '..####....####..', '.##..##..##..##.', '.##..##..##..##.', '..####....####..', '................', '................'],
+  // Auto von der Seite: Dach mit Fenstern, Karosserie, zwei Räder in den Radläufen (Julius 2026-12-20)
+  autohaus: ['................', '................', '................', '................', '....#######.....', '...#...#...#....', '..#....#....#...', '.##############.', '################', '################', '##....####....##', '...##......##...', '..####....####..', '..####....####..', '...##......##...', '................'],
   bank: ['.......##.......', '.....######.....', '...##########...', '.##############.', '################', '................', '.##..##..##..##.', '.##..##..##..##.', '.##..##..##..##.', '.##..##..##..##.', '.##..##..##..##.', '................', '.##############.', '################', '................', '................'],
-  tuning: ['...........#..#.', '..........##..##', '..........######', '...........####.', '..........####..', '.........####...', '........####....', '.......####.....', '......####......', '.....####.......', '....####........', '.####...........', '##..##..........', '##..##..........', '.####...........', '................'],
+  // Tuning: Schraubenschlüssel und Schraubendreher gekreuzt (Julius 2026-12-20: einzelner Schlüssel war unklar)
+  tuning: ['..##............', '....#.........#.', '#...#........#..', '#...#.......#...', '.#####.....#....', '.....##...#.....', '......##.#......', '......###.......', '.......###......', '......##.##.....', '.....##...##....', '....##.....##...', '...##.......##..', '..##.........##.', '..............#.', '................'],
   moebel: ['................', '................', '................', '..############..', '.#............#.', '.#............#.', '.#............#.', '###..........###', '#.############.#', '#..............#', '#..............#', '################', '.##..........##.', '................', '................', '................'],
   legal: ['................', '.....######.....', '.....#....#.....', '################', '#..............#', '#..............#', '#......##......#', '################', '#......##......#', '#..............#', '#..............#', '#..............#', '################', '................', '................', '................'],
   crime: ['................', '................', '....########....', '..############..', '.##############.', '.##############.', '.###...##...###.', '.###...##...###.', '.##############.', '.##############.', '..############..', '....###..###....', '.....######.....', '................', '................', '................'],
@@ -2460,11 +2462,15 @@ function iconSprite(kind, p) {
   g.putImageData(img, 0, 0);
   return (iconCache[key] = c);
 }
-// Symbol mittig auf (x, y) in Canvas-Pixeln, p = Pixel je Kunst-Pixel
-function drawIcon(ctx, kind, x, y, p) {
-  const sp = iconSprite(kind, p);
+// Symbol mittig auf (x, y) in Canvas-Pixeln, size = gewünschte Breite in Gerätepixeln.
+// Gezeichnet mit ganzzahligem Kunst-Pixel p; weicht die Größe davon ab, wird sauber verkleinert.
+function drawIcon(ctx, kind, x, y, size) {
+  const p = Math.max(1, Math.round(size / 16)), sp = iconSprite(kind, p);
+  const f = p === 1 ? 1 : Math.min(1, size / (16 * p + p - 1)); // 1 Kunst-Pixel = 1 Gerätepixel: nicht weiter verkleinern, sonst matschig
+  const w = Math.round(sp.width * f), h = Math.round(sp.height * f);
+  ctx.imageSmoothingEnabled = f < 0.95;
+  ctx.drawImage(sp, Math.round(x - w / 2), Math.round(y - h / 2), w, h);
   ctx.imageSmoothingEnabled = false;
-  ctx.drawImage(sp, Math.round(x - sp.width / 2), Math.round(y - sp.height / 2));
 }
 
 // ---------- Minikarte ----------
@@ -2498,7 +2504,7 @@ function drawMinimap() {
   for (const p of police) { mm.beginPath(); mm.arc(p.car.x - player.x, p.car.z - player.z, 4, 0, Math.PI * 2); mm.fill(); }
   mm.restore();
   // Symbole aufrecht (nicht mitgedreht), nur was wirklich im Kartenausschnitt liegt
-  const ip = Math.max(1, Math.round(u));
+  const ip = 13 * u; // Symbolgröße (Julius 2026-12-20: etwas kleiner)
   for (const m of markers) {
     const x = m.x - player.x, z = m.z - player.z;
     const sx = S / 2 + k * (cs * x - sn * z), sy = S / 2 + k * (sn * x + cs * z);
@@ -2547,7 +2553,7 @@ function drawBigMap() {
   for (const p of police) { const [x, y] = toScreen(p.car.x, p.car.z); ctx.fillStyle = '#000'; ctx.fillRect(x - 7, y - 7, 14, 14); ctx.fillStyle = '#3b7bff'; ctx.fillRect(x - 5, y - 5, 10, 10); }
   // ganze Gerätepixel je Kunst-Pixel, damit die Symbole scharf bleiben
   const dpr = S / (cv.clientWidth || S);
-  const ip = Math.max(2, Math.round((mapView.zoom >= 2 ? 2.8 : 2.2) * dpr));
+  const ip = (mapView.zoom >= 2 ? 30 : 24) * dpr; // Symbolgröße in Gerätepixeln (Julius 2026-12-20: kleiner)
   // angebotene Strecken (Straßenrennen/Drift): Verlauf blass, solange kein Rennen läuft
   if (!(races && races.active)) for (const m of markers) {
     if (!m.preview) continue;
@@ -2565,7 +2571,8 @@ function drawBigMap() {
   ctx.restore();
 }
 function openBigMap() {
-  mapView.cx = player.x; mapView.cz = player.z; mapView.zoom = 2.5; clampView();
+  // Julius 2026-12-20: beim Öffnen ganz rausgezoomt, ganze Karte sichtbar
+  mapView.cx = N / 2; mapView.cz = N / 2; mapView.zoom = MAP_ZMIN; clampView();
   $('bigmap-wrap').classList.remove('hidden');
   // Zeichenfläche = echte Gerätepixel (kein Skalieren beim Anzeigen)
   const cv = $('bigmap'), d = Math.round(cv.clientWidth * (window.devicePixelRatio || 1));
