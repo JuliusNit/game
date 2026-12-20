@@ -24,15 +24,16 @@ function coilover(item) {
   return vox(g, pal);
 }
 // Sprühdose in 24 Voxel/m (Julius, 2026-12-20), schlank wie eine echte Dose (Ø : Höhe ≈ 1 : 3,6):
-// Dose und Kappe glänzend in der Lackfarbe, Chrom-Falz unten und oben, dünne weiße Etikett-Linien.
-// Profil von unten nach oben als [Höhe bis, Radius, Farbe] (1 Lack, 2 Chrom, 3 Kappe, 4 Etikett)
-const CAN_PROFILE = [[1, 3.7, 2], [7, 4.2, 1], [8, 4.2, 4], [17, 4.2, 1], [18, 4.2, 4], [23, 4.2, 1], [24, 4.2, 2], [31, 3.7, 3], [32, 3.2, 3]];
+// ohne Deckel: Dose glänzend in der Lackfarbe, Chrom-Kuppel mit Ventil, Sprühkopf in Lackfarbe mit Düse, Chrom-Falz unten und oben, dünne weiße Etikett-Linien.
+// Profil von unten nach oben als [Höhe bis, Radius, Farbe] (1 Lack, 2 Chrom, 3 Sprühkopf, 4 Etikett)
+const CAN_PROFILE = [[1, 3.7, 2], [7, 4.2, 1], [8, 4.2, 4], [17, 4.2, 1], [18, 4.2, 4], [23, 4.2, 1], [24, 4.2, 2], [25, 3.7, 2], [26, 3.2, 2], [27, 1.5, 2], [29, 1.5, 3]];
 function sprayCan(color) {
   const F = 1 / 24, N = 9, c = (N - 1) / 2, H = CAN_PROFILE.at(-1)[0], g = new VoxGrid(N, H, N);
-  const cap = new THREE.Color(color).lerp(new THREE.Color(0xffffff), 0.07).getHex();       // Kappe etwas heller, damit man sie von der Dose trennt
-  const pal = [, { color, jitter: 0.015, group: 'shiny' }, { color: 0xc4c8ce, jitter: 0.02, group: 'shiny' }, { color: cap, jitter: 0.015, group: 'shiny' }, { color: 0xf2f2f2, jitter: 0.01 }];
+  const cap = new THREE.Color(color).lerp(new THREE.Color(0xffffff), 0.07).getHex();       // Sprühkopf etwas heller
+  const pal = [, { color, jitter: 0.015, group: 'shiny' }, { color: 0xc4c8ce, jitter: 0.02, group: 'shiny' }, { color: cap, jitter: 0.015, group: 'shiny' }, { color: 0xf2f2f2, jitter: 0.01 }, { color: 0x1c1d20, jitter: 0.02 }];
   let y = 0;
   for (const [y1, r, id] of CAN_PROFILE) for (; y < y1; y++) for (let x = 0; x < N; x++) for (let z = 0; z < N; z++) if (Math.hypot(x - c, z - c) < r) g.set(x, y, z, id);
+  g.set(c + 1, H - 1, c, 5);                                                                  // Düse am Sprühkopf
   return geometriesToGroup(g.mesh(pal, F, [-N / 2 * F, 0, -N / 2 * F]), { receiveShadow: false });
 }
 // Neon-Leiste in 24 Voxel/m wie die Leiste am Auto: schwarzes Profil, leuchtende Röhre unten, Halteclips
