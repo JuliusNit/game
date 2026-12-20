@@ -318,6 +318,10 @@ body:not(.onfoot) #hpbar.hurt { display: block; bottom: calc(14px + 118px); }
 #ammo-fill.empty { background: #ff6b5a; }
 #ammo-seg { position: absolute; inset: 0; }
 body.onfoot #ammo { display: block; }
+#btn-jump { display: none; left: calc(24px + env(safe-area-inset-left) + max(30vh, 110px) + 8px); bottom: calc(6vh + 24px + max(9vh, 40px) + 12px); width: 11vh; height: 11vh; min-width: 48px; min-height: 48px; font-size: 0; background: #3a3f47cc; }
+#btn-jump canvas { width: 70%; height: 70%; image-rendering: pixelated; pointer-events: none; }
+#btn-jump.down { background: #5a616bdd; }
+body.onfoot #btn-jump { display: flex; }
 #btn-reload { left: calc(24px + env(safe-area-inset-left) + max(30vh, 110px) + 8px); bottom: calc(6vh + 24px); width: 9vh; height: 9vh; min-width: 40px; min-height: 40px; font-size: 0; }
 #btn-scope { left: calc(24px + env(safe-area-inset-left) + max(30vh, 110px) / 2 - max(11vh, 48px) / 2); bottom: calc(6vh + 24px + max(30vh, 110px) + 10px); width: 11vh; height: 11vh; min-width: 48px; min-height: 48px; }
 body.onfoot #btn-scope:not(.hidden) { display: flex; }
@@ -340,6 +344,7 @@ body.scoped #touch { z-index: 2; }
 #ammo { left: auto; right: calc(24px + env(safe-area-inset-right)); }
 #btn-reload { left: auto; right: calc(24px + env(safe-area-inset-right) + max(30vh, 110px) + 8px); }
 #btn-scope { left: auto; right: calc(24px + env(safe-area-inset-right) + max(30vh, 110px) / 2 - max(11vh, 48px) / 2); }
+#btn-jump { left: auto; right: calc(24px + env(safe-area-inset-right) + max(30vh, 110px) + 8px); }
 body.desktop #ammo { right: auto; left: calc(50% - max(15vh, 55px)); }
 
 /* Tuning-Shop: Reiter-Chips (Motor/Fahrwerk/Karosserie/Licht), Akzentfarben, Regler in der Garage */

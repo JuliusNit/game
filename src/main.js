@@ -530,7 +530,7 @@ function updateHealth(dt) {
 }
 
 // ---------- Zu Fuß: aussteigen, laufen, einsteigen ----------
-const WALK_V = 2.0, RUN_V = 5.5, FOOT_R = 0.3;
+const WALK_V = 2.0, RUN_V = 5.5, FOOT_R = 0.3, JUMP_V = 6;
 let footGun = null;
 function footWalker() {
   if (!walker) { walker = buildPerson(); walker.traverse((o) => { if (o.isMesh) o.castShadow = true; }); }
@@ -615,6 +615,8 @@ function footPushBox(f, bx, bz, h, hl, hw, speed) {
 function updateFoot(dt, t) {
   const f = game.foot, w = walker;
   const mv = controls.move;
+  // Zielen: solange geschossen wird und kurz danach steht die Kamera fest hinter der Figur
+  f.aimT = controls.fire && f.down <= 0 ? 0.8 : Math.max(0, (f.aimT || 0) - dt);
   const mag = Math.hypot(mv.x, mv.y);
   let moving = false;
   if (f.down > 0) {
@@ -624,18 +626,20 @@ function updateFoot(dt, t) {
     if (!footBlocked(nx, f.z, f.y)) f.x = nx; if (!footBlocked(f.x, nz, f.y)) f.z = nz;
     f.kx *= 1 - Math.min(1, dt * 3); f.kz *= 1 - Math.min(1, dt * 3);
   } else if (mag > 0.08 && !game.scope) {
-    // Richtung relativ zur Kamera: oben = von der Kamera weg
-    const y = camState.yaw, sy = Math.sin(y), cy = Math.cos(y);
+    // Richtung relativ zur Kamera: oben = von der Kamera weg. Beim Zielen bleibt die Figur
+    // in Blickrichtung und läuft seitlich/rückwärts (Kamera steht fest hinter ihr)
+    const aiming = f.aimT > 0;
+    const y = aiming ? f.h : camState.yaw, sy = Math.sin(y), cy = Math.cos(y);
     const dx = sy * mv.y - cy * mv.x, dz = cy * mv.y + sy * mv.x;
     const want = Math.atan2(dx, dz);
-    f.h += wrapAngle(want - f.h) * Math.min(1, dt * 14);
-    const v = (mv.run ? RUN_V : WALK_V) * Math.min(1, mag);
+    if (!aiming) f.h += wrapAngle(want - f.h) * Math.min(1, dt * 14);
+    const v = (mv.run && !aiming ? RUN_V : WALK_V) * Math.min(1, mag);
     const nx = f.x + dx / mag * Math.min(1, mag) * v * dt, nz = f.z + dz / mag * Math.min(1, mag) * v * dt;
     if (!footBlocked(nx, f.z, f.y)) f.x = nx;
     if (!footBlocked(f.x, nz, f.y)) f.z = nz;
     moving = true;
     // Kamera dreht langsam mit, wenn man nach vorn läuft
-    if (camState.dragT <= 0) camState.yaw += wrapAngle(f.h - camState.yaw) * Math.min(1, dt * 1.6 * Math.max(0, mv.y));
+    if (camState.dragT <= 0 && !aiming) camState.yaw += wrapAngle(f.h - camState.yaw) * Math.min(1, dt * 1.6 * Math.max(0, mv.y));
     f.anim = (f.anim || 0) + dt * v * 2.2;
   }
   // Fahrzeuge schieben die Figur weg (Verkehr, Polizei, eigenes Auto)
@@ -648,6 +652,11 @@ function updateFoot(dt, t) {
   if (Math.abs(player.y - f.y) < 2) footPushBox(f, player.x, player.z, player.heading, 2.3, 0.95, player.speed);
   // Höhe: Stufen hoch, sonst fallen
   const ground = world.topAt(f.x, f.z, f.y + 0.6);
+  // Springen (Leertaste / Sprung-Knopf): nur vom Boden, einmal pro Druck, ca. 0,9 m hoch
+  if (controls.jump && !f.jumpHeld && f.down <= 0 && !game.scope && f.y - ground < 0.06 && f.vy <= 0) {
+    f.vy = JUMP_V; f.y = Math.max(f.y, ground); audio.burst(0.05, 300, 0.15);
+  }
+  f.jumpHeld = controls.jump;
   // Sturz: Aufprall schneller als 9 m/s (≈ 2 m Fallhöhe) tut weh
   const land = (vy) => { if (vy < -9) { hurt(Math.round((-vy - 9) * 10), 'Sturz'); audio.burst(0.15, 160, 0.35); } };
   if (ground >= f.y - 0.05 || ground > f.y - 0.3 && f.vy <= 0) { land(f.vy); f.y = ground; f.vy = Math.max(0, f.vy); }
@@ -658,8 +667,9 @@ function updateFoot(dt, t) {
   w.rotation.set(f.down > 0.4 ? -Math.PI / 2 * Math.min(1, (f.down - 0.4) * 4) : 0, f.h, 0);
   if (f.down > 0.4) w.position.y += 0.15;
   const P = w.userData.parts;
-  const a = moving ? Math.sin(f.anim) * 0.7 : 0;
-  P.legL.rotation.x = a; P.legR.rotation.x = -a;
+  const air = f.y - world.topAt(f.x, f.z, f.y + 0.6) > 0.15;
+  const a = moving && !air ? Math.sin(f.anim) * 0.7 : 0;
+  P.legL.rotation.x = air ? -0.6 : a; P.legR.rotation.x = air ? 0.3 : -a; // in der Luft: Beine angewinkelt
   f.recoil = Math.max(0, f.recoil - dt * 6);
   const two = !['pistole', 'revolver'].includes(state.weapon);
   P.armR.rotation.x = -Math.PI / 2 + 0.05 - f.recoil * 0.35;
@@ -2274,6 +2284,7 @@ const PITCH_MIN = -0.25, PITCH_MAX = 1.35;
     if (!d || !game.foot) return;
     const sens = 5.5 / Math.max(window.innerWidth, 400);
     camState.yaw -= (e.clientX - d.x) * sens;
+    if (game.foot.aimT > 0 && !game.scope) game.foot.h -= (e.clientX - d.x) * sens; // beim Zielen dreht sich die Figur mit
     camState.pitch = clamp(camState.pitch + (e.clientY - d.y) * sens, PITCH_MIN, PITCH_MAX);
     d.x = e.clientX; d.y = e.clientY; camState.dragT = 4;
   });
@@ -2295,6 +2306,7 @@ function updateFootCamera(dt) {
     return;
   }
   camState.dragT -= dt;
+  if (f.aimT > 0) camState.yaw += wrapAngle(f.h - camState.yaw) * Math.min(1, dt * 14); // beim Zielen/Schießen fest von hinten
   const dist = camState.footDist ?? FOOT_DIST[state.cam ?? 1] ?? 7, p = camState.pitch;
   const head = f.y + 1.5;
   const target = new THREE.Vector3(f.x - Math.sin(camState.yaw) * Math.cos(p) * dist, head + Math.sin(p) * dist, f.z - Math.cos(camState.yaw) * Math.cos(p) * dist);

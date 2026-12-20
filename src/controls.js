@@ -25,6 +25,8 @@ export class Controls {
       el.addEventListener('lostpointercapture', () => { this.btn[key] = false; el.classList.remove('down'); });
     };
     bindBtn('btn-fire', 'fire');
+    bindBtn('btn-jump', 'jump');
+    drawJumpIcon(document.getElementById('jump-px'));
     drawFireButton(document.getElementById('fire-px'));
     drawReloadIcon(document.getElementById('reload-px'));
     drawScopeButton(document.getElementById('scopebtn-px'));
@@ -178,6 +180,7 @@ export class Controls {
     if (rows !== this.gasRows) { this.gasRows = rows; drawPixelGas(this.gasCv, rows); }
     this.horn = !!(this.hornBtn || k.KeyH);
     this.fire = !!(this.btn.fire || k.KeyF);
+    this.jump = !!(this.btn.jump || k.Space);
 
     if (kbL || kbR) {
       const dir = (kbR ? 1 : 0) - (kbL ? 1 : 0);
@@ -339,6 +342,17 @@ function drawFireButton(cv) {
     else if (r < 1.6) px(x, y, '#ffffff');
     else px(x, y, dx + dy < -6 ? 'rgba(214,74,52,0.8)' : 'rgba(160,40,26,0.75)');
   }
+}
+// Springen: Pixel-Pfeil nach oben (16x16)
+function drawJumpIcon(cv) {
+  const ctx = cv?.getContext?.('2d');
+  if (!ctx) return;
+  ctx.fillStyle = '#0b0c0e';
+  for (let y = 1; y < 9; y++) ctx.fillRect(8 - y, y, y * 2, 1);
+  ctx.fillRect(5, 8, 6, 7);
+  ctx.fillStyle = '#ffffff';
+  for (let y = 2; y < 8; y++) ctx.fillRect(9 - y, y, y * 2 - 2, 1);
+  ctx.fillRect(6, 8, 4, 6);
 }
 // Nachladen: Pixel-Pfeil im Kreis (16x16)
 function drawReloadIcon(cv) {
