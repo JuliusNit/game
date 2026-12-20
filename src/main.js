@@ -2681,7 +2681,7 @@ function updateCity(dt, t) {
   waterTime.value = t;
   lampGlow.update(dt, focus.x, focus.z, night);
   props.update(dt, focus.x, focus.z);
-  player.syncModel(playerModel);
+  if (mode === 'city') player.syncModel(playerModel); // nicht ans Garagen-Auto, falls enterGarage() in diesem Frame lief (sonst steht es schräg)
   // Bremslicht: Rücklicht-Schein hinten heller, solange man bremst
   const braking = !game.foot && controls.brake > 0 && player.speed > 0.5;
   if (playerModel.tailMat) playerModel.tailMat.opacity = braking ? 1 : 0.55;

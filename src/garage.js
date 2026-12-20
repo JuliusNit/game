@@ -332,6 +332,7 @@ export class Garage {
     const rideH = m.body.position.y, low = Math.min(0.12, rideH - 0.02), h = low + (LIFT_H - low) * this.liftE;
     this.lift.setHeight(h); this.lift.setSwing(this.swingE);
     m.group.position.set(0, Math.max(0, h - rideH), this.carZ - (m.dims.front + m.dims.rear) / 2);
+    m.group.rotation.set(0, 0, 0); m.body.rotation.set(0, 0, 0); // immer gerade (keine Fahrtrichtung/Neigung aus der Stadt)
   }
 
   // Kamera-Ansichten relativ zum Auto
