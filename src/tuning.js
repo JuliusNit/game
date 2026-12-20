@@ -1,6 +1,7 @@
 // Tuning-Teile, Garagen-Einrichtung, Spielstand (localStorage)
 
 import { ENGINES, CARS, CAL, carById, redline, peakPS } from './cars.js';
+import { IMMO } from './immobilien.js';
 export { CARS, carById, ENGINES };
 
 // Teile. Leistungsteile wirken je nach Auto unterschiedlich (Preis richtet sich nach dem
@@ -333,7 +334,7 @@ export function defaultState() {
   for (const k of Object.keys(PARTS)) { owned[k] = [0]; installed[k] = 0; }
   const decor = {}, decorOwned = {};
   for (const k of Object.keys(DECOR)) { decor[k] = 0; decorOwned[k] = [0]; }
-  return { money: 2000, bank: 0, rep: 0, owned, installed, paint: 0, paintsOwned: [0], neon: 0, decor, decorOwned, night: false, quality: 'auto', car: 'mx5', cars: [], setups: {}, starterPending: true, v: 4, weapons: ['pistole'], weapon: 'pistole', mag: {}, ammo: {},
+  return { money: 2000, bank: 0, rep: 0, owned, installed, paint: 0, paintsOwned: [0], neon: 0, decor, decorOwned, night: false, quality: 'auto', car: 'mx5', cars: [], setups: {}, starterPending: true, v: 4, homes: ['start'], weapons: ['pistole'], weapon: 'pistole', mag: {}, ammo: {},
     tune: { ...TUNE_DEFAULT }, finish: 0, finishesOwned: [0], livery: 0, liveriesOwned: [0], accent: 1, rimColor: 0, caliperColor: 0 };
 }
 
@@ -397,6 +398,7 @@ export function loadState() {
   s.tune = { ...TUNE_DEFAULT, ...(s.tune || {}) };
   if (s.cars.length && !s.cars.includes(s.car)) s.car = s.cars[0];
   if (!s.cars.length) s.starterPending = true;
+  if (!Array.isArray(s.homes)) s.homes = ['start']; // Immobilien (Makler)
   return s;
 }
 // Auto wechseln: Einbau, Lack, Folie und Regler des aktuellen Autos merken, die des neuen laden
@@ -424,6 +426,7 @@ export function unlockAll(s) {
   for (const k of Object.keys(PARTS)) s.owned[k] = all(PARTS[k].items.length);
   s.paintsOwned = all(PAINTS.length); s.finishesOwned = all(FINISHES.length); s.liveriesOwned = all(LIVERIES.length);
   for (const k of Object.keys(DECOR)) s.decorOwned[k] = all(DECOR[k].items.length);
+  s.homes = IMMO.map((m) => m.id);                    // alle Immobilien
   if (!s.starterPending) for (const c of CARS) if (!s.cars.includes(c.id)) s.cars.push(c.id); // alle Autos (erst nach der Startauto-Wahl)
 }
 

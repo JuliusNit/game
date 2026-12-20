@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { VoxGrid, meshVoxels, geometriesToGroup, hash3 } from './voxel.js';
 import { NEONS } from './tuning.js';
 import { buildLift } from './lift.js';
+import { SHELL_PAL, shellWall, shellExtras } from './immobilien.js';
 
 const VPM = 24, F = 1 / VPM;                    // 24 Voxel/m wie die Karosserie
 const OX = -6.25, OY = -0.25, OZ = -4.25;       // Gitter-Ursprung in m
@@ -36,7 +37,9 @@ export class Garage {
     this.buildGate();
   }
 
-  build(state) {
+  // style: Innenausbau der Immobilie (immobilien.js): 'start' = Wände aus der Einrichtung, sonst Haus/Fabrik/Lagerhaus
+  build(state, style = this.style || 'start') {
+    this.style = style;
     if (this.room) { this.scene.remove(this.room); this.room.traverse((o) => o.geometry?.dispose()); }
     this.lights.clear();
     const d = state.decor;
@@ -73,6 +76,7 @@ export class Garage {
     set(45, 0x1a1a1a, { jitter: 0.02 }); // Lochwand-Loch / Kabel
     const posterCols = [0xe74c3c, 0xf39c12, 0x2ecc71, 0x3498db, 0x9b59b6, 0xecf0f1, 0x1abc9c, 0x111111];
     posterCols.forEach((c, i) => set(30 + i, c, { jitter: 0.02 }));
+    for (const [k, v] of Object.entries(SHELL_PAL)) pal[k] = v;
 
     const g = new VoxGrid(NX, NY, NZ);
     // Werkzeuge in Metern (Weltkoordinaten), gerastert auf 24 Voxel/m
@@ -136,12 +140,23 @@ export class Garage {
       if (h < 0.17) return 39;                                          // Sockelleiste
       return 4;
     };
-    for (let y = IY0; y < IYC; y++) {
+    if (style === 'start') for (let y = IY0; y < IYC; y++) {
       for (let x = 0; x < NX; x++) g.box(x, y, IZ0 - 2, x, y, IZ0 - 1, wallId(x, y));
       for (let z = 0; z < NZ; z++) { const w = wallId(z, y); g.box(IX0 - 2, y, z, IX0 - 1, y, z, w); g.box(IX1 + 1, y, z, IX1 + 2, y, z, w); }
+    } else {                                                            // Immobilie mit eigenem Ausbau (Fenster, Türen, Paneele)
+      for (let y = IY0; y < IYC; y++) {
+        const h = (y - IY0 + 0.5) / VPM;
+        for (let x = 0; x < NX; x++) { g.set(x, y, IZ0 - 1, shellWall(style, 'b', vx(x), h, 0)); g.set(x, y, IZ0 - 2, shellWall(style, 'b', vx(x), h, 1)); }
+        for (let z = IZ0; z < NZ; z++) {
+          const u = vz(z);
+          g.set(IX0 - 1, y, z, shellWall(style, 'l', u, h, 0)); g.set(IX0 - 2, y, z, shellWall(style, 'l', u, h, 1));
+          g.set(IX1 + 1, y, z, shellWall(style, 'r', u, h, 0)); g.set(IX1 + 2, y, z, shellWall(style, 'r', u, h, 1));
+        }
+      }
+      shellExtras(style, (side, x0, y0, z0, x1, y1, z1, v) => { if (side !== 'f') mb(x0, y0, z0, x1, y1, z1, v); });
     }
-    g.box(0, IYC, 0, NX - 1, IYC + 1, NZ - 1, 24);                     // Decke
-    for (const bx of [-4.5, -1.5, 1.5, 4.5]) {                          // Deckenträger: I-Profil 21 × 21 cm
+    g.box(0, IYC, 0, NX - 1, IYC + 1, NZ - 1, style === 'haus' ? 89 : 24); // Decke (Haus: weiß verputzt, ohne Stahlträger)
+    if (style !== 'haus') for (const bx of [-4.5, -1.5, 1.5, 4.5]) {                          // Deckenträger: I-Profil 21 × 21 cm
       const c = I(bx, OX);
       g.box(c - 2, IYC - 1, IZ0, c + 2, IYC - 1, NZ - 1, 39);           // Obergurt
       g.box(c, IYC - 4, IZ0, c, IYC - 2, NZ - 1, 39);                   // Steg

@@ -12,6 +12,7 @@ import * as L from './layout.js';
 import { buildGraph } from '../citygen.js';
 import { finishPath, pathAt, slicePath, CLS as OLDCLS } from '../geo.js';
 import { hash3 } from '../voxel.js';
+import { immoBySize } from '../immobilien.js';
 import { PALETTE } from '../blocks.js';
 import WeltWorker from './worker.js?worker&inline';
 
@@ -316,7 +317,7 @@ export class SpielWelt {
     this.farPoints = [];
     if (this.hwPath) for (let s = 60; s < this.hwPath.len - 60; s += 120) { const p = pathAt(this.hwPath, s); this.farPoints.push({ x: p.x + p.nx * 2.9, z: p.z + p.nz * 2.9, y: p.y }); }
   }
-  // Orte aus orte.js: Startgarage = Spielergarage, Tuning, Autohaus (Makler kommt später)
+  // Orte aus orte.js: Startgarage = Spielergarage, Tuning, Autohaus, Immobilienmakler
   placesFrom(orte) {
     this.places = [];
     const door = (o) => {
@@ -331,8 +332,10 @@ export class SpielWelt {
     const start = orte.find((o) => o.start);
     if (start) this.places.push({ type: 'garage', name: 'Garage', x: start.x, z: start.z, y: start.y, door: door(start) });
     // weitere Garagen (Große Garage, Hof-Garage, Haus mit Garage): betretbar, wenn freigeschaltet (Testmodus „Unendlich Geld“, main.js syncGarages)
-    for (const o of orte) if (o.type === 'garage' && !o.start) this.places.push({ type: 'garage', name: o.name, x: o.x, z: o.z, y: o.y, door: door(o), extra: true });
-    for (const o of orte) if (o.type === 'tuning' || o.type === 'autohaus') this.places.push({ type: o.type, name: o.name, x: o.x, z: o.z, y: o.y, door: door(o) });
+    // je Immobilie (Makler) genau ein Ort: erste Garage ihrer Sorte
+    const seen = new Set();
+    for (const o of orte) if (o.type === 'garage' && !o.start && !seen.has(o.size) && seen.add(o.size)) this.places.push({ type: 'garage', name: immoBySize(o.size).name, size: o.size, x: o.x, z: o.z, y: o.y, door: door(o), extra: true });
+    for (const o of orte) if (o.type === 'tuning' || o.type === 'autohaus' || o.type === 'makler') this.places.push({ type: o.type, name: o.name, x: o.x, z: o.z, y: o.y, door: door(o) });
   }
 
   // ---------- Darstellung ----------

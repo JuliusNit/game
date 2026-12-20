@@ -21,6 +21,7 @@ import { Barriers } from './barriers.js';
 import { RoadMarks } from './roadmarks.js';
 import { Landmarks } from './landmarks.js';
 import { Interior, buildPerson, animatePerson } from './interior.js';
+import { IMMO, immoBySize } from './immobilien.js';
 import { buildCarModel, buildCarPartModel, buildCarLampModel } from './carModel.js';
 import { Car } from './car.js';
 import { boxContact, resolve, carBody, writeCar, knock, rayBox } from './physics.js';
@@ -46,7 +47,7 @@ import { buildTankModel, buildArmyTruckModel, buildHeliModel, TANK, ARMY, LOOKS 
 
 const $ = (id) => document.getElementById(id);
 // Orte, die man betreten kann (Name auf dem Knopf)
-const SHOPS = { garage: 'Garage', bank: 'Bank', tuning: 'Tuning-Shop', moebel: 'Möbelhaus', autohaus: 'Autohaus', waffen: 'Waffenladen' };
+const SHOPS = { garage: 'Garage', bank: 'Bank', tuning: 'Tuning-Shop', moebel: 'Möbelhaus', autohaus: 'Autohaus', waffen: 'Waffenladen', makler: 'Immobilienmakler' };
 const isTouch = matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window;
 // Handy-Layout wird auch am PC angezeigt (Maus + Tasten), per 📱-Knopf ausblendbar
 const fmt = (n) => Math.round(n).toLocaleString('de-DE') + ' €';
@@ -805,7 +806,7 @@ function init() {
   minimapBg = world.minimapCanvas();
   for (const p of world.places) {
     if (p.extra) continue; // weitere Garagen: syncGarages()
-    const color = { garage: 0xf39c12, bank: 0x27ae60, tuning: 0xe74c3c, moebel: 0x3498db, autohaus: 0x9b59b6, waffen: 0x9acd32 }[p.type];
+    const color = { garage: 0xf39c12, bank: 0x27ae60, tuning: 0xe74c3c, moebel: 0x3498db, autohaus: 0x9b59b6, waffen: 0x9acd32, makler: 0x16a085 }[p.type];
     addMarker({ kind: p.type, x: p.x, z: p.z, color, name: p.name });
   }
   spawnJobMarkers();
@@ -823,12 +824,16 @@ function init() {
 
 // Weitere Garagen (Julius 2026-12-20): mit „Unendlich Geld“ alle freigeschaltet, auf der Karte antippen = hinteleportieren
 const homeGarage = () => world.places.find((p) => p.type === 'garage');
-const curGarage = () => (game.curGarage && (!game.curGarage.extra || state.infinite) ? game.curGarage : homeGarage());
+// Immobilien (Makler): gekaufte Garagen stehen auf der Karte und sind betretbar
+const ownsHome = (id) => id === 'start' || (state.homes || []).includes(id);
+const immoOf = (p) => (p && p.extra ? immoBySize(p.size) : IMMO[0]);
+const ownsPlace = (p) => !p.extra || ownsHome(immoOf(p).id);
+const curGarage = () => (game.curGarage && ownsPlace(game.curGarage) ? game.curGarage : homeGarage());
 function syncGarages() {
   for (const p of world.places) {
     if (!p.extra) continue;
-    if (state.infinite && !p.marker) p.marker = addMarker({ kind: 'garage', x: p.x, z: p.z, color: 0xf39c12, name: p.name });
-    else if (!state.infinite && p.marker) { removeMarker(p.marker); p.marker = null; }
+    if (ownsPlace(p) && !p.marker) p.marker = addMarker({ kind: 'garage', x: p.x, z: p.z, color: 0xf39c12, name: p.name });
+    else if (!ownsPlace(p) && p.marker) { removeMarker(p.marker); p.marker = null; }
   }
 }
 function teleportGarage(p) {
@@ -883,6 +888,7 @@ function enterGarage(first = false) {
   playerModel.beam.visible = false;
   $('hud').classList.add('hidden');
   $('g-title').textContent = curGarage()?.extra ? curGarage().name : 'Deine Garage';
+  { const st = immoOf(curGarage()).id; if (garage.style !== st) garage.build(state, st); } // Innenausbau der Immobilie
   audio.workshopAmbience(0.16); // leise Werkstatt-Halle
   $('b-drive').textContent = '🚗 Losfahren';
   if (!first) uiTab = 'car';
@@ -1143,10 +1149,12 @@ function openShop(kind) {
   interior = interiors[kind] ||= new Interior(kind);
   $('hud').classList.add('hidden');
   uiContext = kind;
-  uiTab = kind === 'tuning' ? 'tuning' : kind === 'moebel' ? 'decor' : kind === 'autohaus' ? 'cars' : kind === 'waffen' ? 'waffen' : 'bank';
+  uiTab = kind === 'tuning' ? 'tuning' : kind === 'moebel' ? 'decor' : kind === 'autohaus' ? 'cars' : kind === 'waffen' ? 'waffen' : kind === 'makler' ? 'immo' : 'bank';
   $('garage-ui').classList.remove('hidden');
   $('g-title').textContent = SHOPS[kind];
-  $('garage-ui').classList.toggle('ah', kind === 'autohaus');
+  $('garage-ui').classList.toggle('ah', kind === 'autohaus' || kind === 'makler');
+  $('garage-ui').classList.toggle('mk', kind === 'makler');
+  if (kind === 'makler') { mkIdx = Math.max(0, IMMO.findIndex((x) => !ownsHome(x.id))); interior.setImmo(IMMO[mkIdx].id); }
   if (kind === 'autohaus') { const l = ahList(); ahIdx = Math.max(0, l.findIndex((c) => !state.cars.includes(c.id))); ahDir = 0; }
   preview = null; showPreview();
   // Tuning-Shop: Werkstatt-Halle, und die Hebebühne fährt mit deinem Auto hoch (Pumpe, Rasten, Einrasten)
@@ -1172,7 +1180,7 @@ function closeShop() {
   audio.workshopAmbience(0);
   mode = 'city';
   $('garage-ui').classList.add('hidden');
-  $('garage-ui').classList.remove('ah');
+  $('garage-ui').classList.remove('ah', 'mk');
   $('hud').classList.remove('hidden');
   if (game.foot) {
     const pl = game.walkPlace, out = Math.sign(pl.z - pl.door.z) || 1;
@@ -1243,6 +1251,7 @@ function tabsFor(ctx) {
   if (ctx === 'autohaus') return [['cars', 'Modelle'], ['stats', 'Dein Auto']];
   if (ctx === 'moebel') return [['decor', 'Einrichtung']];
   if (ctx === 'waffen') return [['waffen', 'Waffen']];
+  if (ctx === 'makler') return [['immo', 'Immobilien']];
   return [['bank', 'Konto']];
 }
 
@@ -1280,6 +1289,7 @@ function renderUI() {
   $('g-money').textContent = moneyText() + (state.bank ? `  ·  Bank ${fmt(state.bank)}` : '');
   $('g-rep').textContent = repTitle(state.rep) + ` · Werkzeug Stufe ${toolLevel(state)}`;
   if (uiContext === 'autohaus') { renderAh(); return; }
+  if (uiContext === 'makler') { renderMk(); return; }
   const tabs = tabsFor(uiContext);
   if (!tabs.find((t) => t[0] === uiTab)) uiTab = tabs[0][0];
   $('tabs').innerHTML = tabs.map(([k, n]) => `<button data-tab="${k}" class="${k === uiTab ? 'on' : ''}">${n}</button>`).join('');
@@ -1588,6 +1598,14 @@ function renderAh() {
   $('ah-bar').innerHTML = `<div class="ah-info"><div class="ah-nm">${c.name} <span class="yr">${c.year}</span></div><div class="ah-n">${ahIdx + 1} / ${list.length} · Gesamtwertung <b>${carRating(c.id)}</b>/100 · Klasse ${stockBadge(c.id)}</div><div class="ds">${c.desc}<br>Serienmotor: <b>${eng.name}</b> ${eng.full}</div>${btn}</div><div class="ah-bars">${bars(stockMeasure(c.id), state.cars.length ? ownMeasure() : null, c.starter ? starterExtra(c) : [])}</div>`;
 }
 $('ah-bar').addEventListener('click', (e) => {
+  const bh = e.target.closest('button[data-act="buyhome"]');
+  if (bh) {
+    audio.start();
+    const im = IMMO[mkIdx];
+    if (ownsHome(im.id) || !spend(im.price)) return;
+    (state.homes ||= ['start']).push(im.id); saveState(state); syncGarages(); audio.cash();
+    toast(`${im.name} gehört dir! Steht jetzt als Garage auf der Karte.`, '#1abc9c'); renderUI(); return;
+  }
   const b = e.target.closest('button[data-act="buycar"]'); if (!b) return;
   audio.start();
   const c = ahList()[ahIdx];
@@ -1595,26 +1613,63 @@ $('ah-bar').addEventListener('click', (e) => {
   state.cars.push(c.id); switchCar(state, c.id); saveState(state); rebuildPlayerModel(); audio.cash();
   toast(`${c.name} gekauft! Steht in deiner Garage.`, '#b06bff'); renderUI();
 });
-$('ah-prev').addEventListener('click', () => ahGo(-1));
-$('ah-next').addEventListener('click', () => ahGo(1));
+$('ah-prev').addEventListener('click', () => (uiContext === 'makler' ? mkGo(-1) : ahGo(-1)));
+$('ah-next').addEventListener('click', () => (uiContext === 'makler' ? mkGo(1) : ahGo(1)));
 // Wischen: das Auto folgt dem Finger, loslassen über der Schwelle = nächstes/voriges Auto
 (() => {
   const el = $('ah-swipe');
   let sx = null, id = null;
-  el.addEventListener('pointerdown', (e) => { sx = e.clientX; id = e.pointerId; el.setPointerCapture?.(id); });
-  el.addEventListener('pointermove', (e) => { if (sx == null || e.pointerId !== id || !interior) return; interior.dragX = (e.clientX - sx) / window.innerWidth * 9; });
+  let lx = 0;
+  el.addEventListener('pointerdown', (e) => { sx = lx = e.clientX; id = e.pointerId; el.setPointerCapture?.(id); });
+  el.addEventListener('pointermove', (e) => {
+    if (sx == null || e.pointerId !== id || !interior) return;
+    if (uiContext === 'makler') { interior.rotateImmo((e.clientX - lx) / window.innerWidth * 7); lx = e.clientX; return; } // Makler: Finger dreht das Modell
+    interior.dragX = (e.clientX - sx) / window.innerWidth * 9;
+  });
   const end = (e) => {
     if (sx == null || e.pointerId !== id) return;
     const dx = e.clientX - sx; sx = null;
+    if (uiContext === 'makler') return;
     if (Math.abs(dx) > Math.min(70, window.innerWidth * 0.08)) ahGo(dx < 0 ? 1 : -1);
     else if (interior) interior.dragX = 0;
   };
   el.addEventListener('pointerup', end); el.addEventListener('pointercancel', end);
   window.addEventListener('keydown', (e) => {
-    if (mode !== 'interior' || uiContext !== 'autohaus') return;
-    if (e.key === 'ArrowLeft') ahGo(-1); else if (e.key === 'ArrowRight') ahGo(1);
+    if (mode !== 'interior' || (uiContext !== 'autohaus' && uiContext !== 'makler')) return;
+    const go = uiContext === 'makler' ? mkGo : ahGo;
+    if (e.key === 'ArrowLeft') go(-1); else if (e.key === 'ArrowRight') go(1);
   });
 })();
+
+// ---------- Immobilienmakler: Modell auf dem Tisch, Pfeile = nächste Immobilie, Finger = drehen, Karte oben rechts ----------
+let mkIdx = 0;
+const mkPlace = (im) => (im.id === 'start' ? homeGarage() : world.places.find((p) => p.extra && p.size === im.size));
+function mkGo(d) {
+  mkIdx = (mkIdx + d + IMMO.length) % IMMO.length;
+  interior.setImmo(IMMO[mkIdx].id, d); audio.beep?.(520, 0.05);
+  renderUI();
+}
+function renderMk() {
+  const im = IMMO[mkIdx], own = ownsHome(im.id);
+  const btn = own ? '<button class="cur" disabled>Gehört dir</button>' : `<button data-act="buyhome" ${!canAfford(im.price) ? 'disabled' : ''}>Kaufen · ${fmt(im.price)}</button>`;
+  $('ah-bar').innerHTML = `<div class="ah-info"><div class="ah-nm">${im.name} <span class="yr">Baujahr ${im.year}</span></div><div class="ah-n">${mkIdx + 1} / ${IMMO.length} · ${im.area} · ${im.where}</div><div class="ds">${im.desc}</div>${btn}</div>`;
+  drawMkMap(im);
+}
+// Stadtplan oben rechts: ungefähre Lage als Kreis
+function drawMkMap(im) {
+  const cv = $('mk-map'), p = mkPlace(im);
+  const S = Math.max(64, Math.round((cv.clientWidth || 170) * (window.devicePixelRatio || 1)));
+  if (cv.width !== S) { cv.width = S; cv.height = S; }
+  const ctx = cv.getContext('2d');
+  ctx.imageSmoothingEnabled = false;
+  ctx.fillStyle = '#000'; ctx.fillRect(0, 0, S, S);
+  ctx.drawImage(minimapBg, 0, 0, N, N, 0, 0, S, S);
+  if (!p) return;
+  const k = S / N, x = p.x * k, y = p.z * k, r = 70 * k + S * 0.04;
+  ctx.fillStyle = 'rgba(26,188,156,0.45)'; ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
+  ctx.lineWidth = Math.max(2, S / 90); ctx.strokeStyle = '#000'; ctx.stroke();
+  ctx.lineWidth = Math.max(1.5, S / 110); ctx.strokeStyle = '#48f0c8'; ctx.stroke();
+}
 
 // ---------- Jobs ----------
 function startJob(m) {
@@ -2460,6 +2515,8 @@ function updateRoute(dt, force = false) {
 
 // ---------- Kartensymbole: weiße Pixel-Art auf farbigem Schild ----------
 const ICON_ART = {
+  // Immobilienmakler: Haus mit Schornstein, zwei Fenstern und Tür
+  makler: ['................', '.......##..##...', '......####.##...', '.....########...', '....########....', '...##########...', '..############..', '.##############.', '...##########...', '...#..####..#...', '...#..####..#...', '...##########...', '...####..####...', '...####..####...', '...####..####...', '................'],
   waffen: ['................', '................', '................', '..#..........#..', '.##############.', '.##############.', '.#############..', '.####.##........', '.####.#.#.......', '.####..##.......', '.####...........', '.#####..........', '.#####..........', '.#####..........', '................', '................'],
   garage: ['.......##.......', '.....######.....', '...##########...', '.##############.', '################', '#..............#', '#.############.#', '#..............#', '#.############.#', '#..............#', '#.############.#', '#..............#', '#.############.#', '#..............#', '################', '................'],
   // Auto von der Seite: Dach mit Fenstern, Karosserie, zwei Räder in den Radläufen (Julius 2026-12-20)
@@ -2626,7 +2683,7 @@ function mapTap(x, z) {
   if (state.infinite) {
     const r = 16 * ($('bigmap').width / ($('bigmap').clientWidth || 1)) / mapScale();
     let best = null, bd = r;
-    for (const p of world.places) if (p.type === 'garage') { const d = Math.hypot(p.x - x, p.z - z); if (d < bd) { bd = d; best = p; } }
+    for (const p of world.places) if (p.type === 'garage' && ownsPlace(p)) { const d = Math.hypot(p.x - x, p.z - z); if (d < bd) { bd = d; best = p; } }
     if (best) { teleportGarage(best); return; }
   }
   if (game.waypoint && Math.hypot(game.waypoint.x - x, game.waypoint.z - z) < 12 / Math.sqrt(mapView.zoom)) { removeMarker(game.waypoint); game.waypoint = null; game.route = null; toast('Wegpunkt gelöscht'); drawBigMap(); return; }
@@ -2987,7 +3044,7 @@ function resize() {
     const c = it.camera;
     c.aspect = w / h;
     // Autohaus: kein Panel, Bild nach oben schieben, damit das Auto über dem Datenblatt steht
-    if (it.kind === 'autohaus') c.setViewOffset(w, h, 0, Math.min(h * 0.17, 120), w, h);
+    if (it.kind === 'autohaus' || it.kind === 'makler') c.setViewOffset(w, h, 0, Math.min(h * 0.17, 120), w, h);
     else c.setViewOffset(w, h, it.kind === 'tuning' ? 0 : panelW / 2, 0, w, h);
     c.updateProjectionMatrix();
   }

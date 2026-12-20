@@ -61,7 +61,9 @@ npm run build:single # eine einzige HTML-Datei nach dist-single/
 | `src/explosion.js` | Explosionen (Feuerball, Rauch, Trümmer, Lichtblitz, brennendes Wrack), Leuchtspur und Funken beim Schießen |
 | `src/physics.js` | Stoßphysik: Autos als Kästen, Impuls mit Masse/Drehimpuls/Reibung (Auto, Verkehr, Zug, Wände) |
 | `src/tuning.js` | Autos (Autohaus), Teile, Felgen, Lacke, Garagen-Einrichtung, Spielstand (localStorage) |
-| `src/garage.js` | Garage mit fester Kamera |
+| `src/garage.js` | Garage mit fester Kamera (Innenausbau je Immobilie) |
+| `src/immobilien.js` | Immobilien (Preis, Ort, Beschreibung), Innenausbau je Immobilie, Modell für den Makler |
+| `src/makler.js` | Immobilienmakler innen (24 Voxel/m) mit Modelltisch |
 | `src/controls.js` | Touch-Lenkrad und Tasten |
 | `src/audio.js` | Sounds: Motor und Turbo-Pfeifen aus echten Aufnahmen (`src/sounds/`), eigener Klang je Motor, Auspuff und Turbo (`ENGINE_SOUND`, `EXHAUSTS`, `TURBO_SOUND`); Knaller, Turbo-Flattern, Nitro-Rauschen, Schalten, Hupe, Zug, Reifen, Sirene synthetisch |
 | `src/music.js` | Prozedurale Musik im Stil der 2000er-Rennspiele ohne Gesang (Liquid DnB, Rollers, DnB, Nu-Metal, Big Beat), Szene und Tempo steuern Stück und Intensität |
