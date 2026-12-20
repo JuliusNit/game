@@ -31,6 +31,7 @@ import { Audio } from './audio.js';
 import { Music } from './music.js';
 import { PARTS, RIM_COLORS, CALIPER_COLORS, FINISHES, LIVERIES, tuneRanges, PAINTS, NEONS, DECOR, CARS, ENGINES, carById, switchCar, loadState, saveState, computeStats, toolLevel, repTitle, defaultState, partPrice, carPrice, carRating, engineOf, grantKit, withPart, unlockAll } from './tuning.js';
 import { measure, BAR_SCALE } from './perf.js';
+import { classOf, classBadge } from './klassen.js';
 import { buildPartModel } from './partsModel.js';
 import { Holo, buildHoloPart } from './holo.js';
 import { icon, iconURL } from './icons.js';
@@ -1243,6 +1244,8 @@ function bars(m, cmp, extra = []) {
   for (const [label, frac, txt] of extra) h += `<div class="bar"><span class="bl">${label}</span><span class="bt"><b class="xtra" style="width:${(frac * 100).toFixed(1)}%"></b></span><span class="bv">${txt}</span></div>`;
   return h + (cmp ? '<div class="legend"><i></i> dein Auto jetzt <b class="up"></b> besser <b class="down"></b> schlechter</div>' : '') + '</div>';
 }
+// Leistungsklasse (D … S+) eines Autos in Serie, als Abzeichen
+const stockBadge = (id) => classBadge(classOf(computeStats({ ...defaultState(), car: id, cars: [id] })));
 const stockMeasure = (id) => measure(computeStats({ ...defaultState(), car: id, cars: [id] }));
 const ownMeasure = () => measure(stats);
 // Zusatzbalken für die Startautos: Ladefläche (Lieferlohn) und Robustheit (Polizei, Rammen)
@@ -1288,7 +1291,7 @@ function renderUI() {
     const list = [...CARS].sort((a, b) => carRating(a.id) - carRating(b.id));
     const selId = preview && preview.k === 'car' ? preview.i : list.find((c) => !state.cars.includes(c.id))?.id || list[0].id;
     const sc = carById(selId), sm = stockMeasure(selId), eng = ENGINES[sc.engine];
-    const sheet = `<div class="sheet"><div class="ds">${sc.desc}<br>Serienmotor: <b>${eng.name}</b> ${eng.full} · Gesamtwertung <b>${carRating(selId)}</b>/100</div>${bars(sm, state.cars.length ? ownMeasure() : null, sc.starter ? starterExtra(sc) : [])}</div>`;
+    const sheet = `<div class="sheet"><div class="ds">${sc.desc}<br>Serienmotor: <b>${eng.name}</b> ${eng.full} · Gesamtwertung <b>${carRating(selId)}</b>/100 · Klasse ${stockBadge(selId)}</div>${bars(sm, state.cars.length ? ownMeasure() : null, sc.starter ? starterExtra(sc) : [])}</div>`;
     h += `<div class="note">Sortiert von schwach nach stark. Antippen = Datenblatt + Drehteller. Werte = Serienwerte, im Spiel nachgemessen.</div>`;
     for (const c of list) {
       const own = state.cars.includes(c.id), r = carRating(c.id);
@@ -1347,7 +1350,7 @@ function renderUI() {
     }
   } else if (uiTab === 'stats') {
     const c = carById(state.car), base = stockMeasure(state.car), eng = engineOf(state);
-    h += `<div class="cat">Dein Auto: ${c.name} (${c.year})</div><div class="ds">Motor: <b>${eng.name}</b> ${eng.full} · grau = Serie</div>${bars(ownMeasure(), base)}`;
+    h += `<div class="cat">Dein Auto: ${c.name} (${c.year})</div><div class="ds">Motor: <b>${eng.name}</b> ${eng.full} · Leistungsklasse ${classBadge(classOf(stats))} · grau = Serie</div>${bars(ownMeasure(), base)}`;
     h += `<div class="stat"><span>Grip vorne / hinten</span><b>${stats.muF.toFixed(2)} / ${stats.muR.toFixed(2)}</b></div><div class="stat"><span>Schaltzeit</span><b>${Math.round(stats.shiftTime * 1000)} ms</b></div><div class="stat"><span>Höchstdrehzahl</span><b>${stats.maxRpm} U/min</b></div>`;
     h += `<div class="cat">Eingebaut</div>`;
     for (const [k, cat] of Object.entries(PARTS)) h += `<div class="stat"><span>${cat.name}</span><span>${cat.items[state.installed[k]].name}</span></div>`;
@@ -1557,7 +1560,7 @@ function ahGo(d) {
 function renderAh() {
   const list = ahList(), c = list[ahIdx], eng = ENGINES[c.engine], own = state.cars.includes(c.id);
   const btn = own ? '<button class="cur" disabled>In deiner Garage</button>' : `<button data-act="buycar" ${!canAfford(carPrice(c.id)) ? 'disabled' : ''}>Kaufen · ${fmt(carPrice(c.id))}</button>`;
-  $('ah-bar').innerHTML = `<div class="ah-info"><div class="ah-nm">${c.name} <span class="yr">${c.year}</span></div><div class="ah-n">${ahIdx + 1} / ${list.length} · Gesamtwertung <b>${carRating(c.id)}</b>/100</div><div class="ds">${c.desc}<br>Serienmotor: <b>${eng.name}</b> ${eng.full}</div>${btn}</div><div class="ah-bars">${bars(stockMeasure(c.id), state.cars.length ? ownMeasure() : null, c.starter ? starterExtra(c) : [])}</div>`;
+  $('ah-bar').innerHTML = `<div class="ah-info"><div class="ah-nm">${c.name} <span class="yr">${c.year}</span></div><div class="ah-n">${ahIdx + 1} / ${list.length} · Gesamtwertung <b>${carRating(c.id)}</b>/100 · Klasse ${stockBadge(c.id)}</div><div class="ds">${c.desc}<br>Serienmotor: <b>${eng.name}</b> ${eng.full}</div>${btn}</div><div class="ah-bars">${bars(stockMeasure(c.id), state.cars.length ? ownMeasure() : null, c.starter ? starterExtra(c) : [])}</div>`;
 }
 $('ah-bar').addEventListener('click', (e) => {
   const b = e.target.closest('button[data-act="buycar"]'); if (!b) return;

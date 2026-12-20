@@ -415,3 +415,4 @@ body.desktop #ammo { right: auto; left: calc(50% - max(15vh, 55px)); }
 #ah-bar .ah-bars { flex: 1; min-width: 0; }
 #ah-bar .bars { margin: 0; }
 @media (max-width: 620px) { #garage-ui.ah #ah-bar { flex-direction: column; gap: 4px; } #ah-bar .ah-info { flex: none; } }
+.kl { display: inline-block; min-width: 1.6em; text-align: center; font-size: 12px; font-weight: bold; padding: 1px 5px; border: 2px solid #000; color: #111; }

@@ -10,12 +10,15 @@ import { buildMarkerIcon } from './markericon.js';
 import { COURSES, buildCourse, locate, ConeField, buildGateLine } from './driftcourse.js';
 import { takeSzene, freeSzene, szeneModel } from './szene.js';
 import { POOL, buildRoute, buildTour, lenClass, tourLimit, tourNeed } from './racepool.js';
+import { CLASSES, classOf, classBadge, buildInClass } from './klassen.js';
 
 const NAMES = ['Rico', 'Yuki', 'Nina', 'Emre', 'Lars', 'Kaya', 'Jonas', 'Mira', 'Tarek', 'Zoe', 'Ben', 'Ilka'];
 const TIERS = [
-  { label: 'Locker', opp: 2, cars: ['mx5', 'w201', 's14', 'e24'], parts: 0.1, bet: 400, grip: 7.0, thr: 0.9, prize: 0.8 },
-  { label: 'Ernst', opp: 3, cars: ['s14', 'rx7', 'mustang', 'e24', 'p964'], parts: 0.55, bet: 2000, grip: 8.2, thr: 1, prize: 2 },
-  { label: 'Profi', opp: 3, cars: ['supra', 'r34', 'nsx', 'p964'], parts: 1, bet: 6000, grip: 9.2, thr: 1, prize: 4.5 },
+// Stufe = Können der Fahrer (Kurvengrip, Gas) und Höhe des Einsatzes; die Autos sind immer in der Leistungsklasse
+// des Spielers (klassen.js), Einsatz und Preisgeld steigen mit der Klasse (CLASSES[].k)
+  { label: 'Locker', opp: 2, bet: 400, grip: 7.0, thr: 0.9, prize: 0.8 },
+  { label: 'Ernst', opp: 3, bet: 2000, grip: 8.2, thr: 1, prize: 2 },
+  { label: 'Profi', opp: 3, bet: 6000, grip: 9.2, thr: 1, prize: 4.5 },
 ];
 const PERF = ['engine', 'intake', 'turbo', 'exhaust', 'gearbox', 'tires'];
 const LOOK = ['front', 'side', 'rear', 'fender', 'wing', 'rims'];
@@ -99,13 +102,15 @@ export class StreetRaces {
   }
   // Geld eines Angebots (für die Karte): höchstens möglicher Gewinn (Sieg gegen „Profi“ bzw. Gold-Medaille)
   money(p) {
-    if (p.kind === 'drag') return 8000;   // Wette gegen „Profi“ (dragrace.js)
+    if (p.kind === 'drag') return Math.round(8000 * CLASSES[this.myClass()].k / 50) * 50;   // Wette gegen „Profi“ (dragrace.js)
     if (p.kind === 'street') { const T = TIERS[2]; return this.prize(p, T) + this.bet(p, T) * T.opp; }
     return Math.floor(p.need[0] / 20) + this.medalPay(p, 0);
   }
   // Einsatz wächst mit der Streckenlänge (700 m = Grundeinsatz, 0,6- bis 2-fach)
-  bet(p, T) { return Math.round(T.bet * Math.max(0.6, Math.min(2, p.len / 700)) / 50) * 50; }
-  prize(p, T) { return Math.round(p.len * T.prize / 50) * 50; }
+  bet(p, T, ci = this.myClass()) { return Math.round(T.bet * CLASSES[ci].k * Math.max(0.6, Math.min(2, p.len / 700)) / 50) * 50; }
+  prize(p, T, ci = this.myClass()) { return Math.round(p.len * T.prize * CLASSES[ci].k / 50) * 50; }
+  // Leistungsklasse des Spieler-Autos (0 = D … 5 = S+)
+  myClass() { return classOf(this.c.playerStats()); }
   medalPay(p, mi) { return Math.round(MEDALS[mi][2] * Math.max(0.6, p.len / 400) / 50) * 50; }
   // Punkt bei Strecken-Meter s, seitlich lat Meter rechts der Mitte (Fahrtrichtung aus der Route)
   startFrame(r, s, lat = null) {
@@ -190,40 +195,28 @@ export class StreetRaces {
   }
 
   // ---------------------------------------------------------------- Straßenrennen
-  randomBuild(T, k) {
-    const { computeStats, defaultState, PARTS, PAINTS } = this.c;
-    const s = defaultState();
-    s.car = T.cars[Math.floor(Math.random() * T.cars.length)];
-    if (!PARTS || !s) return null;
-    s.cars = [s.car];
-    const pick = (key, frac) => { const n = PARTS[key].items.length; return Math.min(n - 1, Math.round((n - 1) * frac * (0.6 + Math.random() * 0.4))); };
-    for (const key of PERF) s.installed[key] = pick(key, T.parts);
-    for (const key of LOOK) s.installed[key] = pick(key, 0.4 + T.parts * 0.6);
-    s.installed.suspension = pick('suspension', 0.5 + T.parts * 0.5);
-    s.paint = 1 + Math.floor(Math.random() * (PAINTS.length - 1));
-    s.rimColor = Math.floor(Math.random() * 4);
-    const st = computeStats(s);
-    if (!st.carName) st.carName = s.car;
-    return st;
-  }
   offerStreet(spot) {
     const { state, fmt } = this.c;
     // Gegner-Gruppen einmal je Besuch auswürfeln
-    if (!spot.groups || spot.groupsT < performance.now() - 120000) {
-      spot.groupsT = performance.now();
+    // (neu, wenn das eigene Auto inzwischen in einer anderen Klasse ist): alle Gegner in der Klasse des Spielers
+    const ci = this.myClass();
+    if (!spot.groups || spot.groupsT < performance.now() - 120000 || spot.groupsCls !== ci) {
+      spot.groupsT = performance.now(); spot.groupsCls = ci;
       let ni = Math.floor(Math.random() * NAMES.length);
-      spot.groups = TIERS.map((T, tier) => ({ T: { ...T, bet: this.bet(spot, T), tier }, opp: Array.from({ length: T.opp }, (_, k) => ({ name: NAMES[ni++ % NAMES.length], stats: this.randomBuild(T, k) })) }));
+      spot.groups = TIERS.map((T, tier) => ({ T: { ...T, bet: this.bet(spot, T, ci), tier, ci }, opp: Array.from({ length: T.opp }, () => ({ name: NAMES[ni++ % NAMES.length], stats: buildInClass(ci, tier) })) }));
     }
-    if (spot.meet) spot.groups[2].opp = spot.meet.members.map((m) => ({ name: m.name, stats: m.stats }));
+    // Szene-Autos am Treffpunkt sind die Profis, aber nur wenn alle in derselben Klasse fahren
+    if (spot.meet && spot.meet.members.every((m) => classOf(m.stats) === ci)) spot.groups[2].opp = spot.meet.members.map((m) => ({ name: m.name, stats: m.stats }));
     const rows = spot.groups.map((g, i) => {
       const can = state.infinite || state.money >= g.T.bet;
       return `<button class="drag-opp${can ? '' : ' off'}" data-i="${i}"${can ? '' : ' disabled'}>
-        <span class="tier t${i}">${g.T.label}</span> ${g.opp.length + 1} Autos<br>
+        <span class="tier t${i}">${g.T.label}</span> ${g.opp.length + 1} Autos · Klasse ${classBadge(ci)}<br>
         ${g.opp.map((o) => `<b>${o.name}</b> ${o.stats.carName}`).join(' · ')}<br>
-        Einsatz: <b>${fmt(g.T.bet)}</b> · Sieg: +${fmt(g.T.bet * g.opp.length + this.prize(spot, g.T))}</button>`;
+        Einsatz: <b>${fmt(g.T.bet)}</b> · Sieg: +${fmt(g.T.bet * g.opp.length + this.prize(spot, g.T, ci))}</button>`;
     }).join('');
     this.show(`<div class="drag-box race-green"><div class="drag-title">STRASSENRENNEN</div>
       <div class="drag-sub"><b>${spot.name}</b> · ${spot.len} m · ${spot.cls}<br>${spot.desc}</div>
+      <div class="drag-sub">Dein Auto: ${this.c.playerStats().carName} · Klasse ${classBadge(ci)} – du fährst nur gegen Autos deiner Klasse.</div>
       <div class="drag-sub">Durch die Checkpoints zur Zielflagge. Wer zuerst ankommt, kassiert alle Einsätze und das Preisgeld (je länger die Strecke, desto mehr). Platz 2 bekommt seinen Einsatz zurück.</div>
       ${rows}<button class="big alt" id="race-no">Lieber nicht</button></div>`);
     this.el.querySelectorAll('.drag-opp').forEach((b) => b.addEventListener('click', () => { this.hide(); this.startStreet(spot, spot.groups[+b.dataset.i]); spot.groups = null; }));
@@ -404,7 +397,7 @@ export class StreetRaces {
   finishStreet() {
     const R = this.race, { state, saveState, fmt, audio } = this.c;
     const order = this.order(), pos = order.indexOf(R.me) + 1, bet = R.T.bet, n = R.racers.length;
-    const prize = this.prize(R.spot, R.T);
+    const prize = this.prize(R.spot, R.T, R.T.ci);
     const gain = pos === 1 ? bet * n + prize : pos === 2 ? 0 : -bet;
     if (!state.infinite) state.money += gain;
     if (pos === 1) state.rep = Math.min(100, (state.rep || 0) + 1 + R.T.tier + (R.spot.cls === 'lang' ? 1 : 0));

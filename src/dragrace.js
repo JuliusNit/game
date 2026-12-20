@@ -10,17 +10,18 @@ import * as THREE from 'three';
 import { DRAG } from './geo.js';
 import { VoxGrid, geometriesToGroup } from './voxel.js';
 import { TREE_LAMPS, TREE_GRID, dragTreeModel } from './dragprops.js';
+import { CLASSES, classOf, classBadge, buildInClass } from './klassen.js';
 
 const V = 1 / 16;
 const NAMES = ['Kenji', 'Mo', 'Lena', 'Dario', 'Jule', 'Sami', 'Ayla', 'Toni'];
-// Gegner je Stufe: Autos, Teile-Anteil, Wette
+// Gegner je Stufe (Reaktion am Start, Wette); die Autos sind immer in der Leistungsklasse des Spielers
+// (klassen.js), die Wette steigt mit der Klasse (CLASSES[].k)
 const TIERS = [
-  { label: 'Locker', cars: ['mx5', 'w201', 's14', 'e24'], parts: 0.08, bet: 500 },
-  { label: 'Ernst', cars: ['s14', 'rx7', 'mustang', 'e24', 'p964'], parts: 0.6, bet: 2500 },
-  { label: 'Profi', cars: ['supra', 'r34', 'nsx', 'p964'], parts: 1, bet: 8000 },
+  { label: 'Locker', bet: 500 },
+  { label: 'Ernst', bet: 2500 },
+  { label: 'Profi', bet: 8000 },
 ];
-const PERF = ['engine', 'intake', 'turbo', 'exhaust', 'gearbox', 'tires'];
-const LOOK = ['front', 'side', 'rear', 'fender', 'wing', 'rims'];
+const betOf = (t) => Math.round(TIERS[t.tier].bet * CLASSES[t.ci].k / 50) * 50;
 
 export class DragRace {
   // ctx: { city, world, player, Car, buildCarModel, buildPerson, animatePerson, computeStats, defaultState, PARTS, PAINTS,
@@ -55,19 +56,20 @@ export class DragRace {
   }
 
   // ---------------------------------------------------------------- Tuner-Treff
-  randomBuild(tier, k) {
-    const { computeStats, defaultState, PARTS, PAINTS } = this.c;
-    const T = TIERS[tier];
-    const s = defaultState();
-    s.car = T.cars[(k * 7 + tier * 3 + Math.floor(Math.random() * 97)) % T.cars.length];
-    s.cars = [s.car];
-    const pick = (key, frac) => { const n = PARTS[key].items.length; return Math.min(n - 1, Math.round((n - 1) * frac * (0.6 + Math.random() * 0.4))); };
-    for (const key of PERF) s.installed[key] = pick(key, T.parts);
-    for (const key of LOOK) s.installed[key] = pick(key, 0.4 + T.parts * 0.6);
-    s.installed.suspension = pick('suspension', 0.5 + T.parts * 0.5);
-    s.paint = 1 + Math.floor(Math.random() * (PAINTS.length - 1));
-    s.rimColor = Math.floor(Math.random() * 4);
-    return computeStats(s);
+  // Gegner-Auto in der Klasse des Spielers (Stufe = eher unten, Mitte, oben in der Klasse)
+  randomBuild(tier) { return buildInClass(classOf(this.c.playerStats()), tier); }
+  // Fahrerlager-Auto neu aufbauen, wenn der Spieler inzwischen in einer anderen Klasse fährt
+  reclass(t, ci) {
+    if (t.ci === ci) return;
+    t.ci = ci; t.stats = buildInClass(ci, t.tier); t.et = null;
+    const { city, buildCarModel } = this.c;
+    city.remove(t.model.group);
+    t.model = buildCarModel(t.stats);
+    t.model.group.position.set(t.home.x, t.home.y, t.home.z);
+    t.model.group.rotation.y = Math.PI;
+    if (t.model.headlight) t.model.headlight.visible = false;
+    if (t.model.beam) t.model.beam.visible = false;
+    city.add(t.model.group);
   }
   buildHangout() {
     const { city, world, buildCarModel, buildPerson } = this.c;
@@ -75,7 +77,7 @@ export class DragRace {
     // fünf Autos nebeneinander, Nase zur Halle; Stufen gemischt
     const tiers = [0, 1, 2, 1, 0];
     tiers.forEach((tier, i) => {
-      const stats = this.randomBuild(tier, i);
+      const stats = this.randomBuild(tier);
       const model = buildCarModel(stats);
       const x = 503 + i * 4.2, z = 93;
       const y = world.topAt(x, z, -100);
@@ -92,7 +94,7 @@ export class DragRace {
       person.rotation.y = i % 2 ? 0.4 : -0.3;
       person.traverse((o) => { if (o.isMesh) o.castShadow = true; });
       city.add(person);
-      this.tuners.push({ tier, stats, model, home: { x, y, z }, person, name: NAMES[i], dance: i % 2 === 0, et: null });
+      this.tuners.push({ tier, ci: classOf(stats), stats, model, home: { x, y, z }, person, name: NAMES[i], dance: i % 2 === 0, et: null });
     });
     // ein paar Zuschauer, die zur Musik nicken
     this.crowd = [];
@@ -183,31 +185,33 @@ export class DragRace {
     const { state, fmt, wanted, playerStats } = this.c;
     if (this.race) return;
     if (wanted() > 0) { this.c.toast('Mit der Polizei im Nacken fährt hier keiner gegen dich!', '#e74c3c'); return; }
+    const ci = classOf(playerStats());   // nur Gegner derselben Leistungsklasse
     if (this.street) {
       if (!spot) return;
       this.spot = spot; this.S = spot.strip;
       // je Strecke drei Gegner (Locker, Ernst, Profi), neu ausgewürfelt nach 2 Minuten
-      if (!spot.tuners || spot.tunersT < performance.now() - 120000) {
-        spot.tunersT = performance.now();
+      if (!spot.tuners || spot.tunersT < performance.now() - 120000 || spot.tunersCls !== ci) {
+        spot.tunersT = performance.now(); spot.tunersCls = ci;
         let ni = Math.floor(Math.random() * NAMES.length);
-        spot.tuners = [0, 1, 2].map((tier) => ({ tier, stats: this.randomBuild(tier, tier + ni), name: NAMES[ni++ % NAMES.length], et: null }));
+        spot.tuners = [0, 1, 2].map((tier) => ({ tier, ci, stats: buildInClass(ci, tier), name: NAMES[ni++ % NAMES.length], et: null }));
       }
     }
     if (this.myEt == null || this.myStats !== playerStats() || this.myS !== this.S) { this.myStats = playerStats(); this.myS = this.S; this.myEt = this.simulate(this.myStats); }
     const opts = this.street ? spot.tuners : [0, 1, 2].map((tier) => this.tuners.find((t) => t.tier === tier));
+    if (!this.street) for (const t of opts) this.reclass(t, ci);
     for (const t of opts) if (t.et == null) t.et = this.simulate(t.stats);
     const rows = opts.map((t, i) => {
-      const T = TIERS[t.tier];
-      const can = state.infinite || state.money >= T.bet;
+      const T = TIERS[t.tier], bet = betOf(t);
+      const can = state.infinite || state.money >= bet;
       return `<button class="drag-opp${can ? '' : ' off'}" data-i="${i}"${can ? '' : ' disabled'}>
-        <b>${t.name}</b> <span class="tier t${t.tier}">${T.label}</span><br>
+        <b>${t.name}</b> <span class="tier t${t.tier}">${T.label}</span> ${classBadge(t.ci)}<br>
         ${t.stats.carName} · Bestzeit ca. ${t.et.toFixed(2).replace('.', ',')} s<br>
-        Wette: <b>${fmt(T.bet)}</b></button>`;
+        Wette: <b>${fmt(bet)}</b></button>`;
     }).join('');
     const L = Math.round(this.S.len);
     this.show(`<div class="drag-box"><div class="drag-title">${this.street ? 'STRASSEN-DRAG' : 'DRAG CLUB'}</div>
       ${this.street ? `<div class="drag-sub"><b>${spot.name}</b> · ${L} m geradeaus<br>${spot.desc}</div>` : ''}
-      <div class="drag-sub">Dein Auto: ${this.myStats.carName} · ca. ${this.myEt.toFixed(2).replace('.', ',')} s auf ${L} m</div>
+      <div class="drag-sub">Dein Auto: ${this.myStats.carName} · Klasse ${classBadge(ci)} · ca. ${this.myEt.toFixed(2).replace('.', ',')} s auf ${L} m</div>
       ${rows}
       <button class="big alt" id="drag-no">Lieber nicht</button></div>`);
     this.el.querySelectorAll('.drag-opp').forEach((b) => b.addEventListener('click', () => { this.hide(); this.start(opts[+b.dataset.i]); }));
@@ -217,7 +221,7 @@ export class DragRace {
   // ---------------------------------------------------------------- Rennen
   start(t) {
     const { Car, world, player, audio } = this.c;
-    const T = TIERS[t.tier];
+    const T = { ...TIERS[t.tier], bet: betOf(t) };
     // Ladebildschirm
     this.load.querySelector('#drag-load-t').textContent = `${t.name} (${t.stats.carName}) gegen dich · Wette ${this.c.fmt(T.bet)}`;
     this.load.classList.remove('hidden');
