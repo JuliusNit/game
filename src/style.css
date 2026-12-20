@@ -286,6 +286,11 @@ button.big:active { transform: translate(3px, 3px); box-shadow: inset 5px 5px 0 
 #b-pause { position: absolute; left: 50%; top: 8px; transform: translateX(-50%); width: 36px; height: 36px; padding: 0; pointer-events: auto;
   border: 3px solid #0b0c0e; background: #2c3038; box-shadow: inset -3px -3px 0 #1a1c20, inset 3px 3px 0 #4a505a; z-index: 6; }
 #b-pause:active { box-shadow: inset 3px 3px 0 #1a1c20; }
+#b-cam { width: 36px; height: 36px; padding: 0; pointer-events: auto;
+  border: 3px solid #0b0c0e; background: #2c3038; box-shadow: inset -3px -3px 0 #1a1c20, inset 3px 3px 0 #4a505a; }
+#b-cam:active { box-shadow: inset 3px 3px 0 #1a1c20; }
+#b-cam canvas { width: 24px; height: 24px; image-rendering: pixelated; display: block; margin: auto; }
+body.onfoot #b-cam { display: none; }
 #b-pause canvas { width: 24px; height: 24px; image-rendering: pixelated; display: block; margin: auto; }
 #hud-center { top: 52px; }
 #pause { position: fixed; inset: 0; z-index: 40; background: rgba(5,6,8,0.78); display: flex; align-items: center; justify-content: center; }

@@ -2349,7 +2349,33 @@ function updateDrift(dt) {
 }
 
 // ---------- Kamera ----------
-const CAM_LEVELS = [{ d: 10.5, h: 7.2, n: 'Nah' }, { d: 13, h: 12, n: 'Hoch' }, { d: 16, h: 18, n: 'Sehr hoch' }];
+// Autoansichten (Knopf links oben / Taste V): hinten nah, hinten hoch, Innen (Auto ausgeblendet), Seite links hinten
+const CAR_VIEWS = [
+  { n: 'Hinten nah', d: 6.2, h: 2.2, ahead: 5, ly: 1.0, fov: 62 },
+  { n: 'Hinten hoch', d: 11, h: 7.5, ahead: 3.5, ly: 0.6, fov: 58 },
+  { n: 'Innen', inside: true },
+  { n: 'Seite', side: true },
+];
+function nextCarView() {
+  state.carView = ((state.carView ?? 0) + 1) % CAR_VIEWS.length; saveState(state);
+  toast('Kamera: ' + CAR_VIEWS[state.carView].n, '#9fd3ff');
+}
+// Auto für die Kamera ausblenden (Ebene 1 sieht die Kamera nicht; Lichter bleiben an)
+function setCarHidden(h) {
+  if (!playerModel || !!playerModel.camHidden === h) return;
+  playerModel.camHidden = h;
+  playerModel.group.traverse((o) => { if (o.isMesh || o.isPoints || o.isLine || o.isSprite) o.layers.set(h ? 1 : 0); });
+}
+// Maße des Autos inkl. Bodykit (lokal, +z vorn, +x links), einmal pro Modell
+function carBox() {
+  if (!playerModel.camBox) {
+    const g = playerModel.group, p = g.position.clone(), r = g.rotation.clone();
+    g.position.set(0, 0, 0); g.rotation.set(0, 0, 0); g.updateMatrixWorld(true);
+    playerModel.camBox = new THREE.Box3().setFromObject(playerModel.body);
+    g.position.copy(p); g.rotation.copy(r); g.updateMatrixWorld(true);
+  }
+  return playerModel.camBox;
+}
 const camState = { init: false, yaw: 0, pitch: 0.45, dragT: 0, pos: new THREE.Vector3(), shake: 0 };
 // Kamera zu Fuß: kreist um die Figur. Wischen auf dem Bildschirm (oder Maus ziehen) dreht sie
 // waagrecht (yaw) und senkrecht (pitch); Abstand nach Kamerastufe bzw. Mausrad
@@ -2376,6 +2402,7 @@ const PITCH_MIN = -0.25, PITCH_MAX = 1.35;
   $('game').addEventListener('wheel', (e) => { if (!game.foot) return; e.preventDefault(); camState.footDist = clamp((camState.footDist ?? FOOT_DIST[state.cam ?? 1]) * (e.deltaY > 0 ? 1.12 : 0.89), 2.5, 16); }, { passive: false });
 }
 function updateFootCamera(dt) {
+  setCarHidden(false);
   const f = game.foot;
   if (game.scope) {
     const yw = camState.yaw, sp = camState.scopePitch || 0;
@@ -2414,6 +2441,40 @@ function updateFootCamera(dt) {
   sun.position.set(f.x + SUN_DIR.x * 90, f.y + SUN_DIR.y * 90, f.z + SUN_DIR.z * 90);
   sun.target.position.set(f.x, f.y, f.z);
 }
+// Feste Kameras am Auto: Innen (vorn im Auto, Auto unsichtbar) und Seite (links hinten, Auto im rechten Drittel)
+function fixedCarCamera(view, sp, dt) {
+  const b = carBox();
+  const h = player.heading, sn = Math.sin(h), cs = Math.cos(h);
+  const toW = (lx, ly, lz) => new THREE.Vector3(player.x + lx * cs + lz * sn, player.y + ly, player.z - lx * sn + lz * cs);
+  const L = b.max.z - b.min.z;
+  let eye, look, fov;
+  if (view.inside) {
+    const ey = b.min.y + (b.max.y - b.min.y) * 0.8;
+    eye = toW(0, ey, b.max.z - L * 0.3); look = toW(0, ey - 0.6, b.max.z + 30);
+    fov = 70 + Math.min(14, sp * 0.25);
+  } else {
+    // links hinten neben dem Auto; breiteres Bodykit → Kamera weiter außen. Blick nach vorn, so gedreht,
+    // dass die vordere linke Ecke bei einem Drittel vom rechten Rand liegt (Auto = rechtes Drittel)
+    const x = b.max.x + 1.0, cz = b.min.z - 0.8;
+    fov = 64 + Math.min(10, sp * 0.15);
+    const th = Math.atan2(x - b.max.x, b.max.z - cz);
+    const want = Math.atan(0.33 * Math.tan(camera.fov * Math.PI / 360) * camera.aspect);
+    const yo = th - want;                         // > 0: nach rechts zum Auto drehen
+    eye = toW(x, 1.0, cz); look = toW(x - Math.sin(yo) * 30, 0.8, cz + Math.cos(yo) * 30);
+  }
+  camState.pos.copy(eye); camState.init = true; camState.low = 0;
+  camera.position.copy(eye);
+  if (camState.shake > 0) {
+    camState.shake = Math.max(0, camState.shake - dt * 2.5);
+    camera.position.x += (Math.random() - 0.5) * camState.shake * 0.25;
+    camera.position.y += (Math.random() - 0.5) * camState.shake * 0.25;
+  }
+  camera.lookAt(look);
+  if (Math.abs(camera.fov - fov) > 0.1) { camera.fov += (fov - camera.fov) * Math.min(1, dt * 3); camera.updateProjectionMatrix(); }
+  sun.position.set(player.x + SUN_DIR.x * 90, player.y + SUN_DIR.y * 90, player.z + SUN_DIR.z * 90);
+  sun.target.position.set(player.x, player.y, player.z);
+  sky.follow(camera, VIS_DIR);
+}
 function updateCamera(dt) {
   const vel = worldVel(player);
   const sp = Math.hypot(vel.x, vel.z);
@@ -2426,7 +2487,10 @@ function updateCamera(dt) {
   if (!camState.init) { camState.yaw = yaw; }
   camState.yaw += wrapAngle(yaw - camState.yaw) * Math.min(1, dt * 2.6);
   // höhere, etwas versetzte Verfolgerkamera (Blick schräg von oben)
-  const z = CAM_LEVELS[state.cam ?? 1];
+  const view = CAR_VIEWS[state.carView ?? 0] || CAR_VIEWS[0];
+  setCarHidden(!!view.inside);
+  if (view.inside || view.side) { fixedCarCamera(view, sp, dt); return; }
+  const z = view;
   camState.drift = (camState.drift || 0) + ((player.driftMode ? Math.min(1, Math.abs(player.beta) * 2) : 0) - (camState.drift || 0)) * Math.min(1, dt * 3);
   // Drag-Rennen: tief hinter dem Auto, Startampel ganz im Bild; mit dem Tempo schwenkt sie hoch
   camState.low = (camState.low ?? 0) + ((drag ? drag.camLow : 0) - (camState.low ?? 0)) * Math.min(1, dt * (camState.init ? 2.5 : 100));
@@ -2457,9 +2521,9 @@ function updateCamera(dt) {
     camera.position.x += (Math.random() - 0.5) * camState.shake * 0.6;
     camera.position.y += (Math.random() - 0.5) * camState.shake * 0.6;
   }
-  const ahead = 3.5 - 3 * lo;
-  camera.lookAt(player.x + Math.sin(camState.yaw) * ahead, player.y + 0.6 + 0.9 * lo, player.z + Math.cos(camState.yaw) * ahead);
-  const fov = (58 + Math.min(14, sp * 0.25)) * (1 - lo) + 56 * lo;
+  const ahead = z.ahead * (1 - lo) + 0.5 * lo;
+  camera.lookAt(player.x + Math.sin(camState.yaw) * ahead, player.y + z.ly * (1 - lo) + 1.5 * lo, player.z + Math.cos(camState.yaw) * ahead);
+  const fov = (z.fov + Math.min(14, sp * 0.25)) * (1 - lo) + 56 * lo;
   if (Math.abs(camera.fov - fov) > 0.1) { camera.fov += (fov - camera.fov) * Math.min(1, dt * 3); camera.updateProjectionMatrix(); }
   // Sonne folgt dem Spieler (Schattenbereich)
   sun.position.set(player.x + SUN_DIR.x * 90, player.y + SUN_DIR.y * 90, player.z + SUN_DIR.z * 90);
@@ -2985,7 +3049,7 @@ function renderPause() {
   }
   $('p-perf').textContent = mess.on ? 'An' : 'Aus';
   $('p-quality').textContent = { pixel: 'Pixel', sharp: 'Scharf', fast: 'Schnell' }[state.quality] || 'Pixel';
-  $('p-cam').textContent = CAM_LEVELS[state.cam ?? 1].n;
+  $('p-cam').textContent = CAR_VIEWS[state.carView ?? 0].n;
   $('p-touch').textContent = document.body.classList.contains('desktop') ? 'Tastatur' : 'Touch';
   $('p-touch-row').classList.toggle('hidden', isTouch);
 }
@@ -3014,7 +3078,8 @@ $('p-quality').addEventListener('click', () => {
   state.quality = order[(order.indexOf(state.quality) + 1) % 3]; saveState(state); applyQuality(); renderPause();
 });
 $('p-perf').addEventListener('click', () => { mess.toggle(); renderPause(); });
-$('p-cam').addEventListener('click', () => { state.cam = ((state.cam ?? 1) + 1) % CAM_LEVELS.length; saveState(state); renderPause(); });
+$('p-cam').addEventListener('click', () => { nextCarView(); renderPause(); });
+$('b-cam').addEventListener('click', (e) => { e.preventDefault(); if (mode === 'city' && !game.foot) nextCarView(); });
 $('p-touch').addEventListener('click', () => { document.body.classList.toggle('desktop'); renderPause(); });
 $('p-next').addEventListener('click', () => { audio.start(); if (music.on) music.next(); });
 $('p-reset').addEventListener('click', () => { setPaused(false); if (game.foot) return; resetCar(); });
@@ -3024,6 +3089,7 @@ window.addEventListener('keydown', (e) => {
   if (e.code === 'Escape' && mode === 'city') { if (game.scope) closeScope(); else setPaused(!game.paused); return; }
   if (game.paused) return;
   if (e.code === 'KeyM' && music.on) music.next();
+  if (e.code === 'KeyV' && mode === 'city' && !game.foot && !e.repeat) nextCarView();
   if (e.code === 'KeyQ' && mode === 'city' && game.foot && !e.repeat) { if (game.scope) closeScope(); else openScope(); }
   if (e.code === 'KeyR' && mode === 'city') { if (game.foot) startReload(); else resetCar(); }
   if (e.code === 'KeyE' && mode === 'city' && !e.repeat) { if (game.enterAction && game.enterAction.type !== 'marker') $('b-enter').click(); else if (game.foot) enterCar(); else exitCar(); }
