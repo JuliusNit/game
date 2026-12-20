@@ -77,6 +77,7 @@ Doku: [Kernidee](docs/kernidee.md) · [Sessions](docs/sessions/)
 
 ## Änderungen
 
+- 2026-12-20 – **„Einstellen“ unter Fahrwerk:** Der Knopf für die Fahrwerk-Feineinstellung ist keine eigene Kachel mehr im Tuning-Menü, sondern sitzt als letzter Knopf unter Fahrwerk (nach Sattelfarbe). Zurück führt wieder zu Fahrwerk.
 - 2026-12-20 – **NOS-Knopf pixelig und links:** Der Nitro-Knopf ist jetzt ein runder Pixel-Art-Knopf (24×24 Pixel, blau mit Glanz und Pixel-Schrift „NOS“) und sitzt links über dem Gaspedal statt rechts neben dem Lenkrad.
 - 2026-12-18 – **Testmodus schaltet alles frei:** Mit „Unendlich Geld“ (an unter „Werte“) besitzt man alle Teile, Lacke, Lackarten, Folien und Garagen-Deko, und die Werkzeugstufe zählt als höchste, also keine Schlösser mehr (unlockAll/toolLevel in src/tuning.js). Autos kauft man weiter im Autohaus.
 
