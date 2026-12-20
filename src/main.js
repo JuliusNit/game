@@ -2455,12 +2455,12 @@ function fixedCarCamera(view, sp, dt) {
   } else {
     // links hinten neben dem Auto; breiteres Bodykit → Kamera weiter außen. Blick nach vorn, so gedreht,
     // dass die vordere linke Ecke bei einem Drittel vom rechten Rand liegt (Auto = rechtes Drittel)
-    const x = b.max.x + 1.0, cz = b.min.z - 0.8;
+    const x = b.max.x + 0.45, cz = b.min.z - 0.35;
     fov = 64 + Math.min(10, sp * 0.15);
     const th = Math.atan2(x - b.max.x, b.max.z - cz);
     const want = Math.atan(0.33 * Math.tan(camera.fov * Math.PI / 360) * camera.aspect);
     const yo = th - want;                         // > 0: nach rechts zum Auto drehen
-    eye = toW(x, 1.0, cz); look = toW(x - Math.sin(yo) * 30, 0.8, cz + Math.cos(yo) * 30);
+    eye = toW(x, 0.9, cz); look = toW(x - Math.sin(yo) * 30, 0.75, cz + Math.cos(yo) * 30);
   }
   camState.pos.copy(eye); camState.init = true; camState.low = 0;
   camera.position.copy(eye);
