@@ -883,7 +883,7 @@ function leaveGarage(first = false) {
 // ---------- Garage-Ansicht: Zurück-Knopf, drei Knöpfe, Tuning mit wischbarer Icon-Leiste ----------
 // Unterkategorie: [Teil-Schlüssel, Name, Icon, Kamera-Ansicht]
 const TUNE = [
-  { id: 'perf', name: 'Leistung', icon: 'perf', subs: [['engine', 'Motor', 'engine', 'engine'], ['intake', 'Luftfilter', 'intake', 'engine'], ['turbo', 'Aufladung', 'boost', 'engine'], ['nitro', 'Nitro', 'nitro', 'rear'], ['exhaust', 'Auspuff', 'exhaust', 'rear'], ['gearbox', 'Getriebe', 'gearbox', 'under']] },
+  { id: 'perf', name: 'Leistung', icon: 'perf', subs: [['engine', 'Motor', 'engine', 'engine'], ['intake', 'Luftfilter', 'intake', 'engine'], ['turbo', 'Aufladung', 'boost', 'engine'], ['nitro', 'Nitro', 'nitro', 'trunk'], ['exhaust', 'Auspuff', 'exhaust', 'rear'], ['gearbox', 'Getriebe', 'gearbox', 'under']] },
   { id: 'chassis', name: 'Fahrwerk', icon: 'chassis', subs: [['suspension', 'Federung', 'suspension', 'side'], ['arms', 'Achse', 'arms', 'wheel'], ['tires', 'Reifen', 'tires', 'wheel'], ['rims', 'Felgen', 'rims', 'wheel'], ['rimColor', 'Felgenfarbe', 'rimColor', 'wheel'], ['brakes', 'Bremsen', 'brakes', 'wheel'], ['caliperColor', 'Sattelfarbe', 'caliperColor', 'wheel']] },
   { id: 'look', name: 'Optik', icon: 'look', subs: [['paint', 'Lack', 'paint', 'over'], ['finish', 'Lackart', 'finish', 'over'], ['livery', 'Folie', 'livery', 'over'], ['accent', 'Akzentfarbe', 'accent', 'over'], ['kit', 'Bodykit-Set', 'kit', 'over'], ['front', 'Front', 'front', 'front'], ['side', 'Schweller', 'side', 'side'], ['rear', 'Heck', 'rear', 'rear'], ['fender', 'Kotflügel', 'fender', 'wheel'], ['wing', 'Flügel', 'bodykit', 'rear'], ['hood', 'Motorhaube', 'hood', 'front'], ['lights', 'Licht', 'lights', 'front'], ['neon', 'Neon-Farbe', 'neon', 'under']] },
 ];
@@ -894,6 +894,8 @@ const holoOf = (k, i) => k === 'paint' || k === 'neon' ? [k, i] : k === 'accent'
 const holo = new Holo();
 // Karosserie-Teile im Hologramm: genau die Voxel, die das Teil am Auto ändert (gleiche Auflösung wie am Auto)
 const BODY_PARTS = ['front', 'side', 'rear', 'fender', 'wing'];
+// Garagen-Kamera zielt bei diesen Teilen auf die echte Stelle am Auto (Felgenmitte, Nitro-Flaschen, Endrohre – auch an der Haube)
+const CAM_FOCUS = { rims: 'wheel', rimColor: 'wheel', tires: 'wheel', brakes: 'wheel', caliperColor: 'wheel', arms: 'wheel', fender: 'fender', nitro: 'nitro', exhaust: 'exhaust' };
 function holoModel(k, i, st2) {
   if (BODY_PARTS.includes(k)) return i ? buildCarPartModel(st2, computeStats(withPart(state, k, 0))) : null;
   if (k === 'lights') return buildCarLampModel(st2);
@@ -1032,7 +1034,7 @@ function gvOpenSub(k) {
   if (k === 'setup') { uiTab = 'setup'; setGv('panel'); return; }
   gv.sub = k;
   const sub = TUNE.find((c) => c.id === gv.cat).subs.find((s) => s[0] === k);
-  garage.setView(sub[3]);
+  garage.setView(sub[3], CAM_FOCUS[k] || null);
   garage.hoodT = sub[3] === 'engine' ? 1 : 0;
   garage.trunkT = k === 'nitro' ? 1 : 0;   // Nitro: Kofferraum geht auf, man sieht die Flaschen
   garage.shiftT = 1;

@@ -12,6 +12,7 @@ const GX = 104, GY = 44, GZ = 88;               // 13 × 5,5 × 11 m
 const OFF = [-GX * F, -8 * F, -GZ * F + 1];    // Bodenoberkante bei y = 0 (Gitter ist 2× so groß)
 // Innenraum: x 4..99, y ab 4, z ab 4 (Rückwand bei z < 4)
 const X0 = 4, X1 = GX - 5, Y0 = 4, Y1 = GY - 5, Z0 = 4;
+const WHEEL_YAW = 0.55;   // Felgen-Ansicht: Kamera so weit vor der Felgenachse (weiter links im Bild, man sieht auch die Front)
 const CAR_Z = 0.3, LIFT_H = 1.35;               // Stellplatz (Mitte Radstand) und Höhe der hochgefahrenen Bühne
 
 export class Garage {
@@ -335,7 +336,41 @@ export class Garage {
   }
 
   // Kamera-Ansichten relativ zum Auto
-  setView(name) { if (name !== this.view) { this.uYawT = 0; this.uPitchT = 0; this.uZoomT = 1; } this.view = name; }
+  // focus: Kamera zielt auf das echte Teil im gebauten Auto ('wheel', 'nitro', 'exhaust'), sonst feste Ansicht
+  setView(name, focus = null) { if (name !== this.view || focus !== this.focus) { this.uYawT = 0; this.uPitchT = 0; this.uZoomT = 1; } this.view = name; this.focus = focus; }
+  // Blick aufs Teil: wird jedes Bild neu aus dem Modell gerechnet, folgt also Auswahl (anderer Auspuff), Bühne und Lenkung
+  focusPose() {
+    const m = this.model; if (!m || !this.focus) return null;
+    m.group.updateMatrixWorld(true);
+    const V3 = (x, y, z) => new THREE.Vector3(x, y, z);
+    if (this.focus === 'wheel' || this.focus === 'fender') {
+      // rechtes Vorderrad, Kamera auf der Achse der Felge (mit Lenkeinschlag), etwas von vorn: Felge mittig im Bild
+      const w = m.wheels.filter((x) => x.front).sort((a, b) => b.pivot.position.x - a.pivot.position.x)[0]; if (!w) return null;
+      const c = w.pivot.getWorldPosition(V3(0, 0, 0)), q = w.pivot.getWorldQuaternion(new THREE.Quaternion());
+      const n = V3(1, 0, 0).applyQuaternion(q); n.y = 0; n.normalize();
+      const a = Math.atan2(n.z, n.x) + WHEEL_YAW, far = this.focus === 'fender' ? 2.3 : 1.45;
+      return { pos: V3(c.x + Math.cos(a) * far, c.y + 0.16 * far, c.z + Math.sin(a) * far), look: c };
+    }
+    if (this.focus === 'nitro') {
+      if (!m.nitroAt) return null;
+      const c = m.body.localToWorld(V3(...m.nitroAt)), back = Math.sign(c.z - CAR_Z) || -1;
+      return { pos: V3(c.x + 0.9, c.y + 2.0, c.z + back * 1.25), look: c };   // schräg von oben ins offene Kofferraumfach
+    }
+    if (this.focus === 'exhaust') {
+      const t = m.exOut; if (!t || !t.length) return null;
+      const c = V3(0, 0, 0), d = V3(0, 0, 0);
+      for (const [x, y, z, ux, uy, uz] of t) { c.add(V3(x, y, z)); d.add(V3(ux, uy, uz)); }
+      c.multiplyScalar(1 / t.length); d.normalize();
+      let spread = 0; for (const [x, y, z] of t) spread = Math.max(spread, c.distanceTo(V3(x, y, z)));
+      // Endrohre von außen ansehen: in Austrittsrichtung, nach rechts/oben gekippt, zum Fahrzeugende hin (Heck oder Haube)
+      const end = Math.sign(c.z) || -1, off = V3(d.x + 0.65, c.y > 0.7 ? 0.8 : 0.45, d.z * 0.6 + 0.8 * end).normalize(); // hohe Rohre (Haube, Hochrohre) etwas von oben
+      if (d.y > 0.6) c.y -= 0.25;   // Hochrohre: Mitte des Rohrs statt nur die Öffnung
+      const far = Math.min(3.4, 1.9 + spread * 1.2);
+      const look = m.group.localToWorld(c.clone());
+      return { pos: look.clone().addScaledVector(off, far), look };
+    }
+    return null;
+  }
   // Finger/Maus: Kamera um den Blickpunkt drehen, zwei Finger/Mausrad = Zoom (weich, bleibt bis zur nächsten Ansicht)
   orbitBy(dx, dy) { this.uYawT -= dx * 0.008; this.uPitchT = Math.max(-0.5, Math.min(0.9, this.uPitchT + dy * 0.005)); }
   zoomBy(f) { this.uZoomT = Math.max(0.45, Math.min(1.8, this.uZoomT * f)); }
@@ -344,6 +379,7 @@ export class Garage {
     const d = m ? m.dims : { L: 4.4, W: 1.8, front: 2.2, rear: -2.2 }, fz = CAR_Z + (d.front - d.rear) / 2, rz = CAR_Z - (d.front - d.rear) / 2;
     const rearEngine = m && m.hood && m.hood.dir > 0;
     const V3 = (x, y, z) => new THREE.Vector3(x, y, z);
+    const fp = name === this.view && this.focusPose(); if (fp) return fp;
     switch (name) {
       case 'home': return { pos: V3(3.4, 2.6, 7.2), look: V3(-0.2, 0.8, CAR_Z) };
       case 'over': return { pos: V3(3.7, H + 1.8, CAR_Z + 4.5), look: V3(0, H + 0.5, CAR_Z) };
@@ -354,11 +390,27 @@ export class Garage {
       case 'wheel': return { pos: V3(d.W / 2 + 1.7, H + 0.55, fz + 0.55), look: V3(d.W / 2 - 0.1, H + 0.36, fz - 1.05) };
       case 'side': return { pos: V3(5.2, H + 0.7, CAR_Z), look: V3(0, H + 0.4, CAR_Z) };
       case 'under': return { pos: V3(3.1, 0.45, CAR_Z + 4.0), look: V3(0, H + 0.1, CAR_Z) };
+      // Kofferraum von oben (Nitro ohne Flaschen): gegenüber vom Motor
+      case 'trunk': return rearEngine
+        ? { pos: V3(0.9, H + 2.4, fz + 1.4), look: V3(0, H + 0.7, fz - 0.7) }
+        : { pos: V3(0.9, H + 2.4, rz - 1.4), look: V3(0, H + 0.7, rz + 0.7) };
       case 'rear': return { pos: V3(2.3, Math.max(0.5, H - 0.25), rz - 1.45), look: V3(0, H + 0.15, rz + 0.7) };
       default: return this.viewPose('home');
     }
   }
 
+  // Kamerafahrt mit gedämpfter Feder (weich an, weich aus); Position läuft auf einem Bogen ums Auto, nie quer hindurch
+  glide(p, dt) {
+    if (!this.cv) this.cv = { a: 0, r: 0, y: 0 };
+    const v = this.cv, T = 0.42, om = 2 / T, x = om * dt, ex = 1 / (1 + x + 0.48 * x * x + 0.235 * x * x * x);
+    const damp = (cur, tgt, key) => { const ch = cur - tgt, tmp = (v[key] + om * ch) * dt; v[key] = (v[key] - om * tmp) * ex; return tgt + (ch + tmp) * ex; };
+    const cyl = (q) => [Math.atan2(q.x, q.z - CAR_Z), Math.hypot(q.x, q.z - CAR_Z)];
+    let [a0, r0] = cyl(this.camPos); const [a1, r1] = cyl(p.pos);
+    let da = a1 - a0; while (da > Math.PI) da -= 2 * Math.PI; while (da < -Math.PI) da += 2 * Math.PI;
+    const a = damp(a0, a0 + da, 'a'), r = Math.max(1.2, damp(r0, r1, 'r')), y = damp(this.camPos.y, p.pos.y, 'y');
+    this.camPos.set(Math.sin(a) * r, y, CAR_Z + Math.cos(a) * r);
+    for (const c of ['x', 'y', 'z']) { const key = 'l' + c; v[key] = v[key] || 0; this.camLook[c] = damp(this.camLook[c], p.look[c], key); }
+  }
   // Einfahren (Ladebild): Tor auf, Auto fährt vorwärts auf die Bühne, Tor zu
   // Räder stehen dabei gerade (kein Einschlag), damit das Auto nicht schräg wirkt; erst auf dem Stand schlagen sie zur Schau ein
   playEnter(done) { this.anim = { kind: 'enter', t: 0, done }; this.carZ = -9; this.liftE = 0; this.liftT = 0; this.swingE = 0; this.gateE = 1; this.steerE = 0; this.view = 'home'; if (this.model) for (const w of this.model.wheels) if (w.front) w.pivot.rotation.y = 0; }
@@ -402,7 +454,9 @@ export class Garage {
     // Lenkeinschlag der Vorderräder: beim Fahren gerade, erst auf dem Stand zur Schau eingeschlagen
     if (this.model) {
       if (!this.anim || (this.anim.kind === 'enter' && this.carZ >= CAR_Z - 0.01)) this.steerE = Math.min(1, this.steerE + dt * 1.2);
-      const st = Math.min(0.35, this.model.steerVis ?? 0.35) * ease(cl(this.steerE));
+      // Felgen-Ansicht: Rad zur Kamera hin einschlagen, damit man von vorn-links genau auf die Felge schaut
+      this.stSign = (this.stSign ?? 1) + (((this.focus === 'wheel' || this.focus === 'fender') && this.view === 'wheel' ? -1 : 1) - (this.stSign ?? 1)) * Math.min(1, dt * 3);
+      const st = Math.min(0.35, this.model.steerVis ?? 0.35) * ease(cl(this.steerE)) * this.stSign;
       for (const w of this.model.wheels) if (w.front) w.pivot.rotation.y = st;
     }
     this.hoodE += (this.hoodT - this.hoodE) * Math.min(1, dt * 2.5);
@@ -420,7 +474,7 @@ export class Garage {
       p.pos.set(p.look.x + Math.sin(yaw) * Math.cos(pit) * d, Math.max(0.25, p.look.y + Math.sin(pit) * d), p.look.z + Math.cos(yaw) * Math.cos(pit) * d);
       p.pos.set(Math.max(-5.7, Math.min(5.7, p.pos.x)), Math.min(4.6, p.pos.y), Math.max(-3.7, Math.min(11, p.pos.z))); // in der Garage bleiben
     }
-    this.camPos.lerp(p.pos, k); this.camLook.lerp(p.look, k);
+    this.glide(p, dt);
     this.camera.position.copy(this.camPos); this.camera.lookAt(this.camLook);
     // Bild nach rechts versetzen, damit das Auto links steht und rechts Platz fürs Hologramm ist
     this.shiftE += (this.shiftT - this.shiftE) * k;

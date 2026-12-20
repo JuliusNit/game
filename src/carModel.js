@@ -898,6 +898,7 @@ export function buildCarModel(st, opts = {}) {
   }
   // F) Nitro-Flaschen: Pickup auf der Ladefläche, sonst im Kofferraum (in Garage/Laden mit offenem Deckel)
   const bottles = kit && st.nitroBottles ? st.nitroBottles : null;
+  let nitroAt = null;   // Mitte der Nitro-Flaschen (Karosserie-Koordinaten, vor zc)
   let trunkTr = null;   // Kofferraum-Bereich (für den aufklappbaren Deckel)
   if (bottles && (b.bed || showcase)) {
     const [lb, cnt] = bottles[0];
@@ -914,6 +915,7 @@ export function buildCarModel(st, opts = {}) {
     }
     // Flaschen aus derselben Bau-Funktion wie im Hologramm (partsModel.nitroBottleMesh), stehen auf dem Boden
     for (let k = 0; k < cnt; k++) partMeshes.push([nitroBottleMesh(lb, st.nitroHeater), 0, floorT, zc0 + (cnt === 2 ? (k - 0.5) * (D + 0.06) : 0)]);
+    nitroAt = [0, floorT + D * 0.6, zc0];   // Blickpunkt für die Garagen-Kamera
   }
   // G) Federn/Federbeine in den Radhäusern (Farbe je Fahrwerk), Luftbälge beim Luftfahrwerk
   if (kit && fine) {
@@ -1730,7 +1732,7 @@ export function buildCarModel(st, opts = {}) {
   beam.visible = false;
   group.add(beam);
 
-  return { group, body, hood, trunk, wheels, steerVis, headlight, underglow, lightbar, beam, tailMat: beam.userData.tailMat, tailLight: headlight.userData?.tail, exOut: exOut.map(([x, y, z, ...d]) => [x, y + rideH, z - zc, ...d]), dims: { L: b.L, W: b.W, rear: -zc, front: b.L - zc } };
+  return { group, body, hood, trunk, wheels, steerVis, headlight, underglow, lightbar, beam, tailMat: beam.userData.tailMat, tailLight: headlight.userData?.tail, exOut: exOut.map(([x, y, z, ...d]) => [x, y + rideH, z - zc, ...d]), nitroAt: nitroAt && [nitroAt[0], nitroAt[1], nitroAt[2] - zc], dims: { L: b.L, W: b.W, rear: -zc, front: b.L - zc } };
 }
 
 let ugTex = null;
