@@ -330,6 +330,8 @@ export class SpielWelt {
     };
     const start = orte.find((o) => o.start);
     if (start) this.places.push({ type: 'garage', name: 'Garage', x: start.x, z: start.z, y: start.y, door: door(start) });
+    // weitere Garagen (Große Garage, Hof-Garage, Haus mit Garage): betretbar, wenn freigeschaltet (Testmodus „Unendlich Geld“, main.js syncGarages)
+    for (const o of orte) if (o.type === 'garage' && !o.start) this.places.push({ type: 'garage', name: o.name, x: o.x, z: o.z, y: o.y, door: door(o), extra: true });
     for (const o of orte) if (o.type === 'tuning' || o.type === 'autohaus') this.places.push({ type: o.type, name: o.name, x: o.x, z: o.z, y: o.y, door: door(o) });
   }
 

@@ -804,10 +804,12 @@ function init() {
   for (const e of world.graph.edges) for (let s = 15; s < e.len - 15; s += 30) { const q = e.path.pts[Math.min(e.path.pts.length - 1, Math.round(s * 2))]; if (world.isRoad(q.x, q.z, q.y) && !world.isWater(q.x, q.z)) spawnPool.push({ x: q.x, z: q.z, y: world.topAt(q.x, q.z, q.y + 0.5) }); }
   minimapBg = world.minimapCanvas();
   for (const p of world.places) {
+    if (p.extra) continue; // weitere Garagen: syncGarages()
     const color = { garage: 0xf39c12, bank: 0x27ae60, tuning: 0xe74c3c, moebel: 0x3498db, autohaus: 0x9b59b6, waffen: 0x9acd32 }[p.type];
     addMarker({ kind: p.type, x: p.x, z: p.z, color, name: p.name });
   }
   spawnJobMarkers();
+  syncGarages();
   player = new Car(stats, world);
   rebuildPlayerModel();
   garage.build(state);
@@ -817,6 +819,27 @@ function init() {
   applyQuality();
   enterGarage(true);
   $('loading').classList.add('hidden');
+}
+
+// Weitere Garagen (Julius 2026-12-20): mit „Unendlich Geld“ alle freigeschaltet, auf der Karte antippen = hinteleportieren
+const homeGarage = () => world.places.find((p) => p.type === 'garage');
+const curGarage = () => (game.curGarage && (!game.curGarage.extra || state.infinite) ? game.curGarage : homeGarage());
+function syncGarages() {
+  for (const p of world.places) {
+    if (!p.extra) continue;
+    if (state.infinite && !p.marker) p.marker = addMarker({ kind: 'garage', x: p.x, z: p.z, color: 0xf39c12, name: p.name });
+    else if (!state.infinite && p.marker) { removeMarker(p.marker); p.marker = null; }
+  }
+}
+function teleportGarage(p) {
+  if (game.wanted > 0) { toast('Erst die Polizei abhängen!', '#e74c3c'); return; }
+  if ((drag && drag.active) || (races && races.active)) { toast('Erst das Rennen beenden', '#e74c3c'); return; }
+  closeBigMap();
+  game.curGarage = p; game.walkPlace = p;
+  player.reset(p.x, p.z, Math.PI / 2);
+  camState.init = false;
+  toast(p.extra ? p.name : 'Startgarage', '#f39c12');
+  enterGarage();
 }
 
 function rebuildPlayerModel() {
@@ -859,7 +882,7 @@ function enterGarage(first = false) {
   playerModel.headlight.visible = true;
   playerModel.beam.visible = false;
   $('hud').classList.add('hidden');
-  $('g-title').textContent = 'Deine Garage';
+  $('g-title').textContent = curGarage()?.extra ? curGarage().name : 'Deine Garage';
   audio.workshopAmbience(0.16); // leise Werkstatt-Halle
   $('b-drive').textContent = '🚗 Losfahren';
   if (!first) uiTab = 'car';
@@ -878,7 +901,7 @@ function leaveGarage(first = false) {
   rebuildPlayerModel();
   playerModel.headlight.visible = night;
   playerModel.beam.visible = night;
-  const gp = world.places.find((p) => p.type === 'garage');
+  const gp = curGarage();
   player.reset(gp.x, gp.z + (gp.z > gp.door.z ? 0 : 0), Math.PI / 2);
   game.lastSafe = { x: gp.x, z: gp.z, y: player.y, h: Math.PI / 2 };
   game.ignoreMarker = markers.find((m) => m.kind === 'garage' && Math.hypot(m.x - gp.x, m.z - gp.z) < 1);
@@ -1186,7 +1209,7 @@ function updateWalk(dt, t) {
   if (k >= 1) {
     city.remove(walker);
     game.walk = null;
-    if (w.dir === 'out') { game.walkPlace = w.place; if (w.place.type === 'garage') enterGarage(); else openShop(w.place.type); }
+    if (w.dir === 'out') { game.walkPlace = w.place; if (w.place.type === 'garage') { game.curGarage = w.place; enterGarage(); } else openShop(w.place.type); }
     else game.ignoreMarker = game.nearMarker;
   }
 }
@@ -1406,7 +1429,7 @@ $('tab-body').addEventListener('click', (e) => {
     if (btn.dataset.confirm) { Object.assign(state, defaultState()); state.quality = 'pixel'; saveState(state); rebuildPlayerModel(); garage.build(state); renderUI(); return; }
     btn.dataset.confirm = 1; btn.textContent = 'Wirklich?'; return;
   }
-  if (act === 'inf') { state.infinite = !state.infinite; if (state.infinite) unlockAll(state); saveState(state); renderUI(); return; }
+  if (act === 'inf') { state.infinite = !state.infinite; if (state.infinite) unlockAll(state); syncGarages(); saveState(state); renderUI(); return; }
   if (act === 'dep' || act === 'wd' || act === 'dep1' || act === 'wd1') {
     if (act === 'dep') { state.bank += state.money; state.money = 0; }
     if (act === 'wd') { state.money += state.bank; state.bank = 0; }
@@ -2599,6 +2622,13 @@ function openBigMap() {
 function closeBigMap() { $('bigmap-wrap').classList.add('hidden'); }
 // Ziel setzen oder entfernen (Weltkoordinaten)
 function mapTap(x, z) {
+  // Garage antippen (alle freigeschaltet bei „Unendlich Geld“) = direkt hinteleportieren
+  if (state.infinite) {
+    const r = 16 * ($('bigmap').width / ($('bigmap').clientWidth || 1)) / mapScale();
+    let best = null, bd = r;
+    for (const p of world.places) if (p.type === 'garage') { const d = Math.hypot(p.x - x, p.z - z); if (d < bd) { bd = d; best = p; } }
+    if (best) { teleportGarage(best); return; }
+  }
   if (game.waypoint && Math.hypot(game.waypoint.x - x, game.waypoint.z - z) < 12 / Math.sqrt(mapView.zoom)) { removeMarker(game.waypoint); game.waypoint = null; game.route = null; toast('Wegpunkt gelöscht'); drawBigMap(); return; }
   const t2 = nav.nearest(x, z);
   if (t2 < 0) { toast('Da führt keine Straße hin'); return; }
@@ -3028,7 +3058,7 @@ function frame(now) {
     player.throttle = 0; player.boost = 0;
     audio.update(player, { garage: true, muted });
     // neue Welt: Kacheln rund um die Garage schon im Hintergrund bauen (Worker), damit beim Losfahren alles steht
-    if (NEUWELT && world.places.length) world.preload(world.places[0].x, world.places[0].z);
+    if (NEUWELT && world.places.length) { const gp = curGarage(); world.preload(gp.x, gp.z); }
     renderer.render(garage.scene, garage.camera);
     if (gv.state === 'tune' && holo.obj && !$('gv-holo').classList.contains('hidden')) {
       holo.update(dt);
