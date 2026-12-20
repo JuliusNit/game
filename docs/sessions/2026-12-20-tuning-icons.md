@@ -13,3 +13,8 @@
 **Nachtrag (Julius):** Bodykit-Icons einfarbig grau und nur das Teil, nicht das ganze Auto → Front = Frontschürze mit Splitter, Schweller = Leiste mit Lippe, Heck = Heckschürze mit Diffusor-Finnen, Kotflügel = Radlauf-Verbreiterung, Bodykit-Set = graues Paket mit Flügel.
 
 **Nachtrag 2 (Julius: „das Farbige, aber für alles“):** Alle Tuning-Icons einfarbig grau, Farben entfernt; Folie-Streifen und Nitro-Band hell gezeichnet. Schloss-Abzeichen bleibt gelb.
+
+
+## Nachtrag: Regler grau
+- Gewünscht: Regler im Einstellungs-Menü (Sturz, Spurplatten, Radstand) grau wie die Icons.
+- Umgesetzt: `accent-color` in `src/style.css` (`.tunerow input[type=range]`) von Rot `#e74c3c` auf das Icon-Grau `#8f959c`.
