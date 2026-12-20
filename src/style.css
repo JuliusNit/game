@@ -415,4 +415,9 @@ body.desktop #ammo { right: auto; left: calc(50% - max(15vh, 55px)); }
 #ah-bar .ah-bars { flex: 1; min-width: 0; }
 #ah-bar .bars { margin: 0; }
 @media (max-width: 620px) { #garage-ui.ah #ah-bar { flex-direction: column; gap: 4px; } #ah-bar .ah-info { flex: none; } }
-.kl { display: inline-block; min-width: 1.6em; text-align: center; font-size: 12px; font-weight: bold; padding: 1px 5px; border: 2px solid #000; color: #111; }
+/* Leistungsklasse: Buchstabe in Klassenfarbe + Zahl auf Dunkel (klassen.js classBadge) */
+.kl { display: inline-flex; vertical-align: middle; border: 2px solid #000; box-shadow: 2px 2px 0 #000; font-family: inherit; font-size: 10px; line-height: 1; white-space: nowrap; flex: none; }
+.kl b { padding: 3px 5px; min-width: 1.4em; text-align: center; font-weight: normal; }
+.kl i { font-style: normal; padding: 3px 5px; background: #4a505a; color: #fff; border-left: 2px solid #000; }
+.k-hd { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; margin: 2px 0 8px; }
+.k-hd .nm { margin-bottom: 0 !important; }

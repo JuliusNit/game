@@ -7,12 +7,13 @@ import { measure } from './perf.js';
 
 // lo = ab diesem Leistungsindex (nach oben offen); k = Faktor für Einsätze und Preisgeld
 export const CLASSES = [
-  { id: 'D', lo: 0, k: 0.3, color: '#9aa3ad' },
-  { id: 'C', lo: 50, k: 0.5, color: '#2ecc71' },
-  { id: 'B', lo: 65, k: 0.8, color: '#3498db' },
-  { id: 'A', lo: 80, k: 1.2, color: '#f1c40f' },
-  { id: 'S', lo: 95, k: 1.7, color: '#e67e22' },
-  { id: 'S+', lo: 115, k: 2.4, color: '#e74c3c' },
+// color/fg = Farbe des Buchstabenfelds (S schwarz, S+ orange mit schwarzer Schrift, Julius 2026-12-20)
+  { id: 'D', lo: 0, k: 0.3, color: '#3fa7d6', fg: '#fff' },
+  { id: 'C', lo: 50, k: 0.5, color: '#2ecc71', fg: '#111' },
+  { id: 'B', lo: 65, k: 0.8, color: '#f1c40f', fg: '#111' },
+  { id: 'A', lo: 80, k: 1.2, color: '#e74c3c', fg: '#fff' },
+  { id: 'S', lo: 95, k: 1.7, color: '#111', fg: '#fff' },
+  { id: 'S+', lo: 115, k: 2.4, color: '#ff8c1a', fg: '#000' },
 ];
 const hiOf = (ci) => (ci + 1 < CLASSES.length ? CLASSES[ci + 1].lo : 200);
 
@@ -24,7 +25,9 @@ export function perfIndex(st) {
 }
 export function classOfIndex(x) { let i = 0; while (i + 1 < CLASSES.length && x >= CLASSES[i + 1].lo) i++; return i; }
 export const classOf = (st) => classOfIndex(perfIndex(st));
-export const classBadge = (ci) => `<span class="kl" style="background:${CLASSES[ci].color}">${CLASSES[ci].id}</span>`;
+// Abzeichen: Buchstabenfeld in Klassenfarbe, optional daneben dunkles Zahlenfeld (Leistungsindex × 10)
+export const classBadge = (ci, num) => `<span class="kl"><b style="background:${CLASSES[ci].color};color:${CLASSES[ci].fg}">${CLASSES[ci].id}</b>${num != null ? `<i>${num}</i>` : ''}</span>`;
+export const perfBadge = (st) => { const x = perfIndex(st); return classBadge(classOfIndex(x), Math.round(x * 10)); };
 
 const PERF = ['engine', 'intake', 'turbo', 'exhaust', 'gearbox', 'tires'];
 const LOOK = ['front', 'side', 'rear', 'fender', 'wing', 'rims'];

@@ -31,7 +31,7 @@ import { Audio } from './audio.js';
 import { Music } from './music.js';
 import { PARTS, RIM_COLORS, CALIPER_COLORS, FINISHES, LIVERIES, tuneRanges, PAINTS, NEONS, DECOR, CARS, ENGINES, carById, switchCar, loadState, saveState, computeStats, toolLevel, repTitle, defaultState, partPrice, carPrice, carRating, engineOf, grantKit, withPart, unlockAll } from './tuning.js';
 import { measure, BAR_SCALE } from './perf.js';
-import { classOf, classBadge } from './klassen.js';
+import { classOf, classBadge, perfBadge } from './klassen.js';
 import { buildPartModel } from './partsModel.js';
 import { Holo, buildHoloPart } from './holo.js';
 import { icon, iconURL } from './icons.js';
@@ -1021,7 +1021,7 @@ function renderGv() {
   else if (!x.owned) btn = `<button class="act" disabled>IM TUNING-SHOP KAUFEN · ${fmt(x.price)}</button>`;
   else btn = '<button class="act" data-install="1">EINBAUEN</button>';
   const note = gv.sub === 'neon' && !PARTS.lights.items[state.installed.lights].underglow ? 'Leuchtet nur mit „LED + Unterboden-Neon“ (Licht).' : (x.desc || '');
-  $('gv-info').innerHTML = `<div class="nm">${x.name}</div><div class="ds">${note}</div>${segBars(curM, nxtM, grip(stats), grip(st2))}${btn}`;
+  $('gv-info').innerHTML = `<div class="k-hd"><div class="nm">${x.name}</div>${perfBadge(st2)}</div><div class="ds">${note}</div>${segBars(curM, nxtM, grip(stats), grip(st2))}${btn}`;
   $('gv-holo').classList.toggle('locked', !x.owned || !!x.tool);
   const ib = $('gv-info').getBoundingClientRect(); $('gv-holo').style.top = Math.round(ib.bottom + 6) + 'px';
 }
@@ -1245,7 +1245,9 @@ function bars(m, cmp, extra = []) {
   return h + (cmp ? '<div class="legend"><i></i> dein Auto jetzt <b class="up"></b> besser <b class="down"></b> schlechter</div>' : '') + '</div>';
 }
 // Leistungsklasse (D … S+) eines Autos in Serie, als Abzeichen
-const stockBadge = (id) => classBadge(classOf(computeStats({ ...defaultState(), car: id, cars: [id] })));
+const stockBadge = (id) => perfBadge(computeStats({ ...defaultState(), car: id, cars: [id] }));
+// Werte eines eigenen Autos mit seinen eingebauten Teilen (auch wenn gerade ein anderes gefahren wird)
+function ownStats(id) { if (id === state.car) return stats; const s2 = JSON.parse(JSON.stringify(state)); switchCar(s2, id); return computeStats(s2); }
 const stockMeasure = (id) => measure(computeStats({ ...defaultState(), car: id, cars: [id] }));
 const ownMeasure = () => measure(stats);
 // Zusatzbalken für die Startautos: Ladefläche (Lieferlohn) und Robustheit (Polizei, Rammen)
@@ -1265,7 +1267,7 @@ function renderUI() {
     h += `<div class="cat">Deine Autos</div>`;
     for (const c of CARS.filter((c) => state.cars.includes(c.id))) {
       const cur = state.car === c.id;
-      h += `<div class="item ${cur ? 'inst' : ''}" data-kind="car" data-id="${c.id}"><div class="nm">${c.name}<div class="ds">${c.desc}</div></div>${cur ? '<button class="cur" disabled>Fährt</button>' : '<button class="own" data-act="drive">Nehmen</button>'}</div>`;
+      h += `<div class="item ${cur ? 'inst' : ''}" data-kind="car" data-id="${c.id}"><div class="nm"><div class="k-hd"><span>${c.name}</span>${perfBadge(ownStats(c.id))}</div><div class="ds">${c.desc}</div></div>${cur ? '<button class="cur" disabled>Fährt</button>' : '<button class="own" data-act="drive">Nehmen</button>'}</div>`;
     }
     h += `<div class="note">Tunen: unten rechts auf <b>Tuning</b>. Neue Teile kaufst du im <b style="color:#e74c3c">Tuning-Shop</b>, eingebaut wird hier in der Garage. Neue Autos gibt es im <b style="color:#b06bff">Autohaus</b>.</div>`;
   } else if (uiTab === 'setup') {
@@ -1350,7 +1352,7 @@ function renderUI() {
     }
   } else if (uiTab === 'stats') {
     const c = carById(state.car), base = stockMeasure(state.car), eng = engineOf(state);
-    h += `<div class="cat">Dein Auto: ${c.name} (${c.year})</div><div class="ds">Motor: <b>${eng.name}</b> ${eng.full} · Leistungsklasse ${classBadge(classOf(stats))} · grau = Serie</div>${bars(ownMeasure(), base)}`;
+    h += `<div class="cat">Dein Auto: ${c.name} (${c.year})</div><div class="ds">Motor: <b>${eng.name}</b> ${eng.full} · Leistungsklasse ${perfBadge(stats)} · grau = Serie</div>${bars(ownMeasure(), base)}`;
     h += `<div class="stat"><span>Grip vorne / hinten</span><b>${stats.muF.toFixed(2)} / ${stats.muR.toFixed(2)}</b></div><div class="stat"><span>Schaltzeit</span><b>${Math.round(stats.shiftTime * 1000)} ms</b></div><div class="stat"><span>Höchstdrehzahl</span><b>${stats.maxRpm} U/min</b></div>`;
     h += `<div class="cat">Eingebaut</div>`;
     for (const [k, cat] of Object.entries(PARTS)) h += `<div class="stat"><span>${cat.name}</span><span>${cat.items[state.installed[k]].name}</span></div>`;
