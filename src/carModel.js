@@ -271,6 +271,11 @@ export function buildCarModel(st, opts = {}) {
   const inLid = (ax, z, kind = 'front') => ax < lidHW(z) && (kind === 'front'
     ? z > z3 + 0.07 + r * 0.5 && z < b.L - (b.endR ?? 0.1) - (b.hoodNose ?? 0.03)
     : z < z0 - 0.06 - r * 0.5 && z > (kind === 'mid' ? 0.3 : (b.endRr ?? b.endR ?? 0.1) + 0.04));
+  const trunkKind = bayKind === 'front' ? 'rear' : 'front';
+  // Geschlossene Haube mit Lader, der nicht drunter passt: echter Motor wird eingepasst, nur was durch die Haube ragt bleibt
+  // (gleich wie in der Garage), die Haube bekommt dort ein Loch
+  const pokeOnly = !bay && !police && !traffic && !opts._grid && !opts._noPoke && !st.noHood && !!(st.compKind || st.turboKind === 't42');                                 // Kofferraumdeckel gegenüber vom Motor
+  const lidSkin = (ax, y, z) => y > topAt(b, z) - (b.crown ?? 0.035) * (ax / (b.W / 2)) ** 2 - 2 * r - 0.015; // so dick wie Haube/Deckel
   const archD = (z, y) => Math.min(Math.hypot(z - zR, y - yc), Math.hypot(z - zF, y - yc) - 0.035); // vorn 3,5 cm mehr: Reifen schwenkt beim Lenken aus
   const archDS = (z, y) => Math.min(Math.hypot(z - zR, y - ycS), Math.hypot(z - zF, y - ycS));
   const AIRS = police || traffic ? AIR : 0.03;
@@ -792,7 +797,7 @@ export function buildCarModel(st, opts = {}) {
   const engC = (engZ[0] + engZ[1]) / 2;
   const surf = (za, zb) => { let m = 9; for (let z = za; z <= zb; z += r) m = Math.min(m, topAt(b, z)); return m; };
   // C) Roots-Lader schaut aus der Haube: Gehäuse mit Rippen, Riemenscheibe, Hutze (Maße nach 4-71/6-71/8-71)
-  const roots = { r471: [0.34, 0.22, 0.1, 0.14], r671: [0.44, 0.26, 0.13, 0.2], r871: [0.5, 0.28, 0.15, 0.22] }[kit && !bay && !opts._noPoke ? st.compKind : ''];
+  const roots = { r471: [0.34, 0.22, 0.1, 0.14], r671: [0.44, 0.26, 0.13, 0.2], r871: [0.5, 0.28, 0.15, 0.22] }[kit && !bay && !pokeOnly && !opts._noPoke ? st.compKind : ''];
   if (roots) {
     const [len, w, ch, hh] = roots, za = engC - len / 2, zb = engC + len / 2, base = surf(za, zb), tMax = Math.max(topAt(b, za), topAt(b, zb));
     const top = tMax + ch;
@@ -816,7 +821,7 @@ export function buildCarModel(st, opts = {}) {
     }
   }
   // D) Riesen-Turbo schaut durch ein Loch in der Haube (Verdichter mit rotem Pilzfilter nach vorn)
-  if (kit && !bay && !opts._noPoke && st.turboKind === 't42' && bayKind === 'front') {
+  if (kit && !bay && !pokeOnly && !opts._noPoke && st.turboKind === 't42' && bayKind === 'front') {
     const tz = engC, t = topAt(b, tz), tx = 0.3, cy = t + 0.02, R = 0.12;
     fillM(tx - 0.18, tx + 0.18, t - 0.04, t + 0.01, tz - 0.18, tz + 0.18, (x, y, z) => { const d = Math.hypot(x - tx, z - tz); return d < R + 0.05 && d > R - 0.01 ? C.GAP : 0; }, false);
     fillM(tx - 0.08, tx + 0.08, t - 0.08, cy + R, tz - R, tz + R, (x, y, z) => (Math.hypot(y - cy, z - tz) < R ? (Math.abs(x - tx) < 0.03 ? C.TURBC : C.CHROME) : 0), false);
@@ -918,7 +923,7 @@ export function buildCarModel(st, opts = {}) {
       const tr = bayKind === 'front' ? [0.16, z0 - 0.08] : [z3 + 0.16, b.L - 0.22];
       zc0 = (tr[0] + tr[1]) / 2; floorT = topAt(b, zc0) - 0.36; trunkTr = tr;
       for (let iz = 0; iz < GZ; iz++) { const z = Zp(iz); if (z < tr[0] || z > tr[1]) continue; const hwz = planHW(b, z) - 0.09;
-        for (let iy = 0; iy < GY; iy++) { const y = Y(iy); if (y <= floorT) continue; for (let ix = 0; ix < GX; ix++) if (reg[I(ix, iy, iz)] === 1 && Math.abs(X(ix)) < hwz) reg[I(ix, iy, iz)] = 0; } }
+        for (let iy = 0; iy < GY; iy++) { const y = Y(iy); if (y <= floorT) continue; for (let ix = 0; ix < GX; ix++) if (reg[I(ix, iy, iz)] === 1 && Math.abs(X(ix)) < hwz && !(lidSkin(Math.abs(X(ix)), y, z) && !inLid(Math.abs(X(ix)), z, trunkKind))) reg[I(ix, iy, iz)] = 0; } }
       for (let iz = 0; iz < GZ; iz++) { const z = Zp(iz); if (z < tr[0] || z > tr[1]) continue; for (let ix = 0; ix < GX; ix++) { if (Math.abs(X(ix)) >= planHW(b, z) - 0.09) continue; for (let iy = GY - 1; iy >= 0; iy--) if (Y(iy) <= floorT && reg[I(ix, iy, iz)]) { reg[I(ix, iy, iz)] = 100 + C.TRIM; break; } } } // Teppich: oberste verbliebene Lage
     }
     // Flaschen aus derselben Bau-Funktion wie im Hologramm (partsModel.nitroBottleMesh), stehen auf dem Boden
@@ -946,12 +951,13 @@ export function buildCarModel(st, opts = {}) {
   // passt, wird innen abgeschnitten. Motorraum-Einbauten (Domlager, Batterie, Behälter …) weichen dem Motor.
   let engFit = null;
   const hoodHole = new Set();
-  if (bay && !_grid) {
+  if ((bay || pokeOnly) && !_grid) {
+    const bayZ = bay || (bayKind === 'front' ? [z3 + 0.12, b.L] : bayKind === 'mid' ? [0.3, z0 - 0.02] : [0, z0 - 0.04]);
     const front = bayKind === 'front', rot = bayKind === 'mid' ? Math.PI / 2 : bayKind === 'rear' ? Math.PI : 0;
     const eOpt = { stage: st.engineStage, turboKind: st.turboKind, compKind: st.compKind, intake: st.intake };
     let em = prepareEngine(st.engineId, eOpt);
     const cs = Math.round(Math.cos(rot)), sn = Math.round(Math.sin(rot));
-    const eb = front ? [bay[0] - 0.2, b.L - 0.43] : bayKind === 'rear' ? [0.3, bay[1]] : bay; // vorn darf der Motor ein Stück unter das Windlauf-Blech
+    const eb = front ? [bayZ[0] - 0.2, b.L - 0.43] : bayKind === 'rear' ? [0.3, bayZ[1]] : bayZ; // vorn darf der Motor ein Stück unter das Windlauf-Blech
     const lenZ = rot ? em.size.x : em.size.z;
     const hoodT = st.noHood ? 0.01 : 2 * r + 0.015;                            // Haube 2 Auto-Voxel dick + Luft
     const hoodIn = (x, z) => topAt(b, z) - (z > z3 || z < z0 ? (b.crown ?? 0.035) * (x / (b.W / 2)) ** 2 : 0) - hoodT;
@@ -1043,6 +1049,7 @@ export function buildCarModel(st, opts = {}) {
       cut.n++;
       const why = over && !poke ? 'top' : cy - 0.5 * em.res < floorY ? 'bottom' : Math.abs(cx) > sideIn(cz) ? 'side' : inTire(cx, cy, cz) ? 'tire' : front && cz > b.L - 0.27 ? 'front' : null;
       if (why) { cut[why]++; (cut.byId[vid] ??= {})[why] = (cut.byId[vid][why] || 0) + 1; em.drop(k); return; } // byId: welche Teile (Farbe) wo abgeschnitten (Prüfansicht)
+      if (pokeOnly && !over) { em.drop(k); return; }                       // Haube zu: nur was durchschaut
       if (over) cut.poke++;
       if (cz > zFront) zFront = cz;
       const ix = cell(cx + GX * r / 2), iy = cell(cy), iz = cell(cz + PAD);
@@ -1051,7 +1058,12 @@ export function buildCarModel(st, opts = {}) {
       if (lo === undefined || iy < lo) occ.set(key, iy);
     });
     // Motor hat Vorrang: Einbauten in seinen Spalten (ab Motor-Unterkante) weichen; Außenhaut und Haube bleiben
-    for (const [key, lo] of occ) {
+    if (pokeOnly) for (const key of hoodHole) {                              // Loch in der geschlossenen Haube, Boden dunkel
+      const [ix, iz] = key.split(',').map(Number), t = topAt(b, Zp(iz));
+      if (!inLid(Math.abs(X(ix)), Zp(iz), bayKind)) continue;
+      for (let iy = GY - 1; iy >= 0; iy--) { const k = I(ix, iy, iz); if (Y(iy) < t - 4 * r) break; if (reg[k] && reg[k] < 100) reg[k] = Y(iy) > t - 3 * r ? 0 : 100 + C.TRIM; }
+    }
+    if (!pokeOnly) for (const [key, lo] of occ) {
       const [ix, iz] = key.split(',').map(Number), z = Zp(iz), x = X(ix);
       if (Math.abs(x) > sideIn(z) - r) continue;
       for (let iy = lo; iy < GY; iy++) { if (Y(iy) > topAt(b, z) - 2 * r) break; const k = I(ix, iy, iz); if (reg[k]) reg[k] = 0; }
@@ -1270,9 +1282,9 @@ export function buildCarModel(st, opts = {}) {
       if (eT && fine) {
         if (Math.abs(z - (z3 + 0.07)) <= r * 0.5 && ax < lidHW(z) + r) id = C.GAP;
         if (id === upper && !inLid(ax, z) && (inLid(ax - r, z) || inLid(ax, z - r) || inLid(ax, z + r))) id = C.GAP;      // Haubenfuge
-        if (bayKind !== 'front' && id === upper && !inLid(ax, z, bayKind) && (inLid(ax - r, z, bayKind) || inLid(ax, z + r, bayKind) || inLid(ax, z - r, bayKind))) id = C.GAP; // Motordeckel-Fuge
+        if ((bayKind !== 'front' || (!b.bed && z0 > 0.3)) && id === upper && !inLid(ax, z, bayKind === 'front' ? 'rear' : bayKind) && (inLid(ax - r, z, bayKind === 'front' ? 'rear' : bayKind) || inLid(ax, z + r, bayKind === 'front' ? 'rear' : bayKind) || inLid(ax, z - r, bayKind === 'front' ? 'rear' : bayKind))) id = C.GAP; // Motordeckel-Fuge
         if (z > z3 && z < z3 + 0.05 && !b.darkLens) id = C.TRIM;
-        if (Math.abs(z - (z0 - 0.06)) <= r * 0.5 && !b.bed && z0 > 0.3) id = C.GAP;
+        if (Math.abs(z - (z0 - 0.06)) <= r * 0.5 && !b.bed && z0 > 0.3 && ax < lidHW(z) + r) id = C.GAP;
         if (b.bed && z < b.bed[1] + 0.02 && z > b.bed[0] - 0.02 && y < 0.55) id = C.TRIM;
       }
     } else {
@@ -1388,7 +1400,7 @@ export function buildCarModel(st, opts = {}) {
     const cut = (ix, iy, iz) => inG(ix, iy, iz) && cl.reg[I(ix, iy, iz)] && !(reg[I(ix, iy, iz)] && reg[I(ix, iy, iz)] < 100) && !hg.get(ix, iy, iz);
     for (let iz = 0; iz < GZ; iz++) for (let iy = 0; iy < GY; iy++) for (let ix = 0; ix < GX; ix++) {
       const k = I(ix, iy, iz), v = reg[k];
-      if (v >= 100 && !cl.reg[k] && Y(iy) > topAt(b, Zp(iz)) - 3 * r) { g.set(ix, iy, iz, 0); continue; } // Motorraum-Teile, die über die geschlossene Haube ragen
+      if (v >= 100 && !cl.reg[k] && Y(iy) > topAt(b, Zp(iz)) - 3 * r && !hoodHole.has(ix + ',' + iz)) { g.set(ix, iy, iz, 0); continue; } // Motorraum-Teile, die über die geschlossene Haube ragen
       if (!v || !cl.reg[k] || hg.get(ix, iy, iz)) continue;
       if (v >= 100) { if (cl.reg[k] >= 100) g.set(ix, iy, iz, cl.g.get(ix, iy, iz)); continue; } // Anbauteile wie Leuchten: wie geschlossen
       const fresh = cut(ix + 1, iy, iz) || cut(ix - 1, iy, iz) || cut(ix, iy + 1, iz) || cut(ix, iy - 1, iz) || cut(ix, iy, iz + 1) || cut(ix, iy, iz - 1);
@@ -1417,7 +1429,7 @@ export function buildCarModel(st, opts = {}) {
       const inT = z >= trunkTr[0] - r, t = topAt(b, Math.max(z, trunkTr[0]));
       for (let iy = 0; iy < GY; iy++) for (let ix = 0; ix < GX; ix++) {
         const y = Y(iy), cur = g.get(ix, iy, iz), id = cl.g.get(ix, iy, iz);
-        if (inT && !cur && id && y > t - 2.5 * r) { tg.set(ix, iy, iz, id); n++; }                            // Deckel-Haut
+        if (inT && !cur && id && y > t - 2.5 * r && inLid(Math.abs(X(ix)), z, trunkKind)) { tg.set(ix, iy, iz, id); n++; }                            // Deckel-Haut
         else if (cur && y > t - 0.5 * r) { tg.set(ix, iy, iz, cur); g.set(ix, iy, iz, 0); }                  // ganzer Flügel/Spoiler auf dem Deckel
       }
     }
