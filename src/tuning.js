@@ -418,12 +418,13 @@ export function saveState(s) {
   try { localStorage.setItem(SAVE_KEY, JSON.stringify(s)); } catch { memoryStore = JSON.parse(JSON.stringify(s)); }
 }
 export function toolLevel(s) { return s.infinite ? DECOR.tool.items.length : s.decor.tool + 1; } // Testmodus: höchste Stufe
-// Testmodus „Unendlich Geld“: alle Teile, Lacke, Lackarten, Folien und Garagen-Deko besitzen
+// Testmodus „Unendlich Geld“: alle Autos, Teile, Lacke, Lackarten, Folien und Garagen-Deko besitzen
 export function unlockAll(s) {
   const all = (n) => Array.from({ length: n }, (_, i) => i);
   for (const k of Object.keys(PARTS)) s.owned[k] = all(PARTS[k].items.length);
   s.paintsOwned = all(PAINTS.length); s.finishesOwned = all(FINISHES.length); s.liveriesOwned = all(LIVERIES.length);
   for (const k of Object.keys(DECOR)) s.decorOwned[k] = all(DECOR[k].items.length);
+  if (!s.starterPending) for (const c of CARS) if (!s.cars.includes(c.id)) s.cars.push(c.id); // alle Autos (erst nach der Startauto-Wahl)
 }
 
 // Welcher Motor steckt drin (Serie oder Swap)
