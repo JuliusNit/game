@@ -1010,7 +1010,7 @@ function renderGv() {
   const x = gvItems(gv.sub).find((y) => y.i === gv.sel);
   if (!x) return;
   const curM = measure(stats), s2 = gvPreviewState(), st2 = computeStats(s2), nxtM = measure(st2);
-  const grip = (st) => (st.muF + st.muR) / 2;
+  const grip = (st) => (st.muF + st.muR) / 2 * (1 + ((st.dfF || 0) + (st.dfR || 0)) * 1600 / (st.mass * 9.81)); // Grip bei 144 km/h (mit Abtrieb)
   let btn;
   if (x.inst) btn = '<button class="act" disabled>EINGEBAUT</button>';
   else if (x.tool) btn = `<button class="act" disabled>WERKZEUG STUFE ${x.tool} NÖTIG</button>`;

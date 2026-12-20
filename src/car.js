@@ -127,9 +127,21 @@ export class Car {
     const spd = this.speed;
     this.beta = spd > 2 ? Math.atan2(this.vy, Math.abs(this.vx)) : 0;
     const lock = st.steerLock || 1; // Lenkwinkel-Kit: mehr Einschlag
-    const maxSteer = clamp((0.6 - clamp(spd / 40, 0, 1) * 0.36) * Math.sqrt(lock) + Math.abs(this.beta) * 1.0, 0.22, 0.7 * lock);
+    const maxSteer = clamp((0.6 - clamp(spd / 40, 0, 1) * 0.3) * Math.sqrt(lock) + Math.abs(this.beta) * 1.0, 0.26, 0.7 * lock);
     const steerIn = clamp(inp.steer || 0, -1, 1);
     let steerTarget = -steerIn * maxSteer;
+    if (!this.driftMode && this.vx > 10) {
+      // Lenkhilfe bei Tempo: Vorderräder nur so weit einschlagen, wie die Reifen Seitenhalt
+      // aufbauen (knapp über dem Haftmaximum). Mehr Einschlag würde nur schieben (Untersteuern).
+      // Grip der Vorderreifen (Reifen, Fahrwerk, Abtrieb) bestimmt so, wie scharf das Auto einlenkt.
+      const vAlignF = Math.atan2(this.vy + this.a * this.w, this.vx);
+      const dfF = 1 + (st.dfF || 0) * this.vx * this.vx / (G * this.m * this.b / this.L);
+      // In der Stadt (unter 20 m/s) darf man weiter einschlagen und das Auto enger um die Ecke schieben
+      // Rutschiges Heck (Drift-Reifen) = etwas weniger Einschlag, damit es nicht sofort ausbricht
+      const peak = st.muF * dfF / 10 * 1.25 * Math.sqrt(lock) * Math.sqrt(Math.min(1, st.muR / st.muF)) * (1 + clamp((20 - this.vx) / 10, 0, 1) * 1.5);
+      // Nur Einschlag wegnehmen, nie selbst gegenlenken (sonst schaukelt sich das Heck auf)
+      steerTarget = clamp(steerTarget, Math.min(0, vAlignF - peak), Math.max(0, vAlignF + peak));
+    }
     if (this.driftMode && this.vx > 3) {
       // Im Drift lenkt man gegen: Vorderräder zeigen in Fahrtrichtung, die Eingabe
       // lenkt von dort aus etwas ein (enger) oder weiter gegen (Drift öffnen)
@@ -154,8 +166,11 @@ export class Car {
     if (this.driftMode) {
       this.driftT += dt;
       this.offT = throttle < 0.1 && !inp.handbrake ? this.offT + dt : 0;
-      // Ende: zu langsam, in der Luft, Auto wieder gerade, Gas weg oder Fußbremse
-      if (spd < 5 || this.airborne || (absB < 0.1 && this.driftT > 0.5) || this.offT > 0.6 || brake > 0.1) { this.driftMode = false; this.driftT = 0; }
+      // Lenkrad gerade oder gegen die Driftrichtung = Drift aussteuern: Winkel läuft zurück, dann Grip
+      const relIn = steerIn * (this.driftDir || 1);
+      this.straightT = relIn < 0.15 && this.driftT > 0.3 ? (this.straightT || 0) + dt : 0;
+      // Ende: zu langsam, in der Luft, Auto wieder gerade, gerade gelenkt, Gas weg oder Fußbremse
+      if (spd < 5 || this.airborne || (absB < 0.1 && this.driftT > 0.5) || (this.straightT > 0.2 && absB < 0.22) || this.straightT > 0.7 || this.offT > 0.6 || brake > 0.1) { this.driftMode = false; this.driftT = 0; this.straightT = 0; }
     }
     // Fehlzündung beim Gaswegnehmen bei hoher Drehzahl
     if (this.lastThrottle > 0.5 && throttle < 0.1 && this.rpm > st.maxRpm * 0.7) this.backfire = 0.25;
@@ -196,8 +211,10 @@ export class Car {
     let axAcc = 0, ayAcc = 0;
     for (let i = 0; i < N; i++) {
       const transfer = clamp(m * this.ax * 0.5 / this.L, -m * G * 0.25, m * G * 0.25);
-      const Nf = m * G * b / this.L - transfer;
-      const Nr = m * G * a / this.L + transfer;
+      // Abtrieb wächst mit v²: Grundabtrieb jedes Autos + Splitter/Schweller vorn, Flügel/Diffusor hinten
+      const v2 = this.airborne ? 0 : this.vx * this.vx;
+      const Nf = m * G * b / this.L - transfer + (st.dfF || 0) * v2;
+      const Nr = m * G * a / this.L + transfer + (st.dfR || 0) * v2;
       const Cf = 10 * Nf, Cr = 11 * Nr;
       const d = this.steerAngle;
       const grip = this.airborne ? 0.05 : 1;
@@ -266,7 +283,9 @@ export class Car {
         const rel = steerIn * dir;
         // Mehr Lenkeinschlag erlaubt größere Driftwinkel; die Sperre hält beide Hinterräder gleichmäßig am Durchdrehen
         const lk = st.steerLock || 1;
-        const target = dir * clamp(0.32 + throttle * (0.2 + 0.04 * (st.lsd || 0)) + rel * 0.22 * lk, 0.1, 0.75 + (lk - 1) * 0.45);
+        // Reinlenken hält den Drift (mehr Lenkung = mehr Winkel); gerade/gegenlenken = Winkel läuft auf 0
+        const into = clamp((rel - 0.15) / 0.85, 0, 1);
+        const target = rel < 0.15 ? dir * 0.04 : dir * clamp(0.2 + throttle * (0.14 + 0.03 * (st.lsd || 0)) + into * 0.38 * lk, 0.1, 0.75 + (lk - 1) * 0.45);
         // dβ/dt = ωv − ω  →  ω so wählen, dass β zum Zielwinkel läuft
         const vAng = this.heading + be;
         let wv = this.prevVAng === undefined ? this.w : (vAng - this.prevVAng) / h;
@@ -279,7 +298,7 @@ export class Car {
         this.prevVAng = undefined;
         // Stabilitätshilfe (ESP): ohne Drift-Modus wird das Heck wieder eingefangen
         const lim = inp.handbrake ? 0.75 : 0.07;
-        if (Math.abs(this.vx) > 4 && Math.abs(be) > lim) this.w += (be - Math.sign(be) * lim) * (inp.handbrake ? 9 : 5) * h * Math.sign(this.vx);
+        if (Math.abs(this.vx) > 4 && Math.abs(be) > lim) this.w += (be - Math.sign(be) * lim) * (inp.handbrake ? 9 : 5 + 30 * Math.max(0, Math.abs(be) - 0.15)) * h * Math.sign(this.vx); // weiter quer = kräftiger einfangen
       }
       axAcc += ax; ayAcc += ay;
       this.slipF = aF; this.slipR = aR;

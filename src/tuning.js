@@ -486,7 +486,12 @@ export function computeStats(s) {
   const track = tv('track', 0), wbAdd = tv('wb', 0);
   const roll = su.roll * (su.stiff ? 1.45 - 0.9 * stiff : 1);
   const minH = Math.min(...PARTS.suspension.items.map((x) => (x.adj ? x.adj[1] : x.height)));
-  const aero = (fr.grip || 1) * (sd.grip || 1) * (rr.grip || 1) * (fe.grip || 1) * (wg.grip || 1);
+  // Aero-Teile wirken als Abtrieb (∝ v²) statt als fester Grip: Splitter vorn,
+  // Schweller/Kit/Diffusor halb/halb, Flügel 2/3 hinten + 1/3 vorn (abgestimmt mit der Front, sonst nur Untersteuern).
+  // (Teil-Grip − 1) × 3 = Zusatzlast in Anteilen des Gewichts bei 40 m/s.
+  const aero = fe.grip || 1; // Verbreiterung = breitere Reifen = fester Grip
+  const half = ((sd.grip || 1) - 1 + (rr.grip || 1) - 1) / 2, wgA = (wg.grip || 1) - 1;
+  const dfFront = 0.04 + ((fr.grip || 1) - 1 + half + wgA / 3) * 3, dfRear = 0.05 + (half + wgA * 2 / 3) * 3;
   const susGrip = su.grip * (su.stiff ? 1 + 0.03 * (1 - Math.abs(stiff - 0.6) * 2) : 1);
   const trackGrip = 1 + track * 1.2;
   const base = susGrip * aero * car.grip * trackGrip;
@@ -505,6 +510,7 @@ export function computeStats(s) {
     springColor: su.spring ?? 0x6e7378, airRide: !!su.air, susAdj: !!su.adj, susStiff: !!su.stiff,
     camberF: camberF * Math.PI / 180, camberR: camberR * Math.PI / 180, track,
     steerLock: ar.lock || 1,
+    dfF: dfFront * 9.81 * mass / 1600, dfR: dfRear * 9.81 * mass / 1600, // N pro (m/s)²: Anteil des Gewichts bei 40 m/s
     muF: ti.front * base * camberGrip(camberF, -3), muR: ti.rear * base * camberGrip(camberR, -1.5),
     drag: cal.cd * (fr.drag || 1) * (sd.drag || 1) * (rr.drag || 1) * (wg.drag || 1) * (hd.drag || 1), noHood: !!hd.off, hoodStyle: hd.hood || null,
     wheelR: cal.wr, wb: car.wb + wbAdd, wbAdd, engineAt: car.engineAt || 'front',
