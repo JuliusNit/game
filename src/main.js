@@ -1461,10 +1461,32 @@ $('tab-body').addEventListener('change', (e) => {
 // Nitro: Balken unter dem Ladedruck + runder NOS-Knopf (Touch), Taste N
 const nosHud = (() => { const wrap = document.createElement('div'); wrap.className = 'bar'; wrap.style.cssText = 'display:none'; const fill = document.createElement('div'); fill.style.cssText = 'height:100%;width:100%;background:linear-gradient(90deg,#2b6cff,#8fd0ff)'; wrap.appendChild(fill); $('speedo').appendChild(wrap); return { wrap, fill }; })();
 const nosBtn = (() => {
-  const el = document.createElement('div'); el.textContent = 'NOS'; el.title = 'Nitro (N)';
-  el.style.cssText = 'display:none;position:fixed;right:calc(24px + env(safe-area-inset-right));top:42%;width:64px;height:64px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#6fa8ff,#1d4fb8);color:#fff;font:bold 15px monospace;display:none;align-items:center;justify-content:center;box-shadow:0 3px 0 #0b2a6a;user-select:none;touch-action:none;z-index:20';
+  // Pixel-Art-Knopf (24x24, hochskaliert) links über dem Gaspedal
+  const el = document.createElement('div'); el.title = 'Nitro (N)';
+  el.style.cssText = 'display:none;position:fixed;left:calc(22px + env(safe-area-inset-left));bottom:calc(max(30vh, 120px) + 46px);width:96px;height:96px;user-select:none;touch-action:none;z-index:20;filter:drop-shadow(0 4px 0 rgba(0,0,0,0.45))';
+  const cv = document.createElement('canvas'); cv.width = cv.height = 24;
+  cv.style.cssText = 'width:100%;height:100%;image-rendering:pixelated;pointer-events:none;display:block';
+  el.appendChild(cv);
+  const ctx = cv.getContext('2d');
+  if (ctx) {
+    const px = (x, y, col) => { ctx.fillStyle = col; ctx.fillRect(x, y, 1, 1); };
+    for (let y = 0; y < 24; y++) for (let x = 0; x < 24; x++) {
+      const dx = x + 0.5 - 12, dy = y + 0.5 - 12, r = Math.hypot(dx, dy);
+      if (r >= 12) continue;
+      if (r >= 11) px(x, y, '#0b0c0e');                          // Rand
+      else if (r >= 10) px(x, y, dy > 0 ? '#0b2a6a' : '#3a7bff'); // Ring: unten Schatten, oben Licht
+      else if (dx + dy < -9) px(x, y, '#8fc0ff');                // Glanz oben links
+      else if (dx + dy < 2) px(x, y, '#2f6ae0');
+      else px(x, y, '#1d4fb8');
+    }
+    const glyph = { N: ['1001', '1101', '1011', '1001', '1001'], O: ['0110', '1001', '1001', '1001', '0110'], S: ['0111', '1000', '0110', '0001', '1110'] };
+    for (const [off, col] of [[1, '#0b0c0e'], [0, '#ffffff']]) // erst Schatten, dann Schrift
+      [...'NOS'].forEach((ch, i) => glyph[ch].forEach((row, gy) => [...row].forEach((b, gx) => {
+        if (b === '1') px(5 + i * 5 + gx + off, 10 + gy + off, col);
+      })));
+  }
   const o = { el, held: false };
-  const set = (v) => (ev) => { ev.preventDefault(); o.held = v; el.style.transform = v ? 'translateY(3px)' : ''; };
+  const set = (v) => (ev) => { ev.preventDefault(); o.held = v; el.style.transform = v ? 'translateY(3px)' : ''; cv.style.filter = v ? 'brightness(1.35)' : ''; };
   el.addEventListener('pointerdown', (ev) => { el.setPointerCapture?.(ev.pointerId); set(true)(ev); });
   for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) el.addEventListener(t, set(false));
   document.body.appendChild(el);
