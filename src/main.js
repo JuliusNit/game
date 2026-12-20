@@ -544,7 +544,7 @@ function equipFootGun() {
   if (footGun) arm.remove(footGun);
   footGun = buildWeaponModel(state.weapon);
   footGun.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(new THREE.Vector3(0, -1, 0), new THREE.Vector3(0, 0, 1), new THREE.Vector3(-1, 0, 0)));
-  footGun.position.set(0.06, -0.57 + footGun.userData.L * GRIP[state.weapon], -0.09); // Griff in der Faust (Figur in 16 Voxel/m)
+  footGun.position.set(0.06, -0.57 + footGun.userData.L * GRIP[state.weapon], -0.09); // Griff in der Faust (Figur in 24 Voxel/m, Hand wie vorher)
   footGun.traverse((o) => { if (o.isMesh) o.castShadow = true; });
   arm.add(footGun);
   if (game.foot) game.foot.reload = 0;

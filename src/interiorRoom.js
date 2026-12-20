@@ -520,56 +520,75 @@ export function buildRoom(kind) {
 }
 
 // ======================================================================
-// Spielfigur in 16 Voxel/m: 1,81 m groß. Gesicht mit Nase, Augen, Ohren; Hemd, Gürtel, Schuhe.
+// Spielfigur in 24 Voxel/m (E = 1/24 m): 1,79 m groß (mit Mütze 1,83 m). Gesicht mit Nase, Augen, Brauen, Ohren;
+// Hemd mit Knopfleiste und Brusttasche, Gürtel, Schuhe. Maße und Drehpunkte wie bisher (Hüfte 0,75 m, Schulter 1,35 m).
 // Teile legL/legR/armL/armR drehen um Hüfte/Schulter (rotation.x), Blickrichtung +z.
 export function buildPerson({ shirt = 0x2e6fd8, pants = 0x2b2f36, hair = 0x3b2a1a, skin = 0xe0ac7e, shoes = 0x1b1b1d, tie = null, overall = false, beard = null, cap = null } = {}) {
+  const E = 1 / 24;
   const pal = [null];
   const P = (color, jitter = 0.03) => (pal.push({ color, jitter }), pal.length - 1);
-  const SK = P(skin, 0.02), SKD = P(new THREE.Color(skin).multiplyScalar(0.82).getHex(), 0.02), SH = P(shirt, 0.04), SHD = P(new THREE.Color(shirt).multiplyScalar(0.8).getHex(), 0.03);
-  const PA = P(overall ? shirt : pants, 0.04), HA = P(hair, 0.06), EYE = P(0x15161a, 0), WH = P(0xf2f2f2, 0), MO = P(0x9a5a4a, 0.02), BE = P(0x1a1a1a, 0.02), BU = P(0xc9a227, 0), SO = P(shoes, 0.03);
+  const dark = (c, k) => new THREE.Color(c).multiplyScalar(k).getHex();
+  const SK = P(skin, 0.02), SKD = P(dark(skin, 0.82), 0.02), SH = P(shirt, 0.04), SHD = P(dark(shirt, 0.8), 0.03);
+  const PA = P(overall ? shirt : pants, 0.04), PAD = P(dark(overall ? shirt : pants, 0.8), 0.03), HA = P(hair, 0.06), EYE = P(0x15161a, 0), WH = P(0xf2f2f2, 0);
+  const MO = P(0x9a5a4a, 0.02), BE = P(0x1a1a1a, 0.02), BU = P(0xc9a227, 0), SO = P(shoes, 0.03), SOD = P(dark(shoes, 0.6), 0.02);
   const TI = tie != null ? P(tie, 0.03) : SH;
-  // Rumpf + Kopf: x 0..6 (7 breit), z 0..3 (4 tief), Gesicht zeigt nach +z
-  const b = new VoxGrid(9, 30, 7);
-  const box = (x0, y0, z0, x1, y1, z1, v) => b.box(x0 + 1, y0, z0 + 1, x1 + 1, y1, z1 + 1, v);
-  const set = (x, y, z, v) => b.set(x + 1, y, z + 1, v);
-  box(0, 12, 0, 6, 13, 3, PA);              // Hüfte (Hose)
-  box(0, 13, 0, 6, 13, 3, overall ? PA : BE); if (!overall) set(3, 13, 4, BU);  // Gürtel mit Schnalle
-  box(0, 14, 0, 6, 20, 3, SH);              // Oberkörper
-  box(-0, 20, 0, 6, 21, 3, SH);
-  if (overall) { box(1, 14, 3, 5, 18, 3, PA); box(1, 19, 3, 1, 20, 3, PA); box(5, 19, 3, 5, 20, 3, PA); }
-  box(2, 21, 3, 4, 21, 3, SHD);             // Kragen-Ausschnitt
-  set(2, 21, 4, SH); set(4, 21, 4, SH);     // Kragenspitzen
-  if (tie != null) { box(3, 15, 4, 3, 20, 4, TI); set(3, 21, 3, TI); }
-  else for (let y = 15; y <= 20; y += 2) set(3, y, 4, SHD); // Knopfleiste
-  box(2, 22, 1, 4, 22, 3, SK);              // Hals
-  // Kopf x 1..5, y 23..27, z 0..4
-  box(1, 23, 0, 5, 27, 4, SK);
-  set(2, 25, 4, WH); set(4, 25, 4, WH); set(2, 25, 5, EYE); set(4, 25, 5, EYE); // Augen (Pupille vorne)
-  set(3, 24, 5, SKD); set(3, 25, 5, SKD);  // Nase steht vor
-  box(2, 23, 4, 4, 23, 4, MO);              // Mund
-  set(0, 24, 2, SKD); set(0, 25, 2, SKD); set(6, 24, 2, SKD); set(6, 25, 2, SKD); // Ohren
+  // Rumpf + Kopf: x 0..9 (10 breit = 0,42 m), z 0..5 (6 tief = 0,25 m), Gesicht zeigt nach +z
+  const b = new VoxGrid(14, 46, 12);
+  const box = (x0, y0, z0, x1, y1, z1, v) => b.box(x0 + 2, y0, z0 + 2, x1 + 2, y1, z1 + 2, v);
+  const set = (x, y, z, v) => b.set(x + 2, y, z + 2, v);
+  box(0, 18, 0, 9, 20, 5, PA);                                   // Hüfte (Hose)
+  box(0, 21, 0, 9, 21, 5, overall ? PA : BE);                    // Gürtel
+  if (!overall) { set(4, 21, 6, BU); set(5, 21, 6, BU); }        // Schnalle
+  box(0, 22, 0, 9, 32, 5, SH);                                   // Oberkörper
+  set(0, 32, 0, 0); set(9, 32, 0, 0); set(0, 32, 5, 0); set(9, 32, 5, 0); // runde Schultern
+  if (overall) {                                                 // Latz und Träger
+    box(2, 22, 5, 7, 28, 5, PA); box(2, 29, 5, 2, 32, 5, PA); box(7, 29, 5, 7, 32, 5, PA);
+    box(2, 29, 0, 2, 32, 0, PA); box(7, 29, 0, 7, 32, 0, PA); set(2, 28, 6, BU); set(7, 28, 6, BU);
+  }
+  box(3, 32, 5, 6, 32, 5, SHD);                                  // Kragen-Ausschnitt
+  set(3, 32, 6, SH); set(6, 32, 6, SH); set(3, 31, 6, SH); set(6, 31, 6, SH); // Kragenspitzen
+  if (tie != null) { box(4, 23, 6, 5, 30, 6, TI); box(4, 31, 6, 5, 31, 6, TI); box(4, 32, 5, 5, 32, 5, TI); }
+  else if (!overall) { box(4, 22, 5, 4, 31, 5, SHD); for (let y = 24; y <= 30; y += 3) set(5, y, 5, WH); } // Knopfleiste
+  if (!overall) box(6, 28, 5, 8, 28, 5, SHD);                    // Brusttasche
+  box(3, 33, 1, 6, 33, 4, SK);                                   // Hals
+  // Kopf x 2..7 (0,25 m), y 34..41, z 0..6
+  box(2, 34, 0, 7, 41, 6, SK);
+  set(2, 34, 6, 0); set(7, 34, 6, 0); set(2, 34, 0, 0); set(7, 34, 0, 0); // Kinn/Kiefer
+  set(3, 37, 6, EYE); set(6, 37, 6, EYE); set(2, 37, 6, WH); set(7, 37, 6, WH); // Augen
+  box(4, 36, 7, 5, 37, 7, SKD);                                  // Nase steht vor
+  box(4, 35, 6, 5, 35, 6, MO);                                   // Mund
+  box(1, 36, 2, 1, 37, 3, SKD); box(8, 36, 2, 8, 37, 3, SKD);    // Ohren
   // Haare: Oberkopf, Hinterkopf, Schläfen, Pony, Augenbrauen
-  box(1, 28, 0, 5, 28, 4, HA); box(1, 23, -1, 5, 27, -1, HA); box(1, 26, 0, 1, 27, 3, HA); box(5, 26, 0, 5, 27, 3, HA);
-  box(1, 27, 4, 5, 27, 4, HA); set(2, 26, 5, HA); set(4, 26, 5, HA);
-  if (beard != null) { const BD = P(beard, 0.07); box(1, 23, 4, 1, 25, 4, BD); box(5, 23, 4, 5, 25, 4, BD); box(1, 22, 3, 5, 22, 4, BD); set(2, 23, 5, BD); set(4, 23, 5, BD); set(3, 22, 5, BD); } // Vollbart, Mund bleibt frei
-  if (cap != null) { const CP = P(cap, 0.04), CD = P(new THREE.Color(cap).multiplyScalar(0.7).getHex(), 0.04); box(1, 28, -1, 5, 29, 4, CP); box(0, 28, 0, 0, 28, 3, CP); box(6, 28, 0, 6, 28, 3, CP); box(1, 28, 5, 5, 28, 5, CD); } // Mütze mit Schirm
+  box(2, 42, 0, 7, 42, 6, HA); box(2, 35, -1, 7, 41, -1, HA);
+  box(2, 39, 0, 2, 41, 4, HA); box(7, 39, 0, 7, 41, 4, HA); box(2, 38, 0, 2, 38, 2, HA); box(7, 38, 0, 7, 38, 2, HA);
+  box(2, 41, 6, 7, 41, 6, HA); box(2, 39, 6, 3, 39, 6, HA); box(6, 39, 6, 7, 39, 6, HA);
+  if (beard != null) {                                           // Vollbart, Mund bleibt frei
+    const BD = P(beard, 0.07);
+    box(2, 34, 3, 2, 37, 5, BD); box(7, 34, 3, 7, 37, 5, BD); box(3, 34, 6, 6, 34, 6, BD);
+    set(3, 35, 6, BD); set(6, 35, 6, BD); box(3, 36, 6, 6, 36, 6, BD); box(3, 33, 4, 6, 33, 6, BD);
+  }
+  if (cap != null) {                                             // Mütze mit Schirm
+    const CP = P(cap, 0.04), CD = P(dark(cap, 0.7), 0.04);
+    box(2, 42, -1, 7, 43, 6, CP); box(1, 41, 0, 1, 42, 5, CP); box(8, 41, 0, 8, 42, 5, CP); box(2, 41, -1, 7, 41, -1, CP);
+    box(2, 42, 7, 7, 42, 8, CD);
+  }
   const g = new THREE.Group();
-  g.add(geometriesToGroup(b.mesh(pal, F, [-4.5 * F, 0, -3 * F])));
-  // Bein: 3 breit, 3 tief, 12 hoch; Schuh 2 hoch und 1 Voxel länger nach vorn
-  const leg = new VoxGrid(3, 12, 5);
-  leg.box(0, 2, 0, 2, 11, 2, PA); leg.box(0, 0, 0, 2, 1, 3, SO); leg.box(0, 0, 4, 2, 0, 4, SO);
-  // Arm: 2 breit, 3 tief, 10 lang; Ärmel oben, Unterarm Haut, Hand
-  const arm = new VoxGrid(2, 10, 3);
-  arm.box(0, 5, 0, 1, 9, 2, SH); arm.box(0, 5, 0, 1, 5, 2, SHD); arm.box(0, 1, 0, 1, 4, 2, SK); arm.box(0, 0, 0, 1, 0, 1, SK);
+  g.add(geometriesToGroup(b.mesh(pal, E, [-7 * E, 0, -5 * E])));
+  // Bein: 4 breit, 5 tief, 18 hoch (0,75 m); Schuh 3 hoch und 2 Voxel länger nach vorn, Sohle dunkler
+  const leg = new VoxGrid(4, 18, 7);
+  leg.box(0, 3, 0, 3, 17, 4, PA); leg.box(0, 3, 0, 3, 3, 4, PAD); leg.box(0, 10, 4, 3, 10, 4, PAD);
+  leg.box(0, 0, 0, 3, 2, 5, SO); leg.box(0, 0, 6, 3, 1, 6, SO); leg.box(0, 0, 0, 3, 0, 6, SOD);
+  // Arm: 3 breit, 4 tief, 15 lang (0,625 m); Ärmel oben, Unterarm Haut, Hand mit Daumen
+  const arm = new VoxGrid(3, 15, 5);
+  arm.box(0, 8, 0, 2, 14, 3, SH); arm.box(0, 8, 0, 2, 8, 3, SHD); arm.box(0, 3, 0, 2, 7, 2, SK);
+  arm.box(0, 0, 0, 2, 2, 2, SK); arm.box(1, 1, 3, 1, 2, 3, SK); arm.box(0, 0, 0, 2, 0, 2, SKD);
   const parts = {};
-  const ox = -3.5 * F; // Rumpf-Mitte
-  for (const [name, grid, x, y, z] of [
-    ['legL', leg, ox, 12 * F, -2 * F], ['legR', leg, ox + 4 * F, 12 * F, -2 * F],
-    ['armL', arm, ox - 2 * F, 21.5 * F, -2 * F], ['armR', arm, ox + 7 * F, 21.5 * F, -2 * F],
+  for (const [name, grid, x, y, h] of [
+    ['legL', leg, -5 * E, 18 * E, 18], ['legR', leg, 1 * E, 18 * E, 18],
+    ['armL', arm, -8 * E, 32.5 * E, 15], ['armR', arm, 5 * E, 32.5 * E, 15],
   ]) {
     const p = new THREE.Group(); p.position.set(x, y, 0);
-    const isLeg = name.startsWith('leg');
-    p.add(geometriesToGroup(grid.mesh(pal, F, [0, isLeg ? -12 * F : -10 * F, z])));
+    p.add(geometriesToGroup(grid.mesh(pal, E, [0, -h * E, -3 * E])));
     g.add(p); parts[name] = p;
   }
   g.userData.parts = parts;
