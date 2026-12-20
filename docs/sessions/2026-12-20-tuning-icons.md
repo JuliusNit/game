@@ -11,3 +11,5 @@
 **Offen:** Kategorie-Icons (Leistung/Fahrwerk/Optik) ähneln Motor/Federung/Lack, stehen aber nie in derselben Leiste.
 
 **Nachtrag (Julius):** Bodykit-Icons einfarbig grau und nur das Teil, nicht das ganze Auto → Front = Frontschürze mit Splitter, Schweller = Leiste mit Lippe, Heck = Heckschürze mit Diffusor-Finnen, Kotflügel = Radlauf-Verbreiterung, Bodykit-Set = graues Paket mit Flügel.
+
+**Nachtrag 2 (Julius: „das Farbige, aber für alles“):** Alle Tuning-Icons einfarbig grau, Farben entfernt; Folie-Streifen und Nitro-Band hell gezeichnet. Schloss-Abzeichen bleibt gelb.
