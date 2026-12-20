@@ -8,6 +8,7 @@ import * as THREE from 'three';
 import { VoxGrid, geometriesToGroup } from './voxel.js';
 import { buildMarkerIcon } from './markericon.js';
 import { COURSES, buildCourse, locate, ConeField, buildGateLine } from './driftcourse.js';
+import { takeSzene, freeSzene, szeneModel } from './szene.js';
 import { POOL, buildRoute, buildTour, lenClass, tourLimit, tourNeed } from './racepool.js';
 
 const NAMES = ['Rico', 'Yuki', 'Nina', 'Emre', 'Lars', 'Kaya', 'Jonas', 'Mira', 'Tarek', 'Zoe', 'Ben', 'Ilka'];
@@ -213,6 +214,7 @@ export class StreetRaces {
       let ni = Math.floor(Math.random() * NAMES.length);
       spot.groups = TIERS.map((T, tier) => ({ T: { ...T, bet: this.bet(spot, T), tier }, opp: Array.from({ length: T.opp }, (_, k) => ({ name: NAMES[ni++ % NAMES.length], stats: this.randomBuild(T, k) })) }));
     }
+    if (spot.meet) spot.groups[2].opp = spot.meet.members.map((m) => ({ name: m.name, stats: m.stats }));
     const rows = spot.groups.map((g, i) => {
       const can = state.infinite || state.money >= g.T.bet;
       return `<button class="drag-opp${can ? '' : ' off'}" data-i="${i}"${can ? '' : ' disabled'}>
@@ -241,12 +243,13 @@ export class StreetRaces {
       // Startaufstellung: Spieler hinten links, Gegner davor/daneben
       const slots = [slot(0, 0), slot(0, 1), slot(1, 1), slot(1, 0)];   // Spieler: hinten, rechte Spalte
       const ps = slots[3];
+      this.closeMeet(spot); spot.meetTry = 1;   // die Szene-Autos stellen sich zum Start auf (bzw. schauen nicht mehr zu)
       player.reset(ps.x, ps.z, ps.h, ps.y + 0.3);
       const racers = grp.opp.map((o, i) => {
         const s = slots[i];
         const car = new Car(o.stats, world);
         car.reset(s.x, s.z, s.h, s.y + 0.3);
-        const model = buildCarModel(o.stats);
+        const model = buildCarModel(o.stats, { glowLight: false });
         city.add(model.group);
         car.syncModel(model);
         return { ...o, car, model, idx: 0, s: 0, stuck: 0, rev: 0, lost: 0, done: null, react: 0.15 + Math.random() * 0.35 };
@@ -600,7 +603,61 @@ export class StreetRaces {
     }
     return inp;
   }
+  // ---------------------------------------------------------------- Treffpunkte
+  // An jedem grünen Rennen-Kreis in der Nähe stehen 3 Szene-Autos (szene.js) mit Neon auf dem Gehweg.
+  // Es sind dieselben Autos, die sonst vor der Polizei flüchten; gegen sie fährt man in der Gruppe „Profi“.
+  updateMeets(dt) {
+    this.meetT = (this.meetT || 0) - dt;
+    if (this.meetT > 0) return;
+    this.meetT = 0.5;
+    const P = this.c.player;
+    for (const p of this.pool) {
+      if (!p.meet && !p.meetTry) continue;
+      if (!this.offerMarks.some((m) => m.spot === p) || Math.hypot(p.x - P.x, p.z - P.z) > 200) { this.closeMeet(p); p.meetTry = 0; }
+    }
+    if (this.race) return;
+    for (const m of this.offerMarks) {
+      const p = m.spot;
+      if (p.kind === 'street' && p.route && !p.meet && !p.meetTry && Math.hypot(p.x - P.x, p.z - P.z) < 150) this.openMeet(p);
+    }
+  }
+  openMeet(p) {
+    p.meetTry = 1;
+    const slots = this.meetSlots(p, 3);
+    const mem = takeSzene(slots.length, 'meet');
+    if (!mem.length) return;
+    p.meet = { members: mem, cars: mem.map((m, k) => this.c.traffic.addParked(szeneModel(m, this.c.city), slots[k].x, slots[k].y, slots[k].z, slots[k].h)) };
+  }
+  closeMeet(p) {
+    if (!p.meet) return;
+    for (const c of p.meet.cars) this.c.traffic.removeParked(c);
+    freeSzene(p.meet.members);
+    p.meet = null;
+  }
+  // Parkplätze auf dem Gehweg neben der Strecke, ab 20 m hinter dem Kreis (vor der Startaufstellung frei);
+  // geprüft: kein Fahrbahnstück, eben, Bordsteinhöhe, nichts im Weg
+  meetSlots(p, n) {
+    const { world } = this.c, out = [];
+    for (let s = 20; s < 80 && out.length < n; s += 3) {
+      const f = this.startFrame(p.route, s), g = f.g;
+      for (const side of [1, -1]) {
+        const lat = side > 0 ? g.wr + 1.25 : -(g.wl + 1.25);
+        const x = g.x + g.rx * lat, z = g.z + g.rz * lat, y = world.topAt(x, z, g.y + 1);
+        if (y - g.y < -0.05 || y - g.y > 0.45) continue;
+        let ok = true;
+        for (let a = -2.4; a <= 2.4 && ok; a += 0.6) for (const l of [-1, 0, 1]) {
+          const qx = x + g.dx * a + g.rx * l, qz = z + g.dz * a + g.rz * l;
+          if (world.isRoad(qx, qz, y + 0.3) || Math.abs(world.topAt(qx, qz, y + 1.5) - y) > 0.12) { ok = false; break; }
+        }
+        if (!ok || out.some((o) => Math.hypot(o.x - x, o.z - z) < 6.2)) continue;
+        out.push({ x, y, z, h: f.h });
+        if (out.length >= n) break;
+      }
+    }
+    return out;
+  }
   update(dt) {
+    this.updateMeets(dt);
     if (this.race) this.updateStreet(dt);
     if (this.drift) this.updateDrift(dt);
   }

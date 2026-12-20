@@ -7,6 +7,7 @@ import { buildCarModel } from './carModel.js';
 import { computeStats, defaultState, PARTS, PAINTS } from './tuning.js';
 import { boxContact, resolve, carBody, writeCar, knock, rayBox } from './physics.js';
 import { buildTruckModel, setBurnt, carrierDeck } from './trucks.js';
+import { takeSzene, freeSzene, szeneModel } from './szene.js';
 
 const TMASS = 1300; // kg, typisches Stadtauto
 const CARRIER_STEP = 0.3; // m: so hoch darf die Rampe unter dem Wagenboden sein, ohne zu blockieren
@@ -20,21 +21,8 @@ const COLORS = [0xd8d8d0, 0x2b2f36, 0x6b7c8f, 0x8a2b2b, 0x2d5a8a, 0xc9a24a, 0x3d
 const BODIES = ['kompakt', 'limo', 'kompakt', 'van', 'kombi', 'limo'];
 const wrap = (a) => { while (a > Math.PI) a -= 2 * Math.PI; while (a < -Math.PI) a += 2 * Math.PI; return a; };
 const HW_LANES = [1.85, 5.5];
-// Verfolgungsjagden: getunte Raser mit Streifenwagen dahinter (beide bleiben in ihrer Spur)
+// Verfolgungsjagden: 2–3 getunte Szene-Autos (szene.js) mit Streifenwagen dahinter, schnell und driftend
 const CHASES = 2;
-const RACER_CARS = ['s14', 'rx7', 'mustang', 'supra', 'r34', 'nsx', 'p964', 'e24'];
-const R_PERF = ['engine', 'intake', 'turbo', 'exhaust', 'gearbox', 'tires'], R_LOOK = ['front', 'side', 'rear', 'fender', 'wing', 'rims'];
-function racerStats(i) {
-  const s = defaultState();
-  s.car = RACER_CARS[(i * 3 + Math.floor(Math.random() * RACER_CARS.length)) % RACER_CARS.length]; s.cars = [s.car];
-  const pick = (key, lo) => { const n = PARTS[key].items.length; return Math.min(n - 1, Math.round((n - 1) * (lo + Math.random() * (1 - lo)))); };
-  for (const k of R_PERF) s.installed[k] = pick(k, 0.5);
-  for (const k of R_LOOK) s.installed[k] = pick(k, 0.6);
-  s.installed.suspension = pick('suspension', 0.6);
-  s.paint = 1 + Math.floor(Math.random() * (PAINTS.length - 1));
-  s.rimColor = Math.floor(Math.random() * 4);
-  return computeStats(s);
-}
 let tieId = 0;
 const STOP_BACK = 6.6; // Wagenmitte bis Knotenrand beim Halten (Zebra 3,4 m + Haltelinie + halbe Wagenlänge)
 
@@ -131,64 +119,86 @@ export class Traffic {
     for (let i = 0; i < CHASES; i++) this.addChase(i);
   }
 
-  // ---------- Verfolgungsjagd: Raser + Streifenwagen ----------
+  // ---------- Verfolgungsjagd: Kolonne aus 2–3 Szene-Autos + Streifenwagen ----------
   addChase(i) {
-    const rm = buildCarModel(racerStats(i)); rm.headlight.clear(); this.scene.add(rm.group);
     const cs = { ...computeStats(defaultState()), body: 'limo', wheelR: undefined, wb: undefined, rideHeight: 0.2, exhaust: null, scoop: false };
     const pm = buildCarModel(cs, { police: true }); pm.headlight.clear(); this.scene.add(pm.group);
     pm.st = cs; pm.opts = { police: true }; // nah: feines Modell wie die übrigen Verkehrsautos (updateLod)
-    const r = { model: rm, mode: 'city', speed: 0, max: 17 + Math.random() * 3, wait: 0, wheel: 0, y: 0, racer: true, trail: [] };
-    const p = { model: pm, mode: 'city', speed: 0, max: 22, wait: 0, wheel: 0, y: 0, cop: true, lead: r, flash: i * 0.5 };
-    const ch = { r, p };
-    r.chase = p.chase = ch;
+    const n = i % 2 ? 2 : 3, racers = [];
+    for (let k = 0; k < n; k++) {
+      const r = { model: null, mode: 'city', speed: 0, max: (k ? 34 : 27 + Math.random() * 3), wait: 0, wheel: 0, y: 0, racer: true, trail: [], lead: racers[k - 1] || null, uid: 'ch' + i + k };
+      racers.push(r);
+    }
+    const p = { model: pm, mode: 'city', speed: 0, max: 34, wait: 0, wheel: 0, y: 0, cop: true, lead: racers[n - 1], flash: i * 0.5, uid: 'cp' + i };
+    const ch = { racers, p, all: [...racers, p], members: [] };
+    for (const c of ch.all) c.chase = ch;
     this.chases.push(ch);
-    this.cars.push(r, p);
+    this.assignChase(ch);
+    this.cars.push(...ch.all);
     this.spawnChase(ch, null);
   }
-  // Paar auf eine lange Stadtstraße setzen, Raser vorne, Polizei 16 m dahinter (in Sichtweite, aber nicht direkt beim Spieler)
+  // Szene-Autos der Kolonne (neu) auswählen: beim Neu-Einsetzen wechseln die Fahrer, damit man
+  // die Autos von den Treffpunkten auch mal auf der Flucht sieht
+  assignChase(ch) {
+    const fresh = takeSzene(ch.racers.length, 'chase');
+    if (fresh.length < ch.racers.length) { freeSzene(fresh); if (ch.members.length) return; }
+    freeSzene(ch.members);
+    for (const m of fresh) m.busy = 'chase';
+    ch.members = fresh;
+    ch.racers.forEach((r, k) => { r.member = fresh[k % fresh.length]; r.model = szeneModel(r.member, this.scene); });
+  }
+  // Kolonne auf eine lange Stadtstraße setzen, Raser vorne, Polizei dahinter (in Sichtweite, aber nicht direkt beim Spieler)
   spawnChase(ch, player) {
-    const { r, p } = ch;
-    const edges = this.graph.edges.filter((e) => e.len > 50 && e.cls !== 'country');
+    const edges = this.graph.edges.filter((e) => e.len > 60 && e.cls !== 'country');
     let e, dir;
     for (let k = 0; k < 60; k++) {
       e = edges[Math.floor(Math.random() * edges.length)]; dir = Math.random() < 0.5 ? 1 : -1;
       const m = pathAt(e.path, e.len / 2);
       if (this.clear && this.onRoute(m.x, m.z, m.y, Math.atan2(m.tx * dir, m.tz * dir))) continue;
       if (!player) break;
-      // keine Autos auf dem Stück, wo das Paar eingesetzt wird
+      // keine Autos auf dem Stück, wo die Kolonne eingesetzt wird
       const q = pathAt(e.path, dir > 0 ? e.len * 0.6 : e.len * 0.4);
-      if (this.cars.some((o) => o !== r && o !== p && Math.hypot(o.x - q.x, o.z - q.z) < 22)) continue;
-      if (!player) break;
+      if (this.cars.some((o) => o.chase !== ch && Math.hypot(o.x - q.x, o.z - q.z) < 30)) continue;
       const d = Math.hypot(m.x - player.x, m.z - player.z);
       if (d > 90 && d < 220) break;
     }
-    for (const c of [r, p]) {
+    if (player) this.assignChase(ch);
+    ch.all.forEach((c, k) => {
       this.enterEdge(c, e, dir, 0, 0);
-      c.u = c === r ? c.P.len * 0.8 : Math.max(0, c.P.len * 0.8 - 12);
+      c.u = Math.max(0, c.P.len * 0.85 - k * 10);
       const a = polyAt(c.P, c.u), b = polyAt(c.P, c.u + 1);
       c.x = a.x; c.z = a.z; c.y = a.y; c.yT = a.y; c.heading = Math.atan2(b.x - a.x, b.z - a.z);
-      c.knock = null; c.wait = 0; c.speed = c.max * 0.6;
-    }
-    r.trail = []; p.lost = false; ch.farT = 0;
+      c.knock = null; c.wait = 0; c.speed = 18; c.slip = 0; c.lost = false;
+      if (c.trail) c.trail = [];
+    });
+    ch.farT = 0;
   }
   updateChases(dt, player) {
     for (const ch of this.chases) {
-      const { r, p } = ch;
-      const dr = Math.hypot(r.x - player.x, r.z - player.z), dp = Math.hypot(p.x - player.x, p.z - player.z);
-      const split = Math.hypot(r.x - p.x, r.z - p.z) > 70 || p.lost;
+      const dmin = Math.min(...ch.all.map((c) => Math.hypot(c.x - player.x, c.z - player.z)));
+      let split = false;
+      for (const c of ch.all) if (c.lost || (c.lead && Math.hypot(c.lead.x - c.x, c.lead.z - c.z) > 80)) split = true;
       // weit weg (lange nicht zu sehen) oder auseinandergerissen: abseits vom Spieler neu einsetzen
-      ch.farT = Math.min(dr, dp) > 260 ? ch.farT + dt : 0;
-      if ((split && Math.min(dr, dp) > 90) || ch.farT > 20) this.spawnChase(ch, player);
+      ch.farT = dmin > 260 ? ch.farT + dt : 0;
+      if ((split && dmin > 90) || ch.farT > 20) this.spawnChase(ch, player);
     }
   }
+  // Geparkte Autos (Treffpunkte der Straßenrennen): stehen still, man kann sie anschieben
+  addParked(model, x, y, z, heading) {
+    const c = { model, parked: true, mode: 'city', x, y, z, yT: null, heading, speed: 0, wait: 0, wheel: 0, hl: model.dims ? model.dims.L / 2 : 2.3 };
+    model.group.visible = true;
+    this.cars.push(c);
+    return c;
+  }
+  removeParked(c) { const i = this.cars.indexOf(c); if (i >= 0) this.cars.splice(i, 1); }
   junctionBusy(c) {
     const n = c.stop.node, R = (n.clear || 8) + 4, pair = c.chase;
-    return this.cars.some((o) => o !== pair.r && o !== pair.p && !o.hidden && Math.hypot(o.x - n.x, o.z - n.z) < R && (o.speed > 0.5 || !o.onEdge));
+    return this.cars.some((o) => o.chase !== pair && !o.parked && !o.hidden && Math.hypot(o.x - n.x, o.z - n.z) < R && (o.speed > 0.5 || !o.onEdge));
   }
   // Sirene der Streifenwagen: 0..1 je nach Abstand zum Spieler
   sirenNear(player) {
     let v = 0;
-    for (const { p } of this.chases) v = Math.max(v, 1 - Math.hypot(p.x - player.x, p.z - player.z) / 90);
+    for (const { p } of this.chases) if (!p.hidden) v = Math.max(v, 1 - Math.hypot(p.x - player.x, p.z - player.z) / 90);
     return Math.max(0, v) * 0.8;
   }
 
@@ -314,7 +324,7 @@ export class Traffic {
     };
     check(player);
     c.gapP = gap; gap = Infinity; // Abstand zum Spieler getrennt merken (fürs Hupen)
-    if (!(c.ghost > 0)) for (const o of this.cars) if (o !== c && o.lead !== c && o !== c.lead && !o.hidden && Math.abs(o.x - c.x) < 30 && Math.abs(o.z - c.z) < 30) check(o);
+    if (!(c.ghost > 0)) for (const o of this.cars) if (o !== c && !(c.chase && o.chase === c.chase) && !o.hidden && Math.abs(o.x - c.x) < 30 && Math.abs(o.z - c.z) < 30) check(o);
     c.gapO = gap;
     return Math.min(gap, c.gapP);
   }
@@ -363,6 +373,7 @@ export class Traffic {
       if (c.fuse > 0) { c.fuse -= dt; if (c.fuse <= 0) this.explode(c); }
       if (c.dead) { c.deadT -= dt; c.speed = 0; if (c.deadT <= 0) this.respawn(c, player); this.place(c, dt, night); continue; }
       if (this.knocked(c, dt)) { this.place(c, dt, night); continue; }
+      if (c.parked) { this.place(c, dt, night); continue; }
       if (this.clear && !c.hidden && this.onRoute(c.x, c.z, c.y, c.heading)) this.relocate(c, player);
       if (c.mode === 'hw') { this.updateHw(c, dt, player, night); continue; }
       this.blockedAhead(c, player);
@@ -370,10 +381,12 @@ export class Traffic {
       if (c.gapO < Infinity) target = Math.min(target, Math.max(0, (c.gapO - 5.5) * 1.2));
       if (c.wait > 0) { c.wait -= dt; target = 0; }
       // Streifenwagen: Abstand zum eigenen Raser direkt halten (auch in Kurven, wo der Blick nach vorn ihn verliert)
-      if (c.lead) target = Math.min(target, Math.max(0, (Math.hypot(c.lead.x - c.x, c.lead.z - c.z) - 8) * 1.5));
-      const turn = c.lead ? 12 : c.chase ? 10 : 7; // Raser und Polizei nehmen Kurven schneller
+      // Kolonne/Streifenwagen: Abstand zum Vordermann direkt halten (auch in Kurven, wo der Blick nach vorn ihn verliert)
+      if (c.lead) target = Math.min(target, Math.max(0, (Math.hypot(c.lead.x - c.x, c.lead.z - c.z) - (c.cop ? 10 : 8)) * 2.5));
+      // Jagd: Kurven im Drift (siehe slip) deutlich schneller als der normale Verkehr
+      const turn = c.lead ? 17 : c.chase ? 15 : 7;
       if (!c.onEdge) target = Math.min(target, turn); // im Knoten langsam abbiegen
-      else if (c.P.len - c.u < 14) target = Math.min(target, turn + (c.P.len - c.u) * (c.chase ? 0.7 : 0.4));
+      else if (c.P.len - c.u < 20) target = Math.min(target, turn + (c.P.len - c.u) * (c.chase ? 1.1 : 0.4));
       // Ampel: vor der Haltelinie bei Rot/Gelb stehen bleiben. Raser und Polizei fahren bei Rot durch,
       // aber nur, wenn die Kreuzung frei ist (sonst Knäuel mit dem Querverkehr)
       if (c.stop && this.lights && (!c.chase || this.junctionBusy(c))) {
@@ -389,7 +402,7 @@ export class Traffic {
         c.stuckT = c.speed < 0.5 && c.gapO < 8 && c.wait <= 0 ? (c.stuckT || 0) + dt : 0;
         if (c.stuckT > 2.5) { c.ghost = 3; c.stuckT = 0; }
       }
-      c.speed += Math.max(-12 * dt, Math.min((c.lead ? 10 : c.chase ? 7 : 4) * dt, target - c.speed));
+      c.speed += Math.max((c.chase ? -16 : -12) * dt, Math.min((c.lead ? 15 : c.chase ? 12 : 4) * dt, target - c.speed));
       c.u += c.speed * dt;
       if (c.u >= c.P.len) {
         const rest = c.u - c.P.len;
@@ -399,7 +412,15 @@ export class Traffic {
       }
       const p = polyAt(c.P, c.u), q = polyAt(c.P, c.u + 1.5);
       c.x = p.x; c.z = p.z;
+      const h0 = c.heading;
       if (Math.hypot(q.x - p.x, q.z - p.z) > 0.05) c.heading += wrap(Math.atan2(q.x - p.x, q.z - p.z) - c.heading) * Math.min(1, dt * 10);
+      // Drift: in Kurven dreht das Heck nach außen, die Nase zeigt weiter in die Kurve (nur Optik, Spur bleibt)
+      if (c.chase) {
+        const yaw = dt > 0 ? wrap(c.heading - h0) / dt : 0;
+        const tgt = Math.max(-0.75, Math.min(0.75, yaw * 0.4 * Math.min(1, c.speed / 12)));
+        c.slip = (c.slip || 0) + (tgt - (c.slip || 0)) * Math.min(1, dt * (Math.abs(tgt) > Math.abs(c.slip || 0) ? 6 : 2.5));
+        c.sliding = Math.abs(c.slip) > 0.12 && c.speed > 7;
+      }
       c.yT = p.y;
       this.place(c, dt, night);
     }
@@ -447,7 +468,8 @@ export class Traffic {
       m.group.visible = on;
       if (!on) { m.beam.visible = false; continue; }
       m.group.position.set(c.x, c.y, c.z);
-      m.group.rotation.set(0, c.heading, 0);
+      m.group.rotation.set(0, c.heading + (c.slip || 0), 0);
+      if (m.underglow) m.underglow.plane.material.opacity = night ? 0.95 : 0.55;
       for (const w of m.wheels) w.spin.rotation.x = c.wheel;
       m.beam.visible = night && !c.dead; // Wrack: Licht aus
       if (m.headlight) m.headlight.visible = false;
@@ -475,7 +497,7 @@ export class Traffic {
         // Position auf dem Highway dort wieder aufnehmen, wo das Auto jetzt steht
         const hw = this.world.hwPath; let best = Infinity;
         for (let s = 0; s < hw.len; s += 2) { const p = pathAt(hw, s); const d = (p.x - c.x) ** 2 + (p.z - c.z) ** 2; if (d < best) { best = d; c.s = s; } }
-      } else {
+      } else if (c.P) {
         // zurück auf die nächste Stelle der aktuellen Bahn
         let best = Infinity, bu = c.u;
         for (const p of c.P.pts) { const d = (p.x - c.x) ** 2 + (p.z - c.z) ** 2; if (d < best) { best = d; bu = p.s; } }
@@ -548,6 +570,7 @@ export class Traffic {
     return false;
   }
   relocate(c, player) {
+    if (c.parked) return;
     if (c.chase) { this.spawnChase(c.chase, player); return; }
     c.knock = null; c.wait = 0;
     if (c.mode === 'hw') { c.dir = -1; c.s = Math.min(this.world.hwPath.len - 1, this.hwB + 35); c.speed = c.max * 0.8; return; }

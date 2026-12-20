@@ -48,6 +48,7 @@ npm run build:single # eine einzige HTML-Datei nach dist-single/
 | `src/time.js` | Spieluhr: Uhrzeit, Tagesphasen, Jahreszeiten, Sonnenstand, Tageslänge |
 | `src/seasons.js` | Jahreszeiten-Werte (Gras, Laub, Blüten, Schnee), Wetter pro Tag, Regen-/Schnee-/Laub-Partikel |
 | `src/nav.js` | Navi: kürzeste Route über das Straßennetz (A*, zwei Ebenen: Boden und Highway) |
+| `src/szene.js` | Szene-Autos: fester Kreis getunter Autos mit Neon für Verfolgungsjagden und Rennen-Treffpunkte |
 | `src/traffic.js` | Stadtverkehr auf dem Straßengraphen (Spuren, Abbiegen, Kreisverkehre, Ampeln) und Highway-Verkehr |
 | `src/interior.js` | Innenräume (Bank, Tuning-Shop, Möbelhaus, Autohaus, Waffenladen): Kamera, Auto, Teile, Waffen |
 | `src/interiorRoom.js` | Raum + Einrichtung der Läden und Spielfigur (`buildPerson`) in 16 Voxel/m |
@@ -77,6 +78,7 @@ Doku: [Kernidee](docs/kernidee.md) · [Sessions](docs/sessions/)
 
 ## Änderungen
 
+- 2026-12-20 – **Verfolgungsjagden schnell und im Drift, Szene-Autos an den Treffpunkten:** Vor jedem Streifenwagen flüchten jetzt 2 bzw. 3 getunte Autos als Kolonne (vorher 1). Sie fahren bis gut 100 km/h (Schnitt ~70 km/h statt ~45), nehmen Kurven mit 15–17 m/s und driften dabei sichtbar (Heck schwenkt bis ~40° aus, Reifenspuren und Rauch); der Streifenwagen driftet mit. Alle Raser haben Unterboden-Neon (Lichtschein am Boden, ohne Punktlichter). Sie stammen aus einem festen Kreis von 11 „Szene-Autos“ mit Fahrernamen (`src/szene.js`). Dieselben Autos stehen an jedem grünen Rennen-Kreis in der Nähe (bis 150 m) zu dritt auf dem Gehweg (anschiebbar) und sind dort die Gegner der Gruppe „Profi“; beim Neu-Einsetzen einer Jagd wechseln die Fahrer, so sieht man die Autos vom Treffpunkt auch auf der Flucht. Ein Auto ist immer nur an einer Stelle. Gemessen über 2 min: Polizei 72 % der Zeit unter 25 m hinter dem letzten Raser, Raser stehen 3 % der Zeit.
 - 2026-12-20 – **NOS-Knopf pixelig und links:** Der Nitro-Knopf ist jetzt ein runder Pixel-Art-Knopf (24×24 Pixel, blau mit Glanz und Pixel-Schrift „NOS“) und sitzt links über dem Gaspedal statt rechts neben dem Lenkrad.
 - 2026-12-18 – **Testmodus schaltet alles frei:** Mit „Unendlich Geld“ (an unter „Werte“) besitzt man alle Teile, Lacke, Lackarten, Folien und Garagen-Deko, und die Werkzeugstufe zählt als höchste, also keine Schlösser mehr (unlockAll/toolLevel in src/tuning.js). Autos kauft man weiter im Autohaus.
 

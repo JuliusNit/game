@@ -146,7 +146,7 @@ function planHW(b, z, boost = 0) {
 const INTAKE_SHIFT = new Map(); // Versatz der Ansaugteile je Auto/Motor/Filter (Suche ist teuer)
 const ENG_MOUNT = new Map();   // feste Motor-Einbauhöhe je Auto (Cache)
 export function buildCarModel(st, opts = {}) {
-  const { police = false, traffic = false, res, _grid = false, showcase = false } = opts;
+  const { police = false, traffic = false, res, _grid = false, showcase = false, glowLight = true } = opts;
   // hinge: Haube als eigenes, aufklappbares Teil (Garage). Motorraum ist dann ausgeschnitten, die Haube deckt ihn zu.
   const hinge = !!opts.hinge && !st.noHood && !police && !traffic;
   const hoodOpen = opts.hoodOpen || hinge;
@@ -1705,7 +1705,7 @@ export function buildCarModel(st, opts = {}) {
     plane.renderOrder = 2;
     group.add(plane);
     const lights = [];
-    for (const zz of [zF - zc - 0.4, zR - zc + 0.4]) {
+    for (const zz of glowLight ? [zF - zc - 0.4, zR - zc + 0.4] : []) {
       const pl = new THREE.PointLight(st.neon, 5, 5, 1.6);
       pl.position.set(0, 0.12, zz);
       group.add(pl); lights.push(pl);

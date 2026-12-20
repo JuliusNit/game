@@ -881,9 +881,9 @@ function leaveGarage(first = false) {
 // ---------- Garage-Ansicht: Zurück-Knopf, drei Knöpfe, Tuning mit wischbarer Icon-Leiste ----------
 // Unterkategorie: [Teil-Schlüssel, Name, Icon, Kamera-Ansicht]
 const TUNE = [
-  { id: 'perf', name: 'Leistung', icon: 'perf', subs: [['engine', 'Motor', 'engine', 'engine'], ['intake', 'Luftfilter', 'engine', 'engine'], ['turbo', 'Aufladung', 'boost', 'engine'], ['nitro', 'Nitro', 'turbo', 'rear'], ['exhaust', 'Auspuff', 'exhaust', 'rear'], ['gearbox', 'Getriebe', 'gearbox', 'under']] },
-  { id: 'chassis', name: 'Fahrwerk', icon: 'chassis', subs: [['suspension', 'Federung', 'suspension', 'side'], ['arms', 'Achse', 'suspension', 'wheel'], ['tires', 'Reifen', 'tires', 'wheel'], ['rims', 'Felgen', 'rims', 'wheel'], ['rimColor', 'Felgenfarbe', 'rims', 'wheel'], ['brakes', 'Bremsen', 'rims', 'wheel'], ['caliperColor', 'Sattelfarbe', 'rims', 'wheel']] },
-  { id: 'look', name: 'Optik', icon: 'look', subs: [['paint', 'Lack', 'paint', 'over'], ['finish', 'Lackart', 'paint', 'over'], ['livery', 'Folie', 'paint', 'over'], ['accent', 'Akzentfarbe', 'paint', 'over'], ['kit', 'Bodykit-Set', 'bodykit', 'over'], ['front', 'Front', 'bodykit', 'front'], ['side', 'Schweller', 'bodykit', 'side'], ['rear', 'Heck', 'bodykit', 'rear'], ['fender', 'Kotflügel', 'bodykit', 'wheel'], ['wing', 'Flügel', 'bodykit', 'rear'], ['hood', 'Motorhaube', 'hood', 'front'], ['lights', 'Licht', 'lights', 'front'], ['neon', 'Neon-Farbe', 'neon', 'under']] },
+  { id: 'perf', name: 'Leistung', icon: 'perf', subs: [['engine', 'Motor', 'engine', 'engine'], ['intake', 'Luftfilter', 'intake', 'engine'], ['turbo', 'Aufladung', 'boost', 'engine'], ['nitro', 'Nitro', 'nitro', 'rear'], ['exhaust', 'Auspuff', 'exhaust', 'rear'], ['gearbox', 'Getriebe', 'gearbox', 'under']] },
+  { id: 'chassis', name: 'Fahrwerk', icon: 'chassis', subs: [['suspension', 'Federung', 'suspension', 'side'], ['arms', 'Achse', 'arms', 'wheel'], ['tires', 'Reifen', 'tires', 'wheel'], ['rims', 'Felgen', 'rims', 'wheel'], ['rimColor', 'Felgenfarbe', 'rimColor', 'wheel'], ['brakes', 'Bremsen', 'brakes', 'wheel'], ['caliperColor', 'Sattelfarbe', 'caliperColor', 'wheel']] },
+  { id: 'look', name: 'Optik', icon: 'look', subs: [['paint', 'Lack', 'paint', 'over'], ['finish', 'Lackart', 'finish', 'over'], ['livery', 'Folie', 'livery', 'over'], ['accent', 'Akzentfarbe', 'accent', 'over'], ['kit', 'Bodykit-Set', 'kit', 'over'], ['front', 'Front', 'front', 'front'], ['side', 'Schweller', 'side', 'side'], ['rear', 'Heck', 'rear', 'rear'], ['fender', 'Kotflügel', 'fender', 'wheel'], ['wing', 'Flügel', 'bodykit', 'rear'], ['hood', 'Motorhaube', 'hood', 'front'], ['lights', 'Licht', 'lights', 'front'], ['neon', 'Neon-Farbe', 'neon', 'under']] },
 ];
 const gv = { state: 'off', cat: null, sub: null, sel: null };
 const COSMETIC = ['finish', 'livery', 'accent', 'rimColor', 'caliperColor']; // Lack-Einträge, die direkt im Spielstand stehen (nicht in installed)
@@ -976,7 +976,7 @@ function renderGv() {
   $('gv-title').textContent = inShop ? (sub ? sub[1] : 'Tuning-Shop') : !inTune ? 'Deine Garage' : sub ? sub[1] : cat ? cat.name : 'Tuning';
   let h = '';
   if (inShop && !sub) h = TUNE.flatMap((c) => c.subs).filter(([k]) => k !== 'setup' && k !== 'neon').map(([k, n, ic]) => `<button class="pxbtn tile" data-sub="${k}">${icon(ic)}${n}</button>`).join('');
-  else if (inTune && !cat && !inShop) h = TUNE.map((c) => `<button class="pxbtn tile" data-cat="${c.id}">${icon(c.icon)}${c.name}</button>`).join('') + `<button class="pxbtn tile" data-setup="1">${icon('chassis')}Einstellen</button>`;
+  else if (inTune && !cat && !inShop) h = TUNE.map((c) => `<button class="pxbtn tile" data-cat="${c.id}">${icon(c.icon)}${c.name}</button>`).join('') + `<button class="pxbtn tile" data-setup="1">${icon('setup')}Einstellen</button>`;
   else if (inTune && !sub && !inShop) h = cat.subs.filter(([k]) => !PARTS[k]?.buyOnly).map(([k, n, ic]) => `<button class="pxbtn tile" data-sub="${k}">${icon(ic)}${n}</button>`).join('');
   else if (inTune) {
     for (const x of gvItems(gv.sub)) {
@@ -2651,6 +2651,16 @@ function updateCity(dt, t) {
   updateRoute(dt);
   const rideT = game.onTruck, ride0 = rideT && { x: rideT.x, z: rideT.z, y: rideT.y, h: rideT.heading };
   traffic.update(dt, focus, night);
+  // Verfolgungsjagden driften: Reifenspuren und Rauch an den Hinterrädern (nur in der Nähe)
+  for (const c of traffic.chases || []) for (const o of c.all) {
+    const near = !o.hidden && Math.abs(o.x - focus.x) < 90 && Math.abs(o.z - focus.z) < 90;
+    const h = o.heading + (o.slip || 0), sh = Math.sin(h), ch = Math.cos(h), on = near && o.sliding;
+    for (const side of [-1, 1]) {
+      const wx = o.x - sh * 1.3 + ch * side * 0.85, wz = o.z - ch * 1.3 - sh * side * 0.85;
+      skids.track(o.uid + side, wx, o.y, wz, on);
+      if (on && Math.random() < 0.6) emitSmoke(wx, o.y + 0.25, wz, Math.sin(o.heading) * o.speed, Math.cos(o.heading) * o.speed);
+    }
+  }
   if (rideT && game.onTruck === rideT && !game.foot) {
     // auf dem Autotransporter: der LKW nimmt das Auto mit (Verschiebung + Drehung um seine Mitte)
     const dh = wrapAngle(rideT.heading - ride0.h), rx = player.x - ride0.x, rz = player.z - ride0.z;
