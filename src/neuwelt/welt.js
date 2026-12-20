@@ -1648,7 +1648,7 @@ export class NeuWelt {
       this.pool = [];
       for (let q = 0; q < count; q++) {
         const wk = make(); wk.busy = false;
-        wk.onmessage = (e) => { wk.busy = false; this.applyChunk(e.data); };
+        wk.onmessage = (e) => { wk.busy = false; const t0 = performance.now(); this.applyChunk(e.data); window.__mess?.add('Kachel', performance.now() - t0); };
         wk.onerror = fail;
         this.pool.push(wk);
       }

@@ -148,6 +148,7 @@ export class Music {
   }
 
   setOn(on) {
+    this.lastPump = 0;
     this.on = on;
     if (!this.ctx) return;
     this.out.gain.setTargetAtTime(on ? 0.42 * this.vol : 0, this.ctx.currentTime, 0.3);
@@ -167,6 +168,11 @@ export class Music {
   pump(horizon = 0.15) {
     if (!this.ctx || !this.on) return;
     const now = this.ctx.currentTime;
+    // Messung: Planer kam zu spät dran (Hauptthread hing) → Noten fallen aus oder kommen verspätet
+    const w = performance.now();
+    if (this.lastPump && w - this.lastPump > 140) window.__mess?.count('Musik-Lücke', w - this.lastPump);
+    this.lastPump = w;
+    if (this.nextT < now && this.song) window.__mess?.count('Note zu spät');
     if (this.nextT < now - 0.2) { this.nextT = now + 0.05; this.step = 0; } // Tab war im Hintergrund
     while (this.nextT < now + horizon) {
       if (this.step === 0) this.barStart();
