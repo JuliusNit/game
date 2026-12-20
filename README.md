@@ -78,6 +78,7 @@ Doku: [Kernidee](docs/kernidee.md) · [Sessions](docs/sessions/)
 
 ## Änderungen
 
+- 2026-12-20 – **Einstellungs-Regler grau:** Die Schieberegler unter Fahrwerk → Einstellen (Sturz, Spurplatten, Radstand) sind jetzt grau wie die Tuning-Icons statt rot.
 - 2026-12-20 – **Lader und Kofferraumdeckel wie echt:** Roots, Schraubenlader und T42 schauen jetzt auch beim normalen Auto als echte Teile des Motormodells durch ein Loch in der Haube (statt eines gezeichneten Ersatz-Laders), dadurch sieht das Auto auf der Straße und in der Garage (Haube zu) gleich aus. Der Kofferraumdeckel (Garage mit Nitro) ist nur noch der echte Deckel zwischen den hinteren Kotflügeln, mit Fuge; die Kotflügelkanten bleiben beim Öffnen stehen.
 - 2026-12-20 – **Alle Tuning-Icons einfarbig grau:** Keine Farben mehr (blau, rot, gelb, orange) in den Icons, nur Hell- und Grautöne wie bei Flügel und Motorhaube; Folie-Streifen und Nitro-Band hell. Nur das Schloss-Abzeichen bleibt gelb.
 - 2026-12-20 – **Bodykit-Icons nur das Teil, einfarbig grau:** Front (Frontschürze mit Splitter), Schweller, Heck (Heckschürze mit Diffusor-Finnen) und Kotflügel (Radlauf-Verbreiterung) zeigen nur noch das Bauteil statt des ganzen Autos, grau wie Flügel und Motorhaube; Bodykit-Set (Paket mit Flügel) ebenfalls grau.
