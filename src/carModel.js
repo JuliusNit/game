@@ -264,6 +264,13 @@ export function buildCarModel(st, opts = {}) {
   // Motorraum (nur bei offener Haube ausgeschnitten): vorne, Mitte (hinter der Kabine) oder Heck
   const bayKind = b.bay || 'front';
   const bay = (hoodOpen || st.noHood) && !police && !traffic ? (bayKind === 'front' ? [z3 + 0.12, b.L] : bayKind === 'mid' ? [0.3, z0 - 0.02] : [0, z0 - 0.04]) : null;
+  // Echte Haube / Motordeckel (Draufsicht): liegt zwischen den Kotflügeln (Fuge innen an der Kotflügel-Oberkante),
+  // hinten an der Scheibenfuge, vorne vor der Nasenrundung (Bug, Grill und Scheinwerfer bleiben Karosserie),
+  // bei Klappscheinwerfern zwischen den Deckeln. kind: 'front' = Fronthaube, 'rear'/'mid' = Motordeckel hinten.
+  const lidHW = (z) => { let h = planHW(b, z, b.cornerBoost ?? 0.22) - (b.hoodSide ?? 0.15); if (b.head === 'popup' && z > b.L - 0.66) h = Math.min(h, b.W / 2 - 0.5); return h; };
+  const inLid = (ax, z, kind = 'front') => ax < lidHW(z) && (kind === 'front'
+    ? z > z3 + 0.07 + r * 0.5 && z < b.L - (b.endR ?? 0.1) - (b.hoodNose ?? 0.03)
+    : z < z0 - 0.06 - r * 0.5 && z > (kind === 'mid' ? 0.3 : (b.endRr ?? b.endR ?? 0.1) + 0.04));
   const archD = (z, y) => Math.min(Math.hypot(z - zR, y - yc), Math.hypot(z - zF, y - yc) - 0.035); // vorn 3,5 cm mehr: Reifen schwenkt beim Lenken aus
   const archDS = (z, y) => Math.min(Math.hypot(z - zR, y - ycS), Math.hypot(z - zF, y - ycS));
   const AIRS = police || traffic ? AIR : 0.03;
@@ -338,8 +345,9 @@ export function buildCarModel(st, opts = {}) {
           const tub = ad < WR + AIR + 0.04 && ax > wellX - Math.max(0, ad - WR) * 0.6; // runde Radhausschale
           const apron = ax > wellX - 0.06 && y < topX - 0.1 && y > yc + WR - 0.05 && Math.abs(z - zA) < WR + 0.35; // Federbein-Blech
           const floor = y <= 0.12 + Math.max(0, ax - (hw - 0.5)) * 0.4;        // Boden mit runder Kante
+          const lip = !st.noHood && y > topX - 2 * r - 0.015 && !inLid(ax, z, bayKind);  // Kotflügel-/Bugkante neben der Haube bleibt
           if (floor) v = 100 + C.TRIM;
-          else if (!(tower || tub || apron)) v = 0;
+          else if (!(tower || tub || apron || lip)) v = 0;
         }
         if (v) reg[I(ix, iy, iz)] = v;
       }
@@ -898,6 +906,7 @@ export function buildCarModel(st, opts = {}) {
   }
   // F) Nitro-Flaschen: Pickup auf der Ladefläche, sonst im Kofferraum (in Garage/Laden mit offenem Deckel)
   const bottles = kit && st.nitroBottles ? st.nitroBottles : null;
+  let nitroAt = null;   // Mitte der Nitro-Flaschen (Karosserie-Koordinaten, vor zc)
   let trunkTr = null;   // Kofferraum-Bereich (für den aufklappbaren Deckel)
   if (bottles && (b.bed || showcase)) {
     const [lb, cnt] = bottles[0];
@@ -914,6 +923,7 @@ export function buildCarModel(st, opts = {}) {
     }
     // Flaschen aus derselben Bau-Funktion wie im Hologramm (partsModel.nitroBottleMesh), stehen auf dem Boden
     for (let k = 0; k < cnt; k++) partMeshes.push([nitroBottleMesh(lb, st.nitroHeater), 0, floorT, zc0 + (cnt === 2 ? (k - 0.5) * (D + 0.06) : 0)]);
+    nitroAt = [0, floorT + D * 0.6, zc0];   // Blickpunkt für die Garagen-Kamera
   }
   // G) Federn/Federbeine in den Radhäusern (Farbe je Fahrwerk), Luftbälge beim Luftfahrwerk
   if (kit && fine) {
@@ -1258,7 +1268,9 @@ export function buildCarModel(st, opts = {}) {
       if (eT && b.hoodLens && z > b.L - 0.42 && ax > W2 - 0.5 && ax < W2 - 0.1 && (b.L - z) > (ax - (W2 - 0.5)) * 0.35 + 0.08) id = C.LENS; // Supra: Scheinwerfer ziehen sich auf die Haube
       if (eT && fine && b.head === 'popup' && z > b.L - 0.62 && z < b.L - 0.16 && ax > W2 - 0.48 && ax < W2 - 0.1 && (z < b.L - 0.58 || z > b.L - 0.2 || ax < W2 - 0.44 || ax > W2 - 0.14)) id = C.GAP;
       if (eT && fine) {
-        if (Math.abs(z - (z3 + 0.07)) <= r * 0.5) id = C.GAP;
+        if (Math.abs(z - (z3 + 0.07)) <= r * 0.5 && ax < lidHW(z) + r) id = C.GAP;
+        if (id === upper && !inLid(ax, z) && (inLid(ax - r, z) || inLid(ax, z - r) || inLid(ax, z + r))) id = C.GAP;      // Haubenfuge
+        if (bayKind !== 'front' && id === upper && !inLid(ax, z, bayKind) && (inLid(ax - r, z, bayKind) || inLid(ax, z + r, bayKind) || inLid(ax, z - r, bayKind))) id = C.GAP; // Motordeckel-Fuge
         if (z > z3 && z < z3 + 0.05 && !b.darkLens) id = C.TRIM;
         if (Math.abs(z - (z0 - 0.06)) <= r * 0.5 && !b.bed && z0 > 0.3) id = C.GAP;
         if (b.bed && z < b.bed[1] + 0.02 && z > b.bed[0] - 0.02 && y < 0.55) id = C.TRIM;
@@ -1301,7 +1313,7 @@ export function buildCarModel(st, opts = {}) {
         }
       }
       if (id === upper) id = liveryAt(x, y, z, v, eT, eS, eF, eB, top) || id;
-      if (v === 1 && st.hoodStyle === 'carbon' && eT && z > z3 + 0.06 && id === upper) id = (ix + iz) % 2 ? C.CARBON : C.CARBON2;
+      if (v === 1 && st.hoodStyle === 'carbon' && eT && inLid(ax, z) && id === upper) id = (ix + iz) % 2 ? C.CARBON : C.CARBON2;
     }
     g.set(ix, iy, iz, id);
   }
@@ -1364,7 +1376,7 @@ export function buildCarModel(st, opts = {}) {
     let n = 0;
     for (let iz = 0; iz < GZ; iz++) for (let ix = 0; ix < GX; ix++) for (let iy = GY - 1; iy >= 0; iy--) {
       const k = I(ix, iy, iz), id = cl.g.get(ix, iy, iz), z = Zp(iz);
-      if (!cl.reg[k] || (reg[k] && (reg[k] < 100 || Y(iy) < topAt(b, z) - 2 * r)) || !id || z < bay[0] - r || z > bay[1] + r) continue;
+      if (!cl.reg[k] || (reg[k] && (reg[k] < 100 || Y(iy) < topAt(b, z) - 2 * r)) || !id || !inLid(Math.abs(X(ix)), z, bayKind)) continue;
       const exp = !CR(ix, iy + 1, iz) || !CR(ix + 1, iy, iz) || !CR(ix - 1, iy, iz) || !CR(ix, iy, iz + 1) || !CR(ix, iy, iz - 1);
       if (!exp) continue;
       if (CR(ix, iy + 1, iz) && Y(iy) < topAt(b, z) - 0.2) continue;               // nur die Haut oben, nicht die Seitenwände
@@ -1730,7 +1742,7 @@ export function buildCarModel(st, opts = {}) {
   beam.visible = false;
   group.add(beam);
 
-  return { group, body, hood, trunk, wheels, steerVis, headlight, underglow, lightbar, beam, tailMat: beam.userData.tailMat, tailLight: headlight.userData?.tail, exOut: exOut.map(([x, y, z, ...d]) => [x, y + rideH, z - zc, ...d]), dims: { L: b.L, W: b.W, rear: -zc, front: b.L - zc } };
+  return { group, body, hood, trunk, wheels, steerVis, headlight, underglow, lightbar, beam, tailMat: beam.userData.tailMat, tailLight: headlight.userData?.tail, exOut: exOut.map(([x, y, z, ...d]) => [x, y + rideH, z - zc, ...d]), nitroAt: nitroAt && [nitroAt[0], nitroAt[1], nitroAt[2] - zc], dims: { L: b.L, W: b.W, rear: -zc, front: b.L - zc } };
 }
 
 let ugTex = null;
