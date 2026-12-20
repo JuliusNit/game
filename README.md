@@ -77,6 +77,7 @@ Doku: [Kernidee](docs/kernidee.md) · [Sessions](docs/sessions/)
 
 ## Änderungen
 
+- 2026-12-20 – **Sprühdose im Lack-Hologramm neu:** Die Dose steckte durch einen Fehler in einem grauen Kasten, daher eckig und ohne Farbe. Jetzt fein (64 Voxel/m) und rund, schlank wie eine echte Dose, Dose und Kappe glänzend in der Lackfarbe, Chrom-Falz und dünne Etikett-Linien (src/holo.js).
 - 2026-12-20 – **Messanzeige:** Im Pausemenü gibt es „Messung“: zeigt Bilder/s, Ruckler, Zeit je Abschnitt (Spiel, Welt, Zeichnen), Zeichenaufrufe und Dreiecke sowie Ton-Aussetzer (src/messung.js). Erste Messung: ~4 Mio. Dreiecke pro Bild (mit Schatten), das ist der Hauptgrund fürs Ruckeln auf dem Handy.
 - 2026-12-20 – **„Einstellen“ unter Fahrwerk:** Der Knopf für die Fahrwerk-Feineinstellung ist keine eigene Kachel mehr im Tuning-Menü, sondern sitzt als letzter Knopf unter Fahrwerk (nach Sattelfarbe). Zurück führt wieder zu Fahrwerk.
 - 2026-12-20 – **NOS-Knopf pixelig und links:** Der Nitro-Knopf ist jetzt ein runder Pixel-Art-Knopf (24×24 Pixel, blau mit Glanz und Pixel-Schrift „NOS“) und sitzt links über dem Gaspedal statt rechts neben dem Lenkrad.
