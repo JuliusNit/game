@@ -1206,7 +1206,7 @@ function openShop(kind) {
   $('g-title').textContent = SHOPS[kind];
   $('garage-ui').classList.toggle('ah', kind === 'autohaus' || kind === 'makler');
   $('garage-ui').classList.toggle('mk', kind === 'makler');
-  if (kind === 'makler') { mkIdx = Math.max(0, IMMO.findIndex((x) => !ownsHome(x.id))); interior.setImmo(IMMO[mkIdx].id); }
+  if (kind === 'makler') { mkIdx = Math.max(0, IMMO.findIndex((x) => !ownsHome(x.id))); interior.setImmo(IMMO[mkIdx].id, 0, mkModel(IMMO[mkIdx])); }
   if (kind === 'autohaus') { const l = ahList(); ahIdx = Math.max(0, l.findIndex((c) => !state.cars.includes(c.id))); ahDir = 0; }
   preview = null; showPreview();
   // Tuning-Shop: Werkstatt-Halle, und die Hebebühne fährt mit deinem Auto hoch (Pumpe, Rasten, Einrasten)
@@ -1760,10 +1760,12 @@ $('ah-next').addEventListener('click', () => (uiContext === 'makler' ? mkGo(1) :
 
 // ---------- Immobilienmakler: Modell auf dem Tisch, Pfeile = nächste Immobilie, Finger = drehen, Karte oben rechts ----------
 let mkIdx = 0;
+// Modell beim Makler = das echte Gebäude der Garage (Welt-Kacheln, grob, zwischengespeichert)
+const mkModel = (im) => { const p = mkPlace(im); return p && p.room && NEUWELT && world.W ? { group: garage.modelOf(gidOf(p), p.room, world.W), room: p.room } : null; };
 const mkPlace = (im) => world.places.find((p) => p.type === 'garage' && gidOf(p) === immoGid(im));
 function mkGo(d) {
   mkIdx = (mkIdx + d + IMMO.length) % IMMO.length;
-  interior.setImmo(IMMO[mkIdx].id, d); audio.beep?.(520, 0.05);
+  interior.setImmo(IMMO[mkIdx].id, d, mkModel(IMMO[mkIdx])); audio.beep?.(520, 0.05);
   renderUI();
 }
 function renderMk() {
@@ -3323,6 +3325,7 @@ function frame(now) {
   } else if (mode === 'interior') {
     interior.update(dt);
     renderer.render(interior.scene, interior.camera);
+    interior.renderModel(renderer); // Makler: echtes Gebäude als Modell (mit Schnittebenen)
     if (gv.state === 'shop' && holo.obj && !$('gv-holo').classList.contains('hidden')) {
       holo.update(dt);
       const r = $('gv-holo').getBoundingClientRect();
