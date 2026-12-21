@@ -276,7 +276,7 @@ export class Garage {
     this.noRoom = new Set();     // Deko, die in dieser Garage keinen Platz findet (Hinweis im Menü)
     this.slotLifts = [];
     this.model = null; this.lift = null; this.anim = null;
-    this.carZ = CAR_Z; this.liftE = 0; this.liftT = 0; this.swingE = 1; this.hoodE = 0; this.hoodT = 0; this.trunkE = 0; this.trunkT = 0; this.gateE = 0; this.shiftE = 0; this.shiftT = 0; this.steerE = 1;
+    this.carZ = CAR_Z; this.liftE = 0; this.liftT = 0; this.swingE = 1; this.hoodE = 0; this.hoodT = 0; this.trunkE = 0; this.trunkT = 0; this.gateE = 0; this.shiftE = 0; this.shiftT = 0; this.upE = 0; this.upT = 0; this.steerE = 1;
     this.view = 'home'; this.uYaw = this.uYawT = 0; this.uPitch = this.uPitchT = 0; this.uZoom = this.uZoomT = 1;
     const p0 = this.viewPose('home'); this.camPos = p0.pos.clone(); this.camLook = p0.look.clone();
     this.sky = new THREE.PointLight(0xffd6a0, 70, 18, 1.2); this.scene.add(this.sky);
@@ -334,6 +334,23 @@ export class Garage {
       try { const c = W.buildChunk(i, j, VPM); c.traverse((o) => { o.castShadow = false; o.receiveShadow = false; }); e.g.add(c); } catch (err) { console.warn('Garage: Kachel', i, j, err); }
     }
     return e;
+  }
+
+  // Makler-Modell: dasselbe Gebäude grob (8 Voxel/m, Detailstufe – im Modell 1:30 kleiner als ein Pixel), zwischengespeichert
+  modelOf(key, room, W) {
+    this.modelCache ||= new Map();
+    let g = this.modelCache.get(key);
+    if (!g) {
+      const e = this.newTiles(room); g = e.g;
+      const have = new Map();
+      if (W.chunks) for (const c of W.chunks.values()) if (c.g && (c.V === 8 || c.V === VPM)) have.set(c.cx + ',' + c.cz, c.g);
+      for (const [i, j] of e.todo) {
+        const src = have.get(i * 32 + ',' + j * 32);
+        try { const c = src ? src.clone() : W.buildChunk(i, j, 8); c.traverse((o) => { o.castShadow = false; o.receiveShadow = false; }); g.add(c); } catch (err) { console.warn('Modell: Kachel', i, j, err); }
+      }
+      this.modelCache.set(key, g);
+    }
+    return g.clone();
   }
 
   newTiles(R) {
@@ -743,7 +760,8 @@ export class Garage {
     // Bild nach rechts versetzen, damit das Auto links steht und rechts Platz fürs Hologramm ist
     this.shiftE += (this.shiftT - this.shiftE) * k;
     const W = this.vw || 1280, Hh = this.vh || 720;
-    if (this.shiftE > 0.002) this.camera.setViewOffset(W, Hh, W * 0.17 * this.shiftE, 0, W, Hh); else this.camera.clearViewOffset();
+    this.upE += (this.upT - this.upE) * k; // Startauto-Wahl: Leiste unten, Bild nach oben schieben
+    if (this.shiftE > 0.002 || this.upE > 0.002) this.camera.setViewOffset(W, Hh, W * 0.17 * this.shiftE, Hh * 0.2 * this.upE, W, Hh); else this.camera.clearViewOffset();
     this.updateClip();
   }
 }

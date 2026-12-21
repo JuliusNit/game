@@ -387,20 +387,61 @@ export class Interior {
 
   // Makler: Modell der Immobilie auf dem Tisch (Maßstab 1:8). Drehen mit dem Finger; die beiden Wände,
   // die zur Kamera zeigen, fehlen immer (man sieht Boden und die zwei hinteren Wände).
-  setImmo(id, dir = 0) {
+  // src (Julius 2026-12-21): { group, room } = das echte Gebäude der Garage (Welt-Kacheln in Raumkoordinaten, garage.modelOf).
+  // Es steht in einer eigenen Szene und wird mit Schnittebenen gezeichnet: kein Dach, nichts außerhalb des Gebäudes,
+  // die zwei Wände zur Kamera weg (renderModel).
+  setImmo(id, dir = 0, src = null) {
     if (this.immo) this.immo.removeFromParent();
-    const m = buildImmoModel(immoById(id).id);
+    if (this.immoM) { this.immoM.removeFromParent(); this.immoM = null; }
     if (!this.immoPivot) { this.immoPivot = new THREE.Group(); this.immoPivot.position.set(MK_TABLE.x, MK_TABLE.y + 1 / 24, MK_TABLE.z); this.scene.add(this.immoPivot); this.immoYaw = this.immoYawT = 0;
       // schwarze Sockelplatte (1 Voxel dick), dreht mit dem Modell; Diagonale < Tischbreite
       const base = new THREE.Mesh(new THREE.BoxGeometry(1.42, 1 / 24, 1.25), new THREE.MeshLambertMaterial({ color: 0x1b1c1f }));
-      base.position.y = -0.5 / 24; this.immoPivot.add(base);
+      base.position.y = -0.5 / 24; this.immoPivot.add(base); this.immoBase = base;
     }
+    if (src && src.room) {
+      if (!this.mScene) {
+        this.mScene = new THREE.Scene(); this.mPivot = new THREE.Group(); this.mScene.add(this.mPivot);
+        this.mScene.add(new THREE.HemisphereLight(0xfff6e8, 0x6d6a62, 1.15));
+        const sun = new THREE.DirectionalLight(0xffffff, 1.25); sun.position.set(2, 6, 3); this.mScene.add(sun);
+        this.mClip = Array.from({ length: 6 }, () => new THREE.Plane());
+      }
+      const R = src.room, Wd = R.X1 - R.X0 + 1.2, Dp = R.Z1 - R.Z0 + 1.2, s = Math.min(1.7 / Math.max(Wd, Dp), 1.8 / Math.hypot(Wd, Dp)); // passt auch gedreht auf den Tisch (2 m)
+      const m = new THREE.Group(); m.add(src.group); m.scale.setScalar(s);
+      m.position.set(-(R.X0 + R.X1) / 2 * s, 0.3 * s, -(R.Z0 + R.Z1) / 2 * s);   // 30 cm Bodenplatte unter dem Hallenboden
+      this.mPivot.add(m); this.immoM = m; this.immoR = R; this.immoParts = null;
+      this.immoBase.scale.set((Wd * s + 0.06) / 1.42, 1, (Dp * s + 0.06) / 1.25);
+      this.immoPop = dir ? 0 : 1; this.immoDir = dir;
+      return;
+    }
+    this.immoBase.scale.set(1, 1, 1);
+    const m = buildImmoModel(immoById(id).id);
     this.immo = m.group; this.immoParts = m.parts;
     const s = 1 / 9;                                      // Maßstab 1:9 (Modell 1,35 × 1,19 m)
     m.group.scale.setScalar(s);
     m.group.position.set(-(ROOM.x0 + ROOM.x1) / 2 * s, 2 / 24 * s, -(ROOM.z0 + ROOM.z1) / 2 * s);
     this.immoPivot.add(m.group);
     this.immoPop = dir ? 0 : 1; this.immoDir = dir;
+  }
+  // zweiter Durchgang: echtes Gebäude mit Schnittebenen (nach renderer.render(scene))
+  renderModel(renderer) {
+    if (this.kind !== 'makler' || !this.immoM) return;
+    const m = this.immoM, R = this.immoR, M = 0.6;
+    this.mScene.updateMatrixWorld(true);
+    const ctr = new THREE.Vector3((R.X0 + R.X1) / 2, 0, (R.Z0 + R.Z1) / 2).applyMatrix4(m.matrixWorld);
+    const toCam = this.camera.position.clone().sub(ctr);
+    const faces = (nx, nz) => new THREE.Vector3(nx, 0, nz).transformDirection(m.matrixWorld).dot(toCam) > 0;
+    // Ebene behält n·p + c ≥ 0 (in Raumkoordinaten), dann in Weltkoordinaten
+    const set = (P, nx, ny, nz, c) => { P.normal.set(nx, ny, nz); P.constant = c; P.applyMatrix4(m.matrixWorld); };
+    const [a, b, c, d, top, bot] = this.mClip;
+    set(a, -1, 0, 0, faces(1, 0) ? R.X1 - 0.01 : R.X1 + M);
+    set(b, 1, 0, 0, faces(-1, 0) ? -(R.X0 + 0.01) : -(R.X0 - M));
+    set(c, 0, 0, -1, faces(0, 1) ? R.Z1 - 0.01 : R.Z1 + M);
+    set(d, 0, 0, 1, faces(0, -1) ? -(R.Z0 + 0.01) : -(R.Z0 - M));
+    set(top, 0, -1, 0, R.H - 0.02);
+    set(bot, 0, 1, 0, 0.3);
+    const ac = renderer.autoClear; renderer.autoClear = false; renderer.clippingPlanes = this.mClip;
+    renderer.render(this.mScene, this.camera);
+    renderer.clippingPlanes = []; renderer.autoClear = ac;
   }
   rotateImmo(dx) { this.immoYawT = (this.immoYawT || 0) + dx; }
   updateImmo(dt) {
@@ -410,6 +451,8 @@ export class Interior {
     const e = 1 - (1 - this.immoPop) ** 3;
     this.immoPivot.rotation.y = this.immoYaw + (1 - e) * (this.immoDir || 0) * 0.9;
     this.immoPivot.scale.setScalar(0.75 + 0.25 * e);
+    if (this.immoM) { this.mPivot.position.copy(this.immoPivot.position); this.mPivot.rotation.copy(this.immoPivot.rotation); this.mPivot.scale.copy(this.immoPivot.scale); }
+    if (!this.immoParts) return;
     // Wände zur Kamera ausblenden: Außen-Normale (gedreht) zeigt zur Kamera → weg
     const cx = this.camera.position.x - this.immoPivot.position.x, cz = this.camera.position.z - this.immoPivot.position.z;
     const co = Math.cos(this.immoPivot.rotation.y), si = Math.sin(this.immoPivot.rotation.y);

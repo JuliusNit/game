@@ -30,6 +30,7 @@ import { Controls } from './controls.js';
 import { Garage } from './garage.js';
 import { Audio } from './audio.js';
 import { Music } from './music.js';
+import { TitleScene } from './titel.js';
 import { PARTS, RIM_COLORS, CALIPER_COLORS, FINISHES, LIVERIES, tuneRanges, PAINTS, NEONS, DECOR, CARS, ENGINES, carById, switchCar, loadState, saveState, computeStats, toolLevel, repTitle, defaultState, partPrice, carPrice, carRating, engineOf, grantKit, withPart, unlockAll } from './tuning.js';
 import { switchGarage, carsIn, freeSlots, parkCar, unlockGarages, newGarage } from './tuning.js';
 import { GAR_TYPES, slotPrice, SLOT_LEVELS } from './garagenTypen.js';
@@ -825,6 +826,8 @@ function init() {
   applyQuality();
   enterGarage(true);
   $('loading').classList.add('hidden');
+  // Startbildschirm, außer direkt nach „Neues Spiel“ (Seite wurde dafür neu geladen)
+  if (sessionStorage.getItem('vdc-direkt')) sessionStorage.removeItem('vdc-direkt'); else showTitle();
   phaseMerken('Garage');
 }
 
@@ -1203,7 +1206,7 @@ function openShop(kind) {
   $('g-title').textContent = SHOPS[kind];
   $('garage-ui').classList.toggle('ah', kind === 'autohaus' || kind === 'makler');
   $('garage-ui').classList.toggle('mk', kind === 'makler');
-  if (kind === 'makler') { mkIdx = Math.max(0, IMMO.findIndex((x) => !ownsHome(x.id))); interior.setImmo(IMMO[mkIdx].id); }
+  if (kind === 'makler') { mkIdx = Math.max(0, IMMO.findIndex((x) => !ownsHome(x.id))); interior.setImmo(IMMO[mkIdx].id, 0, mkModel(IMMO[mkIdx])); }
   if (kind === 'autohaus') { const l = ahList(); ahIdx = Math.max(0, l.findIndex((c) => !state.cars.includes(c.id))); ahDir = 0; }
   preview = null; showPreview();
   // Tuning-Shop: Werkstatt-Halle, und die Hebebühne fährt mit deinem Auto hoch (Pumpe, Rasten, Einrasten)
@@ -1373,6 +1376,7 @@ function renderUI() {
   if (uiContext === 'makler') { renderMk(); return; }
   const tabs = tabsFor(uiContext);
   if (!tabs.find((t) => t[0] === uiTab)) uiTab = tabs[0][0];
+  $('garage-ui').classList.toggle('st', uiTab === 'starter'); garage.upT = uiTab === 'starter' ? 1 : 0; // Startauto-Wahl als Leiste unten
   $('tabs').innerHTML = tabs.map(([k, n]) => `<button data-tab="${k}" class="${k === uiTab ? 'on' : ''}">${n}</button>`).join('');
   let h = '';
   const sel = (k, i) => (preview && preview.k === k && preview.i === i ? ' sel' : '');
@@ -1756,10 +1760,12 @@ $('ah-next').addEventListener('click', () => (uiContext === 'makler' ? mkGo(1) :
 
 // ---------- Immobilienmakler: Modell auf dem Tisch, Pfeile = nächste Immobilie, Finger = drehen, Karte oben rechts ----------
 let mkIdx = 0;
+// Modell beim Makler = das echte Gebäude der Garage (Welt-Kacheln, grob, zwischengespeichert)
+const mkModel = (im) => { const p = mkPlace(im); return p && p.room && NEUWELT && world.W ? { group: garage.modelOf(gidOf(p), p.room, world.W), room: p.room } : null; };
 const mkPlace = (im) => world.places.find((p) => p.type === 'garage' && gidOf(p) === immoGid(im));
 function mkGo(d) {
   mkIdx = (mkIdx + d + IMMO.length) % IMMO.length;
-  interior.setImmo(IMMO[mkIdx].id, d); audio.beep?.(520, 0.05);
+  interior.setImmo(IMMO[mkIdx].id, d, mkModel(IMMO[mkIdx])); audio.beep?.(520, 0.05);
   renderUI();
 }
 function renderMk() {
@@ -3281,6 +3287,11 @@ function frame(now) {
   last = now; t += dt;
   mess.begin(now);
   if (!world) return;
+  if (titleScene) { // Startbildschirm: eigene Szene, Musik läuft schon
+    titleScene.update(dt); titleScene.render(renderer);
+    music.update('drive', 0.8);
+    mess.end(); return;
+  }
   if ((game.paused || game.dialog) && mode === 'city') { renderer.render(city, camera); mess.end(); return; }
   // Spieluhr läuft immer (auch in Garage und Läden)
   tod = clock.update(realDt);
@@ -3314,6 +3325,7 @@ function frame(now) {
   } else if (mode === 'interior') {
     interior.update(dt);
     renderer.render(interior.scene, interior.camera);
+    interior.renderModel(renderer); // Makler: echtes Gebäude als Modell (mit Schnittebenen)
     if (gv.state === 'shop' && holo.obj && !$('gv-holo').classList.contains('hidden')) {
       holo.update(dt);
       const r = $('gv-holo').getBoundingClientRect();
@@ -3345,6 +3357,53 @@ requestAnimationFrame(frame);
 setTimeout(() => {
   try { init(); } catch (e) { $('loading-text').textContent = 'Fehler: ' + e.message; console.error(e); }
 }, 50);
+
+// ---------- Startbildschirm (titel.js): Fortsetzen, Neues Spiel, Optionen; Musik ab dem ersten Tippen ----------
+let titleScene = null;
+function showTitle() {
+  titleScene = new TitleScene(); window.__titel = titleScene;
+  titleScene.onHorn = () => { if (audio.ctx) audio.trainHorn(0.08); };
+  document.body.classList.add('titel');
+  const hasSave = state.cars.length > 0 && !state.starterPending;
+  $('t-cont').classList.toggle('hidden', !hasSave);
+  $('title').classList.remove('hidden');
+  if (audio.ctx && audio.ctx.state === 'running') titleWake();
+}
+function titleWake() {
+  audio.start(); // erster Klick/Taste = Nutzergeste, ab jetzt läuft die Musik
+  $('t-tap').classList.add('hidden'); $('t-menu').classList.remove('hidden');
+}
+function hideTitle() {
+  if (!titleScene) return;
+  titleScene.scene.traverse((o) => { o.geometry?.dispose?.(); const m = o.material; if (m) (Array.isArray(m) ? m : [m]).forEach((x) => { x.map?.dispose?.(); x.dispose?.(); }); });
+  titleScene = null;
+  document.body.classList.remove('titel');
+  $('title').classList.add('hidden');
+  resize();
+}
+$('title').addEventListener('pointerdown', () => { if (!$('t-tap').classList.contains('hidden')) titleWake(); });
+window.addEventListener('keydown', (e) => {
+  if (!titleScene || game.paused) return;
+  if (!$('t-tap').classList.contains('hidden')) { titleWake(); return; }
+  if (e.code === 'Enter' && !$('t-confirm').classList.contains('hidden')) $('t-yes').click();
+  else if (e.code === 'Enter') ($('t-cont').classList.contains('hidden') ? $('t-new') : $('t-cont')).click();
+});
+$('t-cont').addEventListener('click', () => { audio.start(); hideTitle(); });
+$('t-new').addEventListener('click', () => {
+  audio.start();
+  if ($('t-cont').classList.contains('hidden')) { hideTitle(); return; } // noch kein Spielstand: gleich zur Startauto-Wahl
+  $('t-menu').classList.add('hidden'); $('t-confirm').classList.remove('hidden');
+});
+$('t-no').addEventListener('click', () => { $('t-confirm').classList.add('hidden'); $('t-menu').classList.remove('hidden'); });
+$('t-yes').addEventListener('click', () => {
+  // Spielstand neu, Einstellungen (Lautstärke, Grafik, Kamera, Unendlich Geld) bleiben
+  const ns = defaultState();
+  for (const k of ['vol', 'music', 'quality', 'qTouch', 'cam', 'infinite']) if (state[k] !== undefined) ns[k] = state[k];
+  saveState(ns);
+  sessionStorage.setItem('vdc-direkt', '1');
+  location.reload();
+});
+$('t-opt').addEventListener('click', () => { audio.start(); setPaused(true); });
 
 // Debug-Zugriff für Tests
 window.__game = { gotoGarage: (gid) => { const p = world.places.find((q) => q.type === 'garage' && (q.gid || 'start') === gid); if (p) teleportGarage(p); }, renderer, audio, city, garage, get clouds() { return clouds; }, get sky() { return sky; }, get player() { return player; }, get state() { return state; }, get mode() { return mode; }, leaveGarage, enterGarage, setNight, skipDayNight, skipSeason, clock, get tod() { return tod; }, get season() { return seasonSt; }, openShop, closeShop, rebuildPlayerModel, switchCar, get playerModel() { return playerModel; }, camera, world: () => world, game, police, setWanted, officers, damageUnit, fireRay, get heli() { return heli; }, get traffic() { return traffic; }, get races() { return races; }, get drag() { return drag; }, controls, fx, exitCar, enterCar, get interior() { return interior; }, step: (n = 1, dt = 1 / 60) => { for (let i = 0; i < n; i++) { t += dt; updateCity(dt, t); } } };

@@ -15,6 +15,7 @@ Stand: 2026-12-09 (Spielerautos 24, Motorteile 32, Felgen 48 Voxel/m).
 
 | Was | Datei | Ist | Soll | Notiz |
 |---|---|---|---|---|
+| Kulisse des Startbildschirms (Straße, Laternen, Hochbahn, Skyline) | `src/titel.js` | einfache Quader, Fassaden als Fenster-Textur ca. 0,75 m/px | 24 Voxel/m bzw. 16 px/m | nur Titelbild; Autos und Zug sind die echten Modelle aus dem Spiel. Kulisse liegt meist 25–170 m weg (Detailstufe), Straße/Laternen vorn sind noch grob |
 | Dünne Auspuffrohre (Hochrohre, Straight Pipe; Zoomies bleiben 32) | `src/carModel.js`, `src/partsModel.js` | **48 Voxel/m** | 32 (Teile) | bewusst feiner (2026-12-18): bei 32/m ist ein hohles Rohr mindestens 9 cm dick, Julius wollte sie dünner; 3 × 3 Voxel in 48/m = Ø 6 cm mit Loch |
 | Garage: Boden- und Wandbeläge | `src/garage.js` (`pixelTex`) | **24 px/m** | 16 px/m (Pixel-Textur) | bewusst wie die Garagen-Voxel 24/m, damit Belag und Gebäude-Voxel gleich fein sind (2026-12-21) |
 | ~~Garage: Raum + Einrichtung, Rolltor, Hebebühne~~ | `src/garage.js`, `src/lift.js` | ~~0,125 m~~ → ~~0,0625 m~~ → **24 Voxel/m** | 24 Voxel/m | erledigt 2026-12-20 (Julius: so fein wie das Auto; Möbel in echten Metermaßen) |

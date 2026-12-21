@@ -19,7 +19,7 @@
 - Der feste Innenausbau je Immobilie (`style` in garage.js) ist ersetzt: innen sieht man das echte Gebäude. Garagenpreise = Makler-Preise (Hof-Garage 260.000 €).
 
 ## Offen
-- Makler-Modell zeigt noch den alten 12 × 10,5-m-Kasten statt des echten Gebäudes.
+- ~~Makler-Modell zeigt noch den alten Kasten~~ → erledigt: `garage.modelOf` baut das echte Gebäude grob (8/m), `interior.renderModel` zeichnet es in einem zweiten Durchgang mit 6 Schnittebenen (Dach, Boden, 4 Seiten; die zwei Seiten zur Kamera an der Innenwand). `buildImmoModel` bleibt nur als Ersatz, wenn kein Raum da ist.
 - Kauf über einen Immobilienmakler (jetzt nur vor Ort an der Garage).
 - Haus-Garagen haben nur 1 Platz (es passt nur ein Auto rein).
 - Betreten kostet weiter ~0,5 s durch das Neubauen des Spielerautos (war vorher auch so).
