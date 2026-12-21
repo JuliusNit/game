@@ -98,7 +98,7 @@ export class Railway {
 }
 
 // ---------- Zug ----------
-function buildTrain() {
+export function buildTrain() {
   // Lok und Wagen in 16 Voxel/m: Drehgestelle mit runden Rädern, Puffer, eingelassene Fenster mit Rahmen,
   // Türen mit Griffen, Dachlüfter, bei der Lok Stromabnehmer, Führerstandsfenster und Scheinwerfer.
   const pl = [];
