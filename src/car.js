@@ -254,8 +254,10 @@ export class Car {
         // Normal fahren: Traktionskontrolle ab Stadttempo, Reifen bleiben in der Haftung
         const capLong = capR * 1.35; // Reifen übertragen längs mehr Kraft als quer
         let usage = Math.abs(Fd) / Math.max(1, capLong);
-        if (usage > 1 && spd < 8) { this.wheelspin = true; this.spinAmt = clamp((usage - 1) / 0.4, 0, 1); FxR = Math.sign(Fd) * capLong * 0.92; usage = 1.3; }
+        if (usage > 1 && spd < 8) { this.wheelspin = true; this.spinAmt = clamp(0.2 + (usage - 1) / 0.45, 0, 1) /* schwache Autos: etwas Grundrauch */; FxR = Math.sign(Fd) * capLong * 0.92; usage = 1.3; }
         else { FxR = Math.sign(Fd) * Math.min(Math.abs(Fd), capLong * 0.9); usage = Math.min(usage, 0.9); }
+        // Burnout (Gas + Bremse im Stand): Vorderbremse hält, Hinterräder drehen durch – auch schwache Autos etwas
+        if (throttle > 0.7 && brake > 0.5 && spd < 3) { this.wheelspin = true; this.spinAmt = Math.max(this.spinAmt, 0.25); }
         const u = usage * 0.7;
         FyR = tire(aR, Cr, capR * Math.sqrt(Math.max(0.2, 1 - u * u)), 0.95);
       }
