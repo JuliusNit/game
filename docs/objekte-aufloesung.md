@@ -34,6 +34,7 @@ Stand: 2026-12-09 (Spielerautos 24, Motorteile 32, Felgen 48 Voxel/m).
 | Ampel-Lampen | `src/worldfx.js` | glatte Leuchtkästen 0,28 m | Voxel 0,0625 m | offen (schalten Farbe, daher eigene Meshes) |
 | Lkw, Tanklaster | `src/trucks.js` | 0,0625 m | 0,0625 m | schon richtig |
 | Verkehr nah + Polizei | `src/traffic.js`, `src/main.js` | 0,0625 m | 24 Voxel/m wie Spielerauto? | offen: bleibt vorerst 16 (Bauzeit 24er Auto ~0,2 s würde beim Nachladen ruckeln) |
+| Szene-Autos (KI-Crews) | `src/szene.js` | 0,0625 m (16/m) | wie Verkehr nah | 2026-12-21: von Spieler-Feinheit auf 16/m gesenkt (Speicher ~9 → ~5 MB je Auto), Bodenfreiheit 3–6 cm |
 | ~~Teile im Laden-Hologramm~~ | `src/holo.js` | ~~eigene 0,0625-m-Modelle~~ | wie am Auto | erledigt 2026-12-09: Karosserie-Teile aus dem Auto ausgeschnitten (24), Felgen/Haube = Kopie vom Auto; Endrohre, Nitro, Federbeine am Auto jetzt 32 |
 | ~~Licht-Hologramm (Scheinwerfer, Neon-Leiste, Sprühdose)~~ | `src/holo.js` | ~~0,0625 m~~ | wie am Auto | erledigt 2026-12-10: Scheinwerfer = vordere Ecke aus dem Auto ausgeschnitten (24), Neon-Leiste 24, Sprühdose 32 |
 | ~~Nitro-Flaschen, Federbeine, Getriebe~~ | `src/partsModel.js` | 32 Voxel/m | gleiches Modell am Auto und im Hologramm | erledigt 2026-12-10: `nitroBottleMesh`, `strutMesh`, `gearboxMesh` für beide |

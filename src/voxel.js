@@ -26,6 +26,23 @@ const AO_CURVE = [0.5, 0.68, 0.84, 1.0];
  * get(x,y,z) liefert die Block-ID (0 = leer). Koordinaten außerhalb dürfen 0 liefern.
  * Gibt { solid, water, glow, lit } BufferGeometries zurück (fehlende = null).
  */
+// Normalen (Int8), Farben (Uint8) und Kachel-Nr. (Uint8) kompakt speichern: spart gut die Hälfte Speicher.
+// Farben über 1 (Leuchten) bleiben Float32, damit nichts gekappt wird.
+function setPacked(geo, G) {
+  const n = G.nor, c = G.colr, t = G.tile;
+  const nor = new Int8Array(n.length);
+  for (let i = 0; i < n.length; i++) nor[i] = Math.round(Math.max(-1, Math.min(1, n[i])) * 127);
+  geo.setAttribute('normal', new THREE.BufferAttribute(nor, 3, true));
+  let cmax = 0; for (let i = 0; i < c.length; i++) if (c[i] > cmax) cmax = c[i];
+  if (cmax <= 1.02) {
+    const col = new Uint8Array(c.length);
+    for (let i = 0; i < c.length; i++) col[i] = Math.round(Math.max(0, Math.min(1, c[i])) * 255);
+    geo.setAttribute('color', new THREE.BufferAttribute(col, 3, true));
+  } else geo.setAttribute('color', new THREE.Float32BufferAttribute(c, 3));
+  let tInt = true; for (let i = 0; i < t.length; i++) if (t[i] !== (t[i] & 255)) { tInt = false; break; }
+  geo.setAttribute('tile', tInt ? new THREE.BufferAttribute(new Uint8Array(t), 1) : new THREE.Float32BufferAttribute(t, 1));
+}
+
 export function meshVoxels({ x0 = 0, y0 = 0, z0 = 0, x1, y1, z1, get, palette, scale = 1, offset = [0, 0, 0], ao = true, aoCurve = AO_CURVE }) {
   const groups = {};
   const col = new THREE.Color();
@@ -95,9 +112,7 @@ export function meshVoxels({ x0 = 0, y0 = 0, z0 = 0, x1, y1, z1, get, palette, s
     const G = groups[k];
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.Float32BufferAttribute(G.pos, 3));
-    geo.setAttribute('normal', new THREE.Float32BufferAttribute(G.nor, 3));
-    geo.setAttribute('color', new THREE.Float32BufferAttribute(G.colr, 3));
-    geo.setAttribute('tile', new THREE.Float32BufferAttribute(G.tile, 1));
+    setPacked(geo, G);
     geo.setIndex(G.pos.length / 3 > 65535 ? new THREE.Uint32BufferAttribute(G.idx, 1) : new THREE.Uint16BufferAttribute(G.idx, 1));
     geo.computeBoundingSphere();
     geo.computeBoundingBox();
@@ -164,9 +179,7 @@ export function meshGreedy({ sx, sy, sz, get, palette, scale = 1, offset = [0, 0
     const G = groups[k];
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.Float32BufferAttribute(G.pos, 3));
-    geo.setAttribute('normal', new THREE.Float32BufferAttribute(G.nor, 3));
-    geo.setAttribute('color', new THREE.Float32BufferAttribute(G.colr, 3));
-    geo.setAttribute('tile', new THREE.Float32BufferAttribute(G.tile, 1));
+    setPacked(geo, G);
     geo.setIndex(G.pos.length / 3 > 65535 ? new THREE.Uint32BufferAttribute(G.idx, 1) : new THREE.Uint16BufferAttribute(G.idx, 1));
     geo.computeBoundingSphere();
     geo.computeBoundingBox();

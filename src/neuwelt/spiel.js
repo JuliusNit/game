@@ -25,7 +25,9 @@ const UNDER = 1.5;       // ein Deck zählt erst, wenn das Auto höchstens so we
 export class SpielWelt {
   constructor() {
     const W = this.W = new NeuWelt();
-    W.initWorkers(() => new WeltWorker(), Math.max(1, Math.min(4, (navigator.hardwareConcurrency || 4) - 1)));
+    // Jeder Worker hält eine eigene Kopie der Weltdaten (~100 MB) – auf dem Handy daher nur einer
+    const touch = matchMedia('(pointer: coarse)').matches;
+    W.initWorkers(() => new WeltWorker(), touch ? 1 : Math.max(1, Math.min(4, (navigator.hardwareConcurrency || 4) - 1)));
     const hs = this.hs = buildHouses(W);
     W.house = hs.mask; W.setTowers(hs.towers, hs.walk, hs.pave);
     this.N = N; this.G = G; this.neu = true;

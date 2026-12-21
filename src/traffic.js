@@ -51,14 +51,38 @@ function bezier(p0, c, p1, n = 10) {
   return out;
 }
 
+// Verkehrsauto kopieren, ohne die Formen neu zu bauen: Kopie teilt Geometrie und Material mit dem Vorbild
+// (spart pro Auto ~1,2 MB und die Bauzeit). Eigene Objekte für Räder, Licht usw., damit jedes Auto sich selbst bewegt.
+function cloneModel(m) {
+  const ud = [];
+  m.group.traverse((o) => { ud.push(o.userData); o.userData = {}; }); // userData nicht per JSON kopieren (enthält Materialien)
+  const group = m.group.clone();
+  const a = [], b = [];
+  m.group.traverse((o) => a.push(o)); group.traverse((o) => b.push(o));
+  a.forEach((o, i) => { o.userData = ud[i]; b[i].userData = { ...ud[i] }; });
+  const map = new Map(a.map((o, i) => [o, b[i]]));
+  const R = (o) => (o && map.get(o)) || o;
+  const out = { ...m, group, body: R(m.body), hood: R(m.hood), trunk: R(m.trunk), headlight: R(m.headlight), lightbar: R(m.lightbar), beam: R(m.beam),
+    wheels: m.wheels.map((w) => ({ ...w, pivot: R(w.pivot), spin: R(w.spin) })) };
+  if (m.underglow) {
+    const lights = m.underglow.lights.map(R);
+    out.underglow = { plane: R(m.underglow.plane), lights, light: { set intensity(v) { for (const l of lights) l.intensity = v / 2; } } };
+  }
+  return out;
+}
+
 export class Traffic {
   constructor(scene, world, count = 30, hwCount = 14, lights = null, trucks = { hw: 8, city: 4 }) {
     this.scene = scene; this.world = world; this.cars = []; this.lights = lights;
     this.graph = world.graph;
     const base = computeStats(defaultState());
+    const modelCache = new Map();
     const mk = (i) => {
       const st = { ...base, paint: COLORS[i % COLORS.length], rideHeight: 0.22, wide: false, lip: false, skirts: false, wing: false, scoop: false, turbo: false, body: BODIES[i % BODIES.length] };
-      const model = buildCarModel(st, { traffic: true });
+      // gleiche Karosserie + Farbe nur einmal bauen, danach kopieren
+      const key = (i % COLORS.length) + '|' + st.body, src = modelCache.get(key);
+      const model = src ? cloneModel(src) : buildCarModel(st, { traffic: true });
+      if (!src) modelCache.set(key, model);
       model.st = st;
       scene.add(model.group);
       return model;
@@ -363,6 +387,8 @@ export class Traffic {
       const want = near.includes(c);
       if (want && !c.fine && !built) { c.fine = buildCarModel(c.model.st, { ...(c.model.opts || { traffic: true }), res: 1 / 16 }); c.fine.headlight.clear(); this.scene.add(c.fine.group); built = true; }
       c.fineOn = want && !!c.fine;
+      // weit weg: feine Form wieder freigeben (sonst sammeln sich mit der Zeit Dutzende davon an)
+      if (c.fine && !want && Math.hypot(c.x - player.x, c.z - player.z) > 90) { this.scene.remove(c.fine.group); c.fine.group.traverse((o) => o.geometry && o.geometry.dispose()); c.fine = null; c.fineOn = false; }
     }
   }
 

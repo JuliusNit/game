@@ -57,7 +57,7 @@ Ein Handyspiel in einer Welt aus Voxeln (3D-Pixeln), in dem man in einer Stadt l
 - Wetter aufs Fahren wirken lassen (Schnee/Regen = weniger Grip), Events je Jahreszeit (z. B. Winter-Drift).
 
 ## Leistung
-- Ziel: auf dem Handy flüssig. Messanzeige im Pausemenü („Messung“). Stand 2026-12-20: ~4 Mio. Dreiecke pro Bild (mit Schatten), Handy verträgt etwa 0,5–1 Mio. → Detailstufen und Schatten müssen fürs Handy runter. Speicher ~740 MB beim Losfahren ist vermutlich zu viel fürs Handy (Absturz beim Verlassen der Garage, 2026-12-21); Handy startet ohne Schatten.
+- Ziel: auf dem Handy flüssig. Messanzeige im Pausemenü („Messung“). Stand 2026-12-20: ~4 Mio. Dreiecke pro Bild (mit Schatten), Handy verträgt etwa 0,5–1 Mio. → Detailstufen und Schatten müssen fürs Handy runter. Speicher ~740 MB beim Losfahren ist vermutlich zu viel fürs Handy (Absturz beim Verlassen der Garage, 2026-12-21); Handy startet ohne Schatten. Speicher gesenkt (Geometrie 251 → 47 MB, geteilte Verkehrsauto-Formen, kompakte Ecken); Szene-Autos (KI) in Welt-Feinheit 16/m.
 
 ## Testen
 - Der Testlink https://claude.ai/artifact/Li89AJ3BfDJi9px1VFH7Xi zeigt immer den neuesten Stand von `main` (wird nach jedem Push neu veröffentlicht, Regel 8 in `CLAUDE.md`, Skript `scripts/publish-testlink.sh`).

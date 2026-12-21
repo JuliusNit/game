@@ -127,18 +127,28 @@ class Buf {
   }
   data() {
     if (!this.pos.length) return null;
-    return { pos: new Float32Array(this.pos), nor: new Float32Array(this.nor), col: new Float32Array(this.col), tile: new Float32Array(this.tile), idx: new Uint32Array(this.idx) };
+    // Kompakt (Speicher fürs Handy): Normalen als Int8, Farben als Uint8 (beide normiert), Kachel-Nr. als Uint8,
+    // Indizes als Uint16 wenn möglich – statt 40 nur noch 19 Byte pro Ecke
+    const n = this.nor, c = this.col, nor = new Int8Array(n.length), col = new Uint8Array(c.length);
+    for (let i = 0; i < n.length; i++) nor[i] = Math.round(Math.max(-1, Math.min(1, n[i])) * 127);
+    for (let i = 0; i < c.length; i++) col[i] = Math.round(Math.max(0, Math.min(1, c[i])) * 255);
+    const idx = this.pos.length / 3 < 65536 ? new Uint16Array(this.idx) : new Uint32Array(this.idx);
+    return { pos: new Float32Array(this.pos), nor, col, tile: new Uint8Array(this.tile), idx };
   }
 }
+function freeArr() { this.array = null; }
 function disposeG(g) { g.traverse((o) => o.geometry && !o.userData.shared && o.geometry.dispose()); }
 function geoFrom(d) {
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.BufferAttribute(d.pos, 3));
-  g.setAttribute('normal', new THREE.BufferAttribute(d.nor, 3));
-  g.setAttribute('color', new THREE.BufferAttribute(d.col, 3));
+  g.setAttribute('normal', new THREE.BufferAttribute(d.nor, 3, d.nor instanceof Int8Array));
+  g.setAttribute('color', new THREE.BufferAttribute(d.col, 3, d.col instanceof Uint8Array));
   g.setAttribute('tile', new THREE.BufferAttribute(d.tile, 1));
   g.setIndex(new THREE.BufferAttribute(d.idx, 1));
   g.computeBoundingSphere();
+  // Nach dem Hochladen auf die Grafikkarte braucht niemand die Zahlen im Hauptspeicher mehr (keine Strahltests auf Kacheln)
+  for (const a of Object.values(g.attributes)) a.onUpload(freeArr);
+  g.index.onUpload(freeArr);
   return g;
 }
 
