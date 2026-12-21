@@ -13,4 +13,5 @@
 
 ## Offen
 - Kulisse (Straße, Laternen, Hochbahn, Skyline) aus einfachen Quadern, nicht in 24 Voxel/m (steht unter Abweichungen in docs/objekte-aufloesung.md).
+- Polizei hält nicht an (Nachtrag): Streifenwagen fahren durchgehend durch, kommen beim Losfahren des Helden.
 - Die Autoliste in der Garage (Tab „Autos“) steht weiter im Panel rechts; nur die Startauto-Wahl ist unten.

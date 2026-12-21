@@ -9,7 +9,7 @@ import { buildTrain } from './worldfx.js';
 import { geometriesToGroup } from './voxel.js';
 import { radialTexture } from './effects.js';
 
-const CYCLE = 11.5; // Sekunden pro Durchgang
+const CYCLE = 10; // Sekunden pro Durchgang
 
 // Getunter Wagen fürs Titelbild: Overfender-Kit, GT-Flügel, Deep Dish, Luftfahrwerk, Neon, Flammen
 function heroState() {
@@ -150,8 +150,9 @@ export class TitleScene {
     // Bahnen: [Startzeit, Kurve, Dauer, Art]
     this.paths = {
       hero: { in: curve([[-50, -4], [-25, -2], [-8, 3], [0, 6], [2.8, 7]]), out: curve([[2.8, 7], [14, 6], [35, 3], [80, 0.5]]) },
-      cop1: { in: curve([[-58, -4], [-30, -2], [-12, 1.5], [-3, 3.6]]), out: curve([[-3, 3.6], [8, 4.5], [35, 2.5], [80, 0.5]]) },
-      cop2: { in: curve([[-62, -5], [-34, -4], [-14, -1.5], [0.5, 0.2]]), out: curve([[0.5, 0.2], [12, 1.5], [35, 1.5], [80, 0.5]]) },
+      // Streifenwagen halten nie an: eine durchgehende Bahn, gleichmäßig schnell, kommen an, wenn er losfährt
+      cop1: { through: curve([[-58, -4], [-30, -2], [-12, 1.5], [-3, 3.6], [8, 2.8], [35, -0.8], [80, -2.8]]) },
+      cop2: { through: curve([[-62, -5], [-34, -4], [-14, -1.5], [0.5, 0.2], [12, 1.5], [35, 1.5], [80, 0.5]]) },
     };
 
     // Reifenqualm
@@ -175,6 +176,20 @@ export class TitleScene {
   }
 
   // Lage eines Autos zur Zeit c im Durchgang: Einfahrt (driftend), Stand, Ausfahrt
+  // Durchfahrt ohne Halt: konstantes Tempo, Driftwinkel in der Kurve, optional eine Drehung um sich selbst
+  pass(m, path, c, { t0, dur, drift, spin = 0, s0 = 0.3, s1 = 0.5 }) {
+    const u = (c - t0) / dur;
+    if (u < 0 || u >= 1) { m.group.visible = false; return null; }
+    const pos = path.getPointAt(u), dir = path.getTangentAt(u);
+    const bend = Math.sin(Math.min(1, u / 0.6) * Math.PI);
+    const ang = drift * bend + spin * Math.PI * 2 * smooth(s0, s1, u);
+    m.group.visible = true;
+    const h = Math.atan2(dir.x, dir.z) - ang;
+    m.group.position.set(pos.x, 0, pos.z); m.group.rotation.y = h;
+    for (const w of m.wheels) if (w.front) w.pivot.rotation.y = Math.max(-0.5, Math.min(0.5, drift * bend * 0.7));
+    return { x: pos.x, z: pos.z, h, slide: bend * 0.8 + (spin && u > s0 && u < s1 ? 0.6 : 0), gas: 0, moving: true };
+  }
+
   place(m, P, c, { t0, tin, hold, tout, drift, spin = 0 }) {
     let pos, dir, ang = 0, slide = 0, gas = 0;
     const tStop = t0 + tin, tGo = tStop + hold;
@@ -209,9 +224,9 @@ export class TitleScene {
     const c = this.t % CYCLE, cp = this.prevT % CYCLE;
     this.prevT = this.t;
     const P = this.paths;
-    const H = this.place(this.hero, P.hero, c, { t0: 0, tin: 2.8, hold: 4.6, tout: 2.2, drift: 1.15 });
-    const A = this.place(this.cops[0], P.cop1, c, { t0: 1.5, tin: 2.6, hold: 3.6, tout: 2.4, drift: 0.45 });
-    const B = this.place(this.cops[1], P.cop2, c, { t0: 2.0, tin: 2.9, hold: 2.8, tout: 2.6, drift: 0.3, spin: 1 });
+    const H = this.place(this.hero, P.hero, c, { t0: 0, tin: 2.8, hold: 2.0, tout: 2.2, drift: 1.15 });
+    const A = this.pass(this.cops[0], P.cop1.through, c, { t0: 2.4, dur: 6.5, drift: 0.45 });
+    const B = this.pass(this.cops[1], P.cop2.through, c, { t0: 2.9, dur: 6.8, drift: 0.3, spin: 1, s0: 0.3, s1: 0.48 });
     // Qualm: hinter den Hinterrädern, solange gedriftet wird; beim Losfahren durchdrehende Räder
     for (const [s, k] of [[H, 1], [A, 0.5], [B, 0.8]]) {
       if (!s || !s.moving) continue;
