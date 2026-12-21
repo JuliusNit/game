@@ -30,6 +30,8 @@ import { Garage } from './garage.js';
 import { Audio } from './audio.js';
 import { Music } from './music.js';
 import { PARTS, RIM_COLORS, CALIPER_COLORS, FINISHES, LIVERIES, tuneRanges, PAINTS, NEONS, DECOR, CARS, ENGINES, carById, switchCar, loadState, saveState, computeStats, toolLevel, repTitle, defaultState, partPrice, carPrice, carRating, engineOf, grantKit, withPart, unlockAll } from './tuning.js';
+import { switchGarage, carsIn, freeSlots, parkCar, unlockGarages, newGarage } from './tuning.js';
+import { GAR_TYPES, slotPrice, SLOT_LEVELS } from './garagenTypen.js';
 import { measure, BAR_SCALE } from './perf.js';
 import { classOf, classBadge, perfBadge } from './klassen.js';
 import { buildPartModel } from './partsModel.js';
@@ -56,7 +58,7 @@ const wrapAngle = (a) => { while (a > Math.PI) a -= 2 * Math.PI; while (a < -Mat
 // ---------- Grundgerüst ----------
 const state = loadState();
 if (state.infinite === undefined) state.infinite = true; // Testmodus (Julius' Wunsch), abschaltbar unter „Werte“
-if (state.infinite) unlockAll(state); // Testmodus: alles freigeschaltet
+if (state.infinite) unlockAll(state); // Testmodus: alles freigeschaltet (Garagen: syncGarages, braucht die Welt)
 const canAfford = (p) => state.infinite || state.money >= p;
 const spend = (p) => { if (!canAfford(p)) return false; if (!state.infinite) state.money -= p; return true; };
 const moneyText = () => (state.infinite ? '∞ €' : fmt(state.money));
@@ -812,7 +814,6 @@ function init() {
   syncGarages();
   player = new Car(stats, world);
   rebuildPlayerModel();
-  garage.build(state);
   setNight(tod.light < 0.43);
   applySeasonUniforms(seasonSt);
   applyDaylight(tod, seasonSt);
@@ -821,15 +822,58 @@ function init() {
   $('loading').classList.add('hidden');
 }
 
-// Weitere Garagen (Julius 2026-12-20): mit „Unendlich Geld“ alle freigeschaltet, auf der Karte antippen = hinteleportieren
-const homeGarage = () => world.places.find((p) => p.type === 'garage');
-const curGarage = () => (game.curGarage && (!game.curGarage.extra || state.infinite) ? game.curGarage : homeGarage());
+// Garagen (Julius 2026-12-20): jede Garage ist ein eigener Ort mit eigener Einrichtung, eigenen Stellplätzen und Autos.
+// Gekaufte Garagen orange auf der Karte, die übrigen grau „zu verkaufen“ (reinfahren = ansehen und kaufen).
+// Mit „Unendlich Geld“ gehören alle dir; Garage auf der Karte antippen = hinteleportieren.
+const homeGarage = () => world.places.find((p) => p.type === 'garage' && p.gid === 'start') || world.places.find((p) => p.type === 'garage');
+const curGarage = () => game.curGarage || homeGarage();
+const gidOf = (p) => p?.gid || 'start';
+const ownsGar = (p) => !!state.garages[gidOf(p)];
+// Stellplatz breit genug für eine eigene Hebebühne (3,7 m Abstand zu den Nachbarn)
+const wideSlots = (p) => { const S = p?.room?.slots || []; return S.map((s, i) => S.every((q, k) => k === i || Math.hypot(q.x - s.x, q.z - s.z) >= 3.7)); };
+const garInfo = (p) => ({ gid: gidOf(p), plaetze: p.room?.plaetze ?? 1, hebebuehnen: p.room?.hebebuehnen ?? 1, wide: wideSlots(p) });
+const garName = (gid) => world.places.find((p) => p.type === 'garage' && gidOf(p) === gid)?.name || 'Garage';
 function syncGarages() {
+  if (state.infinite) unlockGarages(state, world.places.filter((p) => p.type === 'garage').map(garInfo));
   for (const p of world.places) {
-    if (!p.extra) continue;
-    if (state.infinite && !p.marker) p.marker = addMarker({ kind: 'garage', x: p.x, z: p.z, color: 0xf39c12, name: p.name });
-    else if (!state.infinite && p.marker) { removeMarker(p.marker); p.marker = null; }
+    if (p.type !== 'garage' || !p.extra) continue;
+    const key = ownsGar(p) ? 'own' : 'sale';
+    if (p.marker && p.markerKey === key) continue;
+    if (p.marker) removeMarker(p.marker);
+    p.marker = addMarker({ kind: 'garage', x: p.x, z: p.z, color: key === 'own' ? 0xf39c12 : 0x8a8f96, name: key === 'own' ? p.name : p.name + ' – zu verkaufen' }); p.markerKey = key;
   }
+}
+// Garage betreten: Einrichtung dieser Garage laden, Auto hier einparken (wenn ein Platz frei ist), Raum aus der Welt bauen
+function prepGarage(p) {
+  const gid = gidOf(p), own = ownsGar(p);
+  if (own && state.curGar !== gid) switchGarage(state, gid);
+  if (own && !state.starterPending && state.carGar[state.car] !== gid && freeSlots(state, gid) > 0) {
+    const was = state.carGar[state.car]; state.carGar[state.car] = gid;
+    if (was) toast(`${carById(state.car).name} steht jetzt hier`, '#f39c12');
+  }
+  saveState(state);
+  garage.setPlace(gid, p.room, world.W);
+  buildGarageRoom();
+}
+function buildGarageRoom() {
+  const p = curGarage(), own = ownsGar(p);
+  garage.build(own ? state : { ...state, decor: newGarage().decor }, { night, slots: own ? state.garages[gidOf(p)].slots : [0] });
+  setParkedCars();
+}
+// die anderen Autos dieser Garage auf ihre Stellplätze (Modelle werden zwischengespeichert)
+const parkedCache = new Map();
+function setParkedCars() {
+  const p = curGarage(), gid = gidOf(p);
+  if (!ownsGar(p)) { garage.setParked([]); return; }
+  const n = state.garages[gid].slots.length, list = [];
+  for (const id of carsIn(state, gid)) {
+    if (id === state.car || list.length + 1 >= n) continue;
+    const key = JSON.stringify(state.setups[id] || {});
+    let c = parkedCache.get(id);
+    if (!c || c.key !== key) { c = { key, model: buildCarModel(ownStats(id), { showcase: true }) }; c.model.headlight.visible = false; c.model.beam.visible = false; parkedCache.set(id, c); }
+    list.push({ model: c.model, slot: list.length + 1 });
+  }
+  garage.setParked(list);
 }
 function teleportGarage(p) {
   if (game.wanted > 0) { toast('Erst die Polizei abhängen!', '#e74c3c'); return; }
@@ -882,7 +926,8 @@ function enterGarage(first = false) {
   playerModel.headlight.visible = true;
   playerModel.beam.visible = false;
   $('hud').classList.add('hidden');
-  $('g-title').textContent = curGarage()?.extra ? curGarage().name : 'Deine Garage';
+  prepGarage(curGarage());
+  $('g-title').textContent = ownsGar(curGarage()) ? curGarage().name : curGarage().name + ' (zu verkaufen)';
   audio.workshopAmbience(0.16); // leise Werkstatt-Halle
   $('b-drive').textContent = '🚗 Losfahren';
   if (!first) uiTab = 'car';
@@ -1011,7 +1056,7 @@ function renderGv() {
   const inShop = gv.state === 'shop', inTune = gv.state === 'tune' || inShop;
   const cat = TUNE.find((c) => c.id === gv.cat);
   const sub = inShop ? (gv.sub && TUNE.flatMap((c) => c.subs).find((s) => s[0] === gv.sub)) : cat && cat.subs.find((s) => s[0] === gv.sub);
-  $('gv-title').textContent = inShop ? (sub ? sub[1] : 'Tuning-Shop') : !inTune ? 'Deine Garage' : sub ? sub[1] : cat ? cat.name : 'Tuning';
+  $('gv-title').textContent = inShop ? (sub ? sub[1] : 'Tuning-Shop') : !inTune ? (ownsGar(curGarage()) ? curGarage().name : curGarage().name + ' – zu verkaufen') : sub ? sub[1] : cat ? cat.name : 'Tuning';
   let h = '';
   if (inShop && !sub) h = TUNE.flatMap((c) => c.subs).filter(([k]) => k !== 'setup' && k !== 'neon').map(([k, n, ic]) => `<button class="pxbtn tile" data-sub="${k}">${icon(ic)}${n}</button>`).join('');
   else if (inTune && !cat && !inShop) h = TUNE.map((c) => `<button class="pxbtn tile" data-cat="${c.id}">${icon(c.icon)}${c.name}</button>`).join('');
@@ -1099,7 +1144,7 @@ $('gv-btns').addEventListener('click', (e) => {
   const b = e.target.closest('[data-gv]'); if (!b) return;
   audio.start();
   if (b.dataset.gv === 'tune') { setGv('tune'); garage.setView('over'); return; }
-  uiTab = b.dataset.gv === 'deco' ? 'decor' : 'stats';
+  uiTab = b.dataset.gv === 'deco' ? (ownsGar(curGarage()) ? 'decor' : 'kauf') : 'stats';
   setGv('panel');
 });
 $('gv-bar').addEventListener('click', (e) => {
@@ -1238,7 +1283,7 @@ $('b-drive').addEventListener('click', () => {
 });
 
 function tabsFor(ctx) {
-  if (ctx === 'garage') return state.starterPending ? [['starter', 'Startauto']] : (uiTab === 'setup' ? [['setup', 'Einstellungen']] : [['decor', 'Garage'], ['car', 'Autos'], ['stats', 'Werte']]);
+  if (ctx === 'garage') return state.starterPending ? [['starter', 'Startauto']] : (uiTab === 'setup' ? [['setup', 'Einstellungen']] : [[ownsGar(curGarage()) ? 'decor' : 'kauf', 'Garage'], ['car', 'Autos'], ['stats', 'Werte']]);
   if (ctx === 'tuning') return [['tuning', 'Teile'], ['paint', 'Lack & Neon'], ['stats', 'Werte']];
   if (ctx === 'autohaus') return [['cars', 'Modelle'], ['stats', 'Dein Auto']];
   if (ctx === 'moebel') return [['decor', 'Einrichtung']];
@@ -1270,6 +1315,38 @@ function bars(m, cmp, extra = []) {
 // Leistungsklasse (D … S+) eines Autos in Serie, als Abzeichen
 const stockBadge = (id) => perfBadge(computeStats({ ...defaultState(), car: id, cars: [id] }));
 // Werte eines eigenen Autos mit seinen eingebauten Teilen (auch wenn gerade ein anderes gefahren wird)
+// Autokauf braucht einen freien Stellplatz in einer eigenen Garage (Testmodus: notfalls ohne Platz)
+function roomForCar() {
+  if (state.infinite || Object.keys(state.garages).some((g) => freeSlots(state, g) > 0)) return true;
+  toast('Kein freier Stellplatz! Schalte in deiner Garage einen Platz frei oder kauf eine Garage.', '#e74c3c'); return false;
+}
+// Garage → Stellplätze: Arbeitsplatz, gekaufte Plätze mit Ausbau (Ausgebaut → Hebebühne), nächster Platz zum Freischalten
+function slotsUI() {
+  const gp = curGarage(), gid = gidOf(gp), g = state.garages[gid]; if (!g) return '';
+  const R = gp.room || { plaetze: 1, hebebuehnen: 1 }, wide = wideSlots(gp), lifts = (R.hebebuehnen > 0 ? 1 : 0) + g.slots.filter((lv) => lv >= 2).length;
+  let h = `<div class="cat">Stellplätze · ${carsIn(state, gid).length} von ${g.slots.length} belegt · ${R.plaetze} möglich</div>`;
+  h += `<div class="item inst"><div class="nm">Platz 1: Arbeitsplatz<div class="ds">${R.hebebuehnen ? 'Mit Hebebühne, hier wird getunt' : 'Ohne Hebebühne (Decke zu niedrig)'}</div></div><button class="cur" disabled>Frei</button></div>`;
+  for (let i = 1; i < R.plaetze; i++) {
+    if (i < g.slots.length) {
+      const lv = g.slots[i], nx = SLOT_LEVELS[lv + 1];
+      const noLift = lv + 1 === 2 && (!wide[i] || lifts >= R.hebebuehnen);
+      const btn = !nx ? '<button class="cur" disabled>Fertig</button>' : noLift ? `<button class="lock" disabled>🔒 ${!wide[i] ? 'zu eng für Bühne' : 'keine Bühne mehr frei'}</button>` : `<button data-act="slotup" data-slot="${i}" ${!canAfford(nx.price) ? 'disabled' : ''}>${nx.name} ${fmt(nx.price)}</button>`;
+      h += `<div class="item ${lv ? 'inst' : ''}"><div class="nm">Platz ${i + 1}: ${SLOT_LEVELS[lv].name}<div class="ds">${SLOT_LEVELS[lv].desc}</div></div>${btn}</div>`;
+    } else if (i === g.slots.length) h += `<div class="item"><div class="nm">Platz ${i + 1}<div class="ds">Freischalten = ein Auto mehr in dieser Garage</div></div><button data-act="slotbuy" data-slot="${i}" ${!canAfford(slotPrice(i)) ? 'disabled' : ''}>${fmt(slotPrice(i))}</button></div>`;
+    else { h += `<div class="item"><div class="nm">Platz ${i + 1} bis ${R.plaetze}<div class="ds">erst Platz ${i} freischalten</div></div><button class="lock" disabled>🔒</button></div>`; break; }
+  }
+  return h;
+}
+// Autos, die in anderen Garagen (oder ohne Platz) stehen
+function awayCars(away, here, gp) {
+  let h = '';
+  const free = ownsGar(gp) ? freeSlots(state, here) : 0;
+  for (const c of away) {
+    const at = state.carGar[c.id] ? garName(state.carGar[c.id]) : 'ohne Stellplatz';
+    h += `<div class="item" data-kind="car" data-id="${c.id}"><div class="nm"><div class="k-hd"><span>${c.name}</span>${perfBadge(ownStats(c.id))}</div><div class="ds">steht in: ${at}</div></div>${free > 0 ? '<button class="own" data-act="fetch">Herholen</button>' : '<button class="lock" disabled>kein Platz frei</button>'}</div>`;
+  }
+  return `<div class="cat">In anderen Garagen</div><div class="note">Nehmen kannst du nur Autos, die hier stehen. Herholen braucht einen freien Platz.</div>` + h;
+}
 function ownStats(id) { if (id === state.car) return stats; const s2 = JSON.parse(JSON.stringify(state)); switchCar(s2, id); return computeStats(s2); }
 const stockMeasure = (id) => measure(computeStats({ ...defaultState(), car: id, cars: [id] }));
 const ownMeasure = () => measure(stats);
@@ -1287,11 +1364,16 @@ function renderUI() {
   const sel = (k, i) => (preview && preview.k === k && preview.i === i ? ' sel' : '');
   if (uiTab === 'car') {
     // Garage: nur eigene Autos und bereits gekaufte Teile wechseln
-    h += `<div class="cat">Deine Autos</div>`;
-    for (const c of CARS.filter((c) => state.cars.includes(c.id))) {
+    // Autos in dieser Garage zuerst; die übrigen stehen woanders und lassen sich herholen, wenn hier ein Platz frei ist
+    const gp = curGarage(), here = gidOf(gp), mine = CARS.filter((c) => state.cars.includes(c.id));
+    const hereL = mine.filter((c) => state.carGar[c.id] === here || c.id === state.car), away = mine.filter((c) => !hereL.includes(c));
+    h += `<div class="cat">Autos in dieser Garage</div>`;
+    const awayH = away.length ? awayCars(away, here, gp) : '';
+    for (const c of hereL) {
       const cur = state.car === c.id;
       h += `<div class="item ${cur ? 'inst' : ''}" data-kind="car" data-id="${c.id}"><div class="nm"><div class="k-hd"><span>${c.name}</span>${perfBadge(ownStats(c.id))}</div><div class="ds">${c.desc}</div></div>${cur ? '<button class="cur" disabled>Fährt</button>' : '<button class="own" data-act="drive">Nehmen</button>'}</div>`;
     }
+    h += awayH;
     h += `<div class="note">Tunen: unten rechts auf <b>Tuning</b>. Neue Teile kaufst du im <b style="color:#e74c3c">Tuning-Shop</b>, eingebaut wird hier in der Garage. Neue Autos gibt es im <b style="color:#b06bff">Autohaus</b>.</div>`;
   } else if (uiTab === 'setup') {
     // Regler für Fahrwerk/Achse (je nach eingebautem Teil)
@@ -1362,10 +1444,17 @@ function renderUI() {
     NEONS.forEach((c, i) => {
       h += `<div class="item ${state.neon === i ? 'inst' : ''}" data-kind="neon" data-i="${i}">${sw(c)}<div class="nm">Neon ${i + 1}</div>${state.neon === i ? '<button class="cur" disabled>Aktiv</button>' : '<button class="own" data-act="install">Wählen</button>'}</div>`;
     });
+  } else if (uiTab === 'kauf') {
+    // Garage, die (noch) nicht dir gehört: ansehen und kaufen
+    const gp = curGarage(), R = gp.room || {}, price = GAR_TYPES[R.size]?.price ?? 0;
+    h += `<div class="cat">${gp.name}</div><div class="ds">${R.plaetze ?? 1} Stellplätze, ${R.hebebuehnen ? 'bis zu ' + R.hebebuehnen + ' Hebebühnen' : 'keine Hebebühne (Decke zu niedrig)'}. Beim Kauf ist der Arbeitsplatz frei${R.hebebuehnen ? ' (mit Hebebühne)' : ''}, weitere Plätze schaltest du hier frei und baust sie selbst aus. Jede Garage hat ihre eigene Einrichtung.</div>`;
+    h += `<div class="item"><div class="nm">Garage kaufen<div class="ds">Danach steht dein Auto hier</div></div><button data-act="buygar" ${!canAfford(price) ? 'disabled' : ''}>${fmt(price)}</button></div>`;
   } else if (uiTab === 'decor') {
-    if (uiContext === 'garage') h += `<div class="note">Deine Garage fängt billig an. Werkzeug-Upgrades schalten bessere Tuningteile frei.</div>`;
+    if (uiContext === 'garage') h += slotsUI();
+    if (uiContext === 'garage') h += `<div class="note">Jede Garage hat ihre eigene Einrichtung. Werkzeug-Upgrades schalten bessere Tuningteile frei.</div>`;
     for (const [k, cat] of Object.entries(DECOR)) {
       h += `<div class="cat">${cat.name}</div>`;
+      if (uiContext === 'garage' && garage.noRoom.has(k)) h += `<div class="note">In dieser Garage ist nicht für alles davon Platz.</div>`;
       cat.items.forEach((it, i) => {
         const owned = state.decorOwned[k].includes(i), inst = state.decor[k] === i;
         // Werkzeug nur in Reihenfolge kaufbar
@@ -1426,10 +1515,29 @@ $('tab-body').addEventListener('click', (e) => {
   if (act === 'accent') { state.accent = +btn.dataset.i; saveState(state); audio.partSwap('paint'); rebuildPlayerModel(); if (mode === 'interior') showPreview(); renderUI(); return; }
   const row = btn.closest('.item');
   if (act === 'reset') {
-    if (btn.dataset.confirm) { Object.assign(state, defaultState()); state.quality = 'pixel'; saveState(state); rebuildPlayerModel(); garage.build(state); renderUI(); return; }
+    if (btn.dataset.confirm) { Object.assign(state, defaultState()); state.quality = 'pixel'; saveState(state); rebuildPlayerModel(); syncGarages(); game.curGarage = null; if (mode === 'garage') prepGarage(curGarage()); renderUI(); return; }
     btn.dataset.confirm = 1; btn.textContent = 'Wirklich?'; return;
   }
-  if (act === 'inf') { state.infinite = !state.infinite; if (state.infinite) unlockAll(state); syncGarages(); saveState(state); renderUI(); return; }
+  if (act === 'inf') { state.infinite = !state.infinite; if (state.infinite) unlockAll(state); syncGarages(); saveState(state); if (mode === 'garage') buildGarageRoom(); renderUI(); return; }
+  if (act === 'buygar') {
+    const gp = curGarage(), gid = gidOf(gp);
+    if (ownsGar(gp) || !spend(GAR_TYPES[gp.room?.size]?.price ?? 0)) return;
+    switchGarage(state, gid); state.garages[gid].slots = [0];
+    syncGarages(); audio.cash(); toast(`${gp.name} gehört jetzt dir!`, '#f39c12');
+    prepGarage(gp); $('g-title').textContent = gp.name; uiTab = 'decor'; renderUI(); return;
+  }
+  if (act === 'slotbuy' || act === 'slotup') {
+    const gid = gidOf(curGarage()), g = state.garages[gid], i = +btn.dataset.slot;
+    if (!g) return;
+    if (act === 'slotbuy') { if (i !== g.slots.length || !spend(slotPrice(i))) return; g.slots.push(0); toast(`Platz ${i + 1} freigeschaltet – jetzt ausbauen`, '#39d353'); }
+    else { const lv = g.slots[i] + 1; if (!SLOT_LEVELS[lv] || !spend(SLOT_LEVELS[lv].price)) return; g.slots[i] = lv; toast(`Platz ${i + 1}: ${SLOT_LEVELS[lv].name}`, '#39d353'); }
+    audio.cash(); saveState(state); buildGarageRoom(); renderUI(); return;
+  }
+  if (act === 'fetch') {
+    const gid = gidOf(curGarage()), id = row.dataset.id;
+    if (!ownsGar(curGarage()) || freeSlots(state, gid) <= 0) return;
+    state.carGar[id] = gid; saveState(state); audio.partSwap('car'); setParkedCars(); toast(`${carById(id).name} steht jetzt hier`, '#f39c12'); renderUI(); return;
+  }
   if (act === 'dep' || act === 'wd' || act === 'dep1' || act === 'wd1') {
     if (act === 'dep') { state.bank += state.money; state.money = 0; }
     if (act === 'wd') { state.money += state.bank; state.bank = 0; }
@@ -1443,11 +1551,12 @@ $('tab-body').addEventListener('click', (e) => {
     state.cars = [id]; state.starterPending = false; state.car = id; state.setups = {};
     for (const k of Object.keys(state.installed)) state.installed[k] = 0;
     state.paint = carById(id).paint; if (!state.paintsOwned.includes(state.paint)) state.paintsOwned.push(state.paint);
-    if (state.infinite) unlockAll(state); // Testmodus: danach alle Autos in der Garage
+    state.carGar = { [id]: 'start' };
+    if (state.infinite) { unlockAll(state); syncGarages(); } // Testmodus: danach alle Autos in den Garagen
     saveState(state); rebuildPlayerModel(); uiTab = 'car'; audio.cash();
     toast(`${carById(id).name} ist jetzt dein Auto!`, '#f39c12'); renderUI(); $('g-bottom').classList.remove('hidden'); setGv('idle'); return;
   }
-  if (act === 'drive') { if (row.dataset.id !== state.car) audio.partSwap('car'); switchCar(state, row.dataset.id); saveState(state); rebuildPlayerModel(); renderUI(); return; }
+  if (act === 'drive') { if (row.dataset.id !== state.car) audio.partSwap('car'); switchCar(state, row.dataset.id); saveState(state); rebuildPlayerModel(); if (mode === 'garage') setParkedCars(); renderUI(); return; }
   if (act === 'ammo') {
     const W = weaponById(row.dataset.id);
     if (!spend(W.packPrice)) return;
@@ -1462,9 +1571,9 @@ $('tab-body').addEventListener('click', (e) => {
   }
   if (act === 'buycar') {
     const c = carById(row.dataset.id);
-    if (!spend(carPrice(c.id))) return;
-    state.cars.push(c.id); switchCar(state, c.id); saveState(state); rebuildPlayerModel(); audio.cash();
-    toast(`${c.name} gekauft! Steht in deiner Garage.`, '#b06bff'); renderUI(); return;
+    if (!roomForCar() || !spend(carPrice(c.id))) return;
+    state.cars.push(c.id); const g = parkCar(state, c.id, 'start'); switchCar(state, c.id); saveState(state); rebuildPlayerModel(); audio.cash();
+    toast(`${c.name} gekauft! Steht in: ${g ? garName(g) : 'ohne Stellplatz'}`, '#b06bff'); renderUI(); return;
   }
   if (kind === 'part') {
     // Im Laden nur kaufen, eingebaut wird in der Garage
@@ -1481,13 +1590,13 @@ $('tab-body').addEventListener('click', (e) => {
     state[kind] = i; rebuildPlayerModel();
   } else if (kind === 'neon') {
     if (state.neon !== i) audio.partSwap('neon');
-    state.neon = i; rebuildPlayerModel(); garage.build(state);
+    state.neon = i; rebuildPlayerModel(); if (mode === 'garage') buildGarageRoom();
   } else if (kind === 'decor') {
     const it = DECOR[k].items[i];
     if (act === 'buy') { if (!spend(it.price)) return; state.decorOwned[k].push(i); audio.cash(); }
     if (state.decor[k] !== i) audio.partSwap('decor');
     state.decor[k] = i;
-    garage.build(state);
+    buildGarageRoom();
   }
   saveState(state);
   if (mode === 'garage') for (const w of playerModel.wheels) if (w.front) w.pivot.rotation.y = Math.min(0.35, playerModel.steerVis ?? 0.35);
@@ -1591,9 +1700,9 @@ $('ah-bar').addEventListener('click', (e) => {
   const b = e.target.closest('button[data-act="buycar"]'); if (!b) return;
   audio.start();
   const c = ahList()[ahIdx];
-  if (!spend(carPrice(c.id))) return;
-  state.cars.push(c.id); switchCar(state, c.id); saveState(state); rebuildPlayerModel(); audio.cash();
-  toast(`${c.name} gekauft! Steht in deiner Garage.`, '#b06bff'); renderUI();
+  if (!roomForCar() || !spend(carPrice(c.id))) return;
+  state.cars.push(c.id); const g = parkCar(state, c.id, 'start'); switchCar(state, c.id); saveState(state); rebuildPlayerModel(); audio.cash();
+  toast(`${c.name} gekauft! Steht in: ${g ? garName(g) : 'ohne Stellplatz'}`, '#b06bff'); renderUI();
 });
 $('ah-prev').addEventListener('click', () => ahGo(-1));
 $('ah-next').addEventListener('click', () => ahGo(1));
@@ -2683,6 +2792,11 @@ function updateCity(dt, t) {
   inp.nitro = !!(controls.keys.KeyN || nosBtn.held) && !game.walk && !game.foot;
   if (game.walk) updateWalk(dt, t);
   if (game.foot) updateFoot(dt, t);
+  // Garage in der Nähe (< 70 m): ihren Innenraum schon Kachel für Kachel vorbauen, damit Reinfahren nicht ruckelt
+  if (NEUWELT && (t * 10 | 0) % 2 === 0) {
+    const fx = game.foot ? footProxy() : player;
+    for (const p of world.places) if (p.type === 'garage' && p.room && Math.hypot(p.x - fx.x, p.z - fx.z) < 70) { garage.prewarm(gidOf(p), p.room, world.W); break; }
+  }
   const focus = game.foot ? footProxy() : player; // um wen herum Verkehr, Bäume, Wetter laufen
   player.surf = rideSurf; traffic.surfHit = null;
   player.update(dt, inp);
@@ -3059,7 +3173,11 @@ function frame(now) {
     audio.update(player, { garage: true, muted });
     // neue Welt: Kacheln rund um die Garage schon im Hintergrund bauen (Worker), damit beim Losfahren alles steht
     if (NEUWELT && world.places.length) { const gp = curGarage(); world.preload(gp.x, gp.z); }
+    renderer.render(garage.bg, garage.camera); // Boden draußen (ungeschnitten)
+    renderer.autoClear = false;
+    renderer.clippingPlanes = garage.clip;   // Wände zwischen Kamera und Auto weggeschnitten (Puppenhaus)
     renderer.render(garage.scene, garage.camera);
+    renderer.clippingPlanes = []; renderer.autoClear = true;
     if (gv.state === 'tune' && holo.obj && !$('gv-holo').classList.contains('hidden')) {
       holo.update(dt);
       const r = $('gv-holo').getBoundingClientRect();
@@ -3100,4 +3218,4 @@ setTimeout(() => {
 }, 50);
 
 // Debug-Zugriff für Tests
-window.__game = { renderer, audio, city, garage, get clouds() { return clouds; }, get sky() { return sky; }, get player() { return player; }, get state() { return state; }, get mode() { return mode; }, leaveGarage, enterGarage, setNight, skipDayNight, skipSeason, clock, get tod() { return tod; }, get season() { return seasonSt; }, openShop, closeShop, rebuildPlayerModel, switchCar, get playerModel() { return playerModel; }, camera, world: () => world, game, police, setWanted, officers, damageUnit, fireRay, get heli() { return heli; }, get traffic() { return traffic; }, get races() { return races; }, get drag() { return drag; }, controls, fx, exitCar, enterCar, get interior() { return interior; }, step: (n = 1, dt = 1 / 60) => { for (let i = 0; i < n; i++) { t += dt; updateCity(dt, t); } } };
+window.__game = { gotoGarage: (gid) => { const p = world.places.find((q) => q.type === 'garage' && (q.gid || 'start') === gid); if (p) teleportGarage(p); }, renderer, audio, city, garage, get clouds() { return clouds; }, get sky() { return sky; }, get player() { return player; }, get state() { return state; }, get mode() { return mode; }, leaveGarage, enterGarage, setNight, skipDayNight, skipSeason, clock, get tod() { return tod; }, get season() { return seasonSt; }, openShop, closeShop, rebuildPlayerModel, switchCar, get playerModel() { return playerModel; }, camera, world: () => world, game, police, setWanted, officers, damageUnit, fireRay, get heli() { return heli; }, get traffic() { return traffic; }, get races() { return races; }, get drag() { return drag; }, controls, fx, exitCar, enterCar, get interior() { return interior; }, step: (n = 1, dt = 1 / 60) => { for (let i = 0; i < n; i++) { t += dt; updateCity(dt, t); } } };

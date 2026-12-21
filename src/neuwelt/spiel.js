@@ -329,9 +329,13 @@ export class SpielWelt {
       return best || { x: o.x, z: o.z + 1 };
     };
     const start = orte.find((o) => o.start);
-    if (start) this.places.push({ type: 'garage', name: 'Garage', x: start.x, z: start.z, y: start.y, door: door(start) });
-    // weitere Garagen (Große Garage, Hof-Garage, Haus mit Garage): betretbar, wenn freigeschaltet (Testmodus „Unendlich Geld“, main.js syncGarages)
-    for (const o of orte) if (o.type === 'garage' && !o.start) this.places.push({ type: 'garage', name: o.name, x: o.x, z: o.z, y: o.y, door: door(o), extra: true });
+    if (start) this.places.push({ type: 'garage', gid: 'start', name: 'Startgarage', x: start.x, z: start.z, y: start.y, door: door(start), room: start.room });
+    // weitere Garagen (Haus, Hof-Garage, Große Garage, Alte Lagerhalle): kaufbar (main.js syncGarages), Kennung = Art + Nummer
+    const nk = {};
+    for (const o of orte) if (o.type === 'garage' && !o.start) {
+      const k = nk[o.size] = (nk[o.size] || 0) + 1;
+      this.places.push({ type: 'garage', gid: o.size + k, name: o.name + (orte.filter((q) => q.size === o.size).length > 1 ? ' ' + k : ''), x: o.x, z: o.z, y: o.y, door: door(o), extra: true, room: o.room });
+    }
     for (const o of orte) if (o.type === 'tuning' || o.type === 'autohaus') this.places.push({ type: o.type, name: o.name, x: o.x, z: o.z, y: o.y, door: door(o) });
   }
 

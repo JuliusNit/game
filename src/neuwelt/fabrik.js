@@ -43,7 +43,7 @@ function bays(Ls, P0) {
 }
 
 // o: Ecke, t: Längsrichtung, n: Querrichtung, L × D Meter, Boden auf yP; ds: Seite w = 0 ↔ w = D tauschen
-export function planFab(o, t, n, L, D, yP, yLow, hid, kind, ds) {
+export function planFab(o, t, n, L, D, yP, yLow, hid, kind, ds, garage = false) {
   const h = (k) => hsh(hid, k, 577);
   const T = { gew: 1, fab: 1, t: kind, id: hid, o, tv: t, nv: n, L, D, ds, y: yP, yl: yLow - yP };
   T.wall = BRICK[Math.floor(h(1) * BRICK.length)];
@@ -130,7 +130,8 @@ export function planFab(o, t, n, L, D, yP, yLow, hid, kind, ds) {
     // Hängelampen an jedem zweiten Binder
     // Requisiten innen an den Längswänden (Fahrgasse in der Mitte frei) und außen an den Längswänden
     const wi = SB + T.WT + 0.95;
-    for (const [ww, back] of [[wi, 1], [D - wi, -1], [-0.55, -1], [D + 0.55, 1]]) {
+    // als Spieler-Garage (Alte Lagerhalle) innen leer: dort steht die Einrichtung der Garage
+    for (const [ww, back] of garage ? [[-0.55, -1], [D + 0.55, 1]] : [[wi, 1], [D - wi, -1], [-0.55, -1], [D + 0.55, 1]]) {
       for (let u = 3; u < L - 3; u += 3 + rnd() * 5) {
         if (rnd() > 0.45) continue;
         const k = Math.floor(rnd() * 4), [x, z] = W2(u, ww);
@@ -140,7 +141,7 @@ export function planFab(o, t, n, L, D, yP, yLow, hid, kind, ds) {
         else props.push({ t: 'pal', x, z, ux: t[0], uz: t[1], y: yP });
       }
     }
-    if (h(9) < 0.5) { const [x, z] = W2(L * (0.3 + h(10) * 0.4), D / 2 + 2.5); props.push({ t: 'man', x, z, ux: t[0], uz: t[1], y: yP, vest: LH.VESTO, hel: LH.HELY, k: 0 }); }
+    if (!garage && h(9) < 0.5) { const [x, z] = W2(L * (0.3 + h(10) * 0.4), D / 2 + 2.5); props.push({ t: 'man', x, z, ux: t[0], uz: t[1], y: yP, vest: LH.VESTO, hel: LH.HELY, k: 0 }); }
   }
   T.props = props; T.extra = extra;
   let x0 = 1e9, z0 = 1e9, x1 = -1e9, z1 = -1e9;

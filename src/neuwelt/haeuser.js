@@ -16,6 +16,17 @@ import { planHall, planFence } from './lagerhalle.js';
 import { planFab } from './fabrik.js';
 import { planKlein } from './kleinhaus.js';
 import { planLaden, LADEN_MIN, planGarage, makeCar, finishDeko, downSpec } from './orte.js';
+import { GAR_TYPES, CAR_Z, garFrame, pickLiftDoor } from '../garagenTypen.js';
+
+// Raum einer Garagen-Halle (orte.js garOps) für die Garagen-Ansicht: Wände 0,25 m, Decke H − 0,22 (garagenTypen.js)
+function garRoom(size, o, t, n, L, D, H, Hd, doors, liftI, y, wIn = 0.25) {
+  const F = garFrame(o, t, n, (doors[liftI].s0 + doors[liftI].s1) / 2, wIn), xa = F.X(wIn), xb = F.X(L - wIn);
+  const R = { size, ...GAR_TYPES[size], cx: F.cx, cz: F.cz, nx: F.nx, nz: F.nz, y, X0: Math.min(xa, xb), X1: Math.max(xa, xb), Z0: F.Z(wIn), Z1: F.Z(D - wIn), H: H - 0.22,
+    doors: doors.map((d, i) => { const a = F.X(d.s0), b = F.X(d.s1); return { x0: Math.min(a, b), x1: Math.max(a, b), h: Hd, lift: i === liftI }; }),
+    slots: [{ x: 0, z: CAR_Z, rot: 0 }], obst: [], wins: [] };
+  doors.forEach((d, i) => { if (i !== liftI) R.slots.push({ x: F.X((d.s0 + d.s1) / 2), z: CAR_Z, rot: 0 }); });
+  return [R, F];
+}
 
 const N = L.SIZE, G = L.G;
 export const HCOL = { high: 0x1f5a2c, mid: 0x3f9b4a, low: 0x9edc8e };
@@ -375,14 +386,42 @@ export function buildHouses(W) {
     stats.houses++; stats.low++;
   };
   // Backstein-Fabrik bzw. Werkhalle (fabrik.js), Grundriss wie hall()
-  const fab = (q, o, t, n, len, dep, yP, kind, ds, placed) => {
+  let lagerGar = 0;
+  const fab = (q, o, t, n, len, dep, yP, kind, ds, placed, gdir = 0) => {
     hb.add(curBl);
     let y0 = yP; for (const p of samples(q)) y0 = Math.min(y0, thAt(p[0], p[1]));
-    const T = planFab(o, t, n, len, dep, yP, y0 - 0.4, stats.houses + 1, kind, ds);
+    const T = planFab(o, t, n, len, dep, yP, y0 - 0.4, stats.houses + 1, kind, ds, !!gdir);
     towers.push(T);
+    if (gdir) lagerRoom(T, o, t, n, len, dep, yP, ds, gdir);
     placed.push({ q, b: bbOf(q), top: yP + T.ymax });
     markPoly(q, kind === 'werk' ? 2 : 1);
     stats.houses++; stats.low++;
+  };
+  // Alte Lagerhalle als Garage (Julius, 2026-12-20): eine Backstein-Werkhalle (fabrik.js 'halle'), Einfahrt durchs Giebeltor
+  // am Vorplatz. Arbeitsplatz hinter dem Tor, Stellplätze zwischen den Pfeilern an beiden Längswänden (Nase zur Wand).
+  const lagerRoom = (T, o, t, n, L, D, yP, ds, gdir) => {
+    const wIn = 0.2 + T.WT, o2 = gdir < 0 ? o : [o[0] + t[0] * L, o[1] + t[1] * L], n2 = gdir < 0 ? t : [-t[0], -t[1]];
+    const F = garFrame(o2, n, n2, D / 2, wIn), dep = (u) => (gdir < 0 ? u : L - u), Xb = (bb) => F.X(bb);
+    const R = { size: 'lager', ...GAR_TYPES.lager, cx: F.cx, cz: F.cz, nx: F.nx, nz: F.nz, y: yP + 0.02, X0: -(D / 2 - wIn), X1: D / 2 - wIn, Z0: F.Z(wIn), Z1: F.Z(L - wIn), H: T.He - 0.9,
+      doors: [{ x0: -4.2, x1: 4.2, h: 5.9, lift: true }], slots: [{ x: 0, z: CAR_Z, rot: 0 }], obst: [], wins: [], hebebuehnen: 4 };
+    // Pfeiler an den Längswänden (0,8 m tief, 0,9 m breit)
+    const pd = T.sides[0].pil.map(dep).sort((a, b) => a - b);
+    for (const p of pd) { const z = F.Z(p); R.obst.push([R.X0, z - 0.45, R.X0 + 0.8, z + 0.45], [R.X1 - 0.8, z - 0.45, R.X1, z + 0.45]); }
+    // Fenster (für Poster): Längswände (Seite 0 bei w = 0 → bb = ds ? D : 0), Giebel
+    const wb = (w) => (ds ? D - w : w);
+    for (const s of [0, 1]) { const x = Xb(wb(s ? D : 0)), wall = x > 0 ? 'R' : 'L'; for (const q of T.op[s]) if (q.k === 'win') { const za = F.Z(dep(q.c - q.hw)), zb = F.Z(dep(q.c + q.hw)); R.wins.push({ wall, a0: Math.min(za, zb), a1: Math.max(za, zb), y0: q.y0, y1: q.y1 + q.ar }); } }
+    for (const s of [2, 3]) { const wall = (s === 2) === (gdir < 0) ? 'G' : 'B'; for (const q of T.op[s]) if (q.k !== 'ocu') { const xa = Xb(wb(q.c - q.hw)), xb2 = Xb(wb(q.c + q.hw)); R.wins.push({ wall, a0: Math.min(xa, xb2), a1: Math.max(xa, xb2), y0: q.y0, y1: q.y1 + q.ar }); } }
+    // Stellplätze: je Feld zwischen zwei Pfeilern einer pro Seite, erst hinter dem Kamera-Bereich vor dem Arbeitsplatz
+    const ends = [wIn, ...pd, L - wIn];
+    const xs = D / 2 - wIn - 0.35 - 2.45;
+    for (let i = 0; i + 1 < ends.length && R.slots.length < 16; i++) {
+      if (ends[i + 1] - ends[i] < 3.2) continue;
+      const z = F.Z((ends[i] + ends[i + 1]) / 2); if (z < CAR_Z + 8.5 || z > R.Z1 - 1.6) continue;
+      R.slots.push({ x: -xs, z, rot: -Math.PI / 2 }); if (R.slots.length < 16) R.slots.push({ x: xs, z, rot: Math.PI / 2 });
+    }
+    R.plaetze = R.slots.length;
+    const m = [o2[0] - n2[0] * 5 + n[0] * D / 2, o2[1] - n2[1] * 5 + n[1] * D / 2];
+    orte.push({ type: 'garage', size: 'lager', name: 'Alte Lagerhalle', x: m[0], z: m[1], y: yP + 0.15, plaetze: R.plaetze, hebebuehnen: 4, room: R });
   };
   // Große Garage im Gewerbe an der Autobahn (Julius, 2026-12-17): statt einer Lagerhalle, offene Tore, Autos drin
   const bigGar = [];
@@ -391,19 +430,22 @@ export function buildHouses(W) {
     let y0 = yP; for (const p of samples(q)) y0 = Math.min(y0, thAt(p[0], p[1]));
     const L2 = Math.min(len, 36), D2 = Math.min(dep, 16), H = 5.8, Hd = 4.3, id = stats.houses + 1;
     const oo = [o[0] + t[0] * (len - L2) / 2, o[1] + t[1] * (len - L2) / 2];
-    const nd = Math.max(2, Math.floor((L2 - 1) / 6)), pitch = (L2 - 1) / nd, doors = [], cars = [];
+    const nd = Math.max(2, Math.floor((L2 - 1) / 6)), pitch = (L2 - 1) / nd, cs = [];
     const at = (u, w) => [oo[0] + t[0] * u + n[0] * w, oo[1] + t[1] * u + n[1] * w];
-    for (let k = 0; k < nd; k++) {
-      const c = 0.5 + (k + 0.5) * pitch; doors.push({ s0: c - 2.1, s1: c + 2.1, open: true });
-      for (const [w, dir] of [[3.4, 1], [D2 - 3.6, -1]]) if (hsh(id, k, w | 0) < 0.75) { const p = at(c, w); cars.push(makeCar(p[0], p[1], n[0] * dir, n[1] * dir, 0, id * 31 + k * 2 + (dir > 0 ? 0 : 1), hsh(id, k, 7) < 0.6)); }
-    }
-    const G = planGarage(oo, t, n, L2, D2, H, Hd, doors, { lit: 1, bench: 1, seed: id, sign: 'GARAGE' });
-    towers.push(finishDeko({ deko: 1, yb: yP, yg: y0 - 0.4, gar: [G], cars }));
+    for (let k = 0; k < nd; k++) cs.push(0.5 + (k + 0.5) * pitch);
+    const li = pickLiftDoor(t, n, cs), doors = cs.map((c, k) => ({ s0: c - 2.1, s1: c + 2.1, open: k === li }));
+    const G = planGarage(oo, t, n, L2, D2, H, Hd, doors, { lit: 1, seed: id, sign: 'GARAGE' });
+    towers.push(finishDeko({ deko: 1, yb: yP, yg: y0 - 0.4, gar: [G], cars: [] }));
     placed.push({ q, b: bbOf(q), top: yP + H });
     markPoly(q, 1);
-    const r = at(L2 / 2, -3);
+    const r = at(cs[li], -3);
     bigGar.push({ x: r[0], z: r[1] });
-    orte.push({ type: 'garage', size: 'halle', name: 'Große Garage', x: r[0], z: r[1], y: yP, plaetze: 12, hebebuehnen: 3 });
+    // Stellplätze: vorn an jedem Tor, hinten eine Reihe an der Rückwand (nicht hinter dem Arbeitsplatz, dort steht die Kamera)
+    const [R, F] = garRoom('halle', oo, t, n, L2, D2, H, Hd, doors, li, yP);
+    const zb = F.Z(D2 - 3.05), xr0 = R.X0 + 1.6, xr1 = -3.5, nb = Math.max(0, Math.min(12 - R.slots.length, Math.floor((xr1 - xr0) / 3) + 1));
+    for (let k = 0; k < nb; k++) R.slots.push({ x: nb > 1 ? xr0 + (xr1 - xr0) * k / (nb - 1) : xr0, z: zb, rot: 0 });
+    R.plaetze = R.slots.length; R.hebebuehnen = 3;
+    orte.push({ type: 'garage', size: 'halle', name: 'Große Garage', x: r[0], z: r[1], y: yP, plaetze: R.plaetze, hebebuehnen: 3, room: R });
     stats.houses++;
   };
   // Hinterhof eben (Julius, 2026-12-17): Häuser und Gelände dürfen schräg sein, der Hof dahinter liegt flach auf der
@@ -863,7 +905,7 @@ export function buildHouses(W) {
                 if (kd === 'halle' && !(cq = court(u, len, v + dep / 2))) continue;   // Werkhalle nur mit Vorplatz zur Straße
                 if ((kd === 'lager' || kd === 'werk') && hwNear && bigGar.length < 2 && bigGar.every((g) => Math.hypot(g.x - P(u, v)[0], g.z - P(u, v)[1]) > 350)) bigGarage(q, P(u, v), t, n, len, dep, yP, placed);
                 else if (kd === 'lager') { hall(q, P(u, v), t, n, len, dep, yP, k < 0.5 ? 0 : 1, placed); stats.hallen++; }
-                else { fab(q, P(u, v), t, n, len, dep, yP, kd, k < 0.5 ? 0 : 1, placed); stats[kd === 'werk' ? 'werke' : 'werkhallen']++; }
+                else { const gd = kd === 'halle' && cq && !lagerGar ? cq.out[1] : 0; if (gd) lagerGar = 1; fab(q, P(u, v), t, n, len, dep, yP, kd, k < 0.5 ? 0 : 1, placed, gd); stats[kd === 'werk' ? 'werke' : 'werkhallen']++; }
                 infl.push({ q: qi, b: bbOf(qi) }); bq.push({ q, b: bbOf(q) });
                 if (cq) { laneOut(a, t, n, cq.out[0], cq.out[1], cq.out[2] - 6, cq.out[2] + 6); pave(cq, yP); placed.push({ q: cq, b: bbOf(cq) }); infl.push({ q: cq, b: bbOf(cq) }); lanes.push(cq); stats.vorplatz = (stats.vorplatz || 0) + 1; }
                 break;
@@ -1212,29 +1254,35 @@ export function buildHouses(W) {
   const START = [454, 285];
   const usable = yards.filter((Y) => Y.n > 0).sort((a, b) => Math.hypot(a.cx - START[0], a.cz - START[1]) - Math.hypot(b.cx - START[0], b.cz - START[1]));
   for (const Y of usable) {
-    const B = fitBox(Y, 6.5, 6.5); if (!B) continue;
+    // Doppelgarage 8,5 × 9 m, 4 m hoch (Hebebühne passt), zwei Tore; das rechte (von innen) ist der Arbeitsplatz (Julius, 2026-12-20)
+    const L1 = 8.5, D1 = 9, B = fitBox(Y, L1, D1); if (!B) continue;
     const T = yardDeko(Y), at = (u, w) => [B.o[0] + B.t[0] * u + B.n[0] * w, B.o[1] + B.t[1] * u + B.n[1] * w];
-    T.gar.push(planGarage(B.o, B.t, B.n, 6.5, 6.5, 3.0, 2.4, [{ s0: 1.4, s1: 5.1, open: true }], { lit: 1, bench: 1, seed: 1, band: 1 }));
-    const p = at(3.25, 3.4); T.cars.push(makeCar(p[0], p[1], B.n[0], B.n[1], 0, 5, false));
+    const cs = [2.3, 6.2], li = pickLiftDoor(B.t, B.n, cs), doors = cs.map((c, i) => ({ s0: c - 1.4, s1: c + 1.4, open: i === li }));
+    T.gar.push(planGarage(B.o, B.t, B.n, L1, D1, 4.0, 2.6, doors, { lit: 1, seed: 1, band: 1 }));
     towers.push(finishDeko(T)); Y.used = 1;
-    const r = at(3.25, -2.6);
+    const r = at(cs[li], -3);
     garsAt.push({ x: r[0], z: r[1] });
-    orte.push({ type: 'garage', size: 'start', start: true, name: 'Startgarage', x: r[0], z: r[1], y: Y.y + 0.14, plaetze: 2, hebebuehnen: 1 });
+    const [R] = garRoom('start', B.o, B.t, B.n, L1, D1, 4.0, 2.6, doors, li, T.yb);
+    R.plaetze = 2; R.hebebuehnen = 1;
+    orte.push({ type: 'garage', size: 'start', start: true, name: 'Startgarage', x: r[0], z: r[1], y: Y.y + 0.14, plaetze: 2, hebebuehnen: 1, room: R });
     break;
   }
   // Hof-Garage: großer Hof, einstöckiger Bau mit vier offenen Toren hinten, davor geparkte Autos (Tuner und normale)
   for (const Y of yards.filter((Y) => !Y.used && Y.n >= 500).sort((a, b) => b.n - a.n)) {
     if (garsAt.some((g) => Math.hypot(g.x - Y.cx, g.z - Y.cz) < 250) || Math.hypot(Y.cx - CENTER[0], Y.cz - CENTER[1]) > 470) continue;
-    const L2 = 17, D2 = 7, B = fitBox(Y, L2, D2); if (!B) continue;
+    // sechs Tore im 4-m-Raster (jedes Tor ein Stellplatz mit Platz für eine Hebebühne), 4 m hoch
+    const L2 = 24.5, D2 = 7.5, B = fitBox(Y, L2, D2); if (!B) continue;
     const T = yardDeko(Y), at = (u, w) => [B.o[0] + B.t[0] * u + B.n[0] * w, B.o[1] + B.t[1] * u + B.n[1] * w];
-    const doors = [0, 1, 2, 3].map((k) => ({ s0: 0.5 + 2 + 4 * k - 1.5, s1: 0.5 + 2 + 4 * k + 1.5, open: true }));
-    T.gar.push(planGarage(B.o, B.t, B.n, L2, D2, 3.2, 2.5, doors, { lit: 1, bench: 1, seed: 2 }));
-    doors.forEach((d, k) => { if (k === 2) return; const p = at((d.s0 + d.s1) / 2, 3.7); T.cars.push(makeCar(p[0], p[1], B.n[0], B.n[1], 0, 40 + k, k !== 1)); });
-    [2.5, 7.5, 13.5].forEach((u, k) => { const p = at(u, -3.4); if (carSpot(Y, p[0], p[1], B.n[0], B.n[1])) T.cars.push(makeCar(p[0], p[1], B.n[0], B.n[1], 0, 50 + k, k !== 1)); });
+    const cs = [0, 1, 2, 3, 4, 5].map((k) => 2.25 + 4 * k), li = pickLiftDoor(B.t, B.n, cs);
+    const doors = cs.map((c, k) => ({ s0: c - 1.5, s1: c + 1.5, open: k === li }));
+    T.gar.push(planGarage(B.o, B.t, B.n, L2, D2, 4.0, 2.6, doors, { lit: 1, seed: 2 }));
+    [2.5, 7.5, 13.5, 19.5].forEach((u, k) => { if (Math.abs(u - cs[li]) < 4.5) return; const p = at(u, -3.4); if (carSpot(Y, p[0], p[1], B.n[0], B.n[1])) T.cars.push(makeCar(p[0], p[1], B.n[0], B.n[1], 0, 50 + k, k !== 1)); });
     towers.push(finishDeko(T)); Y.used = 1;
-    const r = at(L2 / 2 + 1, -1.2);
+    const r = at(cs[li], -3);
     garsAt.push({ x: r[0], z: r[1] });
-    orte.push({ type: 'garage', size: 'hof', name: 'Hof-Garage', x: r[0], z: r[1], y: Y.y + 0.14, plaetze: 6, hebebuehnen: 2 });
+    const [R] = garRoom('hof', B.o, B.t, B.n, L2, D2, 4.0, 2.6, doors, li, T.yb);
+    R.plaetze = 6; R.hebebuehnen = 2;
+    orte.push({ type: 'garage', size: 'hof', name: 'Hof-Garage', x: r[0], z: r[1], y: Y.y + 0.14, plaetze: 6, hebebuehnen: 2, room: R });
     break;
   }
   // Tuning-Treffen: zwei Reihen Tuner gegenüber, Gasse dazwischen
@@ -1275,10 +1323,13 @@ export function buildHouses(W) {
     const g = K.gar, dc = (g.u0 + g.u1) / 2, at = (u, w) => [K.o[0] + K.tv[0] * u + K.nv[0] * w, K.o[1] + K.tv[1] * u + K.nv[1] * w];
     const r = at(dc, -1.8), rr = Math.hypot(r[0] - CENTER[0], r[1] - CENTER[1]);
     if (g.dw > 3 || rr > 600 || garsAt.some((o) => Math.hypot(o.x - r[0], o.z - r[1]) < 250) || orte.some((o) => o.size === 'haus' && Math.hypot(o.x - r[0], o.z - r[1]) < 300)) continue;
-    const p = at(dc, g.d / 2 + 0.1);
-    const T = { deko: 1, yb: K.y, yg: K.y + K.yl, rooms: [{ o: K.o, t: K.tv, n: K.nv, u0: g.u0, u1: g.u1, d: g.d, dc, dw: g.dw }], cars: [makeCar(p[0], p[1], K.nv[0], K.nv[1], 0.1, K.id, hsh(K.id, 4) < 0.5)] };
+    // Einzelgarage (3,5 m breit, 2,3 m hoch): ein Stellplatz, keine Hebebühne (passt nicht unter die Decke)
+    const T = { deko: 1, yb: K.y, yg: K.y + K.yl, rooms: [{ o: K.o, t: K.tv, n: K.nv, u0: g.u0, u1: g.u1, d: g.d, dc, dw: g.dw }], cars: [] };
     towers.push(finishDeko(T));
-    orte.push({ type: 'garage', size: 'haus', name: 'Haus mit Garage', x: r[0], z: r[1], y: thAt(r[0], r[1]) + 0.15, plaetze: 2, hebebuehnen: 0 });
+    const F = garFrame(K.o, K.tv, K.nv, dc, 0.25), xa = F.X(g.u0 + 0.25), xb = F.X(g.u1 - 0.25);
+    const R = { size: 'haus', ...GAR_TYPES.haus, cx: F.cx, cz: F.cz, nx: F.nx, nz: F.nz, y: K.y + 0.1, X0: Math.min(xa, xb), X1: Math.max(xa, xb), Z0: F.Z(0.25), Z1: F.Z(g.d - 0.25), H: 2.2,
+      doors: [{ x0: -g.dw / 2, x1: g.dw / 2, h: 2.15, lift: true }], slots: [{ x: 0, z: CAR_Z, rot: 0 }], obst: [], wins: [], plaetze: 1, hebebuehnen: 0 };
+    orte.push({ type: 'garage', size: 'haus', name: 'Haus mit Garage', x: r[0], z: r[1], y: thAt(r[0], r[1]) + 0.15, plaetze: 1, hebebuehnen: 0, room: R });
   }
   stats.orte = orte.length; stats.hoefe = yards.length; stats.reihengaragen = reihen; stats.treffen = treffen;
 

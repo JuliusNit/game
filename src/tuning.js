@@ -305,10 +305,10 @@ export const DECOR = {
     { name: 'Profi-Werkzeug + Kompressor', price: 8000, desc: 'Werkzeugstufe 3 – alle Teile' },
   ] },
   walls: { name: 'Wände', items: [
-    { name: 'Roher Backstein', price: 0 }, { name: 'Verputzt', price: 600 }, { name: 'Weiß + Rennstreifen', price: 1500 },
+    { name: 'Wie das Gebäude', price: 0 }, { name: 'Verputzt', price: 600 }, { name: 'Weiß + Rennstreifen', price: 1500 },
   ] },
   floor: { name: 'Boden', items: [
-    { name: 'Rissiger Beton', price: 0 }, { name: 'Fliesen', price: 800 }, { name: 'Epoxid', price: 1800 }, { name: 'Schachbrett', price: 2500 },
+    { name: 'Boden des Gebäudes', price: 0 }, { name: 'Fliesen', price: 800 }, { name: 'Epoxid', price: 1800 }, { name: 'Schachbrett', price: 2500 },
   ] },
   light: { name: 'Beleuchtung', items: [
     { name: 'Eine Glühbirne', price: 0 }, { name: 'Neonröhren', price: 700 }, { name: 'LED + RGB-Streifen', price: 2200 },
@@ -331,9 +331,9 @@ const OLD_CARS = { kompakt: 0, pickup: 14000, coupe: 18000, muscle: 32000, super
 export function defaultState() {
   const owned = {}, installed = {};
   for (const k of Object.keys(PARTS)) { owned[k] = [0]; installed[k] = 0; }
-  const decor = {}, decorOwned = {};
-  for (const k of Object.keys(DECOR)) { decor[k] = 0; decorOwned[k] = [0]; }
-  return { money: 2000, bank: 0, rep: 0, owned, installed, paint: 0, paintsOwned: [0], neon: 0, decor, decorOwned, night: false, quality: 'auto', car: 'mx5', cars: [], setups: {}, starterPending: true, v: 4, weapons: ['pistole'], weapon: 'pistole', mag: {}, ammo: {},
+  const start = newGarage();
+  const decor = start.decor, decorOwned = start.decorOwned;
+  return { garages: { start }, curGar: 'start', carGar: {}, money: 2000, bank: 0, rep: 0, owned, installed, paint: 0, paintsOwned: [0], neon: 0, decor, decorOwned, night: false, quality: 'auto', car: 'mx5', cars: [], setups: {}, starterPending: true, v: 4, weapons: ['pistole'], weapon: 'pistole', mag: {}, ammo: {},
     tune: { ...TUNE_DEFAULT }, finish: 0, finishesOwned: [0], livery: 0, liveriesOwned: [0], accent: 1, rimColor: 0, caliperColor: 0 };
 }
 
@@ -391,9 +391,22 @@ export function loadState() {
     for (const su of Object.values(s.setups || {})) conv(su.installed);
     s.v = 4;
   }
+  const oldGar = !s.garages;
   for (const k of Object.keys(d)) if (s[k] === undefined) s[k] = d[k];
   for (const k of Object.keys(d.owned)) { if (!s.owned[k]) s.owned[k] = [0]; if (s.installed[k] === undefined) s.installed[k] = 0; }
-  for (const k of Object.keys(d.decor)) { if (s.decor[k] === undefined) s.decor[k] = 0; if (!s.decorOwned[k]) s.decorOwned[k] = [0]; }
+  // Garagen (2026-12-20): Einrichtung je Garage, Stellplätze, jedes Auto steht in einer Garage.
+  // Alte Spielstände: bisherige Einrichtung = Startgarage, die ersten zwei Autos stehen dort (zweiter Platz geschenkt)
+  if (oldGar || !s.garages.start) {
+    const g = newGarage(); g.decor = { ...g.decor, ...(s.decor || {}) }; g.decorOwned = { ...g.decorOwned, ...(s.decorOwned || {}) };
+    s.garages = { ...(s.garages || {}), start: g }; s.curGar = 'start'; s.carGar = {};
+    [...new Set([s.car, ...(s.cars || [])].filter((id) => (s.cars || []).includes(id)))].slice(0, 2).forEach((id, i) => { s.carGar[id] = 'start'; if (i) g.slots[1] = 0; });
+  }
+  for (const g of Object.values(s.garages)) {
+    const n = newGarage();
+    g.decor = { ...n.decor, ...(g.decor || {}) }; g.decorOwned = { ...n.decorOwned, ...(g.decorOwned || {}) }; if (!Array.isArray(g.slots) || !g.slots.length) g.slots = [0];
+  }
+  if (!s.garages[s.curGar]) s.curGar = 'start';
+  s.decor = s.garages[s.curGar].decor; s.decorOwned = s.garages[s.curGar].decorOwned;   // gleiche Objekte (zeigen auf die aktuelle Garage)
   s.tune = { ...TUNE_DEFAULT, ...(s.tune || {}) };
   if (s.cars.length && !s.cars.includes(s.car)) s.car = s.cars[0];
   if (!s.cars.length) s.starterPending = true;
@@ -417,7 +430,39 @@ export function switchCar(s, id) {
 export function saveState(s) {
   try { localStorage.setItem(SAVE_KEY, JSON.stringify(s)); } catch { memoryStore = JSON.parse(JSON.stringify(s)); }
 }
-export function toolLevel(s) { return s.infinite ? DECOR.tool.items.length : s.decor.tool + 1; } // Testmodus: höchste Stufe
+// Werkzeugstufe: die beste Werkstatt aus allen eigenen Garagen
+export function toolLevel(s) { return s.infinite ? DECOR.tool.items.length : Math.max(...Object.values(s.garages || { a: s }).map((g) => g.decor.tool)) + 1; } // Testmodus: höchste Stufe
+
+// ---------- Garagen ----------
+export function newGarage() {
+  const decor = {}, decorOwned = {};
+  for (const k of Object.keys(DECOR)) { decor[k] = 0; decorOwned[k] = [0]; }
+  return { decor, decorOwned, slots: [0] };   // slots[0] = Arbeitsplatz, weitere: Ausbaustufe (garagenTypen.js SLOT_LEVELS)
+}
+// in Garage gid wechseln (Einrichtung dieser Garage wird zu s.decor); legt sie an, wenn neu gekauft
+export function switchGarage(s, gid) {
+  if (!s.garages[gid]) s.garages[gid] = newGarage();
+  s.curGar = gid; s.decor = s.garages[gid].decor; s.decorOwned = s.garages[gid].decorOwned;
+}
+export const carsIn = (s, gid) => s.cars.filter((id) => s.carGar[id] === gid);
+export const freeSlots = (s, gid) => (s.garages[gid] ? s.garages[gid].slots.length - carsIn(s, gid).length : 0);
+// Auto in eine Garage mit freiem Platz stellen (zuerst die bevorzugte); false = nirgends Platz
+export function parkCar(s, id, prefer) {
+  const order = [prefer, s.curGar, ...Object.keys(s.garages)].filter((g) => g && s.garages[g]);
+  for (const g of order) if (s.carGar[id] === g || freeSlots(s, g) > 0) { s.carGar[id] = g; return g; }
+  return false;
+}
+// Testmodus: alle Garagen besitzen, alle Plätze frei und ausgebaut (Hebebühnen so viele, wie hineinpassen), alle Deko
+export function unlockGarages(s, list) {
+  for (const G of list) {
+    if (!s.garages[G.gid]) s.garages[G.gid] = newGarage();
+    const g = s.garages[G.gid];
+    for (const k of Object.keys(DECOR)) g.decorOwned[k] = Array.from({ length: DECOR[k].items.length }, (_, i) => i);
+    let lifts = G.hebebuehnen - (G.hebebuehnen > 0 ? 1 : 0);
+    for (let i = 1; i < G.plaetze; i++) { const top = lifts > 0 && G.wide?.[i]; if (top) lifts--; g.slots[i] = Math.max(g.slots[i] ?? 0, top ? 2 : 1); }
+  }
+  for (const id of s.cars) if (!s.carGar[id] || !s.garages[s.carGar[id]]) parkCar(s, id);
+}
 // Testmodus „Unendlich Geld“: alle Autos, Teile, Lacke, Lackarten, Folien und Garagen-Deko besitzen
 export function unlockAll(s) {
   const all = (n) => Array.from({ length: n }, (_, i) => i);
