@@ -42,7 +42,7 @@ import { CARRIER_KICK } from './trucks.js';
 import { StreetRaces } from './streetrace.js';
 import { POOL as NEU_POOL } from './neuwelt/strecken.js';
 import { buildMarkerIcon } from './markericon.js';
-import { Messung } from './messung.js';
+import { Messung, initAbsturzSpur, phaseMerken } from './messung.js';
 import { buildTankModel, buildArmyTruckModel, buildHeliModel, TANK, ARMY, LOOKS } from './military.js';
 
 const $ = (id) => document.getElementById(id);
@@ -61,6 +61,8 @@ if (state.infinite) unlockAll(state); // Testmodus: alles freigeschaltet
 const canAfford = (p) => state.infinite || state.money >= p;
 const spend = (p) => { if (!canAfford(p)) return false; if (!state.infinite) state.money -= p; return true; };
 const moneyText = () => (state.infinite ? '∞ €' : fmt(state.money));
+// Handy: Schatten aus als Start (halbiert die Dreiecke pro Bild), einmalig auch für alte Spielstände; im Pausemenü umstellbar
+if (isTouch && !state.qTouch) { state.quality = 'fast'; state.qTouch = 1; }
 if (!['pixel', 'sharp', 'fast'].includes(state.quality)) state.quality = 'pixel';
 const renderer = new THREE.WebGLRenderer({ canvas: $('game'), antialias: false, powerPreference: 'high-performance' });
 // Absturzschutz: verliert das Handy die Grafik (Speicher, Hitze, App-Wechsel), nicht hängen
@@ -80,6 +82,7 @@ renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.15;
 const audio = new Audio();
 const mess = new Messung(renderer, () => audio.ctx);
+initAbsturzSpur(renderer.domElement);
 const music = new Music(audio); // 2000er-Rennspiel-Musik (src/music.js)
 const controls = new Controls();
 let muted = false;
@@ -120,7 +123,7 @@ city.add(sun, sun.target);
 
 const garage = new Garage();
 let spawnPool = [];
-let streamWarm = false;
+let streamWarm = false, cityFrames = 0;
 let world, worldMesh, minimapBg, lights, railway, train, cacti, peds, nav, drag, races;
 let mode = 'garage';
 let stats = computeStats(state);
@@ -755,6 +758,7 @@ function spawnJobMarkers() {
 
 // ---------- Initialisierung ----------
 function init() {
+  phaseMerken('Welt erzeugen');
   world = NEUWELT ? new SpielWelt() : new World();
   worldMesh = world.buildMeshes();
   city.add(worldMesh);
@@ -820,6 +824,7 @@ function init() {
   applyQuality();
   enterGarage(true);
   $('loading').classList.add('hidden');
+  phaseMerken('Garage');
 }
 
 // Weitere Garagen (Julius 2026-12-20): mit „Unendlich Geld“ alle freigeschaltet, auf der Karte antippen = hinteleportieren
@@ -901,6 +906,7 @@ function enterGarage(first = false) {
 }
 
 function leaveGarage(first = false) {
+  phaseMerken('Garage verlassen'); cityFrames = 0;
   mode = 'city';
   setGv('off');
   garage.setCar(null);
@@ -3207,7 +3213,9 @@ function frame(now) {
     const far = Math.ceil(city.fog.far + 6);
     if (camera.far !== far) { camera.far = far; camera.updateProjectionMatrix(); }
     // Welt-Kacheln nur im Umkreis der Sichtweite (Streaming); beim ersten Bild alles Sichtbare auf einmal
-    world.updateStreaming(camera.position.x, camera.position.z, far + 16, streamWarm ? 4 : Infinity); streamWarm = true;
+    world.updateStreaming(camera.position.x, camera.position.z, far + 16, streamWarm ? 4 : Infinity);
+    if (!streamWarm) { streamWarm = true; phaseMerken('erstes Stadtbild'); cityFrames = 0; }
+    if (++cityFrames === 120) phaseMerken('stadt-läuft');
     mess.mark('Welt');
     if (isTouch) setShadowRes(game.foot ? 2048 : 1024);
     renderer.render(city, camera);
