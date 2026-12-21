@@ -336,6 +336,23 @@ export class Garage {
     return e;
   }
 
+  // Makler-Modell: dasselbe Gebäude grob (8 Voxel/m, Detailstufe – im Modell 1:30 kleiner als ein Pixel), zwischengespeichert
+  modelOf(key, room, W) {
+    this.modelCache ||= new Map();
+    let g = this.modelCache.get(key);
+    if (!g) {
+      const e = this.newTiles(room); g = e.g;
+      const have = new Map();
+      if (W.chunks) for (const c of W.chunks.values()) if (c.g && (c.V === 8 || c.V === VPM)) have.set(c.cx + ',' + c.cz, c.g);
+      for (const [i, j] of e.todo) {
+        const src = have.get(i * 32 + ',' + j * 32);
+        try { const c = src ? src.clone() : W.buildChunk(i, j, 8); c.traverse((o) => { o.castShadow = false; o.receiveShadow = false; }); g.add(c); } catch (err) { console.warn('Modell: Kachel', i, j, err); }
+      }
+      this.modelCache.set(key, g);
+    }
+    return g.clone();
+  }
+
   newTiles(R) {
     const rx = R.nz, rz = -R.nx, nx = R.nx, nz = R.nz;
     // Welt → Raum: x = (P − C)·r, z = (P − C)·n + CAR_Z, y = P.y − Boden
