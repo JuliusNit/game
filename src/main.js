@@ -2992,7 +2992,11 @@ function updateCity(dt, t) {
   if (playerModel.underglow) { playerModel.underglow.light.intensity = night ? 10 : 3; playerModel.underglow.plane.material.opacity = (night ? 0.95 : 0.55) * (0.9 + Math.sin(t * 3) * 0.1); }
 
   // Rauch + durchgehende Reifenspuren an den Hinterrädern
-  const sliding = (player.drifting || player.wheelspin || (controls.handbrake && player.speed > 4)) && !player.airborne;
+  // Rauch nur bei kräftigem Durchdrehen (Burnout) oder im Drift; leichter Schlupf beim Anfahren raucht nicht (Julius, 2026-12-21)
+  // Reifen „heizen“: erst nach ~0,5 s Durchdrehen Rauch, dann in ~1 s voll; Stärke = wie weit die Antriebskraft über der Haftung liegt
+  game.spinHeat = player.wheelspin ? Math.min(1.5, (game.spinHeat || 0) + dt) : Math.max(0, (game.spinHeat || 0) - dt * 2);
+  const spinS = player.wheelspin ? (player.spinAmt ?? 1) * (player.drifting ? 1 : clamp(game.spinHeat - 0.5, 0, 1)) : 0;
+  const sliding = (player.drifting || spinS > 0.08 || (controls.handbrake && player.speed > 4)) && !player.airborne;
   {
     const s = Math.sin(player.heading), c = Math.cos(player.heading);
     const v = worldVel(player);
@@ -3000,7 +3004,7 @@ function updateCity(dt, t) {
       const wx = player.x - s * 1.3 + c * side * 0.86, wz = player.z - c * 1.3 - s * side * 0.86;
       skids.track(side, wx, player.y, wz, sliding);
       if (sliding) {
-        const amount = Math.min(1, Math.abs(player.beta) * 1.6 + (player.wheelspin ? 0.6 : 0) + 0.2);
+        const amount = player.drifting || controls.handbrake ? Math.min(1, Math.abs(player.beta) * 1.6 + spinS * 0.6 + 0.2) : spinS;
         for (let i = 0; i < 2; i++) if (Math.random() < amount) emitSmoke(wx, player.y + 0.25, wz, v.x, v.z);
       }
     }

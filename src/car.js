@@ -230,7 +230,7 @@ export class Car {
       const aR = Math.atan2(latR, Math.max(Math.abs(this.vx), 1.2));
       const capR = st.muR * Nr * grip;
       let FxR = 0, FyR = 0;
-      this.wheelspin = false;
+      this.wheelspin = false; this.spinAmt = 0;   // spinAmt 0..1: wie stark die Hinterräder durchdrehen (Rauch)
       // Rutschender Reifen: Reibkraft wirkt genau gegen die Rutschrichtung der Aufstandsfläche
       // (Gleitreibung ≈ 0,9 × Haftgrenze). sx = Rad-Umfangsschlupf längs, sy = quer.
       const slideForce = (sx, sy, F) => {
@@ -249,12 +249,12 @@ export class Car {
         const spin = throttle * power * 9 + 0.6; // Umfangsgeschwindigkeit über vx (m/s)
         const sy = latR;
         if (Math.abs(sy) < 0.6 && throttle < 0.2) { FxR = Fd; FyR = tire(aR, Cr, capR, 0.95); }
-        else { slideForce(-spin, sy, capR * 0.92); this.wheelspin = throttle > 0.3; }
+        else { slideForce(-spin, sy, capR * 0.92); this.wheelspin = throttle > 0.3; this.spinAmt = this.wheelspin ? clamp(throttle * power, 0, 1) : 0; }
       } else {
         // Normal fahren: Traktionskontrolle ab Stadttempo, Reifen bleiben in der Haftung
         const capLong = capR * 1.35; // Reifen übertragen längs mehr Kraft als quer
         let usage = Math.abs(Fd) / Math.max(1, capLong);
-        if (usage > 1 && spd < 8) { this.wheelspin = true; FxR = Math.sign(Fd) * capLong * 0.92; usage = 1.3; }
+        if (usage > 1 && spd < 8) { this.wheelspin = true; this.spinAmt = clamp((usage - 1) / 0.4, 0, 1); FxR = Math.sign(Fd) * capLong * 0.92; usage = 1.3; }
         else { FxR = Math.sign(Fd) * Math.min(Math.abs(Fd), capLong * 0.9); usage = Math.min(usage, 0.9); }
         const u = usage * 0.7;
         FyR = tire(aR, Cr, capR * Math.sqrt(Math.max(0.2, 1 - u * u)), 0.95);
