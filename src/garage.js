@@ -2,7 +2,7 @@
 // Gebäude: Wände, Tore, Decke und die Umgebung kommen aus den Welt-Kacheln (24 Voxel/m, gleicher Code wie draußen),
 // darüber die Einrichtung dieser Garage (Möbel, Boden, Wandverkleidung, Licht), Stellplätze, Hebebühnen und die Autos.
 // Raum-Koordinaten (garagenTypen.js): x quer, z vom Tor ins Gebäude, Arbeitsplatz bei x = 0, z = CAR_Z.
-// Wände zwischen Kamera und Auto werden weggeschnitten (Puppenhaus), sobald die Kamera dahinter steht.
+// Die Kamera bleibt immer im Raum (keine Wand wird weggeschnitten); in kleinen Garagen rückt sie näher und nimmt mehr Weitwinkel.
 // Möbel in 24 Voxeln/m und echten Metermaßen; sie suchen sich freie Wandplätze (Stellplätze, Tore, Pfeiler frei).
 import * as THREE from 'three';
 import { VoxGrid, meshVoxels, geometriesToGroup, hash3 } from './voxel.js';
@@ -650,7 +650,8 @@ export class Garage {
     const V3 = (x, y, z) => new THREE.Vector3(x, y, z);
     const fp = name === this.view && this.focusPose(); if (fp) return fp;
     switch (name) {
-      case 'home': return { pos: V3(3.4, 2.6, 7.2), look: V3(-0.2, 0.8, CAR_Z) };
+      // Übersicht aus der Ecke vor dem Auto (rechts, oben), in großen Hallen wie früher; want: Bildausschnitt wie aus 6,5 m
+      case 'home': { const R = this.R; return { pos: V3(Math.min(3.4, R.X1 - 0.35), Math.min(2.6, R.H - 0.35), Math.min(7.2, R.Z1 - 0.35)), look: V3(-0.2, 0.8, CAR_Z), want: 6.5 }; }
       case 'over': return { pos: V3(3.7, H + 1.8, CAR_Z + 4.5), look: V3(0, H + 0.5, CAR_Z) };
       case 'engine': return rearEngine
         ? { pos: V3(0.9, H + 2.5, rz - 2.3), look: V3(0, H + 0.5, rz + 0.9) }
@@ -688,17 +689,25 @@ export class Garage {
   playLeave(done) { this.anim = { kind: 'leave', t: 0, done }; this.liftT = 0; this.hoodT = 0; this.trunkT = 0; this.view = 'home'; }
   skipAnim() { if (!this.anim) return; this.anim.t = 99; }
 
-  // Wände zwischen Kamera und Auto wegschneiden (Puppenhaus): Ebenen für renderer.clippingPlanes
-  updateClip() {
-    const R = this.R, c = this.camera.position, e = 0.004, out = this.clip; out.length = 0;
-    if (!this.planes) this.planes = [0, 1, 2, 3].map(() => new THREE.Plane());
-    const [pr, pl, pb, pt] = this.planes;
-    if (c.x > R.X1) out.push(pr.set(new THREE.Vector3(-1, 0, 0), R.X1 - e));
-    if (c.x < R.X0) out.push(pl.set(new THREE.Vector3(1, 0, 0), -(R.X0 + e)));
-    if (c.z > R.Z1) out.push(pb.set(new THREE.Vector3(0, 0, -1), R.Z1 - e));
-    if (c.y > R.H) out.push(pt.set(new THREE.Vector3(0, -1, 0), R.H - e));
-    return out;
+  // Innenraum mit Abstand zu Wänden, Boden und Decke: [x0, y0, z0, x1, y1, z1]
+  innerBox() {
+    const R = this.R, m = 0.3;
+    return [R.X0 + m, 0.25, R.Z0 + m, R.X1 - m, Math.max(0.6, R.H - 0.3), R.Z1 - m];
   }
+  // Kamera auf der Linie Blickpunkt → Kamera so weit heranholen, dass sie im Raum bleibt; liefert die neue Armlänge
+  keepInside(look, pos) {
+    const B = this.innerBox(), L = [look.x, look.y, look.z], P = [pos.x, pos.y, pos.z];
+    for (let i = 0; i < 3; i++) L[i] = Math.max(B[i], Math.min(B[i + 3], L[i]));
+    let t = 1;
+    for (let i = 0; i < 3; i++) {
+      const d = P[i] - L[i]; if (Math.abs(d) < 1e-6) continue;
+      t = Math.min(t, Math.max(0, ((d > 0 ? B[i + 3] : B[i]) - L[i]) / d));
+    }
+    pos.set(L[0] + (P[0] - L[0]) * t, L[1] + (P[1] - L[1]) * t, L[2] + (P[2] - L[2]) * t);
+    return pos.distanceTo(look);
+  }
+  // Früher Puppenhaus-Schnitt; die Kamera steht jetzt immer drinnen, also nichts wegschneiden
+  updateClip() { this.clip.length = 0; return this.clip; }
 
   update(dt) {
     this.time += dt;
@@ -752,11 +761,25 @@ export class Garage {
       const v = p.pos.clone().sub(p.look), d = v.length() * this.uZoom;
       const yaw = Math.atan2(v.x, v.z) + this.uYaw, pit = Math.max(-0.35, Math.min(1.35, Math.asin(Math.max(-1, Math.min(1, v.y / v.length()))) + this.uPitch));
       p.pos.set(p.look.x + Math.sin(yaw) * Math.cos(pit) * d, Math.max(0.25, p.look.y + Math.sin(pit) * d), p.look.z + Math.cos(yaw) * Math.cos(pit) * d);
-      const R = this.R;   // nie durch die Torwand; offene Seiten werden weggeschnitten
-      p.pos.set(Math.max(R.X0 - 5, Math.min(R.X1 + 6, p.pos.x)), Math.min(Math.max(R.H - 0.15, 4.6), p.pos.y), Math.max(R.Z0 + 0.35, Math.min(R.Z1 + 8, p.pos.z)));
+    }
+    // Kamera bleibt im Raum (Julius, 2026-12-21): der Arm wird an der Wand kürzer, dafür mehr Weitwinkel
+    // Ist auf dieser Seite zu wenig Platz (enge Garage), auf die gespiegelte Seite gehen (nicht bei Teile-Ansichten/Drehen)
+    const want = p.want ?? p.pos.distanceTo(p.look);
+    const orig = p.pos.clone(); let arm = this.keepInside(p.look, p.pos);
+    if (!this.focus && this.view !== 'home' && Math.abs(this.uYaw) < 0.05 && arm < want * 0.8) {
+      const alt = orig; alt.x = 2 * p.look.x - alt.x;
+      const arm2 = this.keepInside(p.look, alt);
+      // nicht, wenn dort ein geparktes Auto zwischen Kamera und Auto steht
+      const lo = Math.min(p.look.x, alt.x) + 0.3, hi = Math.max(p.look.x, alt.x) - 0.3;
+      const blocked = this.parked.children.some((g) => g.position.x + 1.1 > lo && g.position.x - 1.1 < hi && Math.abs(g.position.z - p.look.z) < 3);
+      if (arm2 > arm * 1.15 && !blocked) { p.pos.copy(alt); arm = arm2; }
     }
     this.glide(p, dt);
+    const B = this.innerBox();
+    this.camPos.set(Math.max(B[0], Math.min(B[3], this.camPos.x)), Math.max(B[1], Math.min(B[4], this.camPos.y)), Math.max(B[2], Math.min(B[5], this.camPos.z)));
     this.camera.position.copy(this.camPos); this.camera.lookAt(this.camLook);
+    const fovT = Math.max(50, Math.min(78, 2 * Math.atan(Math.tan(25 * Math.PI / 180) * want / Math.max(0.5, arm)) * 180 / Math.PI));
+    if (Math.abs(this.camera.fov - fovT) > 0.05) { this.camera.fov += (fovT - this.camera.fov) * Math.min(1, k * 2); this.camera.updateProjectionMatrix(); }
     // Bild nach rechts versetzen, damit das Auto links steht und rechts Platz fürs Hologramm ist
     this.shiftE += (this.shiftT - this.shiftE) * k;
     const W = this.vw || 1280, Hh = this.vh || 720;
