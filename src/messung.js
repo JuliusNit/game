@@ -100,3 +100,36 @@ export class Messung {
     return L.join('\n');
   }
 }
+
+// ---------- Absturz-Spur ----------
+// Das Handy beendet die Seite bei zu viel Speicher ohne Fehlermeldung. Darum merken wir uns,
+// in welchem Abschnitt das Spiel gerade ist; endet die Seite mitten darin, steht es beim nächsten Start oben.
+const PK = 'vdc-phase', FK = 'vdc-fehler';
+const heap = () => (performance.memory ? ` · Speicher ${Math.round(performance.memory.usedJSHeapSize / 1e6)} MB` : '');
+export function phase(name) { try { localStorage.setItem(PK, name + heap()); } catch (e) { /* egal */ } }
+function banner(txt) {
+  const b = document.createElement('div');
+  b.style.cssText = 'position:fixed;left:4px;right:4px;bottom:4px;z-index:10000;background:#6a1010;color:#fff;font:12px/1.3 monospace;padding:6px 8px;white-space:pre-wrap';
+  b.textContent = txt + '\n(antippen = schließen)';
+  b.addEventListener('click', () => b.remove());
+  document.body.appendChild(b);
+}
+export function initAbsturzSpur(canvas) {
+  try {
+    const p = localStorage.getItem(PK), f = localStorage.getItem(FK);
+    if (p && !p.startsWith('zu') && !p.startsWith('stadt-läuft')) banner('Letzter Start ist abgestürzt bei: ' + p + (f ? '\nLetzter Fehler: ' + f : ''));
+    else if (f) banner('Letzter Fehler: ' + f);
+    localStorage.removeItem(FK);
+  } catch (e) { /* egal */ }
+  phase('laden');
+  const err = (t) => { try { localStorage.setItem(FK, t.slice(0, 300)); } catch (e) { /* egal */ } banner('Fehler: ' + t); };
+  window.addEventListener('error', (e) => err(`${e.message} (${(e.filename || '').split('/').pop()}:${e.lineno})`));
+  window.addEventListener('unhandledrejection', (e) => err(String(e.reason && (e.reason.stack || e.reason)).slice(0, 300)));
+  canvas.addEventListener('webglcontextlost', () => err('Grafik-Kontext verloren (Grafikspeicher voll oder GPU überlastet)'));
+  // normales Schließen/Wegwechseln ist kein Absturz
+  const zu = () => { const p = localStorage.getItem(PK) || ''; phase('zu (' + p.split(' ·')[0] + ')'); };
+  window.addEventListener('pagehide', zu);
+  document.addEventListener('visibilitychange', () => { if (document.hidden) zu(); else phase(state0 || 'zurück'); });
+}
+let state0 = '';
+export function phaseMerken(name) { state0 = name; phase(name); }

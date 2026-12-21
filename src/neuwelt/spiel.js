@@ -12,6 +12,7 @@ import * as L from './layout.js';
 import { buildGraph } from '../citygen.js';
 import { finishPath, pathAt, slicePath, CLS as OLDCLS } from '../geo.js';
 import { hash3 } from '../voxel.js';
+import { GAR_TYPES } from '../garagenTypen.js';
 import { PALETTE } from '../blocks.js';
 import WeltWorker from './worker.js?worker&inline';
 
@@ -316,7 +317,7 @@ export class SpielWelt {
     this.farPoints = [];
     if (this.hwPath) for (let s = 60; s < this.hwPath.len - 60; s += 120) { const p = pathAt(this.hwPath, s); this.farPoints.push({ x: p.x + p.nx * 2.9, z: p.z + p.nz * 2.9, y: p.y }); }
   }
-  // Orte aus orte.js: Startgarage = Spielergarage, Tuning, Autohaus (Makler kommt später)
+  // Orte aus orte.js: Startgarage = Spielergarage, Tuning, Autohaus, Immobilienmakler
   placesFrom(orte) {
     this.places = [];
     const door = (o) => {
@@ -334,9 +335,9 @@ export class SpielWelt {
     const nk = {};
     for (const o of orte) if (o.type === 'garage' && !o.start) {
       const k = nk[o.size] = (nk[o.size] || 0) + 1;
-      this.places.push({ type: 'garage', gid: o.size + k, name: o.name + (orte.filter((q) => q.size === o.size).length > 1 ? ' ' + k : ''), x: o.x, z: o.z, y: o.y, door: door(o), extra: true, room: o.room });
+      this.places.push({ type: 'garage', gid: o.size + k, size: o.size, name: (GAR_TYPES[o.size]?.name || o.name) + (orte.filter((q) => q.size === o.size).length > 1 ? ' ' + k : ''), x: o.x, z: o.z, y: o.y, door: door(o), extra: true, room: o.room });
     }
-    for (const o of orte) if (o.type === 'tuning' || o.type === 'autohaus') this.places.push({ type: o.type, name: o.name, x: o.x, z: o.z, y: o.y, door: door(o) });
+    for (const o of orte) if (o.type === 'tuning' || o.type === 'autohaus' || o.type === 'makler') this.places.push({ type: o.type, name: o.name, x: o.x, z: o.z, y: o.y, door: door(o) });
   }
 
   // ---------- Darstellung ----------

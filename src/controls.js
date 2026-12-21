@@ -32,6 +32,7 @@ export class Controls {
     drawScopeButton(document.getElementById('scopebtn-px'));
     drawScopeView(document.getElementById('scope-px'));
     drawPauseIcon(document.getElementById('pause-px'));
+    drawCamIcon(document.getElementById('cam-px'));
 
     // Gaspedal stufenlos: je weiter oben der Finger auf dem Pedal, desto mehr Gas.
     // Ganz unten = MIN_GAS, ganz oben = Vollgas. Der Finger darf beim Halten rauf/runter rutschen.
@@ -398,6 +399,14 @@ function drawScopeView(cv) {
   px(47, 47, '#e33'); px(48, 47, '#e33'); px(47, 48, '#e33'); px(48, 48, '#e33'); // roter Punkt
 }
 // Pause-Symbol (12x12)
+// Kamera-Symbol (12x12): Gehäuse, Sucher, Objektiv
+function drawCamIcon(cv) {
+  const ctx = cv?.getContext?.('2d');
+  if (!ctx) return;
+  ctx.fillStyle = '#fff'; ctx.fillRect(1, 3, 10, 7); ctx.fillRect(3, 2, 3, 1);
+  ctx.fillStyle = '#2c3038'; ctx.fillRect(4, 5, 4, 3);
+  ctx.fillStyle = '#9fd3ff'; ctx.fillRect(5, 6, 2, 1);
+}
 function drawPauseIcon(cv) {
   const ctx = cv?.getContext?.('2d');
   if (!ctx) return;

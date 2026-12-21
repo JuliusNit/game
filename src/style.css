@@ -286,6 +286,11 @@ button.big:active { transform: translate(3px, 3px); box-shadow: inset 5px 5px 0 
 #b-pause { position: absolute; left: 50%; top: 8px; transform: translateX(-50%); width: 36px; height: 36px; padding: 0; pointer-events: auto;
   border: 3px solid #0b0c0e; background: #2c3038; box-shadow: inset -3px -3px 0 #1a1c20, inset 3px 3px 0 #4a505a; z-index: 6; }
 #b-pause:active { box-shadow: inset 3px 3px 0 #1a1c20; }
+#b-cam { width: 36px; height: 36px; padding: 0; pointer-events: auto;
+  border: 3px solid #0b0c0e; background: #2c3038; box-shadow: inset -3px -3px 0 #1a1c20, inset 3px 3px 0 #4a505a; }
+#b-cam:active { box-shadow: inset 3px 3px 0 #1a1c20; }
+#b-cam canvas { width: 24px; height: 24px; image-rendering: pixelated; display: block; margin: auto; }
+body.onfoot #b-cam { display: none; }
 #b-pause canvas { width: 24px; height: 24px; image-rendering: pixelated; display: block; margin: auto; }
 #hud-center { top: 52px; }
 #pause { position: fixed; inset: 0; z-index: 40; background: rgba(5,6,8,0.78); display: flex; align-items: center; justify-content: center; }
@@ -395,7 +400,11 @@ body.desktop #ammo { right: auto; left: calc(50% - max(15vh, 55px)); }
 #race-hud .warn { color: #ff4a3a; }
 
 /* Autohaus: keine Liste, Auto auf dem Drehteller wischen, Datenblatt unten, Zurück oben links */
-#ah-swipe, #ah-bar, .ah-arrow { display: none; }
+#ah-swipe, #ah-bar, .ah-arrow, #mk-map { display: none; }
+/* Immobilienmakler: wie Autohaus, Karte oben rechts, Pfeile mittig */
+#garage-ui.mk #mk-map { display: block; position: absolute; top: calc(54px + env(safe-area-inset-top)); right: calc(10px + env(safe-area-inset-right)); width: min(170px, 26vh); height: min(170px, 26vh); border: 3px solid #0b0c0e; box-shadow: 0 0 0 2px #3a3f47; image-rendering: pixelated; pointer-events: none; }
+#garage-ui.mk .ah-arrow { top: 50%; }
+#garage-ui.mk #ah-bar .ah-info { flex: 1 1 auto; max-width: 760px; }
 #garage-ui.ah #panel { display: none; }
 #garage-ui.ah #g-bottom { top: 10px; bottom: auto; }
 #garage-ui.ah #g-top { left: auto; right: calc(10px + env(safe-area-inset-right)); max-width: 60vw; justify-content: flex-end; }

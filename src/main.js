@@ -21,6 +21,7 @@ import { Barriers } from './barriers.js';
 import { RoadMarks } from './roadmarks.js';
 import { Landmarks } from './landmarks.js';
 import { Interior, buildPerson, animatePerson } from './interior.js';
+import { IMMO, immoBySize } from './immobilien.js';
 import { buildCarModel, buildCarPartModel, buildCarLampModel } from './carModel.js';
 import { Car } from './car.js';
 import { boxContact, resolve, carBody, writeCar, knock, rayBox } from './physics.js';
@@ -43,12 +44,12 @@ import { CARRIER_KICK } from './trucks.js';
 import { StreetRaces } from './streetrace.js';
 import { POOL as NEU_POOL } from './neuwelt/strecken.js';
 import { buildMarkerIcon } from './markericon.js';
-import { Messung } from './messung.js';
+import { Messung, initAbsturzSpur, phaseMerken } from './messung.js';
 import { buildTankModel, buildArmyTruckModel, buildHeliModel, TANK, ARMY, LOOKS } from './military.js';
 
 const $ = (id) => document.getElementById(id);
 // Orte, die man betreten kann (Name auf dem Knopf)
-const SHOPS = { garage: 'Garage', bank: 'Bank', tuning: 'Tuning-Shop', moebel: 'Möbelhaus', autohaus: 'Autohaus', waffen: 'Waffenladen' };
+const SHOPS = { garage: 'Garage', bank: 'Bank', tuning: 'Tuning-Shop', moebel: 'Möbelhaus', autohaus: 'Autohaus', waffen: 'Waffenladen', makler: 'Immobilienmakler' };
 const isTouch = matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window;
 // Handy-Layout wird auch am PC angezeigt (Maus + Tasten), per 📱-Knopf ausblendbar
 const fmt = (n) => Math.round(n).toLocaleString('de-DE') + ' €';
@@ -62,6 +63,8 @@ if (state.infinite) unlockAll(state); // Testmodus: alles freigeschaltet (Garage
 const canAfford = (p) => state.infinite || state.money >= p;
 const spend = (p) => { if (!canAfford(p)) return false; if (!state.infinite) state.money -= p; return true; };
 const moneyText = () => (state.infinite ? '∞ €' : fmt(state.money));
+// Handy: Schatten aus als Start (halbiert die Dreiecke pro Bild), einmalig auch für alte Spielstände; im Pausemenü umstellbar
+if (isTouch && !state.qTouch) { state.quality = 'fast'; state.qTouch = 1; }
 if (!['pixel', 'sharp', 'fast'].includes(state.quality)) state.quality = 'pixel';
 const renderer = new THREE.WebGLRenderer({ canvas: $('game'), antialias: false, powerPreference: 'high-performance' });
 // Absturzschutz: verliert das Handy die Grafik (Speicher, Hitze, App-Wechsel), nicht hängen
@@ -81,6 +84,7 @@ renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.15;
 const audio = new Audio();
 const mess = new Messung(renderer, () => audio.ctx);
+initAbsturzSpur(renderer.domElement);
 const music = new Music(audio); // 2000er-Rennspiel-Musik (src/music.js)
 const controls = new Controls();
 let muted = false;
@@ -121,7 +125,7 @@ city.add(sun, sun.target);
 
 const garage = new Garage();
 let spawnPool = [];
-let streamWarm = false;
+let streamWarm = false, cityFrames = 0;
 let world, worldMesh, minimapBg, lights, railway, train, cacti, peds, nav, drag, races;
 let mode = 'garage';
 let stats = computeStats(state);
@@ -756,6 +760,7 @@ function spawnJobMarkers() {
 
 // ---------- Initialisierung ----------
 function init() {
+  phaseMerken('Welt erzeugen');
   world = NEUWELT ? new SpielWelt() : new World();
   worldMesh = world.buildMeshes();
   city.add(worldMesh);
@@ -807,7 +812,7 @@ function init() {
   minimapBg = world.minimapCanvas();
   for (const p of world.places) {
     if (p.extra) continue; // weitere Garagen: syncGarages()
-    const color = { garage: 0xf39c12, bank: 0x27ae60, tuning: 0xe74c3c, moebel: 0x3498db, autohaus: 0x9b59b6, waffen: 0x9acd32 }[p.type];
+    const color = { garage: 0xf39c12, bank: 0x27ae60, tuning: 0xe74c3c, moebel: 0x3498db, autohaus: 0x9b59b6, waffen: 0x9acd32, makler: 0x16a085 }[p.type];
     addMarker({ kind: p.type, x: p.x, z: p.z, color, name: p.name });
   }
   spawnJobMarkers();
@@ -820,6 +825,7 @@ function init() {
   applyQuality();
   enterGarage(true);
   $('loading').classList.add('hidden');
+  phaseMerken('Garage');
 }
 
 // Garagen (Julius 2026-12-20): jede Garage ist ein eigener Ort mit eigener Einrichtung, eigenen Stellplätzen und Autos.
@@ -832,6 +838,9 @@ const ownsGar = (p) => !!state.garages[gidOf(p)];
 // Stellplatz breit genug für eine eigene Hebebühne (3,7 m Abstand zu den Nachbarn)
 const wideSlots = (p) => { const S = p?.room?.slots || []; return S.map((s, i) => S.every((q, k) => k === i || Math.hypot(q.x - s.x, q.z - s.z) >= 3.7)); };
 const garInfo = (p) => ({ gid: gidOf(p), plaetze: p.room?.plaetze ?? 1, hebebuehnen: p.room?.hebebuehnen ?? 1, wide: wideSlots(p) });
+// Immobilienmakler verkauft je Art die erste Garage (Haus mit Garage → haus1, Alte Lagerhalle → lager1, Modernes Lagerhaus → halle1)
+const immoGid = (im) => (im.id === 'start' ? 'start' : im.size + '1');
+const ownsHome = (id) => { const im = IMMO.find((x) => x.id === id); return !!(im && state.garages[immoGid(im)]); };
 const garName = (gid) => world.places.find((p) => p.type === 'garage' && gidOf(p) === gid)?.name || 'Garage';
 function syncGarages() {
   if (state.infinite) unlockGarages(state, world.places.filter((p) => p.type === 'garage').map(garInfo));
@@ -940,6 +949,7 @@ function enterGarage(first = false) {
 }
 
 function leaveGarage(first = false) {
+  phaseMerken('Garage verlassen'); cityFrames = 0;
   mode = 'city';
   setGv('off');
   garage.setCar(null);
@@ -1188,10 +1198,12 @@ function openShop(kind) {
   interior = interiors[kind] ||= new Interior(kind);
   $('hud').classList.add('hidden');
   uiContext = kind;
-  uiTab = kind === 'tuning' ? 'tuning' : kind === 'moebel' ? 'decor' : kind === 'autohaus' ? 'cars' : kind === 'waffen' ? 'waffen' : 'bank';
+  uiTab = kind === 'tuning' ? 'tuning' : kind === 'moebel' ? 'decor' : kind === 'autohaus' ? 'cars' : kind === 'waffen' ? 'waffen' : kind === 'makler' ? 'immo' : 'bank';
   $('garage-ui').classList.remove('hidden');
   $('g-title').textContent = SHOPS[kind];
-  $('garage-ui').classList.toggle('ah', kind === 'autohaus');
+  $('garage-ui').classList.toggle('ah', kind === 'autohaus' || kind === 'makler');
+  $('garage-ui').classList.toggle('mk', kind === 'makler');
+  if (kind === 'makler') { mkIdx = Math.max(0, IMMO.findIndex((x) => !ownsHome(x.id))); interior.setImmo(IMMO[mkIdx].id); }
   if (kind === 'autohaus') { const l = ahList(); ahIdx = Math.max(0, l.findIndex((c) => !state.cars.includes(c.id))); ahDir = 0; }
   preview = null; showPreview();
   // Tuning-Shop: Werkstatt-Halle, und die Hebebühne fährt mit deinem Auto hoch (Pumpe, Rasten, Einrasten)
@@ -1217,7 +1229,7 @@ function closeShop() {
   audio.workshopAmbience(0);
   mode = 'city';
   $('garage-ui').classList.add('hidden');
-  $('garage-ui').classList.remove('ah');
+  $('garage-ui').classList.remove('ah', 'mk');
   $('hud').classList.remove('hidden');
   if (game.foot) {
     const pl = game.walkPlace, out = Math.sign(pl.z - pl.door.z) || 1;
@@ -1288,6 +1300,7 @@ function tabsFor(ctx) {
   if (ctx === 'autohaus') return [['cars', 'Modelle'], ['stats', 'Dein Auto']];
   if (ctx === 'moebel') return [['decor', 'Einrichtung']];
   if (ctx === 'waffen') return [['waffen', 'Waffen']];
+  if (ctx === 'makler') return [['immo', 'Immobilien']];
   return [['bank', 'Konto']];
 }
 
@@ -1357,6 +1370,7 @@ function renderUI() {
   $('g-money').textContent = moneyText() + (state.bank ? `  ·  Bank ${fmt(state.bank)}` : '');
   $('g-rep').textContent = repTitle(state.rep) + ` · Werkzeug Stufe ${toolLevel(state)}`;
   if (uiContext === 'autohaus') { renderAh(); return; }
+  if (uiContext === 'makler') { renderMk(); return; }
   const tabs = tabsFor(uiContext);
   if (!tabs.find((t) => t[0] === uiTab)) uiTab = tabs[0][0];
   $('tabs').innerHTML = tabs.map(([k, n]) => `<button data-tab="${k}" class="${k === uiTab ? 'on' : ''}">${n}</button>`).join('');
@@ -1697,6 +1711,14 @@ function renderAh() {
   $('ah-bar').innerHTML = `<div class="ah-info"><div class="ah-nm">${c.name} <span class="yr">${c.year}</span></div><div class="ah-n">${ahIdx + 1} / ${list.length} · Gesamtwertung <b>${carRating(c.id)}</b>/100 · Klasse ${stockBadge(c.id)}</div><div class="ds">${c.desc}<br>Serienmotor: <b>${eng.name}</b> ${eng.full}</div>${btn}</div><div class="ah-bars">${bars(stockMeasure(c.id), state.cars.length ? ownMeasure() : null, c.starter ? starterExtra(c) : [])}</div>`;
 }
 $('ah-bar').addEventListener('click', (e) => {
+  const bh = e.target.closest('button[data-act="buyhome"]');
+  if (bh) {
+    audio.start();
+    const im = IMMO[mkIdx];
+    if (ownsHome(im.id) || !spend(im.price)) return;
+    (state.homes ||= ['start']).push(im.id); state.garages[immoGid(im)] = newGarage(); saveState(state); syncGarages(); audio.cash();
+    toast(`${im.name} gehört dir! Steht jetzt als Garage auf der Karte.`, '#1abc9c'); renderUI(); return;
+  }
   const b = e.target.closest('button[data-act="buycar"]'); if (!b) return;
   audio.start();
   const c = ahList()[ahIdx];
@@ -1704,26 +1726,63 @@ $('ah-bar').addEventListener('click', (e) => {
   state.cars.push(c.id); const g = parkCar(state, c.id, 'start'); switchCar(state, c.id); saveState(state); rebuildPlayerModel(); audio.cash();
   toast(`${c.name} gekauft! Steht in: ${g ? garName(g) : 'ohne Stellplatz'}`, '#b06bff'); renderUI();
 });
-$('ah-prev').addEventListener('click', () => ahGo(-1));
-$('ah-next').addEventListener('click', () => ahGo(1));
+$('ah-prev').addEventListener('click', () => (uiContext === 'makler' ? mkGo(-1) : ahGo(-1)));
+$('ah-next').addEventListener('click', () => (uiContext === 'makler' ? mkGo(1) : ahGo(1)));
 // Wischen: das Auto folgt dem Finger, loslassen über der Schwelle = nächstes/voriges Auto
 (() => {
   const el = $('ah-swipe');
   let sx = null, id = null;
-  el.addEventListener('pointerdown', (e) => { sx = e.clientX; id = e.pointerId; el.setPointerCapture?.(id); });
-  el.addEventListener('pointermove', (e) => { if (sx == null || e.pointerId !== id || !interior) return; interior.dragX = (e.clientX - sx) / window.innerWidth * 9; });
+  let lx = 0;
+  el.addEventListener('pointerdown', (e) => { sx = lx = e.clientX; id = e.pointerId; el.setPointerCapture?.(id); });
+  el.addEventListener('pointermove', (e) => {
+    if (sx == null || e.pointerId !== id || !interior) return;
+    if (uiContext === 'makler') { interior.rotateImmo((e.clientX - lx) / window.innerWidth * 7); lx = e.clientX; return; } // Makler: Finger dreht das Modell
+    interior.dragX = (e.clientX - sx) / window.innerWidth * 9;
+  });
   const end = (e) => {
     if (sx == null || e.pointerId !== id) return;
     const dx = e.clientX - sx; sx = null;
+    if (uiContext === 'makler') return;
     if (Math.abs(dx) > Math.min(70, window.innerWidth * 0.08)) ahGo(dx < 0 ? 1 : -1);
     else if (interior) interior.dragX = 0;
   };
   el.addEventListener('pointerup', end); el.addEventListener('pointercancel', end);
   window.addEventListener('keydown', (e) => {
-    if (mode !== 'interior' || uiContext !== 'autohaus') return;
-    if (e.key === 'ArrowLeft') ahGo(-1); else if (e.key === 'ArrowRight') ahGo(1);
+    if (mode !== 'interior' || (uiContext !== 'autohaus' && uiContext !== 'makler')) return;
+    const go = uiContext === 'makler' ? mkGo : ahGo;
+    if (e.key === 'ArrowLeft') go(-1); else if (e.key === 'ArrowRight') go(1);
   });
 })();
+
+// ---------- Immobilienmakler: Modell auf dem Tisch, Pfeile = nächste Immobilie, Finger = drehen, Karte oben rechts ----------
+let mkIdx = 0;
+const mkPlace = (im) => world.places.find((p) => p.type === 'garage' && gidOf(p) === immoGid(im));
+function mkGo(d) {
+  mkIdx = (mkIdx + d + IMMO.length) % IMMO.length;
+  interior.setImmo(IMMO[mkIdx].id, d); audio.beep?.(520, 0.05);
+  renderUI();
+}
+function renderMk() {
+  const im = IMMO[mkIdx], own = ownsHome(im.id);
+  const btn = own ? '<button class="cur" disabled>Gehört dir</button>' : `<button data-act="buyhome" ${!canAfford(im.price) ? 'disabled' : ''}>Kaufen · ${fmt(im.price)}</button>`;
+  $('ah-bar').innerHTML = `<div class="ah-info"><div class="ah-nm">${im.name} <span class="yr">Baujahr ${im.year}</span></div><div class="ah-n">${mkIdx + 1} / ${IMMO.length} · ${im.area} · ${im.where}</div><div class="ds">${im.desc}</div>${btn}</div>`;
+  drawMkMap(im);
+}
+// Stadtplan oben rechts: ungefähre Lage als Kreis
+function drawMkMap(im) {
+  const cv = $('mk-map'), p = mkPlace(im);
+  const S = Math.max(64, Math.round((cv.clientWidth || 170) * (window.devicePixelRatio || 1)));
+  if (cv.width !== S) { cv.width = S; cv.height = S; }
+  const ctx = cv.getContext('2d');
+  ctx.imageSmoothingEnabled = false;
+  ctx.fillStyle = '#000'; ctx.fillRect(0, 0, S, S);
+  ctx.drawImage(minimapBg, 0, 0, N, N, 0, 0, S, S);
+  if (!p) return;
+  const k = S / N, x = p.x * k, y = p.z * k, r = 70 * k + S * 0.04;
+  ctx.fillStyle = 'rgba(26,188,156,0.45)'; ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
+  ctx.lineWidth = Math.max(2, S / 90); ctx.strokeStyle = '#000'; ctx.stroke();
+  ctx.lineWidth = Math.max(1.5, S / 110); ctx.strokeStyle = '#48f0c8'; ctx.stroke();
+}
 
 // ---------- Jobs ----------
 function startJob(m) {
@@ -2403,7 +2462,33 @@ function updateDrift(dt) {
 }
 
 // ---------- Kamera ----------
-const CAM_LEVELS = [{ d: 10.5, h: 7.2, n: 'Nah' }, { d: 13, h: 12, n: 'Hoch' }, { d: 16, h: 18, n: 'Sehr hoch' }];
+// Autoansichten (Knopf links oben / Taste V): hinten nah, hinten hoch, Innen (Auto ausgeblendet), Seite links hinten
+const CAR_VIEWS = [
+  { n: 'Hinten nah', d: 6.2, h: 2.2, ahead: 5, ly: 1.0, fov: 62 },
+  { n: 'Hinten hoch', d: 11, h: 7.5, ahead: 3.5, ly: 0.6, fov: 58 },
+  { n: 'Innen', inside: true },
+  { n: 'Seite', side: true },
+];
+function nextCarView() {
+  state.carView = ((state.carView ?? 0) + 1) % CAR_VIEWS.length; saveState(state);
+  toast('Kamera: ' + CAR_VIEWS[state.carView].n, '#9fd3ff');
+}
+// Auto für die Kamera ausblenden (Ebene 1 sieht die Kamera nicht; Lichter bleiben an)
+function setCarHidden(h) {
+  if (!playerModel || !!playerModel.camHidden === h) return;
+  playerModel.camHidden = h;
+  playerModel.group.traverse((o) => { if (o.isMesh || o.isPoints || o.isLine || o.isSprite) o.layers.set(h ? 1 : 0); });
+}
+// Maße des Autos inkl. Bodykit (lokal, +z vorn, +x links), einmal pro Modell
+function carBox() {
+  if (!playerModel.camBox) {
+    const g = playerModel.group, p = g.position.clone(), r = g.rotation.clone();
+    g.position.set(0, 0, 0); g.rotation.set(0, 0, 0); g.updateMatrixWorld(true);
+    playerModel.camBox = new THREE.Box3().setFromObject(playerModel.body);
+    g.position.copy(p); g.rotation.copy(r); g.updateMatrixWorld(true);
+  }
+  return playerModel.camBox;
+}
 const camState = { init: false, yaw: 0, pitch: 0.45, dragT: 0, pos: new THREE.Vector3(), shake: 0 };
 // Kamera zu Fuß: kreist um die Figur. Wischen auf dem Bildschirm (oder Maus ziehen) dreht sie
 // waagrecht (yaw) und senkrecht (pitch); Abstand nach Kamerastufe bzw. Mausrad
@@ -2430,6 +2515,7 @@ const PITCH_MIN = -0.25, PITCH_MAX = 1.35;
   $('game').addEventListener('wheel', (e) => { if (!game.foot) return; e.preventDefault(); camState.footDist = clamp((camState.footDist ?? FOOT_DIST[state.cam ?? 1]) * (e.deltaY > 0 ? 1.12 : 0.89), 2.5, 16); }, { passive: false });
 }
 function updateFootCamera(dt) {
+  setCarHidden(false);
   const f = game.foot;
   if (game.scope) {
     const yw = camState.yaw, sp = camState.scopePitch || 0;
@@ -2468,6 +2554,40 @@ function updateFootCamera(dt) {
   sun.position.set(f.x + SUN_DIR.x * 90, f.y + SUN_DIR.y * 90, f.z + SUN_DIR.z * 90);
   sun.target.position.set(f.x, f.y, f.z);
 }
+// Feste Kameras am Auto: Innen (vorn im Auto, Auto unsichtbar) und Seite (links hinten, Auto im rechten Drittel)
+function fixedCarCamera(view, sp, dt) {
+  const b = carBox();
+  const h = player.heading, sn = Math.sin(h), cs = Math.cos(h);
+  const toW = (lx, ly, lz) => new THREE.Vector3(player.x + lx * cs + lz * sn, player.y + ly, player.z - lx * sn + lz * cs);
+  const L = b.max.z - b.min.z;
+  let eye, look, fov;
+  if (view.inside) {
+    const ey = b.min.y + (b.max.y - b.min.y) * 0.8;
+    eye = toW(0, ey, b.max.z - L * 0.3); look = toW(0, ey - 0.6, b.max.z + 30);
+    fov = 70 + Math.min(14, sp * 0.25);
+  } else {
+    // links hinten neben dem Auto; breiteres Bodykit → Kamera weiter außen. Blick nach vorn, so gedreht,
+    // dass die vordere linke Ecke bei einem Drittel vom rechten Rand liegt (Auto = rechtes Drittel)
+    const x = b.max.x + 0.45, cz = b.min.z - 0.35;
+    fov = 64 + Math.min(10, sp * 0.15);
+    const th = Math.atan2(x - b.max.x, b.max.z - cz);
+    const want = Math.atan(0.33 * Math.tan(camera.fov * Math.PI / 360) * camera.aspect);
+    const yo = th - want;                         // > 0: nach rechts zum Auto drehen
+    eye = toW(x, 0.9, cz); look = toW(x - Math.sin(yo) * 30, 0.75, cz + Math.cos(yo) * 30);
+  }
+  camState.pos.copy(eye); camState.init = true; camState.low = 0;
+  camera.position.copy(eye);
+  if (camState.shake > 0) {
+    camState.shake = Math.max(0, camState.shake - dt * 2.5);
+    camera.position.x += (Math.random() - 0.5) * camState.shake * 0.25;
+    camera.position.y += (Math.random() - 0.5) * camState.shake * 0.25;
+  }
+  camera.lookAt(look);
+  if (Math.abs(camera.fov - fov) > 0.1) { camera.fov += (fov - camera.fov) * Math.min(1, dt * 3); camera.updateProjectionMatrix(); }
+  sun.position.set(player.x + SUN_DIR.x * 90, player.y + SUN_DIR.y * 90, player.z + SUN_DIR.z * 90);
+  sun.target.position.set(player.x, player.y, player.z);
+  sky.follow(camera, VIS_DIR);
+}
 function updateCamera(dt) {
   const vel = worldVel(player);
   const sp = Math.hypot(vel.x, vel.z);
@@ -2480,7 +2600,10 @@ function updateCamera(dt) {
   if (!camState.init) { camState.yaw = yaw; }
   camState.yaw += wrapAngle(yaw - camState.yaw) * Math.min(1, dt * 2.6);
   // höhere, etwas versetzte Verfolgerkamera (Blick schräg von oben)
-  const z = CAM_LEVELS[state.cam ?? 1];
+  const view = CAR_VIEWS[state.carView ?? 0] || CAR_VIEWS[0];
+  setCarHidden(!!view.inside);
+  if (view.inside || view.side) { fixedCarCamera(view, sp, dt); return; }
+  const z = view;
   camState.drift = (camState.drift || 0) + ((player.driftMode ? Math.min(1, Math.abs(player.beta) * 2) : 0) - (camState.drift || 0)) * Math.min(1, dt * 3);
   // Drag-Rennen: tief hinter dem Auto, Startampel ganz im Bild; mit dem Tempo schwenkt sie hoch
   camState.low = (camState.low ?? 0) + ((drag ? drag.camLow : 0) - (camState.low ?? 0)) * Math.min(1, dt * (camState.init ? 2.5 : 100));
@@ -2511,9 +2634,9 @@ function updateCamera(dt) {
     camera.position.x += (Math.random() - 0.5) * camState.shake * 0.6;
     camera.position.y += (Math.random() - 0.5) * camState.shake * 0.6;
   }
-  const ahead = 3.5 - 3 * lo;
-  camera.lookAt(player.x + Math.sin(camState.yaw) * ahead, player.y + 0.6 + 0.9 * lo, player.z + Math.cos(camState.yaw) * ahead);
-  const fov = (58 + Math.min(14, sp * 0.25)) * (1 - lo) + 56 * lo;
+  const ahead = z.ahead * (1 - lo) + 0.5 * lo;
+  camera.lookAt(player.x + Math.sin(camState.yaw) * ahead, player.y + z.ly * (1 - lo) + 1.5 * lo, player.z + Math.cos(camState.yaw) * ahead);
+  const fov = (z.fov + Math.min(14, sp * 0.25)) * (1 - lo) + 56 * lo;
   if (Math.abs(camera.fov - fov) > 0.1) { camera.fov += (fov - camera.fov) * Math.min(1, dt * 3); camera.updateProjectionMatrix(); }
   // Sonne folgt dem Spieler (Schattenbereich)
   sun.position.set(player.x + SUN_DIR.x * 90, player.y + SUN_DIR.y * 90, player.z + SUN_DIR.z * 90);
@@ -2569,6 +2692,8 @@ function updateRoute(dt, force = false) {
 
 // ---------- Kartensymbole: weiße Pixel-Art auf farbigem Schild ----------
 const ICON_ART = {
+  // Immobilienmakler: Haus mit Schornstein, zwei Fenstern und Tür
+  makler: ['................', '.......##..##...', '......####.##...', '.....########...', '....########....', '...##########...', '..############..', '.##############.', '...##########...', '...#..####..#...', '...#..####..#...', '...##########...', '...####..####...', '...####..####...', '...####..####...', '................'],
   waffen: ['................', '................', '................', '..#..........#..', '.##############.', '.##############.', '.#############..', '.####.##........', '.####.#.#.......', '.####..##.......', '.####...........', '.#####..........', '.#####..........', '.#####..........', '................', '................'],
   garage: ['.......##.......', '.....######.....', '...##########...', '.##############.', '################', '#..............#', '#.############.#', '#..............#', '#.############.#', '#..............#', '#.############.#', '#..............#', '#.############.#', '#..............#', '################', '................'],
   // Auto von der Seite: Dach mit Fenstern, Karosserie, zwei Räder in den Radläufen (Julius 2026-12-20)
@@ -2735,7 +2860,7 @@ function mapTap(x, z) {
   if (state.infinite) {
     const r = 16 * ($('bigmap').width / ($('bigmap').clientWidth || 1)) / mapScale();
     let best = null, bd = r;
-    for (const p of world.places) if (p.type === 'garage') { const d = Math.hypot(p.x - x, p.z - z); if (d < bd) { bd = d; best = p; } }
+    for (const p of world.places) if (p.type === 'garage' && ownsGar(p)) { const d = Math.hypot(p.x - x, p.z - z); if (d < bd) { bd = d; best = p; } }
     if (best) { teleportGarage(best); return; }
   }
   if (game.waypoint && Math.hypot(game.waypoint.x - x, game.waypoint.z - z) < 12 / Math.sqrt(mapView.zoom)) { removeMarker(game.waypoint); game.waypoint = null; game.route = null; toast('Wegpunkt gelöscht'); drawBigMap(); return; }
@@ -3042,7 +3167,7 @@ function renderPause() {
   }
   $('p-perf').textContent = mess.on ? 'An' : 'Aus';
   $('p-quality').textContent = { pixel: 'Pixel', sharp: 'Scharf', fast: 'Schnell' }[state.quality] || 'Pixel';
-  $('p-cam').textContent = CAM_LEVELS[state.cam ?? 1].n;
+  $('p-cam').textContent = CAR_VIEWS[state.carView ?? 0].n;
   $('p-touch').textContent = document.body.classList.contains('desktop') ? 'Tastatur' : 'Touch';
   $('p-touch-row').classList.toggle('hidden', isTouch);
 }
@@ -3071,7 +3196,8 @@ $('p-quality').addEventListener('click', () => {
   state.quality = order[(order.indexOf(state.quality) + 1) % 3]; saveState(state); applyQuality(); renderPause();
 });
 $('p-perf').addEventListener('click', () => { mess.toggle(); renderPause(); });
-$('p-cam').addEventListener('click', () => { state.cam = ((state.cam ?? 1) + 1) % CAM_LEVELS.length; saveState(state); renderPause(); });
+$('p-cam').addEventListener('click', () => { nextCarView(); renderPause(); });
+$('b-cam').addEventListener('click', (e) => { e.preventDefault(); if (mode === 'city' && !game.foot) nextCarView(); });
 $('p-touch').addEventListener('click', () => { document.body.classList.toggle('desktop'); renderPause(); });
 $('p-next').addEventListener('click', () => { audio.start(); if (music.on) music.next(); });
 $('p-reset').addEventListener('click', () => { setPaused(false); if (game.foot) return; resetCar(); });
@@ -3081,6 +3207,7 @@ window.addEventListener('keydown', (e) => {
   if (e.code === 'Escape' && mode === 'city') { if (game.scope) closeScope(); else setPaused(!game.paused); return; }
   if (game.paused) return;
   if (e.code === 'KeyM' && music.on) music.next();
+  if (e.code === 'KeyV' && mode === 'city' && !game.foot && !e.repeat) nextCarView();
   if (e.code === 'KeyQ' && mode === 'city' && game.foot && !e.repeat) { if (game.scope) closeScope(); else openScope(); }
   if (e.code === 'KeyR' && mode === 'city') { if (game.foot) startReload(); else resetCar(); }
   if (e.code === 'KeyE' && mode === 'city' && !e.repeat) { if (game.enterAction && game.enterAction.type !== 'marker') $('b-enter').click(); else if (game.foot) enterCar(); else exitCar(); }
@@ -3101,7 +3228,7 @@ function resize() {
     const c = it.camera;
     c.aspect = w / h;
     // Autohaus: kein Panel, Bild nach oben schieben, damit das Auto über dem Datenblatt steht
-    if (it.kind === 'autohaus') c.setViewOffset(w, h, 0, Math.min(h * 0.17, 120), w, h);
+    if (it.kind === 'autohaus' || it.kind === 'makler') c.setViewOffset(w, h, 0, Math.min(h * 0.17, 120), w, h);
     else c.setViewOffset(w, h, it.kind === 'tuning' ? 0 : panelW / 2, 0, w, h);
     c.updateProjectionMatrix();
   }
@@ -3202,7 +3329,9 @@ function frame(now) {
     const far = Math.ceil(city.fog.far + 6);
     if (camera.far !== far) { camera.far = far; camera.updateProjectionMatrix(); }
     // Welt-Kacheln nur im Umkreis der Sichtweite (Streaming); beim ersten Bild alles Sichtbare auf einmal
-    world.updateStreaming(camera.position.x, camera.position.z, far + 16, streamWarm ? 4 : Infinity); streamWarm = true;
+    world.updateStreaming(camera.position.x, camera.position.z, far + 16, streamWarm ? 4 : Infinity);
+    if (!streamWarm) { streamWarm = true; phaseMerken('erstes Stadtbild'); cityFrames = 0; }
+    if (++cityFrames === 120) phaseMerken('stadt-läuft');
     mess.mark('Welt');
     if (isTouch) setShadowRes(game.foot ? 2048 : 1024);
     renderer.render(city, camera);

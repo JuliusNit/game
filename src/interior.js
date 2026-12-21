@@ -4,6 +4,8 @@ import * as THREE from 'three';
 import { VoxGrid, geometriesToGroup, hash3 } from './voxel.js';
 import { WEAPONS, buildWeaponModel } from './weapons.js';
 import { buildRoom, buildPerson } from './interiorRoom.js';
+import { buildMaklerRoom, MK_TABLE } from './makler.js';
+import { buildImmoModel, immoById, PART_NORMAL, ROOM } from './immobilien.js';
 
 // Waffenladen: wo welche Waffe hängt bzw. liegt (Ursprung = Griff hinten unten, Lauf nach +x)
 const GUN_SPOTS = {
@@ -30,7 +32,7 @@ export class Interior {
     this.time = 0;
     this.build();
     this.person = buildPerson();
-    this.person.position.set(...({ bank: [-1.2, 0, 1.6], tuning: [2.6, 0, 1.4], moebel: [2.4, 0, 1.8], autohaus: [2.2, 0, 2.4], waffen: [2.6, 0, 2.2] }[kind]));
+    this.person.position.set(...({ bank: [-1.2, 0, 1.6], tuning: [2.6, 0, 1.4], moebel: [2.4, 0, 1.8], autohaus: [2.2, 0, 2.4], waffen: [2.6, 0, 2.2], makler: [0, 0, 3] }[kind]));
     this.person.rotation.y = Math.PI;
     this.scene.add(this.person);
     this.camHome = { pos: this.camera.position.clone(), look: new THREE.Vector3(0, 1.3, -0.5) };
@@ -43,6 +45,8 @@ export class Interior {
     }
     // Autohaus: Kamera mittig auf den Drehteller (keine Liste mehr rechts)
     if (kind === 'autohaus') { this.camHome = { pos: new THREE.Vector3(-1.5, 2.5, 7.2), look: new THREE.Vector3(-1.5, 0.75, 0) }; this.person.visible = false; this.camera.position.copy(this.camHome.pos); this.camLook.copy(this.camHome.look); this.camera.lookAt(this.camLook); }
+    // Makler: Blick schräg von links oben auf den Modelltisch
+    if (kind === 'makler') { this.camHome = { pos: new THREE.Vector3(-2.05, 2.95, 3.15), look: new THREE.Vector3(0.12, 0.98, 0.5) }; this.person.visible = false; this.camera.position.copy(this.camHome.pos); this.camLook.copy(this.camHome.look); this.camera.lookAt(this.camLook); }
     if (kind === 'tuning') { this.camHome = { pos: new THREE.Vector3(-1.9, 3.1, 3.9), look: new THREE.Vector3(-1.9, 0.95, -2.1) }; this.person.visible = false; this.camera.position.copy(this.camHome.pos); this.camLook.copy(this.camHome.look); this.camera.lookAt(this.camLook); }
   }
 
@@ -309,7 +313,7 @@ export class Interior {
 
   build() {
     const k = this.kind;
-    const { room, staff } = buildRoom(k);
+    const { room, staff } = k === 'makler' ? buildMaklerRoom() : buildRoom(k);
     this.room = room;
     this.scene.add(room);
     this.staff = staff.map((s) => { const p = buildPerson(s.look); p.position.set(...s.pos); p.rotation.y = s.rotY; this.scene.add(p); return p; });
@@ -320,6 +324,7 @@ export class Interior {
     if (k === 'waffen') { const w = new THREE.PointLight(0xfff1dc, 14, 9, 1.2); w.position.set(-1, 3.5, -2.5); this.scene.add(w); }
     this.scene.add(new THREE.HemisphereLight(0xffffff, 0x555555, 0.6));
     this.scene.add(new THREE.AmbientLight(0xffffff, 0.25));
+    if (k === 'makler') { const sp = new THREE.SpotLight(0xffffff, 7, 12, 0.6, 0.6, 1); sp.position.set(-0.6, 3.1, 1.6); sp.target.position.set(0, 0.8, 0.6); this.scene.add(sp, sp.target); }
     if (k === 'autohaus') { const sp = new THREE.SpotLight(0xffffff, 60, 20, 0.6, 0.5, 1); sp.position.set(-1.5, 5.5, 3); sp.target.position.set(-1.5, 0, 0); this.scene.add(sp, sp.target); }
   }
 
@@ -380,8 +385,43 @@ export class Interior {
     });
   }
 
+  // Makler: Modell der Immobilie auf dem Tisch (Maßstab 1:8). Drehen mit dem Finger; die beiden Wände,
+  // die zur Kamera zeigen, fehlen immer (man sieht Boden und die zwei hinteren Wände).
+  setImmo(id, dir = 0) {
+    if (this.immo) this.immo.removeFromParent();
+    const m = buildImmoModel(immoById(id).id);
+    if (!this.immoPivot) { this.immoPivot = new THREE.Group(); this.immoPivot.position.set(MK_TABLE.x, MK_TABLE.y + 1 / 24, MK_TABLE.z); this.scene.add(this.immoPivot); this.immoYaw = this.immoYawT = 0;
+      // schwarze Sockelplatte (1 Voxel dick), dreht mit dem Modell; Diagonale < Tischbreite
+      const base = new THREE.Mesh(new THREE.BoxGeometry(1.42, 1 / 24, 1.25), new THREE.MeshLambertMaterial({ color: 0x1b1c1f }));
+      base.position.y = -0.5 / 24; this.immoPivot.add(base);
+    }
+    this.immo = m.group; this.immoParts = m.parts;
+    const s = 1 / 9;                                      // Maßstab 1:9 (Modell 1,35 × 1,19 m)
+    m.group.scale.setScalar(s);
+    m.group.position.set(-(ROOM.x0 + ROOM.x1) / 2 * s, 2 / 24 * s, -(ROOM.z0 + ROOM.z1) / 2 * s);
+    this.immoPivot.add(m.group);
+    this.immoPop = dir ? 0 : 1; this.immoDir = dir;
+  }
+  rotateImmo(dx) { this.immoYawT = (this.immoYawT || 0) + dx; }
+  updateImmo(dt) {
+    if (!this.immoPivot) return;
+    this.immoYaw += (this.immoYawT - this.immoYaw) * (1 - Math.exp(-dt * 12));
+    this.immoPop = Math.min(1, (this.immoPop ?? 1) + dt * 3.5);
+    const e = 1 - (1 - this.immoPop) ** 3;
+    this.immoPivot.rotation.y = this.immoYaw + (1 - e) * (this.immoDir || 0) * 0.9;
+    this.immoPivot.scale.setScalar(0.75 + 0.25 * e);
+    // Wände zur Kamera ausblenden: Außen-Normale (gedreht) zeigt zur Kamera → weg
+    const cx = this.camera.position.x - this.immoPivot.position.x, cz = this.camera.position.z - this.immoPivot.position.z;
+    const co = Math.cos(this.immoPivot.rotation.y), si = Math.sin(this.immoPivot.rotation.y);
+    for (const [k, [nx, nz]] of Object.entries(PART_NORMAL)) {
+      const wx = nx * co + nz * si, wz = -nx * si + nz * co;
+      this.immoParts[k].visible = wx * cx + wz * cz < 0;
+    }
+  }
+
   update(dt) {
     this.time += dt;
+    if (this.kind === 'makler') this.updateImmo(dt);
     if (this.part) this.part.rotation.y = this.time * 0.6;
     if (this.kind === 'autohaus') this.updateShowroom(dt);
     if (this.liftRun) this.updateLift(dt);

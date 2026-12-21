@@ -9,10 +9,10 @@ export const WALL_GAP = 3.6;         // Torwand (innen) bis Automitte
 
 export const GAR_TYPES = {
   start: { name: 'Startgarage', price: 0 },
-  haus: { name: 'Haus mit Garage', price: 18000 },
-  hof: { name: 'Hof-Garage', price: 45000 },
-  halle: { name: 'Große Garage', price: 120000 },
-  lager: { name: 'Alte Lagerhalle', price: 200000 },
+  haus: { name: 'Haus mit Garage', price: 180000 },   // Preise wie beim Immobilienmakler
+  hof: { name: 'Hof-Garage', price: 260000 },
+  halle: { name: 'Modernes Lagerhaus', price: 950000 },
+  lager: { name: 'Alte Lagerhalle', price: 420000 },
 };
 
 // Stellplatz i (ab 1) freischalten, Ausbau-Stufen eines Stellplatzes

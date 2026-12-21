@@ -61,6 +61,8 @@ Spalte „Variiert im echten Leben“: Was sich in der Wirklichkeit von Exemplar
 
 ## Garage in `src/garage.js` (jetzt 24 Voxel/m)
 
+Innenausbau je Immobilie (Haus, Fabrik, Lagerhaus: Wände, Fenster, Türen, Lichtband) in `src/immobilien.js`, ebenfalls 24 Voxel/m. Der Immobilienmakler (`src/makler.js`) ist in 24 Voxel/m gebaut; das Modell auf dem Tisch ist derselbe Ausbau im Maßstab 1:9 (ein Modell-Voxel = 4,2 cm der echten Immobilie).
+
 | Objekt | Variiert im echten Leben | Vorschlag |
 |---|---|---|
 | **Werkbank** | Holz/Metall, Schraubstock, Schubladen, Unordnung | 0,125 m, Stufe je Werkzeuglevel |

@@ -14,7 +14,12 @@
 - `src/main.js`: Garage kaufen (Tab „Garage“ vor Ort), Plätze freischalten/ausbauen, Autos herholen, Autokauf nur mit freiem Platz, Marker grau „zu verkaufen“ / orange eigene; Debug `__game.gotoGarage(gid)`.
 - Geprüft im Browser: alle 5 Arten aus 5 Winkeln (Raster), Kauf von Garage/Platz/Ausbau ohne Unendlich-Geld, Herholen, Migration.
 
+## Zusammenführung mit dem Immobilienmakler (anderer Thread, 2026-12-20)
+- Makler bleibt (Büro, drehbare Modelle, Karte). Ein Kauf dort macht die echte Garage zu deiner: Haus mit Garage → `haus1`, „Alte Fabrik“ heißt jetzt „Alte Lagerhalle“ → `lager1`, Modernes Lagerhaus → `halle1` (`immoGid` in main.js). Alte Käufe in `state.homes` werden beim Laden zu Garagen.
+- Der feste Innenausbau je Immobilie (`style` in garage.js) ist ersetzt: innen sieht man das echte Gebäude. Garagenpreise = Makler-Preise (Hof-Garage 260.000 €).
+
 ## Offen
+- Makler-Modell zeigt noch den alten 12 × 10,5-m-Kasten statt des echten Gebäudes.
 - Kauf über einen Immobilienmakler (jetzt nur vor Ort an der Garage).
 - Haus-Garagen haben nur 1 Platz (es passt nur ein Auto rein).
 - Betreten kostet weiter ~0,5 s durch das Neubauen des Spielerautos (war vorher auch so).

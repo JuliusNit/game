@@ -1,6 +1,7 @@
 // Tuning-Teile, Garagen-Einrichtung, Spielstand (localStorage)
 
 import { ENGINES, CARS, CAL, carById, redline, peakPS } from './cars.js';
+import { IMMO } from './immobilien.js';
 export { CARS, carById, ENGINES };
 
 // Teile. Leistungsteile wirken je nach Auto unterschiedlich (Preis richtet sich nach dem
@@ -410,6 +411,9 @@ export function loadState() {
   s.tune = { ...TUNE_DEFAULT, ...(s.tune || {}) };
   if (s.cars.length && !s.cars.includes(s.car)) s.car = s.cars[0];
   if (!s.cars.length) s.starterPending = true;
+  if (!Array.isArray(s.homes)) s.homes = ['start']; // Immobilien (Makler)
+  // beim Makler gekaufte Immobilien = echte Garagen (Haus → haus1, Alte Lagerhalle → lager1, Modernes Lagerhaus → halle1)
+  for (const id of s.homes) { const im = IMMO.find((x) => x.id === id); if (im && id !== 'start' && !s.garages[im.size + '1']) s.garages[im.size + '1'] = newGarage(); }
   return s;
 }
 // Auto wechseln: Einbau, Lack, Folie und Regler des aktuellen Autos merken, die des neuen laden
@@ -469,6 +473,7 @@ export function unlockAll(s) {
   for (const k of Object.keys(PARTS)) s.owned[k] = all(PARTS[k].items.length);
   s.paintsOwned = all(PAINTS.length); s.finishesOwned = all(FINISHES.length); s.liveriesOwned = all(LIVERIES.length);
   for (const k of Object.keys(DECOR)) s.decorOwned[k] = all(DECOR[k].items.length);
+  s.homes = IMMO.map((m) => m.id);                    // alle Immobilien
   if (!s.starterPending) for (const c of CARS) if (!s.cars.includes(c.id)) s.cars.push(c.id); // alle Autos (erst nach der Startauto-Wahl)
 }
 
