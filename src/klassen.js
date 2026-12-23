@@ -1,7 +1,7 @@
 // Leistungsklassen D, C, B, A, S, S+: jedes Auto wird nach seinen gemessenen Fahrleistungen (perf.js measure:
 // PS, Spitze, 0–100, Gewicht) eingestuft. Rennen (Straße und Drag) fährt man nur gegen Gegner derselben Klasse:
-// buildInClass baut dafür ein Gegner-Auto, das genau in eine Klasse fällt (Auto auswählen, Teile dosieren, nachmessen).
-import { computeStats, defaultState, PARTS, PAINTS } from './tuning.js';
+// buildMatch baut dafür ein Gegner-Auto mit demselben Leistungsindex (Auto auswählen, Teile dosieren, nachmessen).
+import { computeStats, defaultState, PARTS, PAINTS, NEONS } from './tuning.js';
 import { CARS } from './cars.js';
 import { measure } from './perf.js';
 
@@ -40,6 +40,7 @@ function make(car, f, jit, look) {
   for (const k of LOOK) s.installed[k] = Math.round((PARTS[k].items.length - 1) * look[k]);
   s.installed.suspension = Math.round((PARTS.suspension.items.length - 1) * look.suspension);
   s.paint = look.paint; s.rimColor = look.rimColor;
+  if (look.neon) { s.installed.lights = Math.max(0, PARTS.lights.items.findIndex((l) => l.underglow)); s.neon = Math.floor(Math.random() * NEONS.length); }
   const st = computeStats(s);
   if (!st.carName) st.carName = car;
   return st;
@@ -54,31 +55,28 @@ function spans() {
   return span;
 }
 
-// Gegner-Auto in Klasse ci; level 0–2 (Locker/Ernst/Profi) = eher unten, Mitte oder oben in der Klasse
-export function buildInClass(ci, level = 1) {
+// Gegner-Auto, das zum Auto des Spielers passt: gleicher Leistungsindex x (± spread), immer in Klasse ci.
+// car = Wunschmodell (z. B. das des Spielers); neon = Unterboden-Licht für die Szene
+export function buildMatch(ci, x, { car = null, spread = 1.5, neon = false } = {}) {
   const lo = CLASSES[ci].lo, hi = hiOf(ci);
-  const cand = spans().filter((s) => s.lo < hi - 1 && s.hi >= lo + 1);
-  const pool = cand.length ? cand : [...spans()].sort((a, b) => Math.abs(a.lo - lo) - Math.abs(b.lo - lo)).slice(0, 1);
+  const target = Math.max(lo + 0.5, Math.min(hi - 0.5, x + (Math.random() * 2 - 1) * spread));
+  let pool = spans().filter((s) => s.lo <= target && s.hi >= target);
+  if (!pool.length) pool = [...spans()].sort((a, b) => Math.abs((a.lo + a.hi) / 2 - target) - Math.abs((b.lo + b.hi) / 2 - target)).slice(0, 3);
   for (let i = pool.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [pool[i], pool[j]] = [pool[j], pool[i]]; }
+  const want = car && spans().find((s) => s.id === car);
+  if (want) pool.unshift(want);
   let best = null;
   for (const c of pool.slice(0, 4)) {
-    const look = { suspension: 0.3 + Math.random() * 0.7, paint: 1 + Math.floor(Math.random() * (PAINTS.length - 1)), rimColor: Math.floor(Math.random() * 4) };
-    const lf = 0.2 + 0.25 * level;
-    for (const k of LOOK) look[k] = Math.min(1, lf * (0.4 + Math.random() * 1.2));
-    const jit = PERF.map(() => 0.75 + Math.random() * 0.5);
-    // Ziel innerhalb der Klasse (und dessen, was das Auto kann), dann Teile-Anteil per Halbierung suchen
-    const a = Math.max(lo + 1, c.lo), b = Math.min(hi - 1, c.hi);
-    const target = a + (b - a) * Math.min(1, Math.max(0, (level + Math.random()) / 3));
-    let f0 = 0, f1 = 1, st = null, x = 0;
-    for (let it = 0; it < 6; it++) {
-      const f = (f0 + f1) / 2;
-      st = make(c.id, f, jit, look); x = perfIndex(st);
-      if (x < target) f0 = f; else f1 = f;
+    const look = { suspension: 0.3 + Math.random() * 0.7, paint: 1 + Math.floor(Math.random() * (PAINTS.length - 1)), rimColor: Math.floor(Math.random() * 4), neon };
+    for (const k of LOOK) look[k] = Math.min(1, (0.25 + ci * 0.1) * (0.5 + Math.random()));
+    const jit = PERF.map(() => 0.8 + Math.random() * 0.4);
+    let f0 = 0, f1 = 1.3;
+    for (let it = 0; it < 8; it++) {
+      const f = (f0 + f1) / 2, st = make(c.id, f, jit, look), v = perfIndex(st), miss = Math.abs(v - target) + (v < lo || v >= hi ? 20 : 0);
+      if (!best || miss < best.miss) best = { st, miss };
+      if (v < target) f0 = f; else f1 = f;
     }
-    if (x < lo || x >= hi) { st = make(c.id, (f0 + f1) / 2, jit, look); x = perfIndex(st); }
-    const miss = x < lo ? lo - x : x >= hi ? x - hi + 1 : 0;
-    if (!best || miss < best.miss) best = { st, miss };
-    if (!miss) break;
+    if (best.miss < spread + 1.5) break;
   }
   return best.st;
 }

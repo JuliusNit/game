@@ -504,3 +504,4 @@ body.story:not(.kino) #st-skip { top: calc(min(22vh, 150px) + 18px); }
 @keyframes st-puls { 0% { outline: 5px solid #ffb627; } 100% { outline: 5px solid transparent; } }
 @media (max-height: 480px) { #funk .fk-text { font-size: 15px; } body.kino #funk .fk-text { font-size: 17px; } #st-tipp { padding: 8px 14px; top: 34%; } #st-tipp b { font-size: 14px; } #st-tipp span { font-size: 15px; } }
 @media (prefers-reduced-motion: reduce) { #st-black.flacker::after { animation-duration: 16s; } .st-puls { animation: none; outline: 5px solid #ffb627; } }
+.race-riv { padding: 6px 10px; background: #231d30; border: 3px solid #0b0c0e; color: #eee; line-height: 1.4; } .race-riv span { font-size: 13px; opacity: 0.75; }

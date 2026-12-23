@@ -41,7 +41,12 @@ export class Begleiter {
   // passende Strecke zur Stufe finden, auf die Karte setzen und Route dorthin legen
   strecke(kind) {
     const { races, state, wegpunkt } = this.c, st = this.stufe, recent = state.raceRecent || [];
-    const pool = races.pool.filter((p) => p.kind === kind && !recent.includes(p.id) && p.id !== state.story.strecke && races.prep(p));
+    // Straßenrennen gibt es je Leistungsklasse (p.ci): nur die der eigenen Klasse, noch nicht gewonnene zuerst.
+    // Strecken vorbereiten kostet Rechenzeit (Navi-Wege), deshalb höchstens drei anschauen
+    const ci = races.myClass(), wins = state.raceWins || {}, pool = [];
+    const cand = races.pool.filter((p) => p.kind === kind && (p.ci == null || p.ci === ci) && !recent.includes(p.id) && p.id !== state.story.strecke)
+      .map((p) => ({ p, r: Math.random() + (wins[p.id] ? 1 : 0) })).sort((x, y) => x.r - y.r);
+    for (const { p } of cand) { if (pool.length >= 3) break; if (races.prep(p)) pool.push(p); }
     let L = []; for (const k of LAENGE[st]) if (!L.length) L = pool.filter((p) => p.cls === k);
     if (!L.length) L = pool; if (!L.length) return null;
     const P = this.c.ort();

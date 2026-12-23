@@ -570,7 +570,9 @@ export class Traffic {
     if (!route) { this.clear = null; return; }
     const G = 16, cells = new Map();
     for (let i = 1; i < route.length; i++) {
-      const a = route[i - 1], b = route[i], L = Math.hypot(b.x - a.x, b.z - a.z);
+      const a = route[i - 1], b = route[i];
+      if (!a || !b) continue;   // null = Lücke zwischen zwei Teilstücken
+      const L = Math.hypot(b.x - a.x, b.z - a.z);
       if (L < 0.01) continue;
       const sg = { ax: a.x, az: a.z, tx: (b.x - a.x) / L, tz: (b.z - a.z) / L, L, y: a.y != null && b.y != null ? (a.y + b.y) / 2 : null };
       const r = 10;

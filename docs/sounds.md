@@ -83,3 +83,7 @@ Stücken; daraus folgt die Drehzahl der Aufnahme. Im Spiel wird jede Schleife mi
   Ob das Lambo-Start-Stück ein V10 oder V12 ist, sagt die Quelle nicht.
 - Für den 4-Zylinder gibt es bei Pixabay keine bessere Aufnahme (geprüft: Honda-, Civic-, Accord-,
   Audi-A5-Aufnahmen; keine gleichmäßigen Stücke bzw. ein 500-Hz-Piepen darin).
+
+## Story-Stimmen (src/story/stimmen/)
+- 72 Sprachaufnahmen (Voss, Du, Milo, Krähe), erzeugt mit `scripts/stimmen/sprechen.ps1` aus der eingebauten Windows-Stimme „Stefan“; Texte und Tonhöhe je Figur in `src/story/zeilen.json`. Nichts heruntergeladen.
+- Radio- und Funkklang (Bandpass, Verzerrung, Rauschen, Knacken) entstehen erst im Spiel (`src/story/funk.js`), die Aufnahmen selbst sind trocken. Eigene Stimme ohne Filter.

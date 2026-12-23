@@ -79,7 +79,12 @@ export const CLASSES = [['kurz', 0, 520], ['mittel', 520, 1000], ['lang', 1000, 
 export const lenClass = (L) => CLASSES.find((c) => L >= c[1] && L < c[2])[0];
 
 // Wegpunkte über die Navi zu einer durchgehenden Strecke verbinden (null, wenn ein Stück nicht geht)
-export function buildRoute(nav, wp, world) {
+// laps > 1: die Runde wird mehrfach aneinandergehängt (erster und letzter Wegpunkt liegen nah beieinander)
+export function buildRoute(nav, wp, world, laps = 1) {
+  if (laps > 1) {
+    const one = buildRoute(nav, wp, world);
+    return one && Array.from({ length: laps }, () => one).flat();
+  }
   const near = (pts, x, z) => { let b = 0, bd = 1e9; for (const [i, p] of pts.entries()) { const d = (p.x - x) ** 2 + (p.z - z) ** 2; if (d < bd) { bd = d; b = i; } } return b; };
   // feste Stücke (Highway, Rampen) als Punktlisten; alles andere sind Navi-Ziele
   const piece = (w) => {
