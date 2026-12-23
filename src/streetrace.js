@@ -10,6 +10,7 @@ import { buildMarkerIcon } from './markericon.js';
 import { COURSES, buildCourse, locate, ConeField, buildGateLine } from './driftcourse.js';
 import { buildLine } from './rennlinie.js';
 import { Rennbarriere } from './rennbarriere.js';
+import { Zielbogen, breite, fuss, mastImWeg } from './zielbogen.js';
 import { Gegner, FAHRER, track, fahrerfeld, startplatz, spielerPlatz } from './gegner.js';
 import { POOL, buildRoute, buildTour, lenClass, tourLimit, tourNeed } from './racepool.js';
 import { NEONS } from './tuning.js';
@@ -257,17 +258,17 @@ export class StreetRaces {
         let i = Math.min(n - 1, Math.round((n - 1) * k / nCp));
         // Zwischentore nicht mitten in eine Ecke: geradeste Stelle ±25 m
         if (k < nCp) { let bi = i, bk = 9; for (let j = Math.max(25, i - 25); j < Math.min(n - 8, i + 25); j++) { const c = Math.abs(line.k[j]) + Math.abs(j - i) * 1e-4; if (c < bk) { bk = c; bi = j; } } i = bi; }
-        cps.push(this.gateAt(route, i, k === nCp));
+        cps.push(k === nCp ? this.zielTor(route, line) : this.gateAt(route, i, false));
       }
       // Tore enden an der Bande
       for (const g of cps) { g.wl = Math.min(g.wl, line.al[g.i]); g.wr = Math.min(g.wr, line.ar[g.i]); }
-      const flag = cps[cps.length - 1];
+      const flag = cps[cps.length - 1], bogen = new Zielbogen(flag, world, city);
       const wall = (spot.wall ||= new Rennbarriere(line, world)).build(city);
       wall.show(0);
       // Fußgänger bleiben draußen, Ampeln mitten auf der Strecke verschwinden solange
-      world.gesperrt = (x, z, y) => { const i = (this.race?.me.idx || 0) + wall.E; return wall.dist(x, z, i - 80, i + 260, y) < 0.6; };
+      world.gesperrt = (x, z, y) => { const i = (this.race?.me.idx || 0) + wall.E; return wall.dist(x, z, i - 80, i + 260, y) < 0.6 || bogen.nah(x, z); };
       this.c.lights?.ausblenden((h) => wall.dist(h.x, h.z, 0, wall.M.length, h.y) < 0.3);
-      this.race = { spot, bet, wall, ci: this.myClass(), line, route, total, racers, flag, cps, cp: 0, phase: 'count', clock: 0, me: { me: true, car: player, idx: ps.i, s: line.cum[ps.i], lat: 0, off: 0, done: null, drift: 0 }, last: -1, near: [], nearT: 0 };
+      this.race = { spot, bet, wall, bogen, ci: this.myClass(), line, route, total, racers, flag, cps, cp: 0, phase: 'count', clock: 0, me: { me: true, car: player, idx: ps.i, s: line.cum[ps.i], lat: 0, off: 0, done: null, drift: 0 }, last: -1, near: [], nearT: 0 };
       // abgesperrte Strecke: gar kein Verkehr, Autos in den Seitenstraßen warten vor den Reifen
       this.c.traffic.setClear(route, 'sperre');
       this.showCp();
@@ -293,12 +294,24 @@ export class StreetRaces {
     const wl = reach(-1), wr = reach(1);
     return { i, x: c.x, z: c.z, y, dx, dz, rx, rz, wl, wr, last };
   }
+  // Ziel des Straßenrennens: Ende der Strecke, bis 8 m davor, falls dort eine Laterne im Zielbogen stünde
+  zielTor(route, line) {
+    const { world } = this.c, n = route.length; let first = null;
+    for (let i = n - 1; i >= n - 9; i--) {
+      const g = this.gateAt(route, i, true), [wl, wr] = breite(world, route.slice(0, i + 1));
+      g.wl = Math.min(wl, line.al[i]); g.wr = Math.min(wr, line.ar[i]); first ||= g;
+      const l = fuss(world, g, -1, g.wl), r = fuss(world, g, 1, g.wr);
+      if (l.frei && r.frei && !mastImWeg(world, g, l.o, r.o)) return g;
+    }
+    return first;
+  }
   buildGate(g, col = 0x2ecc71) {
     const grp = new THREE.Group();
+    if (g.last) return grp;   // am Ziel steht der Zielbogen (zielbogen.js)
     const W = Math.max(8, Math.round((g.wl + g.wr) * 16)), D = 8;
     const vg = new VoxGrid(W, 1, D);
-    const pal = [, { color: col, group: 'glow', jitter: 0 }, { color: 0xf2f2f2, group: 'glow', jitter: 0 }];
-    for (let x = 0; x < W; x++) for (let z = 0; z < D; z++) vg.set(x, 0, z, g.last ? (((x >> 2) + (z >> 2)) % 2 ? 2 : 1) : 1);
+    const pal = [, { color: col, group: 'glow', jitter: 0 }];
+    for (let x = 0; x < W; x++) for (let z = 0; z < D; z++) vg.set(x, 0, z, 1);
     const line = geometriesToGroup(vg.mesh(pal, 1 / 16, [-g.wl, 0, -D / 32]), { castShadow: false });
     line.position.y = 0.02;
     grp.add(line);
@@ -339,7 +352,7 @@ export class StreetRaces {
     const el = R.clock - R.go;
     // Fortschritt aller Autos auf der Strecke (Spieler mit größerem Fenster, Abkürzungen zählen)
     if (me.done == null) track(me, line, player.x, player.z, 60);
-    const stoss = R.wall.collide(player, me.idx); R.wall.show(me.idx);
+    const stoss = Math.max(R.wall.collide(player, me.idx), R.bogen.collide(player)); R.wall.show(me.idx);
     if (stoss > 2) this.c.stoss?.(stoss);
     for (const o of R.racers) o.locate();
     // Autos des Verkehrs in Streckennähe (nicht jedes Bild alle durchsuchen)
@@ -360,9 +373,9 @@ export class StreetRaces {
         if (o.needsReset && (Math.hypot(o.car.x - player.x, o.car.z - player.z) > 25 || o.lost > 5)) o.resetToLine();
       }
       traffic.collide(o.car);
-      R.wall.collide(o.car, o.idx);
+      R.wall.collide(o.car, o.idx); R.bogen.collide(o.car);
       o.car.syncModel(o.model);
-      if (o.done == null && o.idx >= line.pts.length - 3) o.done = el;
+      if (o.done == null && o.idx >= R.flag.i - 2) o.done = el;
     }
     const cp = R.cps[R.cp];
     const along = cp ? (player.x - cp.x) * cp.dx + (player.z - cp.z) * cp.dz : 0, across = cp ? (player.x - cp.x) * cp.rx + (player.z - cp.z) * cp.rz : 0;
@@ -419,7 +432,7 @@ export class StreetRaces {
     const R = this.race;
     if (!R) return;
     for (const o of R.racers) this.dropModel(o.model);
-    R.wall.dispose(); this.c.world.gesperrt = null; this.c.lights?.ausblenden();
+    R.wall.dispose(); R.bogen.dispose(); this.c.world.gesperrt = null; this.c.lights?.ausblenden();
     for (const c of R.cps) if (c.mesh) { this.c.city.remove(c.mesh); c.mesh = null; this.c.removeMarker(c.m); c.m = null; }
     this.c.traffic.setClear(null);
     this.hud.classList.add('hidden');
@@ -448,13 +461,15 @@ export class StreetRaces {
   startDrift(spot) {
     const { player, world, city } = this.c;
     this.loading('DRIFT<span>STRECKE</span>', `${spot.name} · ${spot.route ? 'Straßen-Drift ' + spot.len + ' m' : spot.ring ? 'Kreisel-Runden' : 'Pylonen-Parcours'}`, '#b06bff', () => {
-      let C;
+      let C, bogen = null;
       if (spot.route) {
         // Straßen-Drift: Start am Streckenanfang, Tore als lila Linie über die ganze Fahrbahn mit Fahnen
         C = buildTour(spot.route, world);
         const st = this.startFrame(C.route, 0);
         player.reset(st.x, st.z, st.h, st.y + 0.3);
         for (const g of C.gates) { Object.assign(g, this.gateAt(C.route, g.i, g.last)); g.mesh = this.buildGate(g, 0xb06bff); g.mesh.visible = false; city.add(g.mesh); }
+        const z = C.gates[C.gates.length - 1]; [z.wl, z.wr] = breite(world, C.route.slice(0, z.i + 1));
+        bogen = new Zielbogen(z, world, city);
       } else {
         C = buildCourse(spot.ring ? { ...spot, ring: spot.rb } : { ...spot, name: spot.course }, world);
         if (spot.laps) C.laps = spot.laps;
@@ -464,7 +479,7 @@ export class StreetRaces {
         for (const g of C.gates) { g.mesh = buildGateLine(g, C.w + 0.5); g.mesh.visible = false; city.add(g.mesh); }
       }
       const field = new ConeField(C.cones, city);
-      this.drift = { spot, C, field, phase: 'count', clock: 0, last: -1, total: 0, chain: 0, combo: 1, idle: 0, best: 0, out: 0, chains: 0,
+      this.drift = { spot, C, field, bogen, phase: 'count', clock: 0, last: -1, total: 0, chain: 0, combo: 1, idle: 0, best: 0, out: 0, chains: 0,
         s: C.open ? 0 : -6, gate: 0, lap: 0, pen: { cone: 0, gate: 0, off: 0 }, wasOff: false, px: player.x, pz: player.z };
       this.c.traffic.setClear(C.open ? C.route : [...C.route, C.route[0]]);   // Strecke in Fahrtrichtung verkehrsfrei
       this.showGates();
@@ -526,7 +541,8 @@ export class StreetRaces {
     // Pylonen
     const vx = (player.x - D.px) / Math.max(dt, 1e-3), vz = (player.z - D.pz) / Math.max(dt, 1e-3);
     D.px = player.x; D.pz = player.z;
-    const hits = D.field.collide(player, vx, vz, dt);
+    const hits = D.field.collide(player, vx, vz, dt), stoss = D.bogen?.collide(player) || 0;
+    if (stoss > 2) this.c.stoss?.(stoss);
     for (let h = 0; h < hits; h++) this.penalty('cone', 'Pylone umgefahren');
     if (on && player.drifting && !player.airborne) {
       D.idle = 0;
@@ -581,6 +597,7 @@ export class StreetRaces {
     const D = this.drift;
     if (!D) return;
     if (D.field) D.field.dispose();
+    D.bogen?.dispose();
     for (const g of D.C?.gates || []) if (g.mesh) { this.c.city.remove(g.mesh); g.mesh = null; }
     this.c.traffic.setClear(null);
     this.drift = null;

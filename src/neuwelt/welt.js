@@ -1075,7 +1075,7 @@ export class NeuWelt {
   strip(buf, ci, cj, F, Y) {
     const wd = this.pave.wide, GW = CH + 3, x0 = ci * CH - 1, z0 = cj * CH - 1, UP = [0, 1, 0];
     for (let gz = 1; gz <= CH; gz++) for (let gx = 1; gx <= CH; gx++) {
-      const X = x0 + gx, Z = z0 + gz; if (X < 0 || Z < 0 || X >= N || Z >= N || !wd[X + N * Z] || !isNaN(this.paveAt(X + N * Z, X + 0.5, Z + 0.5))) continue;
+      const X = x0 + gx, Z = z0 + gz; if (X < 0 || Z < 0 || X >= N || Z >= N || !wd[X + N * Z] || !isNaN(this.pave.full[X + N * Z]) || this.pave.part.has(X + N * Z)) continue;
       const k = gx + GW * gz, w = (q) => (F ? Math.min(F.Wf[q], 9) : 9);
       let P = [[X, Z, w(k), Y[k]], [X + 1, Z, w(k + 1), Y[k + 1]], [X + 1, Z + 1, w(k + 1 + GW), Y[k + 1 + GW]], [X, Z + 1, w(k + GW), Y[k + GW]]];
       if (P.every((p) => p[2] <= 0)) continue;
@@ -1113,7 +1113,7 @@ export class NeuWelt {
       const lift = this.walk && this.walk[c] ? 0.12 : 0;   // Häuserblock: Boden auf Gehweghöhe
       const ay = this.paveAt(c, px, pz);                   // Asphalt der Gewerbehöfe/Gassen (haeuser.js pave): eben auf Hofhöhe
       C.top[k] = Math.max(1, Math.min(Math.round((isNaN(ay) ? this.yardH(px, pz, T.at(px, pz)) + lift : ay) * V), Math.floor(edgeCap(px, pz) * V)) - (edge ? Math.round(0.5 * V) : 0));
-      if (T.strip && this.pave.wide[c] && isNaN(ay)) {   // unter dem breiten Gehweg: Gelände knapp darunter
+      if (T.strip && this.pave.wide[c] && isNaN(ay) && !this.pave.part.has(c)) {   // unter dem breiten Gehweg: Gelände knapp darunter
         const fx = px - T.x0, fz = pz - T.z0, gx = Math.floor(fx), gz = Math.floor(fz), u = fx - gx, w = fz - gz, q = gx + GW * gz, S = T.strip;
         C.top[k] = Math.max(1, Math.min(C.top[k], Math.floor(((S[q] * (1 - u) + S[q + 1] * u) * (1 - w) + (S[q + GW] * (1 - u) + S[q + GW + 1] * u) * w - 0.04) * V)));
       }
