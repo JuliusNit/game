@@ -32,7 +32,7 @@ export const BODY = {
   p964: { name: 'Porsche 964', L: 4.25, W: 1.652, rOH: 1.0, belt: 0.68, deck: 0.7, deckR: 0.5, hoodF: 0.38, crown: -0.1, topProf: [[0, 0.44], [0.05, 0.55], [0.18, 0.6], [0.36, 0.65], [0.72, 0.7], [2.88, 0.68], [3.6, 0.6], [3.9, 0.55], [4.0, 0.48], [4.1, 0.38], [4.18, 0.31], [4.25, 0.26]], cab: [0.72, 1.18, 2.2, 2.88], roof: 1.19, rc: 0.3, lamp: { grid: ['.RR.', 'RLLR', 'RLLR', '.RR.'], xo: 0.115, top: 0.62, pod: 1, dome: 1.2 }, head: 'frog', tail: 'bar', grille: 'none', rim: 'five', tips: 'dual1', bay: 'rear' },
   nsx: { name: 'Honda NSX', L: 4.43, W: 1.81, rOH: 1.12, belt: 0.6, deck: 0.72, hoodF: 0.42, cab: [1.0, 1.6, 2.3, 2.92], roof: 1.05, rc: 0.3, head: 'popup', tail: 'bar', grille: 'none', intakes: 'side', rim: 'mesh', tips: 'dual1', bay: 'mid' },
   r34: { name: 'Nissan Skyline R34', L: 4.6, W: 1.785, rOH: 1.05, belt: 0.72, deck: 0.76, hoodF: 0.62, cab: [0.95, 1.4, 2.5, 3.15], roof: 1.22, rc: 0.14, lamp: { grid: ['GGGGGGGG', 'HLLHRRRH', 'HLLHRR..'], xo: 0.08, top: 0.51 }, head: 'r34', tail: 'round', grille: 'mesh', rim: 'five', tips: 'single', spoiler: 'pedestal', bay: 'front' },
-  supra: { name: 'Toyota Supra', L: 4.52, W: 1.81, rOH: 0.97, belt: 0.74, deck: 0.96, hoodF: 0.5, cab: [0.8, 1.42, 2.37, 3.1], roof: 1.18, rc: 0.42, head: 'supraF', frontRecess: true, lamp: { grid: ['..GGGGG.', '.GLLHLL.', '.GLLHLL.'], xo: 0.13, top: 0.5975 }, tail: 'supra', grille: 'mouth', rim: 'five', tips: 'single', spoiler: 'hoop', bay: 'front', darkLens: true, glass: 0x4c555d, rimColor: 0xcfc3ad, archTrim: 0, tumble: 0.5, sill: 0.11, round: 0.2, crown: 0.07, endR: 0.13, endPow: 1.6, endRr: 0.14, headY: 0.41, cornerBoost: 0.26, dome: 0.28, rcF: 0.66, sideLine: true,
+  supra: { archTight: true, name: 'Toyota Supra', L: 4.52, W: 1.81, rOH: 0.97, belt: 0.74, deck: 0.96, hoodF: 0.5, cab: [0.8, 1.42, 2.37, 3.1], roof: 1.18, rc: 0.42, head: 'supraF', frontRecess: true, lamp: { grid: ['..GGGGG.', '.GLLHLL.', '.GLLHLL.'], xo: 0.13, top: 0.5975 }, tail: 'supra', grille: 'mouth', rim: 'five', tips: 'single', spoiler: 'hoop', bay: 'front', darkLens: true, glass: 0x4c555d, rimColor: 0xcfc3ad, archTrim: 0, tumble: 0.5, sill: 0.11, round: 0.2, crown: 0.07, endR: 0.13, endPow: 1.6, endRr: 0.14, headY: 0.41, cornerBoost: 0.26, dome: 0.28, rcF: 0.66, sideLine: true,
     topProf: [[0, 0.42], [0.05, 0.66], [0.2, 0.88], [0.5, 0.95], [0.8, 0.96], [1.05, 0.86], [1.35, 0.75], [3.1, 0.75], [3.6, 0.71], [4.05, 0.68], [4.35, 0.66], [4.47, 0.645], [4.52, 0.625]],
     roofProf: [[0.8, 0.96], [1.0, 1.05], [1.2, 1.11], [1.42, 1.15], [1.65, 1.17], [1.9, 1.18], [2.15, 1.17], [2.37, 1.145], [2.6, 1.1], [2.85, 0.98], [3.1, 0.76]], roofCrown: 0.08 },
 };
@@ -279,9 +279,13 @@ export function buildCarModel(st, opts = {}) {
   const archD = (z, y) => Math.min(Math.hypot(z - zR, y - yc), Math.hypot(z - zF, y - yc) - 0.035); // vorn 3,5 cm mehr: Reifen schwenkt beim Lenken aus
   const archDS = (z, y) => Math.min(Math.hypot(z - zR, y - ycS), Math.hypot(z - zF, y - ycS));
   const AIRS = police || traffic ? AIR : 0.03;
-  const faceX = b.W / 2 + flare - 0.03 + (police || traffic ? 0 : st.track || 0);   // Reifen-Außenkante
+  const faceX = b.W / 2 + flare - 0.03;   // Reifen-Außenkante ohne Spurplatten: die Karosserie richtet sich nie nach der Spur
+  // Spurplatten schieben nur die Räder raus. Steht der Reifen dadurch in der Außenhaut, ist der Radlauf genau um den
+  // Reifen herum freigeschnitten (4 cm Luft bei der echten Fahrhöhe), sonst käme er durch den Kotflügel.
+  const cutOut = !police && !traffic && (st.track || 0) > 0.012 && (b.archTight || rideH < (st.rideStock ?? rideH) - 0.004), ycN = WR - rideH; // ab Serienhöhe reicht der normale Radlauf (außer beim engen Supra)
+  const cutEdge = (z, y) => (cutOut ? Math.min(Math.hypot(z - zR, y - ycN), Math.hypot(z - zF, y - ycN) - 0.035) - WR - 0.04 : 9);
   const archEdge = (z, y) => archDS(z, y) - WR - AIRS;                                 // < 0: sichtbare Radlauf-Öffnung
-  const inArch = (ax, hwOut, z, y) => ax > 0.5 && (archEdge(z, y) < 0 || (ax < faceX + 0.01 && archD(z, y) < WR + AIR));
+  const inArch = (ax, hwOut, z, y) => ax > 0.5 && (archEdge(z, y) < 0 || (ax < faceX + 0.01 && archD(z, y) < WR + AIR) || cutEdge(z, y) < 0);
   for (let iz = 0; iz < GZ; iz++) {
     const z = Zp(iz);
     if (z < 0 || z > b.L) continue;
@@ -932,9 +936,9 @@ export function buildCarModel(st, opts = {}) {
   }
   // G) Federn/Federbeine in den Radhäusern (Farbe je Fahrwerk), Luftbälge beim Luftfahrwerk
   if (kit && fine) {
-    const tW = tireW, wX = W2k + flare - 0.03 - tW / 2 + (st.track || 0);
+    const tW = tireW, wX = W2k + flare - 0.03 - tW / 2;
     for (const [az, cam] of [[zF, st.camberF || 0], [zR, st.camberR || 0]]) {
-      const inner = wX - tW / 2 - 0.04 - Math.abs(Math.sin(cam)) * WR * 1.1, yW = WR - rideH;
+      const inner = wX - tW / 2 - 0.04 - Math.abs(Math.sin(cam)) * WR * 1.1, yW = WR - (st.rideStock ?? rideH); // feste Lage (Serienhöhe): Fahrhöhe und Spurplatten bewegen nur die Räder
       const yA = yW + 0.08, yB = yc + WR + AIR + 0.04;
       const cxS = inner - 0.06, czS = az - r / 2;
       // Federbein aus derselben Bau-Funktion wie im Hologramm (partsModel.strutMesh); oben nie durch Haube/Kotflügel
@@ -961,7 +965,7 @@ export function buildCarModel(st, opts = {}) {
     const lenZ = rot ? em.size.x : em.size.z;
     const hoodT = st.noHood ? 0.01 : 2 * r + 0.015;                            // Haube 2 Auto-Voxel dick + Luft
     const hoodIn = (x, z) => topAt(b, z) - (z > z3 || z < z0 ? (b.crown ?? 0.035) * (x / (b.W / 2)) ** 2 : 0) - hoodT;
-    const tW = tireW, wX = W2k + flare - 0.03 - tW / 2 + (st.track || 0), tireIn = wX - tW / 2 - (front ? 0.11 : 0.06); // vorn: Lenkeinschlag
+    const tW = tireW, wX = W2k + flare - 0.03 - tW / 2, tireIn = wX - tW / 2 - (front ? 0.11 : 0.06); // vorn: Lenkeinschlag
     // Fahrwerk bewegt nur die Räder: der Motor richtet sich nach der festen Karosserie (tiefstes Fahrwerk) und
     // hält Abstand zum ganzen Radweg, damit er bei jeder Fahrwerkshöhe gleich sitzt.
     const yWb = WR - rideRef + 0.03, yWa = yWb - 0.25;
@@ -1244,7 +1248,7 @@ export function buildCarModel(st, opts = {}) {
     if (v === 1) {
       id = y > 0.42 || !police ? upper : C.PAINT;
       if (police && eS && y < top - 0.05 && z > doorR - 0.05 && z < doorF + 0.02) id = C.WHITE;
-      if (archEdge(z, y) < r * (b.archTrim ?? 1.6) && ax > 0.5 && !eT) id = C.TRIM;
+      if (Math.min(archEdge(z, y), cutEdge(z, y)) < r * (b.archTrim ?? 1.6) && ax > 0.5 && !eT) id = C.TRIM;
       const onShell = ax < planHW(b, z) + r * 1.5;   // Außenhaut der Serienkarosserie (nicht Schweller/Backen vom Bodykit)
       if (y < (b.archTrim === 0 ? 0.04 : 0.1) && eS && onShell) id = C.TRIM;
       // Front

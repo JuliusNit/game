@@ -99,7 +99,7 @@ export const PARTS = {
     name: 'Achse & Lenkung', group: 'fahrwerk', items: [
       { name: 'Serienachse', price: 0, tool: 1, lock: 1.0, desc: 'Nichts verstellbar.' },
       { name: 'Einstellbare Sturzstreben', price: 700, tool: 1, lock: 1.0, camber: true, desc: 'Radsturz vorn und hinten per Regler (0° bis −6°).' },
-      { name: 'Spurplatten + Sturzstreben', price: 1100, tool: 1, lock: 1.0, camber: true, track: true, desc: 'Räder bis 30 mm weiter raus, Sturz verstellbar.' },
+      { name: 'Spurplatten + Sturzstreben', price: 1100, tool: 1, lock: 1.0, camber: true, track: true, desc: 'Räder bis 100 mm weiter raus, Sturz verstellbar.' },
       { name: 'Drift-Lenkwinkel-Kit', price: 2600, tool: 2, lock: 1.35, camber: true, track: true, desc: 'Viel mehr Lenkeinschlag für große Driftwinkel. Sturz + Spur verstellbar.' },
       { name: 'Pro-Drift-Achse', price: 5200, tool: 3, lock: 1.55, camber: true, track: true, wb: true, desc: 'Maximaler Einschlag, alles verstellbar – auch der Radstand (±6 cm).' },
     ],
@@ -497,7 +497,7 @@ export function tuneRanges(s) {
   if (su.adj) r.height = { name: 'Höhe', min: su.adj[1], max: su.adj[0], step: 0.005, show: (v) => `${v > 0 ? '+' : ''}${Math.round(v * 1000)} mm` };
   if (su.stiff) r.stiff = { name: 'Härte (Dämpfer)', min: 0, max: 1, step: 0.05, show: (v) => (v < 0.34 ? 'weich' : v < 0.67 ? 'mittel' : 'hart') + ` ${Math.round(v * 100)} %` };
   if (ar.camber) { r.camberF = { name: 'Sturz vorne', min: -6, max: 0, step: 0.25, show: (v) => v.toFixed(2).replace('.', ',') + '°' }; r.camberR = { name: 'Sturz hinten', min: -6, max: 0, step: 0.25, show: (v) => v.toFixed(2).replace('.', ',') + '°' }; }
-  if (ar.track) r.track = { name: 'Spurplatten', min: 0, max: 0.03, step: 0.005, show: (v) => `${Math.round(v * 1000)} mm je Seite` };
+  if (ar.track) r.track = { name: 'Spurplatten', min: 0, max: 0.1, step: 0.005, show: (v) => `${Math.round(v * 1000)} mm je Seite` };
   if (ar.wb) r.wb = { name: 'Radstand', min: -0.06, max: 0.06, step: 0.01, show: (v) => `${v > 0 ? '+' : ''}${Math.round(v * 100)} cm` };
   return r;
 }
@@ -543,7 +543,7 @@ export function computeStats(s) {
   const half = ((sd.grip || 1) - 1 + (rr.grip || 1) - 1) / 2, wgA = (wg.grip || 1) - 1;
   const dfFront = 0.04 + ((fr.grip || 1) - 1 + half + wgA / 3) * 3, dfRear = 0.05 + (half + wgA * 2 / 3) * 3;
   const susGrip = su.grip * (su.stiff ? 1 + 0.03 * (1 - Math.abs(stiff - 0.6) * 2) : 1);
-  const trackGrip = 1 + track * 1.2;
+  const trackGrip = 1 + Math.min(track, 0.03) * 1.2; // mehr als 30 mm ist nur Optik
   const base = susGrip * aero * car.grip * trackGrip;
   return {
     mass, body: car.body, carName: car.name, carId: car.id, engineId: e.swap || car.engine, engineStage: e.stage || 0, stockEngine: car.engine, swapIds: PARTS.engine.items.filter((x) => x.swap).map((x) => x.swap),
