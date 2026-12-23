@@ -17,3 +17,6 @@
 
 ## Offen
 - Die neuen Zeilen haben noch keine Stimmen, nur Untertitel. Die Session „Authentische Stimmen“ baut gerade alle Stimmen neu; danach dort `bote` in die Regie aufnehmen und die neuen Zeilen sprechen.
+
+## Bilder
+![Szenen](bilder/2026-12-23-lieferungen.jpg)
