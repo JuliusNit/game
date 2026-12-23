@@ -32,7 +32,7 @@ import { Controls } from './controls.js';
 import { Tacho } from './tacho.js';
 import { Garage } from './garage.js';
 import { Anpassen } from './anpassen.js';
-import { ANPASSEN, ITEMS, itemById, bedarfText, buehnenStufe } from './garagenKatalog.js';
+import { ANPASSEN, familien, farbenVon, chipFarbe, itemById, bedarfText, buehnenStufe } from './garagenKatalog.js';
 import { Audio } from './audio.js';
 import { Music } from './music.js';
 import { TitleScene } from './titel.js';
@@ -940,6 +940,7 @@ function setNight(v) {
 
 // ---------- Garage / Läden UI ----------
 let uiTab = 'car';
+const moebelFarbe = {};   // im Möbelhaus gewählte Farbe je Objekt
 let uiContext = 'garage'; // 'garage' | 'tuning' | 'moebel' | 'bank'
 
 function enterGarage(first = false) {
@@ -1090,7 +1091,7 @@ function segBars(cur, nxt, gripC, gripN) {
 function renderGv() {
   $('gv-money').textContent = moneyText();
   $('gv').classList.toggle('hand', gv.state === 'gar' && !!anpassen.hand); $('gv').classList.toggle('stop', gv.state === 'gar' && !!anpassen.hand?.grund);
-  if (gv.state === 'gar') { $('gv-title').textContent = anpassen.titel(); $('gv-bar').innerHTML = anpassen.leiste(); $('gv-bar').classList.remove('hidden'); $('gv-info').classList.add('hidden'); $('gv-holo').classList.add('hidden'); holo.set(null); return; }
+  if (gv.state === 'gar') { $('gv-title').textContent = anpassen.titel(); $('gv-bar').innerHTML = anpassen.leiste(); $('gv-bar').classList.remove('hidden'); $('gv-bar').classList.toggle('farben', !!anpassen.hand); $('gv-info').classList.add('hidden'); $('gv-holo').classList.add('hidden'); holo.set(null); return; }
   const inShop = gv.state === 'shop', inTune = gv.state === 'tune' || inShop;
   const cat = TUNE.find((c) => c.id === gv.cat);
   const sub = inShop ? (gv.sub && TUNE.flatMap((c) => c.subs).find((s) => s[0] === gv.sub)) : cat && cat.subs.find((s) => s[0] === gv.sub);
@@ -1534,7 +1535,11 @@ function renderUI() {
     for (const [k, n, , art] of kat.subs) {
       h += `<div class="cat">${n}</div>`;
       if (art === 'deko') DECOR[k].items.forEach((it, i) => { const owned = state.decorOwned[k].includes(i), inst = state.decor[k] === i; h += `<div class="item ${inst ? 'inst' : ''}" data-kind="decor" data-k="${k}" data-i="${i}"><div class="nm">${it.name}<div class="ds">${it.desc || ''}</div></div>${itemButton(owned, inst, it.price, false, '')}</div>`; });
-      else for (const it of ITEMS.filter((x) => x.sub === k)) { const l = state.lager?.[it.id] || 0; h += `<div class="item" data-kind="objekt" data-id="${it.id}"><img class="obild" src="${anpassen.bild(it.id)}" alt=""><div class="nm">${it.stufe ? 'Stufe ' + it.stufe + ': ' : ''}${it.name}<div class="ds">${[it.desc, it.kind === 'wand' ? 'Wand' : it.w + ' × ' + it.d + ' m', l ? l + '× im Lager' : ''].filter(Boolean).join(' · ')}</div></div><button data-act="buyobj" ${!canAfford(it.price) ? 'disabled' : ''}>${fmt(it.price)}</button></div>`; }
+      else for (const f0 of familien(k)) {
+        const alle = farbenVon(f0.id), it = alle.find((x) => x.id === moebelFarbe[f0.fam]) || f0, l = state.lager?.[it.id] || 0;
+        const chips = alle.length < 2 ? '' : `<div class="chips">${alle.map((x) => `<button class="chip ${x === it ? 'sel' : ''}" data-act="objfarbe" data-id="${x.id}" title="${x.desc}" ${x.bildChip ? '' : `style="background:${chipFarbe(x)}"`}>${x.bildChip ? anpassen.img(x.id) : ''}</button>`).join('')}</div>`;
+        h += `<div class="item" data-kind="objekt" data-id="${it.id}">${anpassen.img(it.id, 'obild')}<div class="nm">${it.stufe ? 'Stufe ' + it.stufe + ': ' : ''}${it.name}<div class="ds">${[it.desc, it.kind === 'wand' ? `Wand ${it.w / 2} × ${it.h / 2} m`.replaceAll('.', ',') : it.w + ' × ' + it.d + ' m', l ? l + '× im Lager' : ''].filter(Boolean).join(' · ')}</div>${chips}</div><button data-act="buyobj" ${!canAfford(it.price) ? 'disabled' : ''}>${fmt(it.price)}</button></div>`;
+      }
     }
   } else if (uiTab === 'stats') {
     const c = carById(state.car), base = stockMeasure(state.car), eng = engineOf(state);
@@ -1600,6 +1605,7 @@ $('tab-body').addEventListener('click', (e) => {
     syncGarages(); audio.cash(); toast(`${gp.name} gehört jetzt dir!`, '#f39c12');
     prepGarage(gp); $('g-title').textContent = gp.name; uiTab = 'platz'; renderUI(); return;
   }
+  if (act === 'objfarbe') { const x = itemById(btn.dataset.id); moebelFarbe[x.fam] = x.id; renderUI(); return; }
   if (act === 'buyobj') { const it = itemById(row.dataset.id); if (!spend(it.price)) return; lagerPlus(state, it.id); saveState(state); audio.cash(); toast(`${it.name} gekauft! Liegt im Lager`, '#39d353'); renderUI(); return; }
   if (act === 'slotweg') {   // Platz für Möbel: Freischaltung verfällt
     const gid = gidOf(curGarage()), g = state.garages[gid]; if (!g || g.slots.length < 2 || freeSlots(state, gid) <= 0) return;

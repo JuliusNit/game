@@ -71,6 +71,7 @@ npm run build:single # eine einzige HTML-Datei nach dist-single/
 | `src/garagenKatalog.js` | Alle Garagen-Objekte, Preise, Werkzeug-Bedarf der Tuningteile |
 | `src/garagenRaster.js` | Raster, Belegung, Torzone, Fahrweg des Autos auf die Bühne |
 | `src/garagenModelle.js` | Voxel-Modelle der Garagen-Objekte |
+| `src/garagenDesigns.js` | Modelle, die es in mehreren Größen, Designs und Farben gibt |
 | `src/immobilien.js` | Immobilien (Preis, Ort, Beschreibung), Innenausbau je Immobilie, Modell für den Makler |
 | `src/makler.js` | Immobilienmakler innen (24 Voxel/m) mit Modelltisch |
 | `src/controls.js` | Touch-Lenkrad und Tasten |
@@ -97,6 +98,7 @@ Doku: [Kernidee](docs/kernidee.md) · [Sessions](docs/sessions/)
 ## Änderungen
 
 - 2026-12-23 – **In der Garage frei bewegen:** WASD oder Pfeiltasten laufen, Maus ziehen schaut um. Am Handy links wischen = laufen, rechts wischen = umschauen, beides gleichzeitig möglich. Die Kamera geht auf Augenhöhe und läuft nicht durch Autos, Möbel, Säulen und Wände. Beim Tuning dreht Wischen weiter um das Auto (`src/garagenLauf.js`, `src/garage.js`, `src/main.js`).
+- 2026-12-23 – **Garage: viel mehr Farben, Designs und Größen:** 172 Objekte in zusammen über 2000 Varianten. Sofas in drei Designs (Modern, Lounge, Chesterfield) als Einzelteile oder fertig, je 20 Farben. 26 Tische, dazu Sessel, Stühle, Teppiche, Poster, Flaggen, Neonschilder, Lampen, Spiele und Werkzeug in mehreren Größen und Farben. Farbe wählen: Objekt in die Hand nehmen, unten auf ein Farbfeld tippen (auch bei aufgestellten Objekten). 8 neue Böden und 9 neue Wände.
 - 2026-12-23 – **Mittelhohe Häuser ohne Lücken um Kurven:** An Kurven, Kreiseln und schrägen Ecken stehen die mittelhohen Häuser jetzt Wand an Wand, als Trapeze, die der Straße folgen. Offen bleiben nur Garageneinfahrten, Wohngassen und Stellen an Bahn und Tunnel. Hochhäuser und Bank sind unverändert. Neues Prüfskript `tools/hauscheck.mjs`.
 - 2026-12-23 – **Treppen begehbar:** Die beiden großen Treppen an der Flusspromenade führen zu Fuß bis auf die Brücken, auch Autos kommen hoch. An allen Lagerhallen kann man über die kleine Treppe auf die Laderampe laufen. Geländer, Kisten und Arbeiter sind im Weg, Polizisten kommen hinterher.
 - 2026-12-23 – **Stimmen auf dem Testlink:** Aufnahmen (Stimmen, Motor, Werkstatt) werden in der Einzeldatei selbst entpackt statt über `fetch`, das strenge Seitenregeln sperren können. Vorher liefen dann nur die Untertitel.

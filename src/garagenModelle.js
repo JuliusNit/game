@@ -2,7 +2,8 @@
 // Boden-Objekte: Mitte der belegten Kacheln = Ursprung, Rücken nach −z. Wand-Objekte: Wand bei z = 0, ragen nach +z, x mittig, Unterkante y = 0.
 import * as THREE from 'three';
 import { VoxGrid, meshVoxels, geometriesToGroup, hash3 } from './voxel.js';
-import { itemById, WAND } from './garagenKatalog.js';
+import { itemById, WAND, FARBEN } from './garagenKatalog.js';
+import { designs, A, B, C } from './garagenDesigns.js';
 
 export const VPM = 24, F = 1 / VPM;             // 24 Voxel/m wie die Karosserie
 
@@ -40,6 +41,8 @@ export function makePalette(neon) {
   set(50, 0x3f7d3a, { jitter: 0.15 }); set(51, 0x2f6330, { jitter: 0.15 }); set(52, 0x7c1f24, { jitter: 0.08 }); set(53, 0xc79a4b, { jitter: 0.08 }); set(54, 0x1f2f4d, { jitter: 0.08 });
   set(55, 0xa9a6a0, { jitter: 0.12 }); set(56, 0xe07a28, { jitter: 0.03 }); set(57, 0x2f6fb5, { jitter: 0.03 }); set(58, 0xdfe7ea, { jitter: 0.02 });
   set(59, 0x37d8ff, { group: 'glow', jitter: 0 }); set(60, 0xff2bd6, { group: 'glow', jitter: 0 }); set(61, 0xc65a35, { jitter: 0.06 }); set(62, 0x3f7fd0, { group: 'glow', jitter: 0 });
+  // weitere Boden- und Wandbeläge (DECOR in tuning.js, Felder a und b)
+  [0x2f6fb5, 0x2f8f4d, 0x5a5f67, 0xe2dfd8, 0xbab6ac, 0xa8743f, 0x7c522a, 0x7f868c, 0xa03a3a, 0x3f6fa3, 0xb9bdc1, 0x4a4e55, 0x858b91, 0xb4babf].forEach((c, i) => set(200 + i, c, { jitter: 0.04 }));
   return pal;
 }
 
@@ -90,21 +93,6 @@ const teppich = (w, d, fn) => (pal) => {
 };
 const rand = (i, j, nx, nz) => Math.min(i, j, nx - 1 - i, nz - 1 - j);
 const SCHRIFT = { D: ['##.', '#.#', '#.#', '#.#', '##.'], R: ['##.', '#.#', '##.', '#.#', '#.#'], I: ['###', '.#.', '.#.', '.#.', '###'], F: ['###', '#..', '##.', '#..', '#..'], T: ['###', '.#.', '.#.', '.#.', '.#.'] };
-
-// Sofateil 1 × 1 m: art mitte | links | rechts | ecke | hocker, a = Bezug, b = Kissen, f = Füße. Nahtlos aneinander stellbar
-const sofa = (art, a, b, f) => frei([-0.5, 0, -0.5, 0.5, 0.95, 0.5], ({ mb }) => {
-  const L = art === 'links' ? 0.17 : 0, R = art === 'rechts' ? 0.17 : 0, E = art === 'ecke' ? 0.25 : 0, H = art === 'hocker';
-  for (const x of [-0.46, 0.38]) for (const z of [-0.46, 0.34]) mb(x, 0, z, x + 0.08, 0.125, z + 0.08, f);
-  mb(-0.5, 0.125, -0.5, 0.5, 0.375, H ? 0.5 : 0.4584, a);
-  mb(-0.5 + L + E + (L ? 0 : 0.0417), 0.375, H ? -0.4584 : -0.25, 0.5 - R - (R ? 0 : 0.0417), 0.4584, 0.4584, b);
-  if (H) return;
-  mb(-0.5, 0.375, -0.5, 0.5, 0.875, -0.25, a);
-  mb(-0.5 + L + E + 0.0417, 0.4584, -0.25, 0.5 - R - 0.0417, 0.7917, -0.1667, b);
-  if (E) { mb(-0.5, 0.375, -0.5, -0.25, 0.875, 0.4584, a); mb(-0.25, 0.4584, -0.1667, -0.1667, 0.7917, 0.4167, b); mb(-0.5, 0.125, 0.4584, 0.4584, 0.375, 0.5, a); mb(-0.5, 0.375, 0.4584, -0.25, 0.875, 0.5, a); }
-  if (L) mb(-0.5, 0.125, -0.5, -0.5 + L, 0.625, 0.4584, a);
-  if (R) mb(0.5 - R, 0.125, -0.5, 0.5, 0.625, 0.4584, a);
-});
-const tischBeine = (mb, w, d, h, s, c) => { for (const x of [-w / 2, w / 2 - s]) for (const z of [-d / 2, d / 2 - s]) mb(x, 0, z, x + s, h, z + s, c); };
 
 const M = {
   werkbank: alt([-6, 0, -3.6, -5.2, 1.1, -1.4], [-6, -2.5, 1, 0], 1, (P) => {
@@ -177,40 +165,10 @@ const M = {
       for (const x of [-5.55, -3.71]) cylX(1.39, RZ + 0.12, 0.225, x, x + 0.06, 21);
   }),
   // Teppiche
-  teppich_perser: teppich(3, 2, (i, j, nx, nz) => { const r = rand(i, j, nx, nz); if (i === 0 || i === nx - 1) return j % 2 ? 53 : 0; if (r < 3) return 52; if (r < 4) return 53; if (r < 8) return (i + j) % 4 < 2 ? 54 : 53; if (r < 9) return 53;
-    const u = Math.abs(i - nx / 2 + 0.5) / 1.5 + Math.abs(j - nz / 2 + 0.5); return u < 5 ? 53 : u < 10 ? 54 : u < 11.5 ? 53 : (i % 8 === 4 && j % 8 === 4) ? 53 : 52; }),
-  teppich_rund: teppich(2, 2, (i, j, nx, nz) => { const r = Math.hypot(i - nx / 2 + 0.5, j - nz / 2 + 0.5); return r > 23.6 ? 0 : r > 21 ? 13 : r > 15 ? 57 : r > 13 ? 13 : r > 6 ? 54 : 13; }),
-  teppich_grau: teppich(3, 2, (i, j, nx, nz) => (rand(i, j, nx, nz) === 0 && (i + j) % 2 ? 0 : 55)),
-  teppich_ziel: teppich(1, 3, (i, j, nx, nz) => (rand(i, 9, nx, 99) < 2 ? 18 : ((i - 2) >> 2) + (j >> 2) & 1 ? 12 : 13)),
-  teppich_gummi: teppich(2, 1, (i, j, nx, nz) => (rand(i, j, nx, nz) < 1 ? 42 : i % 3 === 1 && j % 3 === 1 ? 39 : 21)),
   // Wand
   poster1: wandPoster(3), poster2: wandPoster(7), poster3: wandPoster(11), poster4: wandPoster(19),
-  flagge: frei([-0.75, 0, 0, 0.75, 1, 0.09], ({ mb, g, I, OX, OY, OZ }) => {
-    mb(-0.7, 0.92, 0, 0.7, 0.96, 0.05, 17);
-    for (let i = 0; i < 32; i++) for (let j = 0; j < 20; j++) g.set(I(-0.6667, OX) + i, I(0.0834, OY) + j, 1 + (Math.sin(i * 0.5) > 0.4 ? 1 : 0), (i >> 2) + (j >> 2) & 1 ? 12 : 13);
-  }),
-  neon_drift: frei([-1, 0, 0, 1, 1, 0.13], ({ mb, g, I, OX, OY }) => {
-    mb(-0.9167, 0.125, 0, 0.9167, 0.875, 0.0417, 10);
-    for (const y of [0.1667, 0.7917]) mb(-0.875, y, 0.0417, 0.875, y + 0.0417, 0.0834, 59);
-    for (const x of [-0.875, 0.8333]) mb(x, 0.1667, 0.0417, x + 0.0417, 0.8334, 0.0834, 59);
-    'DRIFT'.split('').forEach((ch, n) => SCHRIFT[ch].forEach((row, r) => row.split('').forEach((c, k) => { if (c === '#') { const x = I(-0.7917, OX) + (n * 4 + k) * 2, y = I(0.6667, OY) - r * 2 - 1; g.box(x, y, 3, x + 1, y + 1, 3, 60); } })));
-  }),
-  uhr: frei([-0.25, 0, 0, 0.25, 0.5, 0.1], ({ g, I, OX, OY }) => {
-    const cx = I(0, OX) - 0.5, cy = I(0.25, OY) - 0.5;
-    for (let i = 0; i < 16; i++) for (let j = 0; j < 14; j++) { const r = Math.hypot(i - cx, j - cy); if (r < 5.35) { g.set(i, j, 1, 12); if (r > 4.3) g.set(i, j, 2, 18); else g.set(i, j, 2, 13); } }
-    for (let k = 0; k < 4; k++) g.set(Math.round(cx), Math.round(cy) + k, 2, 12); for (let k = 0; k < 3; k++) g.set(Math.round(cx) + k, Math.round(cy), 2, 12);
-  }),
-  felgenwand: frei([-0.5, 0, 0, 0.5, 1, 0.25], ({ g, I, OX, OY }) => {
-    const cx = I(0, OX) - 0.5, cy = I(0.5, OY) - 0.5;
-    for (let i = 0; i < 27; i++) for (let j = 0; j < 26; j++) {
-      const x = i - cx, y = j - cy, r = Math.hypot(x, y); if (r > 9.2) continue;
-      if (r > 7.6) for (let z = 1; z <= 5; z++) g.set(i, j, z, 17);
-      else { g.set(i, j, 1, 39); const a = ((Math.atan2(y, x) / (2 * Math.PI) * 5) % 1 + 1) % 1; if (r < 2.2 || Math.abs(a - 0.5) * r < 1.1) for (let z = 3; z <= 4; z++) g.set(i, j, z, r < 1.2 ? 18 : 17); }
-    }
-  }),
   loescher: frei([-0.2, 0, 0, 0.2, 1, 0.3], ({ mb, cylY }) => { mb(-0.125, 0.25, 0, 0.125, 0.7, 0.0417, 39); cylY(0, 0.145, 0.09, 0.17, 0.67, 18); mb(-0.05, 0.67, 0.1, 0.05, 0.75, 0.19, 39); mb(-0.05, 0.75, 0.1, 0.13, 0.79, 0.19, 12); mb(0.09, 0.38, 0.13, 0.13, 0.75, 0.17, 12); mb(-0.07, 0.38, 0.23, 0.07, 0.54, 0.25, 13); }),
   wandlampe: frei([-0.2, 0, 0, 0.2, 0.5, 0.3], ({ mb }) => { mb(-0.08, 0.13, 0, 0.08, 0.38, 0.04, 39); mb(-0.02, 0.17, 0.04, 0.02, 0.21, 0.17, 39); mb(-0.1, 0.21, 0.08, 0.1, 0.42, 0.25, 14); mb(-0.125, 0.42, 0.04, 0.125, 0.46, 0.29, 39); mb(-0.125, 0.17, 0.04, 0.125, 0.21, 0.29, 39); }),
-  wandroehre: frei([-0.75, 0, 0, 0.75, 0.5, 0.15], ({ mb }) => { mb(-0.7, 0.21, 0, 0.7, 0.33, 0.04, 17); mb(-0.7, 0.21, 0.04, -0.62, 0.33, 0.12, 39); mb(0.62, 0.21, 0.04, 0.7, 0.33, 0.12, 39); mb(-0.62, 0.25, 0.04, 0.62, 0.29, 0.09, 14); }),
   lochwand: frei([-1, 0, 0, 1, 1, 0.13], ({ mb, g, I, OX, OY }) => {
     const x0 = I(-0.9583, OX), x1 = I(0.9583, OX) - 1, y0 = I(0.0417, OY), y1 = I(0.9583, OY) - 1;
     for (let x = x0; x <= x1; x++) for (let y = y0; y <= y1; y++) g.set(x, y, 1, x === x0 || x === x1 || y === y0 || y === y1 ? 29 : (x - x0) % 2 && (y - y0) % 2 ? 45 : 16);
@@ -225,21 +183,12 @@ const M = {
   schluessel: frei([-0.5, 0, 0, 0.5, 0.5, 0.13], ({ mb }) => { mb(-0.4584, 0.375, 0, 0.4584, 0.4584, 0.0417, 29); for (let i = 0; i < 7; i++) { const x = -0.4167 + i * 0.125, l = 0.3333 - i * 0.0334; mb(x, 0.4167 - l, 0.0417, x + 0.0417, 0.4167, 0.0834, 17); mb(x - 0.0417, 0.4167 - l - 0.0417, 0.0417, x + 0.0834, 0.4167 - l + 0.0209, 0.0834, 17); } }),
   schlauch: frei([-0.25, 0, 0, 0.25, 0.5, 0.25], ({ g, mb, I, OX, OY }) => { mb(-0.04, 0.04, 0, 0.04, 0.46, 0.04, 39); const cx = I(0, OX) - 0.5, cy = I(0.27, OY) - 0.5; for (let i = 0; i < 15; i++) for (let j = 0; j < 14; j++) { const r = Math.hypot(i - cx, j - cy); if (r < 5.2) { g.set(i, j, 2, 39); g.set(i, j, 5, r < 1.5 ? 39 : r > 4.2 ? 39 : 0); } if (r < 4.6 && r > 1) for (let z = 3; z <= 4; z++) g.set(i, j, z, 56); } mb(0.13, 0, 0.09, 0.17, 0.2, 0.13, 56); }),
   // Lampen
-  lampe_schirm: frei([-0.3, 0, -0.3, 0.3, 1.75, 0.3], ({ cylY }) => { cylY(0, 0, 0.17, 0, 0.0417, 39); cylY(0, 0, 0.03, 0.04, 1.35, 53); for (let k = 0; k < 8; k++) cylY(0, 0, 0.25 - k * 0.0125, 1.2917 + k * 0.0417, 1.3334 + k * 0.0417, k === 0 || k === 7 ? 53 : 14, k === 7 ? -1 : 0.16); }),
-  lampe_bogen: frei([-0.5, 0, -0.3, 0.5, 2.05, 0.3], ({ g, mb, cylY, I, OX, OY, OZ }) => {
-    cylY(-0.3, 0, 0.17, 0, 0.0834, 13); const n = 60;
-    for (let i = 0; i <= n; i++) { const t = i / n, x = -0.3 + 0.62 * t * t, y = 0.08 + 1.85 * Math.sin(t * Math.PI * 0.62) / Math.sin(Math.PI / 2); const a = I(x, OX), b = I(y, OY), c = I(0, OZ); g.box(a, b, c - 1, a, b, c, 17); }
-    for (let k = 0; k < 4; k++) cylY(0.32, 0, 0.09 + k * 0.025, 1.6667 - k * 0.0417, 1.7084 - k * 0.0417, 17); cylY(0.32, 0, 0.12, 1.5, 1.5417, 14);
-  }),
-  lampe_led: frei([-0.2, 0, -0.2, 0.2, 1.65, 0.2], ({ mb }) => { mb(-0.1667, 0, -0.1667, 0.1667, 0.0417, 0.1667, 12); mb(-0.0834, 0.0417, -0.0834, 0.0834, 1.5834, 0.0834, 12); mb(-0.0417, 0.0834, 0.0834, 0.0417, 1.5417, 0.125, 59); mb(-0.0417, 0.0834, -0.125, 0.0417, 1.5417, -0.0834, 59); }),
   lampe_bau: frei([-0.45, 0, -0.45, 0.45, 1.85, 0.45], ({ mb, g, I, OX, OY, OZ }) => {
     for (const a of [0.5, 2.6, 4.7]) for (let i = 0; i <= 20; i++) { const t = i / 20, x = I(Math.cos(a) * 0.38 * (1 - t), OX), z = I(Math.sin(a) * 0.38 * (1 - t), OZ), y = I(t * 0.65, OY); g.box(x, y, z, x, y + 1, z, 42); }
     mb(-0.0209, 0.6, -0.0209, 0.0209, 1.5, 0.0209, 39); mb(-0.4167, 1.45, -0.0417, 0.4167, 1.4917, 0, 39);
     for (const x of [-0.4167, 0.0834]) { mb(x, 1.5, -0.0834, x + 0.3333, 1.75, 0.0417, 42); mb(x + 0.0417, 1.5417, 0.0417, x + 0.2917, 1.7084, 0.0834, 14); }
   }),
   // Tische
-  tisch_holz: frei([-0.5, 0, -0.5, 0.5, 0.6, 0.5], ({ mb, cylY }) => { tischBeine(mb, 0.75, 0.75, 0.38, 0.0834, 29); mb(-0.4167, 0.375, -0.4167, 0.4167, 0.4167, 0.4167, 16); mb(-0.35, 0.125, -0.35, 0.35, 0.1667, 0.35, 29); cylY(0.17, -0.12, 0.05, 0.4167, 0.5, 44); mb(-0.29, 0.4167, 0, -0.0834, 0.4584, 0.29, 18); }),
-  tisch_lang: frei([-1, 0, -0.5, 1, 0.6, 0.5], ({ mb, cylY }) => { tischBeine(mb, 1.6, 0.6, 0.38, 0.0417, 39); mb(-0.8334, 0.375, -0.3334, 0.8334, 0.4167, 0.3334, 29); mb(-0.75, 0.1667, -0.25, 0.75, 0.2084, 0.25, 39); cylY(0.45, 0.05, 0.05, 0.4167, 0.5, 44); mb(-0.4167, 0.4167, -0.17, -0.125, 0.4584, 0.08, 32); mb(-0.375, 0.4584, -0.125, -0.1667, 0.5, 0.04, 33); }),
   tisch_reifen: frei([-0.4, 0, -0.4, 0.4, 0.6, 0.4], ({ cylY, mb }) => { for (const y of [0, 0.2084]) { cylY(0, 0, 0.31, y + 0.0417, y + 0.1667, 21, 0.2); cylY(0, 0, 0.285, y, y + 0.2084, 21, 0.21); } cylY(0, 0, 0.34, 0.4167, 0.4584, 58); mb(-0.17, 0.4584, 0.04, -0.09, 0.5417, 0.12, 18); }),
   tisch_motor: frei([-0.5, 0, -0.5, 0.5, 0.7, 0.5], ({ mb, cylX }) => {
     mb(-0.25, 0, -0.2084, 0.25, 0.125, 0.2084, 39); mb(-0.2917, 0.125, -0.1667, 0.2917, 0.25, 0.1667, 17);                       // Block mit Ölwanne
@@ -286,7 +235,7 @@ const M = {
   // Werkzeug
   schweissgeraet: frei([-0.45, 0, -0.5, 0.45, 1.45, 0.45], ({ mb, cylY, cylX }) => {
     mb(-0.2917, 0.125, -0.4584, 0.2917, 0.1667, 0.375, 39); mb(-0.25, 0.1667, -0.0834, 0.25, 0.7084, 0.3334, 57); mb(-0.25, 0.625, 0.3334, 0.25, 0.7084, 0.375, 12); mb(-0.2084, 0.4584, 0.3334, 0.2084, 0.5834, 0.375, 13);
-    for (const x of [-0.125, 0.0834]) mb(x, 0.4584, 0.375, x + 0.0417, 0.5417, 0.4167, 12); mb(-0.125, 0.25, 0.3334, 0.125, 0.375, 0.375, 45);
+    mb(-0.1667, 0.5, 0.375, 0.0417, 0.5417, 0.3959, 59); mb(0.0834, 0.4584, 0.375, 0.1667, 0.5417, 0.4167, 18); for (let k = 0; k < 4; k++) mb(-0.2084, 0.2084 + k * 0.0625, 0.3334, 0.2084, 0.24 + k * 0.0625, 0.35, 45);
     cylY(0, -0.27, 0.125, 0.1667, 1.1667, 51); cylY(0, -0.27, 0.08, 1.1667, 1.25, 51); mb(-0.0417, 1.25, -0.3125, 0.0417, 1.3334, -0.2292, 53); mb(-0.125, 0.8334, -0.4167, 0.125, 0.875, -0.125, 39);
     for (const x of [-0.375, 0.2917]) cylX(0.125, -0.3125, 0.125, x, x + 0.0834, 21); for (const x of [-0.25, 0.1667]) cylX(0.0625, 0.29, 0.0625, x, x + 0.0834, 21);
     mb(-0.25, 0.7084, 0.0417, -0.2084, 0.875, 0.0834, 39); mb(0.2084, 0.7084, 0.0417, 0.25, 0.875, 0.0834, 39); mb(-0.25, 0.875, 0.0417, 0.25, 0.9167, 0.0834, 39);
@@ -315,19 +264,28 @@ const M = {
     mb(-0.0209, 1.0834, 0.6, 0.0209, 1.75, 0.6417, 17); mb(-0.0834, 1, 0.5834, 0.0417, 1.0834, 0.6667, 39); mb(-0.0834, 1.0417, 0.5834, -0.0417, 1.125, 0.6667, 39);
   }),
 };
-for (const [f, a, b, c] of [['grau', 46, 47, 29], ['leder', 20, 41, 17], ['rot', 48, 49, 17]]) for (const art of ['mitte', 'links', 'rechts', 'ecke', 'hocker']) M['sofa_' + art + '_' + f] = sofa(art, a, b, c);
-
+// Farbe eines Objekts in die Palette: A, B (heller), C (dunkler) und die umgefärbten Nummern alter Modelle (it.um)
+const misch = (hex, ziel, t) => new THREE.Color(hex).lerp(new THREE.Color(ziel), t).getHex();
+function palette(it) {
+  const p = [...(PAL ||= makePalette(0x00e5ff))], F0 = FARBEN[it.farbe]; if (!F0) return p;
+  const [, hex, glut] = F0, marmor = /marmor|beton/.test(it.farbe), e = (color) => (glut ? { color, group: 'glow', jitter: 0 } : { color, jitter: marmor ? 0.16 : 0.05 });
+  const f = [e(hex), e(misch(hex, 0xffffff, 0.045)), { color: glut ? misch(hex, 0x000000, 0.75) : misch(hex, 0x000000, 0.4), jitter: 0.05 }];
+  p[A] = f[0]; p[B] = f[1]; p[C] = f[2];
+  for (const [n, k] of Object.entries(it.um || {})) p[n] = f[k];
+  return p;
+}
 // Fertiges Modell eines Objekts (Geometrie zwischengespeichert und geteilt, nie freigeben)
-const fertig = new Map(); let PAL = null;
+const fertig = new Map(); let PAL = null, D = null;
+const bauer = (it) => { D ||= designs({ frei, teppich, rand, SCHRIFT }); return M[it.m] || (D[it.m] && D[it.m](it)); };
 export function itemModell(id) {
-  if (!M[id]) return new THREE.Group();
-  if (!fertig.has(id)) fertig.set(id, M[id](PAL ||= makePalette(0x00e5ff)));
+  const it = itemById(id), b = bauer(it); if (!b) return new THREE.Group();
+  if (!fertig.has(id)) fertig.set(id, b(palette(it)));
   const g = fertig.get(id).clone(); g.traverse((o) => { o.userData.shared = true; o.castShadow = o.receiveShadow = false; });
   return g;
 }
 // Größe in m für Greifen und Kamera
 export function itemHoehe(id) { const it = itemById(id); return it.kind === 'wand' ? it.h * WAND : it.h; }
-export const hatModell = (id) => !!M[id];
+export const hatModell = (id) => !!bauer(itemById(id));
 
 // Poster A0 (84 × 117 cm = 20 × 28 Voxel), Auto-Motiv mit Schriftzug und Rahmen, flach an der Wand (Ebene x = 0)
 function posterPiece(pal, seed) {

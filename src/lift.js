@@ -2,6 +2,7 @@
 // setHeight(h): Oberkante der Gummiteller in m. setSwing(s): 0 = Arme eingeklappt (Auto kann durchfahren), 1 = unter dem Auto.
 import * as THREE from 'three';
 import { VoxGrid, geometriesToGroup } from './voxel.js';
+import { FARBEN } from './garagenKatalog.js';
 
 const V = 1 / 24;
 const PAL = [, { color: 0x2f5d9e, jitter: 0.03 }, { color: 0x8d949b, jitter: 0.04 }, { color: 0x2b2e33, jitter: 0.04 }, { color: 0xd9b22b, jitter: 0.03 }, { color: 0x1c1d20, jitter: 0.02 }];
@@ -66,6 +67,11 @@ function teil(list) {
 }
 
 export function buildStage(it, W, H = 4) {
+  // Lackfarbe des Objekts (garagenKatalog.js) nur für diesen Aufbau in die Paletten setzen
+  const a = PAL[1], b = P2[1], c = P2[7], f = FARBEN[it.farbe]; if (f) { PAL[1] = { ...a, color: f[1] }; P2[1] = { ...b, color: f[1] }; P2[7] = { ...c, color: f[1] }; }
+  try { return buildStage0(it, W, H); } finally { PAL[1] = a; P2[1] = b; P2[7] = c; }
+}
+function buildStage0(it, W, H) {
   const group = new THREE.Group(), max = Math.min(it.hub, H - 1.75), auf = new THREE.Group();
   let api;
   if (it.stufe === 3) api = buildLift(W, { height: Math.min(3.3, H - 0.08) });
