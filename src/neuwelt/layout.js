@@ -37,6 +37,10 @@ export function coastX(z) {   // x der Wasserlinie bei z
 // Hafenbecken (Industriebecken mit Betonkaimauern), nach Westen offen zum Meer
 export const BASIN = { x0: 118, x1: 215, z0: 405, z1: 530 };
 export const HARBOR = [[100, 365], [200, 285], [252, 285], [252, 614], [100, 614]];   // Kaiflächen (Julius' grüne Linien), Süden bis an die Küstenstraße
+// Kaimauer zum Meer (Julius, 2026-12-23): Hafenboden eben bis zur geraden Mauer an der Wasserlinie, keine Böschung.
+// Je Stück: Mauer bei x0 von z0 bis z1; am Nord- und Südende Stirnmauern zum Strand
+export const KAI = [{ x0: 125, z0: 345, z1: 405 }, { x0: 114, z0: 530, z1: 616 }];
+export const inKai = (x, z) => KAI.some((K) => x >= K.x0 && x < 150 && z >= K.z0 && z < K.z1);
 export function inHarbor(x, z) {
   let inside = false;
   for (let i = 0, j = HARBOR.length - 1; i < HARBOR.length; j = i++) {
@@ -77,7 +81,9 @@ export const ZONEN = [
   { zone: 'gewStr', x0: 802, z0: 330, x1: 893, z1: 455 },   // östlich davon bis Gasse G7, beidseits Allee 16/10 (Grenzen = Straßenmitten)
 ];
 export function zoneAt(x, z) { for (let i = 0; i < ZONEN.length; i++) { const Q = ZONEN[i]; if (x >= Q.x0 && x < Q.x1 && z >= Q.z0 && z < Q.z1) return i; } return -1; }
-export const inFarm = (x, z) => (x > 800 && z > 960) || z > 1115 || x > 1185;
+// Südost-Viertel (Julius, 2026-12-23): bis an Landstraße 33 Stadt statt Felder
+const inSuedost = (x, z) => x > 800 && x <= 1185 && z > 960 && z < 1100 - Math.max(0, x - 1000) * 0.55;
+export const inFarm = (x, z) => ((x > 800 && z > 960) || z > 1115 || x > 1185) && !inSuedost(x, z);
 
 // ---------- Straßen ----------
 // pts: Eckpunkte; r: Eckenradius; style: Brückenart (stone, stoneBig, beam, concrete, brick);
@@ -101,7 +107,11 @@ const bankLine = (x0, x1, side, off) => {
 
 // Wohnviertel mit mittelgroßen Häusern (Julius, 2026-12-17): Blöcke mit Mitte in diesen Rechtecken [x0, z0, x1, z1]
 // werden geschlossene Mittelhaus-Zeilen (Zone 'mid'), auch nahe am Highway; kein Gewerbehof
-export const MIDZONE = [[360, 810, 484, 940]];
+// dazu das Südost-Viertel (Julius, 2026-12-23) südlich der Straße 21 und beidseits der Bahn an Allee 37
+export const MIDZONE = [[360, 810, 484, 940], [835, 880, 1190, 1100], [1118, 712, 1190, 880]];
+// Südost-Viertel: große Blöcke bekommen innen Wohngassen mit Häusern statt eines leeren Hofs
+export const inNeuSuedost = (x, z) => MIDZONE.slice(1).some(([x0, z0, x1, z1]) => x >= x0 && x <= x1 && z >= z0 && z <= z1);
+export const inGassenZone = (x, z) => x > 835 && x < 1190 && z > 880 && z < 1100;
 export const inMidZone = (x, z) => MIDZONE.some(([x0, z0, x1, z1]) => x >= x0 && x <= x1 && z >= z0 && z <= z1);
 
 export const ROADS = [
@@ -208,12 +218,20 @@ export const ROADS = [
   S('F7', 'Gasse', 'lane', [[1000, 330], [1000, 456]]),
   S('F8', '', 'street', [[890, 700], [890, 875]]),
 
+  // Südost-Viertel (Julius' grüne Linien, 2026-12-23): vierspurige Alleen zwischen Straße 21, Kreisel 8/23 und Landstraße 33
+  S('35', 'Allee 35', 'avenue', [[890, 875], [890, 1100]]),
+  S('36', 'Allee 36', 'avenue', [[995, 875], [995, 1100]]),
+  S('22s', 'Allee 22', 'avenue', [[1060, 875], [1060, 980]]),
+  S('37', 'Allee 37', 'avenue', [[1170, 700], [1170, 1006.5]]),
+  S('21o', 'Allee 21', 'avenue', [[1060, 875], [1170, 875]]),
+  S('38', 'Allee 38', 'avenue', [[890, 992], [945, 976], [1060, 980], [1110, 1039.5]], { r: [0, 60, 30, 0] }),
+
   // Landstraßen (rund) mit Feldern dazwischen
   S('33', 'Landstraße 33', 'country', [[766, 1100], [1000, 1100], [1300, 935]], { r: [0, 90, 0], style: 'beam', lattice: true }),
   S('34', 'Landstraße 34', 'country', [[1110, 1040], [1300, 1290]]),
 
   // Bahn (lila): vom Hafen hoch, erhöht durch die Stadt, ab Straße 22 ebenerdig nach Osten
-  S('B', 'Bahn', 'rail', [[150, 392], [205, 392], [205, 255], [620, 255], [620, 740], [680, 805], [1300, 805]], { r: 40, style: 'rail' }),
+  S('B', 'Bahn', 'rail', [[128, 392], [205, 392], [205, 255], [620, 255], [620, 740], [680, 805], [1300, 805]], { r: 40, style: 'rail' }),
 ];
 
 // Kreisverkehre (Mittelpunkt, Radius der Fahrbahnmitte)
@@ -262,5 +280,6 @@ export const VIEWS = [
   ['Kreisel 7/5', 430, 50, 360, 484, 14, 290],
   ['Bahn am Fluss', 680, 30, 560, 620, 20, 470],
   ['Seitenarm', 860, 40, 860, 770, 10, 760],
+  ['Südost-Viertel', 1030, 110, 1160, 1030, 14, 960],
   ['Felder', 1000, 80, 1250, 1050, 14, 1050],
 ];

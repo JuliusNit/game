@@ -98,6 +98,19 @@ export function hafenTeile(w) {
   out.push(box(X, zT, CL / 2, 1.22, ySp, ySp + 0.6, B.CONT_YELLOW));          // Spreader
   out.push({ t: 'cont', cx: X, cz: zT, L: CL, y0: ySp - CH, m: B.CONT_ORANGE, bb: [X - CL / 2 - 0.1, zT - 1.4, X + CL / 2 + 0.1, zT + 1.4] });
 
+  // ---------- Kaimauer zum Meer: Abdeckkante, Fender an der Wand, Poller; Prellbock am Gleisende ----------
+  for (const Q of L.KAI) {
+    const len = Q.z1 - Q.z0;
+    out.push(box(Q.x0 + 0.2, (Q.z0 + Q.z1) / 2, 0.3, len / 2, G - 0.35, G + 0.17, B.CONCRETE));
+    for (let z = Q.z0 + 5; z < Q.z1 - 2; z += 10) {
+      out.push(box(Q.x0 - 0.2, z + 5 < Q.z1 - 1 ? z + 5 : z + 2, 0.2, 0.3, L.WATER_Y - 0.6, G - 0.5, B.CONT_DARK));      // Fender
+      out.push(box(Q.x0 + 1.1, z, 0.17, 0.17, G, G + 0.5, B.CONT_DARK), box(Q.x0 + 1.1, z, 0.27, 0.27, G + 0.5, G + 0.67, B.CONT_DARK));   // Poller
+    }
+  }
+  { const x = 129.6, z = 392;
+    for (const dz of [-0.72, 0.72]) out.push(box(x, z + dz, 0.14, 0.14, G, G + 1.25, B.CONT_DARK), box(x - 0.6, z + dz, 0.6, 0.12, G, G + 0.5, B.CONT_DARK));
+    for (let i = 0; i < 5; i++) out.push(box(x + 0.2, z - 1.2 + i * 0.6, 0.14, 0.3, G + 0.85, G + 1.25, i % 2 ? B.CONT_WHITE : B.CONT_RED)); }
+
   // ---------- Zaun entlang der Hafengrenze ----------
   const H = L.HARBOR, step = 0.25;
   const footNear = (x, z, r) => {
