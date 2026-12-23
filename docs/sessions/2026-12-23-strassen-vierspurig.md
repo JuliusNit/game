@@ -16,4 +16,4 @@ Julius hat auf der Karte vier Straßen grün markiert: „mach die grünen Stra�
 - Bilder: `bilder/2026-12-23-vierspurig.jpg`.
 
 ## Offen
-- Ein Tuning-Laden (Süden, an Straße 11) steht rund 20 m weiter westlich als vorher, sein altes Haus stand auf der neuen Spur.
+- Nichts. Läden stehen höchstens ein paar Meter neben ihrem alten Platz, weil die Häuser zurückgerückt sind.
