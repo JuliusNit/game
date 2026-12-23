@@ -345,7 +345,7 @@ function fireRay(W, x0, y0, z0, h) {
   const dx = Math.sin(a), dz = Math.cos(a);
   // Wand: Strahl in 0,25-m-Schritten
   let tHit = W.range, what = null;
-  for (let t = 0; t < W.range; t += 0.25) if (world.topAt(x0 + dx * t, z0 + dz * t, y0 + 0.3) > y0) { tHit = t; what = 'wall'; break; }
+  for (let t = 0; t < W.range; t += 0.25) if (fussAt(x0 + dx * t, z0 + dz * t, y0 + 0.3) > y0) { tHit = t; what = 'wall'; break; }
   const tv = traffic.raycast(x0, y0, z0, dx, dz, tHit);
   if (tv) { tHit = tv.t; what = tv; }
   let cop = null;
@@ -555,9 +555,11 @@ function equipFootGun() {
   if (game.foot) game.foot.reload = 0;
   weaponHud();
 }
+// Boden für Figuren (mit Treppen und Laderampen)
+const fussAt = (x, z, y) => (world.fussAt ? world.fussAt(x, z, y) : world.topAt(x, z, y));
 function footBlocked(x, z, y) {
   for (const [ox, oz] of [[FOOT_R, 0], [-FOOT_R, 0], [0, FOOT_R], [0, -FOOT_R]]) {
-    if (world.topAt(x + ox, z + oz, y + 0.5) > y + 0.6) return true;
+    if (fussAt(x + ox, z + oz, y + 0.5) > y + 0.6) return true;
     if (world.isWater(x + ox, z + oz) && !world.deckAt(x + ox, z + oz)) return true;
   }
   return false;
@@ -570,7 +572,7 @@ function exitCar() {
   let x = player.x + c * 1.5, z = player.z - s * 1.5;
   if (footBlocked(x, z, player.y)) { x = player.x - c * 1.5; z = player.z + s * 1.5; }
   if (footBlocked(x, z, player.y)) { toast('Hier kann man nicht aussteigen', '#f39c12'); return; }
-  game.foot = { x, z, y: world.topAt(x, z, player.y + 0.5), vy: 0, h: player.heading, down: 0, recoil: 0, kx: 0, kz: 0, reload: 0 };
+  game.foot = { x, z, y: fussAt(x, z, player.y + 0.5), vy: 0, h: player.heading, down: 0, recoil: 0, kx: 0, kz: 0, reload: 0 };
   camState.pitch = 0.45; camState.dragT = 0;
   city.add(footWalker());
   equipFootGun();
@@ -657,7 +659,7 @@ function updateFoot(dt, t) {
   for (const p of police) if (Math.abs(p.car.y - f.y) < 2) footPushBox(f, p.car.x, p.car.z, p.car.heading, p.car.hl || 2.3, p.car.hw || 0.95, p.car.speed);
   if (Math.abs(player.y - f.y) < 2) footPushBox(f, player.x, player.z, player.heading, 2.3, 0.95, player.speed);
   // Höhe: Stufen hoch, sonst fallen
-  const ground = world.topAt(f.x, f.z, f.y + 0.6);
+  const ground = fussAt(f.x, f.z, f.y + 0.6);
   // Springen (Leertaste / Sprung-Knopf): nur vom Boden, einmal pro Druck, ca. 0,9 m hoch
   if (controls.jump && !f.jumpHeld && f.down <= 0 && !game.scope && f.y - ground < 0.06 && f.vy <= 0) {
     f.vy = JUMP_V; f.y = Math.max(f.y, ground); audio.burst(0.05, 300, 0.15);
@@ -669,11 +671,14 @@ function updateFoot(dt, t) {
   if (f.vy > 0 || f.y > ground) { f.vy -= 20 * dt; f.y = Math.max(ground, f.y + f.vy * dt); if (f.y === ground) { land(f.vy); f.vy = 0; } }
 
   // Figur stellen
-  w.position.set(f.x, f.y, f.z);
+  // Auf Treppen gleitet die Figur von Stufe zu Stufe, statt zu springen
+  const dyS = f.y - (f.ys ?? f.y);
+  f.ys = f.vy !== 0 || Math.abs(dyS) > 0.6 ? f.y : f.ys === undefined ? f.y : f.ys + dyS * Math.min(1, dt * 16);
+  w.position.set(f.x, f.ys, f.z);
   w.rotation.set(f.down > 0.4 ? -Math.PI / 2 * Math.min(1, (f.down - 0.4) * 4) : 0, f.h, 0);
   if (f.down > 0.4) w.position.y += 0.15;
   const P = w.userData.parts;
-  const air = f.y - world.topAt(f.x, f.z, f.y + 0.6) > 0.15;
+  const air = f.y - fussAt(f.x, f.z, f.y + 0.6) > 0.15;
   const a = moving && !air ? Math.sin(f.anim) * 0.7 : 0;
   P.legL.rotation.x = air ? -0.6 : a; P.legR.rotation.x = air ? 0.3 : -a; // in der Luft: Beine angewinkelt
   f.recoil = Math.max(0, f.recoil - dt * 6);
@@ -1926,7 +1931,7 @@ function sightLine(x0, y0, z0, x1, y1, z1) {
   const n = Math.ceil(Math.hypot(x1 - x0, z1 - z0) / 1.2);
   for (let i = 1; i < n; i++) {
     const k = i / n, x = x0 + (x1 - x0) * k, z = z0 + (z1 - z0) * k, y = y0 + (y1 - y0) * k;
-    if (world.topAt(x, z, y + 0.3) > y) return false;
+    if (fussAt(x, z, y + 0.3) > y) return false;
   }
   return true;
 }
@@ -2052,7 +2057,7 @@ function deployCrew(p) {
     const x = c.x + co * side * ((p.U.hw || 0.95) + 0.6) - s * back, z = c.z - s * side * ((p.U.hw || 0.95) + 0.6) - co * back;
     if (footBlocked(x, z, c.y) || inVehicle(x, z, c.y)) continue;
     const mesh = buildOfficer(p.U.look, p.U.gun);
-    const o = { unit: p, mesh, x, z, y: world.topAt(x, z, c.y + 0.5), h: c.heading, hp: p.kind === 'swat' || p.kind === 'army' ? 4 : 2, fireT: 0.6 + Math.random() * 1.2, dead: 0, back: false, t: Math.random() * 5 };
+    const o = { unit: p, mesh, x, z, y: fussAt(x, z, c.y + 0.5), h: c.heading, hp: p.kind === 'swat' || p.kind === 'army' ? 4 : 2, fireT: 0.6 + Math.random() * 1.2, dead: 0, back: false, t: Math.random() * 5 };
     mesh.position.set(o.x, o.y, o.z);
     city.add(mesh);
     p.crew.push(o); officers.push(o);
@@ -2101,7 +2106,7 @@ function updateOfficers(dt) {
     if (gx !== undefined) {
       const a = Math.atan2(gx - o.x, gz - o.z), v = (run ? 4.2 : 2) * dt;
       const nx = o.x + Math.sin(a) * v, nz = o.z + Math.cos(a) * v;
-      if (!footBlocked(nx, nz, o.y) && (o.back || !inVehicle(nx, nz, o.y))) { o.x = nx; o.z = nz; o.y = world.topAt(nx, nz, o.y + 0.6); moving = true; }
+      if (!footBlocked(nx, nz, o.y) && (o.back || !inVehicle(nx, nz, o.y))) { o.x = nx; o.z = nz; o.y = fussAt(nx, nz, o.y + 0.6); moving = true; }
       o.h = o.back ? a : Math.atan2(T.x - o.x, T.z - o.z);
     } else o.h = Math.atan2(T.x - o.x, T.z - o.z);
     if (o.back && Math.hypot(c.x - o.x, c.z - o.z) < 1.8) { // eingestiegen
@@ -2576,9 +2581,9 @@ function updateFootCamera(dt) {
   const base = new THREE.Vector3(f.x, head, f.z);
   for (let k = 1; k <= 12; k++) {
     const q = k / 12, px = base.x + (target.x - base.x) * q, pz = base.z + (target.z - base.z) * q, py = base.y + (target.y - base.y) * q;
-    if (world.topAt(px, pz, py) > py - 0.4) { target.lerpVectors(base, target, Math.max(0.15, (k - 1.5) / 12)); break; }
+    if (fussAt(px, pz, py) > py - 0.4) { target.lerpVectors(base, target, Math.max(0.15, (k - 1.5) / 12)); break; }
   }
-  const gTop = world.topAt(target.x, target.z, target.y);
+  const gTop = fussAt(target.x, target.z, target.y);
   if (target.y < gTop + 0.3) target.y = gTop + 0.3; // nicht unter den Boden
   camState.pos.lerp(target, Math.min(1, dt * 12));
   camera.position.copy(camState.pos);
