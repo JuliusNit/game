@@ -54,6 +54,13 @@ export const SONGS = [
   { name: 'Hetzjagd', style: 'neuro', bpm: 184, key: 38, bars: 1, scale: 'harm', prog: [[0, 'm'], [8, 'M'], [5, 'm'], [7, 'M'], [0, 'm'], [3, 'M'], [1, 'M'], [7, 'M']], voice: 'super', lift: 2, seed: 139,
     arp: '012.012.012.0121', dr: { k: ['x.........x.....', 'x..x......x..x..', 'x.....x...x.....', 'x.x...x...x..x..'] },
     mel: ['7/1 7/1 9/2 7/2 ./2 11/4 9/4', '11/1 11/1 12/2 11/2 ./2 9/4 7/4', '10/1 10/1 12/2 10/2 ./2 9/2 7/2 5/4', '8/1 8/1 10/2 11/2 ./2 8/4 6/4', '7/1 7/1 9/2 11/2 ./2 14/4 11/4', '13b/4 11/4 9/4 8/4', '12/4 10/4 8b/8', '8/2 10/2 11/4 13/8'] },
+  // Nur während einer Lieferung für Voss (nur: 'liefer'): tickt nervös, bleibt angespannt, ohne Jagd zu sein
+  { name: 'Heiße Ware', style: 'neuro', nur: 'liefer', bpm: 172, key: 41, bars: 2, scale: 'harm', prog: [[0, 'm9'], [8, 'maj7'], [5, 'm7'], [7, '7']], voice: 'bell', lift: 1, seed: 167,
+    arp: '0.0.1.0.2.0.1.0.', dr: { k: ['x.........x.....', 'x.........x..x..', 'x.........x.....', 'x..x......x.....'] }, bass: ['r-....r-..r-.f-.', 'r-....r-..o-.f-.'],
+    mel: ['7/2 ./2 7/2 8/2 7/4 ./4', '4/2 ./2 4/2 5/2 4/8', '8/2 ./2 8/2 9/2 8/4 7/4', '5/6 4/2 2/8', '9/2 ./2 9/2 10/2 9/4 8/4', '11/6 9/2 8/8', '10/3 8/3 6/2 8/8', '7/4 6/4 4/8'] },
+  { name: 'Kalter Schweiß', style: 'neuro', nur: 'liefer', bpm: 178, key: 38, bars: 2, scale: 'phr', prog: [[0, 'm7'], [1, 'maj7'], [10, 'm7'], [8, 'maj7']], voice: 'super', lift: 2, seed: 173,
+    arp: '01.01.2.01.01.3.', bass: ['r-.r..r-.r..o-f-', 'r-.r..r-.r..f-o-'],
+    mel: ['0/2 1/2 0/2 4/6 ./4', '0/2 1/2 0/2 5/6 4/4', '2/2 4/2 5/2 7/6 5/4', '4/4 1/4 0/8', '7/2 8/2 7/2 11/6 ./4', '10/2 8/2 7/2 8/6 4/4', '9/2 8/2 7/2 5/6 4/4', '5/4 4/4 1/8'] },
   { name: 'Wellenbrecher', style: 'metal', bpm: 138, key: 38, bars: 1, scale: 'min', prog: [[0, 'm'], [8, 'M'], [3, 'M'], [10, 'M']], lift: 2, seed: 149,
     riffs: { a: 'x.xxx.xxx.xx0-3-x.xxx.xx5---3---', b: '0-----0-0---x.xx8-----8-8---x.xx3-----3-3---x.xxa-----a-a---x.xx' },
     mel: ['7/6 9/2 11/4 9/4', '12/6 11/2 9/8', '11/6 9/2 13/4 11/4', '10/6 8/2 10/8', '14/6 13/2 11/4 9/4', '12/4 11/2 9/2 7/8', '9/4 11/4 13/4 11/4', '10/4 8/4 6/8'] },
@@ -91,6 +98,7 @@ const POOLS = {
   garage: { liquid: 1 },
   drive: { liquid: 3, rollers: 4, metal: 1.5, bigbeat: 1 },
   chase: { neuro: 3, metal: 2 },
+  liefer: { neuro: 1 }, // nur die Stücke mit nur: 'liefer'
 };
 
 // ---------- Muster (16tel je Takt) ----------
@@ -245,8 +253,9 @@ export class Music {
     const pool = POOLS[scene] || POOLS.drive;
     // nicht dieselben Stücke kurz hintereinander; seltene Stile (Metal, Big Beat) nicht zweimal am Stück
     const last = this.song && this.song.style;
-    const cands = SONGS.filter((s) => pool[s.style] && !this.history.slice(-6).includes(s) && !(s.style === last && (last === 'metal' || last === 'bigbeat')));
-    const list = cands.length ? cands : SONGS.filter((s) => pool[s.style]);
+    const passt = (s) => pool[s.style] && (s.nur ? s.nur === scene : scene !== 'liefer');
+    const cands = SONGS.filter((s) => passt(s) && !this.history.slice(-6).includes(s) && !(s.style === last && (last === 'metal' || last === 'bigbeat')));
+    const list = cands.length ? cands : SONGS.filter((s) => passt(s) && s !== this.song);
     const w = (s) => pool[s.style] * (s.mel ? 1.6 : 1); // die melodischen Stücke kommen öfter
     let sum = 0; for (const s of list) sum += w(s);
     let x = Math.random() * sum;
@@ -286,7 +295,7 @@ export class Music {
         this.scene = this.pendingScene; this.pendingScene = null;
         const pool = POOLS[this.scene];
         // Jagd vorbei -> immer ein neues Stück zum Durchatmen
-        if (!pool[this.song.style] || urgent || this.leaving === 'chase') this.startSong(this.pick(this.scene), urgent);
+        if (!pool[this.song.style] || (this.song.nur === 'liefer') !== (this.scene === 'liefer') || urgent || this.leaving === 'chase') this.startSong(this.pick(this.scene), urgent);
       } else if (this.forceNext || (c >= 0 && c % this.cycleLen === 0 && c > 0 && ++this.cycles >= this.maxCycles)) {
         this.forceNext = false;
         this.startSong(this.pick(this.scene), false);

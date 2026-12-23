@@ -71,6 +71,7 @@ function cloneModel(m) {
   return out;
 }
 
+const STREIFEN = 3; // Streifenwagen auf Patrouille
 export class Traffic {
   constructor(scene, world, count = 30, hwCount = 14, lights = null, trucks = { hw: 8, city: 4 }) {
     this.scene = scene; this.world = world; this.cars = []; this.lights = lights;
@@ -141,6 +142,41 @@ export class Traffic {
     }
     this.chases = [];
     for (let i = 0; i < CHASES; i++) this.addChase(i);
+    this.streifen = []; this.streifeNah = 1;
+    for (let i = 0; i < STREIFEN; i++) this.addStreife(i);
+  }
+
+  // ---------- Polizeistreife: fährt ohne Blaulicht im normalen Verkehr mit (Lieferungen: story/lieferung.js) ----------
+  addStreife(i) {
+    const st = { ...computeStats(defaultState()), body: 'limo', wheelR: undefined, wb: undefined, rideHeight: 0.2, exhaust: null, scoop: false };
+    const model = buildCarModel(st, { police: true }); model.headlight.clear(); this.scene.add(model.group);
+    model.st = st; model.opts = { police: true };
+    const c = { model, mode: 'city', speed: 0, max: 10.5, wait: 0, wheel: 0, y: 0, streife: true, flash: 0, fernT: 5 + i * 15 };
+    const E = this.graph.edges.filter((e) => e.len > 30 && e.cls !== 'country');
+    this.enterEdge(c, E[Math.floor((i + 0.5) / STREIFEN * E.length)], i % 2 ? 1 : -1, 0, 0.5);
+    this.setzStreife(c); this.streifen.push(c); this.cars.push(c);
+  }
+  setzStreife(c) {
+    const p = polyAt(c.P, c.u), q = polyAt(c.P, c.u + 1);
+    c.x = p.x; c.z = p.z; c.y = c.yT = p.y; c.heading = Math.atan2(q.x - p.x, q.z - p.z); c.knock = null; c.wait = 0; c.speed = 8;
+  }
+  // Weit weg vom Spieler: nach einer Weile in seiner Nähe (außer Sichtweite) wieder auftauchen, damit man ab und zu einer
+  // begegnet. streifeNah < 1 = öfter (während einer Lieferung). fern = diese Streife sofort abseits neu einsetzen
+  updateStreifen(dt, player, fern = null) {
+    for (const c of fern ? [fern] : this.streifen) {
+      if (!fern) {
+        if (c.hidden || Math.hypot(c.x - player.x, c.z - player.z) < 280) continue;
+        c.fernT -= dt; if (c.fernT > 0) continue;
+      }
+      c.fernT = (20 + Math.random() * 40) * this.streifeNah;
+      const lo = fern ? 250 : 120, hi = fern ? 600 : 230, E = this.graph.edges.filter((e) => e.len > 30 && e.cls !== 'country');
+      for (let k = 0; k < 60; k++) {
+        const e = E[Math.floor(Math.random() * E.length)], m = pathAt(e.path, e.len / 2), d = Math.hypot(m.x - player.x, m.z - player.z), dir = Math.random() < 0.5 ? 1 : -1;
+        if (d < lo || d > hi || (this.clear && this.onRoute(m.x, m.z, m.y, Math.atan2(m.tx * dir, m.tz * dir)))) continue;
+        if (this.cars.some((o) => o !== c && !o.hidden && Math.hypot(o.x - m.x, o.z - m.z) < 14)) continue;
+        this.enterEdge(c, e, dir, 0, 0.5); this.setzStreife(c); break;
+      }
+    }
   }
 
   // ---------- Verfolgungsjagd: Kolonne aus 2–3 Szene-Autos + Streifenwagen ----------
@@ -396,6 +432,7 @@ export class Traffic {
     this.dt = dt; this.player = player;
     this.updateLod(dt, player);
     for (const c of this.cars) {
+      if (c.streife && c.hidden) { this.place(c, 0, night); continue; } // verfolgt gerade den Spieler (main.js police)
       if (c.fuse > 0) { c.fuse -= dt; if (c.fuse <= 0) this.explode(c); }
       if (c.dead) { c.deadT -= dt; c.speed = 0; if (c.deadT <= 0) this.respawn(c, player); this.place(c, dt, night); continue; }
       if (this.knocked(c, dt)) { this.place(c, dt, night); continue; }
@@ -451,6 +488,7 @@ export class Traffic {
       this.place(c, dt, night);
     }
     this.updateChases(dt, player);
+    this.updateStreifen(dt, player);
   }
 
   updateHw(c, dt, player, night) {
@@ -499,7 +537,7 @@ export class Traffic {
       for (const w of m.wheels) w.spin.rotation.x = c.wheel;
       m.beam.visible = night && !c.dead; // Wrack: Licht aus
       if (m.headlight) m.headlight.visible = false;
-      if (m.lightbar) { const on = Math.floor(performance.now() / 1000 * 6 + c.flash) % 2 === 0; m.lightbar.blue.visible = on; m.lightbar.red.visible = !on; }
+      if (m.lightbar) { const on = Math.floor(performance.now() / 1000 * 6 + c.flash) % 2 === 0; m.lightbar.blue.visible = on && !c.streife; m.lightbar.red.visible = !on && !c.streife; }
     }
   }
 
