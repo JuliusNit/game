@@ -521,3 +521,27 @@ body.kino #verdacht { display: none; }
 #zzz span { flex-basis: 100%; text-align: center; font-size: 12px; line-height: 1.6; color: #c9ccd2; }
 @keyframes zzz { 0%, 100% { transform: translateY(0); opacity: 0.5; } 50% { transform: translateY(-10px); opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { #muede.an, #zzz b, #verdacht b { animation: none; } }
+
+/* ---------- Charakter-Editor (src/charakterEditor.js) ---------- */
+#ce { position: fixed; inset: 0; z-index: 25; font-family: 'Press Start 2P', 'Pixelify Sans', monospace; color: #fff; user-select: none; -webkit-user-select: none; }
+#ce.hidden, #ce .hidden { display: none; }
+#ce-zug { position: absolute; inset: 0; touch-action: none; cursor: grab; } #ce-zug:active { cursor: grabbing; }
+#ce-titel { position: absolute; left: calc(16px + env(safe-area-inset-left)); top: 16px; font-size: 15px; color: #f39c12; text-shadow: 3px 3px 0 #000; pointer-events: none; }
+#ce-rows { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+#ce .ce-row > * { position: absolute; left: 0; top: 0; }
+#ce .ce-pf { width: 48px; height: 48px; padding: 0; pointer-events: auto; touch-action: manipulation; }
+#ce .ce-pf .pxi { width: 28px; height: 28px; image-rendering: pixelated; } #ce .ce-pf[data-d="1"] .pxi { transform: scaleX(-1); }
+#ce .ce-row.an .ce-pf { outline: 3px solid #f39c12; outline-offset: -3px; }
+#ce .ce-nm { display: flex; flex-direction: column; gap: 5px; width: max-content; max-width: 190px; padding: 6px 8px; background: rgba(13,15,18,0.78); font-size: 10px; line-height: 1.35; text-shadow: 2px 2px 0 #000; pointer-events: none; }
+#ce .ce-nm b { font-weight: 400; } #ce .ce-nm span { font-size: 8px; color: #aab0b8; } #ce .ce-nm i { font-style: normal; font-size: 9px; color: #f1c40f; }
+#ce-back { position: absolute; left: calc(10px + env(safe-area-inset-left)); bottom: calc(10px + env(safe-area-inset-bottom)); width: 60px; height: 60px; }
+#ce-back .pxi { width: 32px; height: 32px; image-rendering: pixelated; }
+#ce-save { position: absolute; left: 50%; bottom: calc(8px + env(safe-area-inset-bottom)); transform: translateX(-50%); min-width: 190px; height: 48px; padding: 0 18px; font-family: inherit; font-size: 13px; color: #111; background: #39d353; border: 4px solid #0b0c0e; box-shadow: inset -4px -4px 0 #1f8f35, inset 4px 4px 0 #a6f5b2, 3px 3px 0 #000; cursor: pointer; }
+#ce-save:active { filter: brightness(0.85); }
+#ce-kopf { position: absolute; right: calc(10px + env(safe-area-inset-right)); top: 10px; bottom: 10px; width: min(330px, 42vw); display: none; flex-direction: column; justify-content: safe center; gap: 12px; padding: 12px; overflow-y: auto; background: rgba(23,25,29,0.94); border: 4px solid #0b0c0e; box-shadow: inset 3px 3px 0 #2c3038, 3px 3px 0 #000; }
+#ce.kopf #ce-kopf { display: flex; } #ce.kopf #ce-save { left: calc((100% - min(330px, 42vw) - 20px) / 2); }
+#ce-kopf label { font-size: 8px; color: #aab0b8; } #ce .ce-sw { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 6px; }
+#ce .ce-sw > * { width: 34px; height: 34px; padding: 0; border: 3px solid #0b0c0e; cursor: pointer; position: relative; } #ce .ce-sw > .on { outline: 3px solid #fff; outline-offset: -3px; }
+#ce .ce-frei { background: conic-gradient(#e33, #fd3, #3c4, #3cf, #55f, #e3c, #e33); overflow: hidden; } #ce .ce-frei input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+#ce .ce-w { display: grid; grid-template-columns: 1fr auto 104px auto; align-items: center; gap: 6px; } #ce .ce-w b { font-weight: 400; font-size: 8px; text-align: center; line-height: 1.4; } #ce .ce-w .ce-pf { width: 42px; height: 42px; } #ce .ce-w.an label { color: #f39c12; }
+@media (max-height: 520px) { #ce-kopf { gap: 7px; padding: 8px; justify-content: flex-start; } #ce .ce-sw > * { width: 29px; height: 29px; } #ce .ce-sw { gap: 4px; margin-top: 3px; } #ce .ce-w .ce-pf { width: 38px; height: 36px; } #ce .ce-nm { max-width: 140px; font-size: 9px; } #ce-save { height: 44px; } }

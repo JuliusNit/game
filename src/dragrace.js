@@ -10,6 +10,7 @@ import * as THREE from 'three';
 import { DRAG } from './geo.js';
 import { VoxGrid, geometriesToGroup } from './voxel.js';
 import { TREE_LAMPS, TREE_GRID, dragTreeModel } from './dragprops.js';
+import { NEONS } from './tuning.js';
 import { CLASSES, classOf, classBadge, perfIndex, buildMatch } from './klassen.js';
 
 const V = 1 / 16;
@@ -57,14 +58,15 @@ export class DragRace {
 
   // ---------------------------------------------------------------- Tuner-Treff
   // Gegner-Auto, so stark wie das des Spielers
-  randomBuild() { const st = this.c.playerStats(); return buildMatch(classOf(st), perfIndex(st)); }
+  // (große Wette: Auto etwas stärker) mit Unterboden-Licht in wechselnder Farbe
+  randomBuild(tier) { const st = this.c.playerStats(); this.glow = (this.glow ?? Math.floor(Math.random() * NEONS.length)) + 1; return buildMatch(classOf(st), perfIndex(st) + tier * 1.5 - 1, { spread: 1, glow: this.glow }); }
   // Fahrerlager-Auto neu aufbauen, wenn der Spieler inzwischen in einer anderen Klasse fährt
   reclass(t, ci) {
     if (t.ci === ci) return;
-    t.ci = ci; t.stats = this.randomBuild(); t.et = null;
+    t.ci = ci; t.stats = this.randomBuild(t.tier); t.et = null;
     const { city, buildCarModel } = this.c;
     city.remove(t.model.group);
-    t.model = buildCarModel(t.stats);
+    t.model = buildCarModel(t.stats, { glowLight: false });
     t.model.group.position.set(t.home.x, t.home.y, t.home.z);
     t.model.group.rotation.y = Math.PI;
     if (t.model.headlight) t.model.headlight.visible = false;
@@ -77,8 +79,8 @@ export class DragRace {
     // fünf Autos nebeneinander, Nase zur Halle; Stufen gemischt
     const tiers = [0, 1, 2, 1, 0];
     tiers.forEach((tier, i) => {
-      const stats = this.randomBuild();
-      const model = buildCarModel(stats);
+      const stats = this.randomBuild(tier);
+      const model = buildCarModel(stats, { glowLight: false });
       const x = 503 + i * 4.2, z = 93;
       const y = world.topAt(x, z, -100);
       model.group.position.set(x, y, z);
@@ -193,7 +195,7 @@ export class DragRace {
       if (!spot.tuners || spot.tunersT < performance.now() - 120000 || spot.tunersCls !== perfIndex(playerStats())) {
         spot.tunersT = performance.now(); spot.tunersCls = perfIndex(playerStats());
         let ni = Math.floor(Math.random() * NAMES.length);
-        spot.tuners = [0, 1, 2].map((tier) => ({ tier, ci, stats: this.randomBuild(), name: NAMES[ni++ % NAMES.length], et: null }));
+        spot.tuners = [0, 1, 2].map((tier) => ({ tier, ci, stats: this.randomBuild(tier), name: NAMES[ni++ % NAMES.length], et: null }));
       }
     }
     if (this.myEt == null || this.myStats !== playerStats() || this.myS !== this.S) { this.myStats = playerStats(); this.myS = this.S; this.myEt = this.simulate(this.myStats); }
@@ -239,14 +241,14 @@ export class DragRace {
       const npc = new Car(t.stats, world);
       npc.reset(b.x, b.z, this.dir, this.groundY(b.x, b.z));
       if (this.street) {
-        t.model = this.c.buildCarModel(t.stats); this.c.city.add(t.model.group);
+        t.model = this.c.buildCarModel(t.stats, { glowLight: false }); this.c.city.add(t.model.group);
         this.placeTree(); this.treeHolder.visible = true;
         // Strecke samt Bremsweg in beiden Richtungen verkehrsfrei
         const fw = [-30, this.S.len + 160].map((s) => ({ ...this.pos(0, s), y: this.S.y }));
         this.c.traffic.setClear([...fw, ...fw.slice().reverse()]);
         this.clearCorridor();
       }
-      this.race = { t, T, npc, phase: 'stage', clock: 0, amberAt: 1.6 + Math.random() * 0.8, react: 0.16 + (2 - t.tier) * 0.08 + Math.random() * 0.12,
+      this.race = { t, T, npc, phase: 'stage', clock: 0, amberAt: 1.6 + Math.random() * 0.8, react: 0.12 + (2 - t.tier) * 0.06 + (5 - t.ci) * 0.02 + Math.random() * 0.08,
         green: null, my: null, their: null, myTrap: 0, theirTrap: 0, myReact: null, jump: false };
       if (t.person) t.person.visible = false;
       this.c.resetCamera();
