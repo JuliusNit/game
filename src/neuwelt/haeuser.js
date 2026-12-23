@@ -1057,7 +1057,7 @@ export function buildHouses(W) {
     // Rechtwinklige Ecken bekommen ein Eckhaus; an Kurven, Kreiseln, stumpfen, spitzen und einspringenden Ecken steht die
     // gemeinsame Wand auf der Winkelhalbierenden, die Häuser werden Trapeze und füllen den Streifen ohne Lücke.
     const segsAll = [];
-    let nHof = 0; if (zone === 'mid') for (let z = bl.z0; z <= bl.z1; z++) for (let x = bl.x0; x <= bl.x1; x++) if (lab[x + N * z] === bl.id && F[x + N * z] >= Z.set + Z.D + 0.5) nHof++;
+    let nHof = 0, yHof = 0; if (zone === 'mid') for (let z = bl.z0; z <= bl.z1; z++) for (let x = bl.x0; x <= bl.x1; x++) if (lab[x + N * z] === bl.id && F[x + N * z] >= Z.set + Z.D + 0.5) { nHof++; yHof += W.th[x + N * z]; }
     const wantDrive = !gassen && nHof >= 300 && (Math.hypot(cx - START[0], cz - START[1]) < 60 || hsh(bl.id, 88) < 0.4);
     const denseLoop = (lp, E, m, corners, nrm) => {
       for (const k of corners) {
@@ -1149,11 +1149,13 @@ export function buildHouses(W) {
       }
       // Hofeinfahrt (5 m) zwischen zwei geraden Häusern, wo der Hof genutzt wird; sonst bleibt die Zeile zu
       if (wantDrive && !drives.has(bl.id)) {
-        const c = front.map((h) => ({ h, dp: depthAt(h) })).filter(({ h, dp }) => h.w0 === h.n && h.w1 === h.n && h.l >= 12.5 && dp > 2 * Z.D && atRoad((h.p0[0] + h.p1[0]) / 2, (h.p0[1] + h.p1[1]) / 2));
-        for (const { h } of c.sort((a, b) => b.h.l - a.h.l)) {
-          const D5 = 5, n = h.n, e = h.p1, a = [e[0] - h.t[0] * D5, e[1] - h.t[1] * D5], q = [a, e, [e[0] + n[0] * (Z.D + 1), e[1] + n[1] * (Z.D + 1)], [a[0] + n[0] * (Z.D + 1), a[1] + n[1] * (Z.D + 1)]];
+        const c = front.map((h) => ({ h, dp: depthAt(h) })).filter(({ h, dp }) => (h.w0 === h.n || h.w1 === h.n) && h.l >= 12.5 && dp > 2 * Z.D && atRoad((h.p0[0] + h.p1[0]) / 2, (h.p0[1] + h.p1[1]) / 2));
+        const dy = (h) => Math.abs(thAt((h.p0[0] + h.p1[0]) / 2, (h.p0[1] + h.p1[1]) / 2) - yHof / nHof);   // Straße möglichst auf Hofhöhe
+        for (const { h } of c.sort((a, b) => dy(a.h) - dy(b.h))) {
+          const D5 = 5, n = h.n, end = h.w1 === h.n, e = end ? h.p1 : [h.p0[0] + h.t[0] * D5, h.p0[1] + h.t[1] * D5], a = [e[0] - h.t[0] * D5, e[1] - h.t[1] * D5], q = [a, e, [e[0] + n[0] * (Z.D + 1), e[1] + n[1] * (Z.D + 1)], [a[0] + n[0] * (Z.D + 1), a[1] + n[1] * (Z.D + 1)]];
           if (!free(placed, q) || !okIn(q, bl.id, -0.05)) continue;
-          h.p1 = a; h.l -= D5; placed.push({ q, b: bbOf(q) }); drives.set(bl.id, q);
+          if (end) h.p1 = a; else h.p0 = e;
+          h.l -= D5; placed.push({ q, b: bbOf(q) }); drives.set(bl.id, q);
           laneOut(a, [-n[0], -n[1]], h.t, 0, 1, 0, D5);
           break;
         }
