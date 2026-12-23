@@ -1,0 +1,98 @@
+// Seitenleiste der großen Karte: Info zum angetippten Symbol (Rennen mit Startgeld, Gewinn und Gegnern, Garagen, Läden,
+// Aufträge) und Schalter zum Ein- und Ausblenden der Symbole. Zeichnet nur; Handeln übernimmt main.js über ctx.
+import { classBadge } from './klassen.js';
+
+// [Kennung, Name, Symbol, passt der Marker?]
+export const GRUPPEN = [
+  ['street', 'Straßenrennen', 'street', (m) => m.kind === 'street'],
+  ['drag', 'Drag-Rennen', 'drag', (m) => m.kind === 'drag'],
+  ['drift', 'Drift-Strecken', 'drift', (m) => m.kind === 'drift'],
+  ['fremd', 'Rennen anderer Klassen', 'street', (m) => !!m.fremd],
+  ['garage', 'Garagen', 'garage', (m) => m.kind === 'garage'],
+  ['tuning', 'Tuning-Shops', 'tuning', (m) => m.kind === 'tuning'],
+  ['autohaus', 'Autohäuser', 'autohaus', (m) => m.kind === 'autohaus'],
+  ['makler', 'Immobilienmakler', 'makler', (m) => m.kind === 'makler'],
+  ['jobs', 'Aufträge', 'legal', (m) => m.kind === 'legal' || m.kind === 'crime'],
+];
+const ORTE = {
+  tuning: 'Teile, Lack und Felgen für dein Auto.', autohaus: 'Neue Autos ansehen und kaufen.', makler: 'Häuser und Garagen kaufen.',
+  legal: 'Eine Lieferung abholen und zum Ziel bringen.', crime: 'Heiße Ware für die Mafia: mehr Geld, aber illegal.',
+};
+const NAMEN = { tuning: 'Tuning-Shop', autohaus: 'Autohaus', makler: 'Immobilienmakler', legal: 'Lieferauftrag', crime: 'Mafia-Auftrag', garage: 'Garage', drag: 'Drag Club', bank: 'Bank', moebel: 'Möbelhaus', waffen: 'Waffenladen' };
+const ART = { street: 'Straßenrennen', drag: 'Drag-Rennen', drift: 'Drift-Strecke' };
+
+export class KartenSeite {
+  // ctx: { el, state, save(), fmt, symbol(kind) → Bild-Adresse, avatar(id) → Bild-Adresse, rennen(spot) → Daten, markers(), geaendert(), zu(),
+  //        annehmen(m, gegner), hinfahren(m), teleport(m) | null, garage(m) → { besitz, preis } }
+  constructor(ctx) {
+    this.c = ctx; this.liste = []; this.m = null; this.opt = 0;
+    ctx.el.addEventListener('click', (e) => { const b = e.target.closest('[data-k]'); if (b && !b.disabled) this.klick(b.dataset.k, b.dataset.v); });
+  }
+  aus() { return (this.c.state.karteAus ||= []); }
+  sichtbar(m) { return !GRUPPEN.some(([id, , , f]) => this.aus().includes(id) && f(m)); }
+  waehle(liste) { this.liste = liste; this.m = liste.length === 1 ? liste[0] : null; this.opt = 0; this.zeige(); this.c.el.scrollTop = 0; }
+  klick(k, v) {
+    const { c, m } = this;
+    if (k === 'zu') return c.zu();
+    if (k === 'weg') { this.liste = []; this.m = null; }
+    if (k === 'liste') this.m = null;
+    if (k === 'eins') { this.m = this.liste[+v]; this.opt = 0; }
+    if (k === 'opt') this.opt = +v;
+    if (k === 'filter') {
+      const a = this.aus(), i = a.indexOf(v); if (i < 0) a.push(v); else a.splice(i, 1);
+      this.pruefe();
+    }
+    if (k === 'alle') { c.state.karteAus = v === '1' ? [] : GRUPPEN.map((g) => g[0]); this.pruefe(); }
+    if (k === 'annehmen') return c.annehmen(m, this.opt);
+    if (k === 'hin') return c.hinfahren(m);
+    if (k === 'tele') return c.teleport(m);
+    this.zeige();
+  }
+  pruefe() { this.c.save(); this.liste = this.liste.filter((m) => this.sichtbar(m)); if (this.m && !this.sichtbar(this.m)) this.m = null; if (this.liste.length === 1) this.m = this.liste[0]; }
+  name(m) { return m.spot ? m.spot.name : m.name || NAMEN[m.kind] || 'Ort'; }
+  zeige() {
+    const { c, liste, m } = this;
+    let h = '<button class="mk-zu" data-k="zu">Karte schließen</button>';
+    if (m) h += m.spot ? this.rennKarte(m) : this.ortKarte(m);
+    else if (liste.length) h += `<div class="mk-karte"><div class="mk-kopf"><b>Hier gibt es ${liste.length}</b><button data-k="weg" aria-label="Auswahl schließen">✕</button></div>
+      ${liste.map((q, i) => `<button class="mk-eins" data-k="eins" data-v="${i}"><img src="${c.symbol(q.kind)}" alt=""><span>${this.name(q)}</span>${q.spot?.ci != null ? classBadge(q.spot.ci) : ''}</button>`).join('')}</div>`;
+    else h += '<div class="mk-tipp">Symbol antippen für Infos. Straße antippen setzt ein Ziel.</div>';
+    const alle = c.markers(), aus = this.aus();
+    h += `<div class="mk-karte"><div class="mk-kopf"><b>Anzeigen</b><span><button data-k="alle" data-v="1">Alle</button><button data-k="alle" data-v="0">Keine</button></span></div><div class="mk-filter">`;
+    for (const [id, name, sym, f] of GRUPPEN) {
+      const n = alle.filter(f).length; if (!n) continue;
+      h += `<button data-k="filter" data-v="${id}" class="${aus.includes(id) ? 'aus' : ''}" aria-pressed="${!aus.includes(id)}"><img src="${c.symbol(sym)}" alt=""><span>${name}</span><i>${n}</i></button>`;
+    }
+    c.el.innerHTML = h + '</div></div>';
+    c.geaendert();
+  }
+  kopf(m, unter) {
+    return `<div class="mk-kopf"><img src="${this.c.symbol(m.kind)}" alt=""><div><b>${this.name(m)}</b><small>${unter}</small></div>
+      <button data-k="${this.liste.length > 1 ? 'liste' : 'weg'}" aria-label="Zurück">${this.liste.length > 1 ? '‹' : '✕'}</button></div>`;
+  }
+  rennKarte(m) {
+    const { c } = this, p = m.spot, R = c.rennen(p), km = p.len >= 1000 ? (p.len / 1000).toFixed(1).replace('.', ',') + ' km' : p.len + ' m';
+    let h = `<div class="mk-karte ${m.kind}">` + this.kopf(m, `${ART[m.kind]} · ${km}${p.laps > 1 ? ` · ${p.laps} Runden` : ''} ${R.klasse != null ? classBadge(R.klasse) : ''}`);
+    if (p.desc) h += `<div class="mk-text">${p.desc}</div>`;
+    const g = R.gegner, o = m.kind === 'drag' ? g[Math.min(this.opt, g.length - 1)] : null;
+    const start = o ? o.einsatz : R.einsatz, ziel = o ? o.gewinn : R.gewinn;
+    h += `<div class="mk-geld"><div><small>Startgeld</small><b>${start ? c.fmt(start) : 'keins'}</b></div><div><small>${m.kind === 'drift' ? 'Gold' : 'Sieg'}</small><b class="plus">+${c.fmt(ziel)}</b></div></div>`;
+    if (R.zusatz) h += `<div class="mk-text">${R.zusatz}</div>`;
+    if (g.length) h += `<div class="mk-text">${o ? 'Gegner aussuchen' : 'Du fährst gegen'}</div>` + g.map((q, i) => {
+      const inn = `<img class="ava" src="${c.avatar(q.id)}" alt=""><span><b>${q.name}</b><small>${q.auto ? q.auto + '<br>' : ''}${q.text}</small></span>`;
+      return o ? `<button class="mk-geg${q === o ? ' an' : ''}" data-k="opt" data-v="${i}" aria-pressed="${q === o}">${inn}</button>` : `<div class="mk-geg">${inn}</div>`;
+    }).join('');
+    const arm = !c.state.infinite && c.state.money < (start || 0);
+    if (m.fremd) h += `<div class="mk-text">Hier starten nur Autos der Klasse ${classBadge(R.klasse)}. Dein Auto: ${classBadge(R.meine)}</div>`;
+    else h += `<button class="big" data-k="annehmen"${arm ? ' disabled' : ''}>${arm ? 'Zu wenig Geld' : 'Annehmen'}</button>`;
+    return h + '<button class="big alt" data-k="hin">Nur hinfahren</button></div>';
+  }
+  ortKarte(m) {
+    const { c } = this, G = m.kind === 'garage' ? c.garage(m) : null;
+    let h = '<div class="mk-karte">' + this.kopf(m, G ? (G.besitz ? 'Deine Garage' : `Zu verkaufen${G.preis ? ' · ' + c.fmt(G.preis) : ''}`) : NAMEN[m.kind] || '');
+    if (ORTE[m.kind]) h += `<div class="mk-text">${ORTE[m.kind]}</div>`;
+    const tele = G && G.besitz && c.state.infinite;
+    if (tele) h += '<button class="big" data-k="tele">Hinteleportieren</button>';
+    return h + `<button class="big${tele ? ' alt' : ''}" data-k="hin">Hinfahren</button></div>`;
+  }
+}

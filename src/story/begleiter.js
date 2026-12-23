@@ -52,7 +52,7 @@ export class Begleiter {
     const P = this.c.ort();
     const p = L.map((q) => ({ q, d: Math.hypot(q.x - P.x, q.z - P.z) + Math.random() * 250 })).sort((a, b) => a.d - b.d)[0].q;
     state.story.strecke = p.id; races.anbieten(p);
-    return wegpunkt(p.x, p.z) ? p : null;
+    return wegpunkt(p.x, p.z, p.y) ? p : null;
   }
   vorschlag() {
     const st = this.stufe, n = this.c.state.story.vorschlaege = (this.c.state.story.vorschlaege || 0) + 1;

@@ -182,16 +182,12 @@ export class DragRace {
     this.el.classList.add('hidden');
     this.c.setDialog(false);
   }
-  // Im lila Kreis: Gegner und Wette wählen
-  offer(spot) {
-    const { state, fmt, wanted, playerStats } = this.c;
-    if (this.race) return;
-    if (wanted() > 0) { this.c.toast('Mit der Polizei im Nacken fährt hier keiner gegen dich!', '#e74c3c'); return; }
-    const ci = classOf(playerStats());   // nur Gegner derselben Leistungsklasse
+  // Gegner und Zeiten für eine Strecke (Start-Dialog und Info-Karte der großen Karte)
+  waehle(spot) {
+    const { playerStats } = this.c, ci = classOf(playerStats());   // nur Gegner derselben Leistungsklasse
     if (this.street) {
-      if (!spot) return;
       this.spot = spot; this.S = spot.strip;
-      // je Strecke drei Gegner, neu ausgewürfelt nach 2 Minuten
+      // je Strecke drei Gegner, neu ausgewürfelt nach 2 Minuten (auf der Karte angenommen: bleiben, tunersT = Infinity)
       if (!spot.tuners || spot.tunersT < performance.now() - 120000 || spot.tunersCls !== perfIndex(playerStats())) {
         spot.tunersT = performance.now(); spot.tunersCls = perfIndex(playerStats());
         let ni = Math.floor(Math.random() * NAMES.length);
@@ -202,10 +198,26 @@ export class DragRace {
     const opts = this.street ? spot.tuners : [0, 1, 2].map((tier) => this.tuners.find((t) => t.tier === tier));
     if (!this.street) for (const t of opts) this.reclass(t, ci);
     for (const t of opts) if (t.et == null) t.et = this.simulate(t.stats);
+    return { opts, ci };
+  }
+  karte(spot) {
+    const { opts, ci } = this.waehle(spot);
+    return { klasse: ci, meine: ci, zusatz: `Deine Zeit: ca. ${this.myEt.toFixed(2).replace('.', ',')} s`,
+      gegner: opts.map((t) => ({ id: t.name, name: t.name, auto: t.stats.carName, text: `ca. ${t.et.toFixed(2).replace('.', ',')} s · Startgeld ${this.c.fmt(betOf(t))}`, einsatz: betOf(t), gewinn: betOf(t) })) };
+  }
+  // auf der Karte angenommen (Gegner i) und am Start angekommen
+  starte(spot, i) { const { opts } = this.waehle(spot); spot.tunersT = 0; this.start(opts[i]); }
+  // Im lila Kreis: Gegner und Wette wählen
+  offer(spot) {
+    const { state, fmt, wanted } = this.c;
+    if (this.race) return;
+    if (wanted() > 0) { this.c.toast('Mit der Polizei im Nacken fährt hier keiner gegen dich!', '#e74c3c'); return; }
+    if (this.street && !spot) return;
+    const { opts, ci } = this.waehle(spot);
     const rows = opts.map((t, i) => {
       const bet = betOf(t);
       const can = state.infinite || state.money >= bet;
-      return `<button class="drag-opp${can ? '' : ' off'}" data-i="${i}"${can ? '' : ' disabled'}>
+      return `<button class="drag-opp${can ? '' : ' off'}" data-i="${i}"${can ? '' : ' disabled'}>${this.c.avatar ? `<img class="ava" src="${this.c.avatar(t.name)}" alt="">` : ''}
         <b>${t.name}</b> ${classBadge(t.ci)}<br>
         ${t.stats.carName} · Bestzeit ca. ${t.et.toFixed(2).replace('.', ',')} s<br>
         Wette: <b>${fmt(bet)}</b></button>`;

@@ -50,6 +50,8 @@ import { CARRIER_KICK } from './trucks.js';
 import { StreetRaces } from './streetrace.js';
 import { POOL as NEU_POOL } from './neuwelt/strecken.js';
 import { buildMarkerIcon } from './markericon.js';
+import { avatarURL } from './avatar.js';
+import { KartenSeite } from './karteSeite.js';
 import { Messung, initAbsturzSpur, phaseMerken } from './messung.js';
 import { buildTankModel, buildArmyTruckModel, buildHeliModel, TANK, ARMY, LOOKS } from './military.js';
 
@@ -704,6 +706,7 @@ city.add(flame);
 
 // ---------- Marker (Läden, Jobs) ----------
 const markers = [];
+const floatIcons = {};
 const FLOAT_ICON = { street: 1, drift: 1, drag: 1, finish: 1, checkpoint: 1 };
 function makeBeacon(color, kind) {
   const g = new THREE.Group();
@@ -712,7 +715,8 @@ function makeBeacon(color, kind) {
   const ring = new THREE.Mesh(new THREE.TorusGeometry(2.8, 0.25, 4, 8), new THREE.MeshBasicMaterial({ color }));
   ring.rotation.x = Math.PI / 2; ring.position.y = 0.3;
   g.add(beam, ring);
-  if (FLOAT_ICON[kind]) { const ic = buildMarkerIcon(ICON_ART[kind === 'finish' || kind === 'checkpoint' ? 'street' : kind], color); ic.position.y = 3.6; g.add(ic); g.userData.icon = ic; }
+  if (FLOAT_ICON[kind]) { const ic = (floatIcons[kind + color] ||= buildMarkerIcon(ICON_ART[kind === 'finish' || kind === 'checkpoint' ? 'street' : kind], color)).clone(); // gleiche Symbole teilen ihre Geometrie
+    ic.position.y = 3.6; g.add(ic); g.userData.icon = ic; }
   return g;
 }
 function addMarker(m) {
@@ -788,10 +792,10 @@ function init() {
     // Teile, die fest an die alte Karte gebunden sind (Dragstrip, Bahn, Wüste, ), gibt es in der neuen Welt noch nicht; Rennen/Drift-Strecken siehe unten
     props = { update() {} };
     train = { boxes: [], update() {}, collide() { return false; } };
-    // Drag-Rennen auf geraden Straßen aus dem Strecken-Pool (kind 'drag', oranges Ampel-Symbol); fertig → 3 neue Angebote
+    // Drag-Rennen auf geraden Straßen aus dem Strecken-Pool (kind 'drag', oranges Ampel-Symbol)
     drag = new DragRace({ city, world, traffic, get player() { return player; }, Car, buildCarModel, buildPerson, animatePerson, computeStats, defaultState, PARTS, PAINTS, audio, toast, fmt, state, saveState,
       setDialog: (v) => { game.dialog = v; }, playerStats: () => stats, wanted: () => game.wanted, resetCamera: () => { camState.init = false; }, melde: (n) => begleiter?.melde(n),
-      street: true, onDone: (spot) => races.reroll(spot) });
+      avatar: (id) => avatarURL(renderer, id), street: true, onDone: (spot) => races.reroll(spot) });
   } else {
     props = new Props(city, world);
     new DragProps(city, world);
@@ -807,11 +811,11 @@ function init() {
     train = new Train(city, world);
     cacti = new Cacti(city, world);
   }
-  // Straßenrennen und Drift-Strecken: 3 Angebote auf der Karte aus dem Pool der jeweiligen Welt
+  // Straßenrennen und Drift-Strecken: alle Strecken aus dem Pool der jeweiligen Welt stehen auf der Karte
   // (alte Welt racepool.js, neue Welt neuwelt/strecken.js)
   races = new StreetRaces({ city, world, nav, traffic, get player() { return player; }, Car, buildCarModel, computeStats, defaultState, PARTS, PAINTS, audio, toast, fmt, state, saveState,
     setDialog: (v) => { game.dialog = v; }, playerStats: () => stats, wanted: () => game.wanted, resetCamera: () => { camState.init = false; }, addMarker, removeMarker, setWanted: (n) => setWanted(n), melde: (n) => begleiter?.melde(n), get flagArt() { return ICON_ART.street; },
-    pool: NEUWELT ? NEU_POOL : undefined });
+    avatar: (id) => avatarURL(renderer, id), pool: NEUWELT ? NEU_POOL : undefined });
   races.initOffers();
   peds = new Pedestrians(city, world, NEUWELT ? 40 : 26);
   // Spawnpunkte für Polizei überall im Straßennetz
@@ -1815,7 +1819,8 @@ function drawMkMap(im) {
   const ctx = cv.getContext('2d');
   ctx.imageSmoothingEnabled = false;
   ctx.fillStyle = '#000'; ctx.fillRect(0, 0, S, S);
-  ctx.drawImage(minimapBg, 0, 0, N, N, 0, 0, S, S);
+  ctx.imageSmoothingEnabled = true;
+  ctx.drawImage(minimapBg, 0, 0, S, S);
   if (!p) return;
   const k = S / N, x = p.x * k, y = p.z * k, r = 70 * k + S * 0.04;
   ctx.fillStyle = 'rgba(26,188,156,0.45)'; ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
@@ -2811,7 +2816,9 @@ function drawMinimap() {
   mm.rotate(rot);
   mm.scale(k, k);
   mm.imageSmoothingEnabled = false;
-  mm.drawImage(minimapBg, -player.x, -player.z);
+  mm.imageSmoothingEnabled = true;
+  mm.drawImage(minimapBg, -player.x, -player.z, N, N);
+  mm.imageSmoothingEnabled = false;
   if (game.route) {
     // verpixelte Navi-Linie
     mm.fillStyle = '#000';
@@ -2836,6 +2843,7 @@ function drawMinimap() {
 }
 
 // ---------- Große Karte: zoomen (Mausrad, zwei Finger, +/−), verschieben (ziehen), Ziel antippen ----------
+let mapHits = [];   // gezeichnete Symbole { x, y, list } in Kartenpixeln, zum Antippen
 const mapView = { cx: N / 2, cz: N / 2, zoom: 1 };
 const MAP_ZMIN = 1, MAP_ZMAX = 8;
 function mapScale() { return $('bigmap').width / N * mapView.zoom; }
@@ -2859,7 +2867,10 @@ function drawBigMap() {
   const S = cv.width, s = mapScale(), half = N / 2 / mapView.zoom;
   ctx.imageSmoothingEnabled = false;
   ctx.fillStyle = '#000'; ctx.fillRect(0, 0, S, S);
-  ctx.drawImage(minimapBg, mapView.cx - half, mapView.cz - half, 2 * half, 2 * half, 0, 0, S, S);
+  const bp = minimapBg.width / N; // Kartenbild: Pixel je Meter
+  ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
+  ctx.drawImage(minimapBg, (mapView.cx - half) * bp, (mapView.cz - half) * bp, 2 * half * bp, 2 * half * bp, 0, 0, S, S);
+  ctx.imageSmoothingEnabled = false;
   if (game.route) {
     const px = Math.max(3, Math.round(s * 2.4));
     for (const col of ['#000', game.routeColor || '#b06bff']) {
@@ -2873,14 +2884,34 @@ function drawBigMap() {
   // ganze Gerätepixel je Kunst-Pixel, damit die Symbole scharf bleiben
   const dpr = S / (cv.clientWidth || S);
   const ip = (mapView.zoom >= 2 ? 30 : 24) * dpr; // Symbolgröße in Gerätepixeln (Julius 2026-12-20: kleiner)
-  // angebotene Strecken (Straßenrennen/Drift): Verlauf blass, solange kein Rennen läuft
-  if (!(races && races.active)) for (const m of markers) {
-    if (!m.preview) continue;
-    ctx.fillStyle = { street: 'rgba(46,204,113,0.55)', drag: 'rgba(255,140,26,0.7)' }[m.kind] || 'rgba(176,107,255,0.6)';
-    const e = Math.max(2, Math.round(s * 1.3));
-    for (const p of m.preview) { const [x, y] = toScreen(p.x, p.z); ctx.fillRect(Math.round(x - e / 2), Math.round(y - e / 2), e, e); }
+  // Verlauf der angetippten Strecke
+  const sel = seite.m;
+  if (sel?.preview && !races.active) for (const [e, f] of [[Math.max(5, s * 5) + 2 * dpr, '#000'], [Math.max(5, s * 5), { street: '#2ecc71', drag: '#ff5a1a' }[sel.kind] || '#c98bff']]) {
+    ctx.strokeStyle = f; ctx.lineWidth = e; ctx.lineJoin = ctx.lineCap = 'round'; ctx.beginPath();
+    sel.preview.forEach((p, i) => ctx[i ? 'lineTo' : 'moveTo'](...toScreen(p.x, p.z)));
+    ctx.stroke();
   }
-  for (const m of markers) { const [x, y] = toScreen(m.x, m.z); if (x < -30 || y < -30 || x > S + 30 || y > S + 30) continue; drawIcon(ctx, m.kind, x, y, ip); }
+  // Symbole; Rennen, die sich überdecken würden, teilen sich eins mit Anzahl (antippen = Liste)
+  mapHits = [];
+  const rennt = races.active || (drag && drag.active);
+  for (const m of [...markers].sort((a, b) => (a.fremd ? 1 : 0) - (b.fremd ? 1 : 0))) {
+    if ((m.spot && rennt) || !seite.sichtbar(m)) continue;
+    const [x, y] = toScreen(m.x, m.z); if (x < -30 || y < -30 || x > S + 30 || y > S + 30) continue;
+    const h = m.spot && mapHits.find((q) => q.list[0].spot && Math.hypot(q.x - x, q.y - y) < ip * 0.85);
+    if (h) h.list.push(m); else mapHits.push({ x, y, list: [m] });
+  }
+  for (const h of [...mapHits].reverse()) {
+    const m = h.list[0];
+    if (h.list.includes(sel)) { ctx.fillStyle = 'rgba(255,211,77,0.9)'; ctx.strokeStyle = '#000'; ctx.lineWidth = 2 * dpr; ctx.beginPath(); ctx.arc(h.x, h.y, ip * 0.78, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); }
+    ctx.globalAlpha = m.fremd ? 0.6 : 1;
+    drawIcon(ctx, m.kind, h.x, h.y, ip);
+    ctx.globalAlpha = 1;
+    if (h.list.length > 1) {
+      const r = 7 * dpr, bx = h.x + ip * 0.5, by = h.y - ip * 0.45;
+      ctx.fillStyle = '#ffd34d'; ctx.strokeStyle = '#000'; ctx.lineWidth = 1.5 * dpr; ctx.beginPath(); ctx.arc(bx, by, r, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#000'; ctx.font = `bold ${10 * dpr}px sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(h.list.length, bx, by + 0.5 * dpr);
+    }
+  }
   // nur Symbole, keine Beschriftung (Julius 2026-12-18); Name/Länge/Geld stehen im Angebots-Dialog
   // Spieler-Pfeil
   const [ppx, ppy] = toScreen(player.x, player.z);
@@ -2896,30 +2927,59 @@ function openBigMap() {
   // Zeichenfläche = echte Gerätepixel (kein Skalieren beim Anzeigen)
   const cv = $('bigmap'), d = Math.round(cv.clientWidth * (window.devicePixelRatio || 1));
   if (d > 100 && cv.width !== d) { cv.width = d; cv.height = d; }
-  drawBigMap();
+  seite.waehle([]);   // zeichnet auch die Karte
 }
 function closeBigMap() { $('bigmap-wrap').classList.add('hidden'); }
 // Ziel setzen oder entfernen (Weltkoordinaten)
 // Wegpunkt mit Route setzen; false, wenn keine Straße in der Nähe ist
-function setWaypoint(x, z) {
-  const t2 = nav.nearest(x, z);
+function setWaypoint(x, z, y) {
+  const t2 = nav.nearest(x, z, y);
   if (t2 < 0) return false;
   const M = N / 2, c = t2 % (M * M), wx = (c % M) * 2 + 1, wz = Math.floor(c / M) * 2 + 1;
   if (game.waypoint) removeMarker(game.waypoint);
-  game.waypoint = addMarker({ kind: 'waypoint', x: wx, z: wz, color: 0xb06bff });
+  nimmAn(null);
+  game.waypoint = addMarker({ kind: 'waypoint', x: wx, z: wz, y, color: 0xb06bff });
   game.routeT = 0;
   updateRoute(0, true);
   return true;
 }
-function mapTap(x, z) {
-  // Garage antippen (alle freigeschaltet bei „Unendlich Geld“) = direkt hinteleportieren
-  if (state.infinite) {
-    const r = 16 * ($('bigmap').width / ($('bigmap').clientWidth || 1)) / mapScale();
-    let best = null, bd = r;
-    for (const p of world.places) if (p.type === 'garage' && ownsGar(p)) { const d = Math.hypot(p.x - x, p.z - z); if (d < bd) { bd = d; best = p; } }
-    if (best) { teleportGarage(best); return; }
+// auf der Karte angenommenes Rennen { m: Marker, i: Drag-Gegner }: startet, sobald man am Start ankommt
+function nimmAn(v) {
+  if (game.angenommen?.m.spot.tuners) game.angenommen.m.spot.tunersT = 0;
+  game.angenommen = v;
+  if (v?.m.spot.tuners) v.m.spot.tunersT = Infinity;   // die ausgesuchten Drag-Gegner bleiben
+}
+function startAngenommen() {
+  const { m, i } = game.angenommen, p = m.spot;
+  if (races.active || (drag && drag.active)) return false;
+  // Lage hat sich geändert: der normale Dialog im Kreis klärt es
+  const K = m.kind === 'drag' ? drag.karte(p) : races.karte(p), geld = m.kind === 'drag' ? K.gegner[i].einsatz : K.einsatz;
+  if (game.wanted > 0 || m.fremd || (!state.infinite && state.money < geld)) {
+    nimmAn(null); toast(game.wanted > 0 ? 'Erst die Polizei abhängen!' : 'Zu wenig Geld fürs Startgeld', '#e74c3c'); return false;
   }
-  if (game.waypoint && Math.hypot(game.waypoint.x - x, game.waypoint.z - z) < 12 / Math.sqrt(mapView.zoom)) { removeMarker(game.waypoint); game.waypoint = null; game.route = null; toast('Wegpunkt gelöscht'); drawBigMap(); return; }
+  game.angenommen = null; game.ignoreMarker = m;
+  if (game.waypoint) { removeMarker(game.waypoint); game.waypoint = null; game.route = null; }
+  if (m.kind === 'drag') drag.starte(p, i); else races.starte(p);
+  return true;
+}
+function fahrHin(m, text) {
+  if (!setWaypoint(m.x, m.z, m.y)) { toast('Da führt keine Straße hin'); return false; }
+  toast(text, '#b06bff'); closeBigMap(); return true;
+}
+const garVon = (m) => world.places.find((p) => p.type === 'garage' && Math.hypot(p.x - m.x, p.z - m.z) < 1);
+const symbolURL = {};
+const seite = new KartenSeite({ el: $('map-seite'), state, save: () => saveState(state), fmt,
+  symbol: (k) => (symbolURL[k] ||= iconSprite(k, 2).toDataURL()), avatar: (id) => avatarURL(renderer, id),
+  rennen: (p) => (p.kind === 'drag' ? drag.karte(p) : races.karte(p)), markers: () => markers, geaendert: () => drawBigMap(), zu: () => closeBigMap(),
+  annehmen: (m, i) => { if (fahrHin(m, 'Angenommen! Fahr zum Start')) nimmAn({ m, i }); },
+  hinfahren: (m) => fahrHin(m, 'Route gesetzt'), teleport: (m) => teleportGarage(garVon(m)),
+  garage: (m) => { const p = garVon(m); return { besitz: !!p && ownsGar(p), preis: GAR_TYPES[p?.room?.size]?.price }; } });
+// Karte angetippt (Kartenpixel): Symbol → Info in der Seitenleiste, Wegpunkt → löschen, sonst Ziel setzen
+function mapTap(px, py) {
+  const cv = $('bigmap'), r = 18 * cv.width / (cv.clientWidth || cv.width), [x, z] = toWorld(px, py);
+  const hit = mapHits.filter((h) => h.list[0].kind !== 'target' && h.list[0].kind !== 'checkpoint').map((h) => ({ h, d: Math.hypot(h.x - px, h.y - py) })).filter((q) => q.d < r).sort((a, b) => a.d - b.d)[0]?.h;
+  if (hit && hit.list[0].kind === 'waypoint') { removeMarker(game.waypoint); game.waypoint = null; game.route = null; nimmAn(null); toast('Wegpunkt gelöscht'); drawBigMap(); return; }
+  if (hit) { seite.waehle(hit.list); return; }
   if (!setWaypoint(x, z)) { toast('Da führt keine Straße hin'); return; }
   toast('Route gesetzt', '#b06bff');
   drawBigMap();
@@ -2949,7 +3009,7 @@ function mapTap(x, z) {
     if (!ptrs.has(e.pointerId)) return;
     const p = local(e);
     ptrs.delete(e.pointerId);
-    if (ptrs.size === 0 && moved <= 8 && e.type === 'pointerup') { const [x, z] = toWorld(p[0], p[1]); mapTap(x, z); }
+    if (ptrs.size === 0 && moved <= 8 && e.type === 'pointerup') mapTap(p[0], p[1]);
     if (ptrs.size < 2) pinch = 0;
   };
   cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
@@ -3107,6 +3167,11 @@ function updateCity(dt, t) {
   game.nearMarker = null;
   if (intro.active) for (const m of markers) m.mesh.visible = false;   // auch Rennen, die erst im Intro dazukommen
   for (const m of intro.active ? [] : [...markers]) {
+    if (m.mapOnly) continue;
+    if (m.spot) { // Rennen-Kreise: nicht während eines Rennens, nicht jenseits des Nebels
+      const da = !races.active && !(drag && drag.active) && Math.hypot(m.x - player.x, m.z - player.z) < 420;
+      m.mesh.visible = da; if (!da) continue;
+    }
     m.mesh.children[1].rotation.z += dt;
     const ic = m.mesh.userData.icon;
     if (ic) { ic.rotation.y = Math.atan2(camera.position.x - m.x, camera.position.z - m.z); ic.position.y = 3.6 + Math.sin(t * 2 + m.x) * 0.15; }
@@ -3114,6 +3179,7 @@ function updateCity(dt, t) {
     const d = Math.hypot(m.x - player.x, m.z - player.z) + (Math.abs((m.y ?? player.y) - player.y) > 3 ? 99 : 0);
     if (m.kind === 'target' && d < 4.6 && game.job && game.job.marker === m) { completeJob(); continue; }
     if (m.kind === 'waypoint' && d < 4.6) { removeMarker(m); game.waypoint = null; game.route = null; toast('Ziel erreicht!', '#b06bff'); audio.beep(880, 0.12); continue; }
+    if (d < 6 && !game.foot && m.spot && game.angenommen?.m === m) { if (startAngenommen()) break; continue; }
     if (d < 4.2 && !game.foot) {
       game.nearMarker = m;
       if (game.ignoreMarker === m) continue;
@@ -3125,7 +3191,8 @@ function updateCity(dt, t) {
       if (m.kind === 'target' && game.job && game.job.marker === m) { completeJob(); continue; }
     }
   }
-  if (game.ignoreMarker && (!game.nearMarker || game.nearMarker !== game.ignoreMarker)) game.ignoreMarker = null;
+  // während eines Rennens merken: wer am Start ins Ziel kommt (Rundkurs), wird nicht gleich wieder gefragt
+  if (game.ignoreMarker && !races.active && !(drag && drag.active) && (!game.nearMarker || game.nearMarker !== game.ignoreMarker)) game.ignoreMarker = null;
   // Aussteigen-Knopf nur im Kreis vor Garage/Laden/Bank und fast im Stand
   // zu Fuß: Ladentür betreten oder ins Auto einsteigen
   const nm = game.nearMarker;
@@ -3275,7 +3342,7 @@ $('p-reset').addEventListener('click', () => { setPaused(false); if (game.foot) 
 window.addEventListener('pointerdown', () => audio.start(), { once: false, passive: true });
 window.addEventListener('keydown', (e) => {
   audio.start();
-  if (e.code === 'Escape' && mode === 'city') { if (game.scope) closeScope(); else setPaused(!game.paused); return; }
+  if (e.code === 'Escape' && mode === 'city') { if (!$('bigmap-wrap').classList.contains('hidden')) closeBigMap(); else if (game.scope) closeScope(); else setPaused(!game.paused); return; }
   if (game.paused || intro?.lenkt) return;
   if (intro?.active && e.code === 'KeyE') return;
   if (e.code === 'KeyM' && music.on) music.next();
@@ -3346,6 +3413,15 @@ window.addEventListener('orientationchange', () => setTimeout(resize, 300));
 
 // ---------- Hauptschleife ----------
 let last = performance.now(), t = 0;
+// Kartenbild (Dächer) und Strecken nach und nach fertigrechnen, wo ein Ruckler nicht stört: Startbildschirm, Garage,
+// offene Karte. Beim Fahren nur die Strecken, je Bild höchstens eine
+function nebenbei() {
+  const karteOffen = !$('bigmap-wrap').classList.contains('hidden'), ruhig = titleScene || mode !== 'city';
+  if (intro.active) return;
+  const neu = (karteOffen || ruhig) && world.karte?.schritt(karteOffen ? 16 : 8);
+  const mehr = races.schritt(karteOffen ? 14 : 1);
+  if (karteOffen && (neu || mehr)) { if (mehr) seite.zeige(); else drawBigMap(); }
+}
 function frame(now) {
   requestAnimationFrame(frame);
   const realDt = Math.min(1, (now - last) / 1000); // echte Zeit für die Spieluhr (auch bei Rucklern)
@@ -3353,6 +3429,7 @@ function frame(now) {
   last = now; t += dt;
   mess.begin(now);
   if (!world) return;
+  nebenbei();
   if (titleScene) { // Startbildschirm: eigene Szene, Musik läuft schon
     titleScene.update(dt); titleScene.render(renderer);
     music.update('drive', 0.8);
@@ -3439,7 +3516,7 @@ function initStory() {
     enter: (p) => { leaveGarage(true); player.reset(p.x, p.z, p.h); for (const m of markers) m.mesh.visible = false; },
     warm: () => { streamWarm = false; }, camNeu: () => { camState.init = false; },
     smoke: (x, y, z) => emitSmoke(x, y, z, 0, 0),
-    fertig: () => { for (const m of markers) m.mesh.visible = true; game.hp = 100; flame.visible = false; if (state.cars.length === 0) state.starterPending = true; enterGarage(true); if (state.starterPending) neuerCharakter(); } });
+    fertig: () => { for (const m of markers) m.mesh.visible = !m.mapOnly; game.hp = 100; flame.visible = false; if (state.cars.length === 0) state.starterPending = true; enterGarage(true); if (state.starterPending) neuerCharakter(); } });
   // Spielstand von vor der Story: Voss begrüßt niemanden als Neuling, die Stufe zählt ab dem jetzigen Ruf
   const altStand = !state.starterPending && !state.story.funk;
   begleiter = new Begleiter({ funk, state, save: () => saveState(state), races, fmt,
