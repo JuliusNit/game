@@ -29,6 +29,7 @@ import { Car } from './car.js';
 import { boxContact, resolve, carBody, writeCar, knock, rayBox } from './physics.js';
 import { Explosions } from './explosion.js';
 import { Controls } from './controls.js';
+import { Tacho } from './tacho.js';
 import { Garage } from './garage.js';
 import { Audio } from './audio.js';
 import { Music } from './music.js';
@@ -514,31 +515,15 @@ function updateShooting(dt) {
   else { audio.burst(0.05, W.dmg > 1 ? 1800 : 2600, 0.3); audio.burst(0.1, W.dmg > 1 ? 200 : 260, 0.35); }
 }
 
-// ---------- Leben: 100 Punkte, bei 0 bewusstlos und neben dem Auto wieder wach ----------
+// ---------- Leben: 100 Punkte. Tödlich nur bei Fahndung (killedInChase), sonst bleibt mindestens 1 übrig ----------
 let hpRegenT = 0;
 function hurt(n, why) {
   if (!(n > 0) || mode !== 'city') return;
-  game.hp = Math.max(0, game.hp - n); hpRegenT = 7;
+  game.hp = Math.max(game.wanted > 0 ? 0 : 1, game.hp - n); hpRegenT = 7;
   const el = $('hurt');
   el.style.transition = 'none'; el.style.opacity = Math.min(1, 0.35 + n / 60).toFixed(2);
   requestAnimationFrame(() => requestAnimationFrame(() => { el.style.transition = 'opacity 0.9s'; el.style.opacity = 0; }));
-  if (game.hp <= 0) knockedOut(why);
-}
-function knockedOut(why) {
-  if (game.wanted > 0) { game.deathWhy = why; return; } // erst nach dem Frame (Listen nicht mitten im Durchlauf leeren)
-  game.hp = 100;
-  if (game.job) failJob('Auftrag verloren');
-  clearPolice();
-  audio.burst(0.6, 120, 0.4);
-  const f = game.foot;
-  if (f) {
-    const s = Math.sin(player.heading), c = Math.cos(player.heading);
-    let x = player.x + c * 1.5, z = player.z - s * 1.5;
-    if (footBlocked(x, z, player.y)) { x = player.x - c * 1.5; z = player.z + s * 1.5; }
-    Object.assign(f, { x, z, y: world.topAt(x, z, player.y + 0.5), vy: 0, down: 0, kx: 0, kz: 0, reload: 0 });
-    camState.yaw = player.heading;
-  } else resetToSafe();
-  setTimeout(() => toast(`💫 Bewusstlos (${why})! Du wachst neben deinem Auto auf`, '#e74c3c'), 50);
+  if (game.hp <= 0) game.deathWhy = why; // erst nach dem Frame (Listen nicht mitten im Durchlauf leeren)
 }
 function updateHealth(dt) {
   hpRegenT -= dt;
@@ -625,7 +610,7 @@ function footPushBox(f, bx, bz, h, hl, hw, speed) {
   if (pf < ps) { const m = Math.sign(fwd) * pf; f.x += s * m; f.z += c * m; } else { const m = Math.sign(side) * ps; f.x += c * m; f.z -= s * m; }
   if (speed > 4 && f.down <= 0) {
     f.down = 1.6; const n = Math.hypot(dx, dz) || 1; f.kx = dx / n * speed * 0.6; f.kz = dz / n * speed * 0.6; f.vy = 3;
-    // Schaden nach Tempo: 36 km/h ≈ 50, ab ~65 km/h bewusstlos
+    // Schaden nach Tempo: 36 km/h ≈ 50
     const dmg = Math.round((speed - 3) * 7);
     audio.burst(0.2, 200, 0.4); toast(`Autsch! Angefahren (−${dmg})`, '#e74c3c');
     hurt(dmg, 'angefahren');
@@ -1673,8 +1658,8 @@ $('tab-body').addEventListener('change', (e) => {
   state.tune[el.dataset.tune] = +el.value; saveState(state); audio.partSwap('suspension'); rebuildPlayerModel();
   if (mode === 'garage') for (const w of playerModel.wheels) if (w.front) w.pivot.rotation.y = Math.min(0.35, playerModel.steerVis ?? 0.35);
 });
-// Nitro: Balken unter dem Ladedruck + NOS-Pedal über dem Gas (Touch, controls.js), Taste N
-const nosHud = (() => { const wrap = document.createElement('div'); wrap.className = 'bar'; wrap.style.cssText = 'display:none'; const fill = document.createElement('div'); fill.style.cssText = 'height:100%;width:100%;background:linear-gradient(90deg,#2b6cff,#8fd0ff)'; wrap.appendChild(fill); $('speedo').appendChild(wrap); return { wrap, fill }; })();
+// Kombiinstrument unten in der Mitte (Drehzahl, Gang, Tempo, Ladedruck, Nitro)
+const tacho = new Tacho($('speedo'));
 
 // Vorschau-Auto im Laden (Tuning: dein Auto mit dem angetippten Teil, Autohaus: das Modell)
 let preview = null;
@@ -3209,14 +3194,13 @@ function updateCity(dt, t) {
   audio.update(player, { siren: Math.max(game.wanted > 0 ? 1 : 0, traffic.sirenNear(ear)), muted, tunnel });
 
   // HUD
-  $('spd').textContent = Math.round(player.kmh);
-  $('gear').textContent = player.gearLabel;
-  $('rpm').style.width = (player.rpm / stats.maxRpm * 100).toFixed(1) + '%';
-  $('boostbar').style.display = stats.boost > 0 || stats.cBoost > 0 ? '' : 'none';
-  $('boost').style.width = ((player.boost + (player.cboostNow || 0)) / Math.max(0.01, stats.boost + (stats.cBoost || 0)) * 100).toFixed(0) + '%';
-  nosHud.wrap.style.display = stats.nitroCap > 0 ? '' : 'none';
-  controls.setNos(stats.nitroCap > 0 && !game.walk, player.nitroLeft / Math.max(0.01, stats.nitroCap));
-  nosHud.fill.style.width = (player.nitroLeft / Math.max(0.01, stats.nitroCap) * 100).toFixed(0) + '%';
+  tacho.update({
+    rpm: player.rpm, maxRpm: stats.maxRpm, kmh: Math.abs(player.kmh), gear: player.gearLabel,
+    vmax: stats.maxRpm * 2 * Math.PI / 60 * player.wr / (stats.ratios[stats.ratios.length - 1] * stats.final) * 3.6,
+    boost: stats.boost > 0 || stats.cBoost > 0 ? (player.boost + (player.cboostNow || 0)) / Math.max(0.01, stats.boost + (stats.cBoost || 0)) : null,
+    nitro: stats.nitroCap > 0 ? player.nitroLeft / stats.nitroCap : null,
+  });
+  controls.setNos(stats.nitroCap > 0 && !game.walk, player.nitroLeft > 0.2);
   updateFlashHud(dt);
   $('wanted').textContent = '★'.repeat(game.wanted);
   $('wanted').classList.toggle('lost', game.wanted > 0 && !game.seen); // blinkt: Polizei sucht dich, sieht dich aber nicht
