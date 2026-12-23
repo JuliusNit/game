@@ -89,6 +89,7 @@ Doku: [Kernidee](docs/kernidee.md) · [Sessions](docs/sessions/)
 
 ## Änderungen
 
+- 2026-12-23 – **Hafen mit Kaimauer, Zug mit Fahrgeräusch:** Der Hafen fällt zum Meer nicht mehr schräg ab, sondern endet an einer senkrechten Kaimauer mit Pollern und Fendern. Das Gleis geht 22 m weiter bis vorn an die Kante. Der Zug ist drei Wagen lang (Lok, Wagen, Lok), rollt hörbar, macht „ta-tack“ und quietscht beim Bremsen.
 - 2026-12-23 – **Zug fährt in der Stadt:** Zwischen Hafen und Ostrand pendelt jetzt ein Zug über das Viadukt (Lok an beiden Enden, drei Wagen). An den drei Bahnübergängen gehen Schranken mit Blinklicht zu, Autos warten, Fußgänger drehen um. Die Räder sitzen auf den Schienen.
 - 2026-12-23 – **Nur eigene Autos in der Garage:** Der Testmodus „Unendlich Geld“ verschenkt keine Autos mehr. In der Garage stehen nur das Startauto und Autos, die man selbst im Autohaus holt (dort weiter kostenlos). Aus alten Spielständen verschwinden einmalig die geschenkten Autos, die nie gefahren wurden.
 - 2026-12-23 – **Lieferungen vertont:** Alle 45 Sätze rund um die Lieferungen und die Müdigkeit sind gesprochen (Voss, du und der Kontakt mit eigener Stimme). Sätze bleiben beim ersten Abspielen nicht mehr stumm: Der Funk wartet, bis die Aufnahme geladen ist.

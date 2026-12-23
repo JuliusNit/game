@@ -270,6 +270,7 @@ export class Audio {
     const t = this.ctx.currentTime;
     const st = car.st;
     const vol = muted ? 0 : 1;
+    if (garage) this.zug({ vol: 0 });
     this.master.gain.setTargetAtTime(muted ? 0 : 0.6 * this.vol.all, t, 0.05);
     this.hallSend.gain.setTargetAtTime(garage ? 0 : tunnel * HALL_WET, t, 0.08);
     this.carBus.gain.setTargetAtTime(garage ? 1 : 1 + tunnel * HALL_DRY, t, 0.08);
@@ -396,6 +397,34 @@ export class Audio {
     const f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 1800;
     for (const fr of [370 + Math.random() * 40, 465]) { const o = ctx.createOscillator(); o.type = 'square'; o.frequency.value = fr; o.connect(f); o.start(t); o.stop(t + 0.4); }
     f.connect(g); g.connect(this.fx);
+  }
+  // Zug: Rollen (tiefes Rauschen), Sirren der Räder, Fahrmotor, Bremsenquietschen; dazu „ta-tack“ je Schienenstoß.
+  // vol = Nähe 0..1, tempo 0..1, pan -1..1
+  zug({ vol = 0, tempo = 0, brems = 0, stoesse = 0, pan = 0 } = {}) {
+    if (!this.ctx) return;
+    const ctx = this.ctx, t = ctx.currentTime;
+    if (!this.zugN) {
+      if (vol < 0.001) return;
+      const N = this.zugN = { out: ctx.createGain(), pan: ctx.createStereoPanner() };
+      N.out.gain.value = 0; N.out.connect(N.pan); N.pan.connect(this.fx);
+      const rausch = (type, f, q) => { const s = ctx.createBufferSource(); s.buffer = this.noiseBuf; s.loop = true; const b = ctx.createBiquadFilter(); b.type = type; b.frequency.value = f; b.Q.value = q; const g = ctx.createGain(); g.gain.value = 0; s.connect(b); b.connect(g); g.connect(N.out); s.start(0, Math.random()); return { b, g }; };
+      N.roll = rausch('lowpass', 180, 0.8); N.mitte = rausch('bandpass', 520, 0.7); N.sirr = rausch('bandpass', 2600, 1.2); N.quiet = rausch('bandpass', 3100, 28);
+      N.motor = ['sawtooth', 'triangle'].map((type, i) => { const o = ctx.createOscillator(), g = ctx.createGain(); o.type = type; g.gain.value = 0; o.connect(g); g.connect(N.out); o.start(); return { o, g, k: i ? 2.02 : 1 }; });
+    }
+    const N = this.zugN, T = Math.min(1, tempo), an = Math.min(1, T * 4);
+    N.out.gain.setTargetAtTime(vol, t, 0.12); N.pan.pan.setTargetAtTime(pan, t, 0.1);
+    N.roll.g.gain.setTargetAtTime(an * (0.25 + 0.75 * T) * 1.5, t, 0.15); N.roll.b.frequency.setTargetAtTime(110 + 150 * T, t, 0.2);
+    N.mitte.g.gain.setTargetAtTime(an * T * 0.34, t, 0.15); N.mitte.b.frequency.setTargetAtTime(300 + 420 * T, t, 0.2);
+    N.sirr.g.gain.setTargetAtTime(T * T * 0.11, t, 0.15);
+    N.quiet.g.gain.setTargetAtTime(brems * 0.5, t, 0.3);
+    for (const m of N.motor) { m.o.frequency.setTargetAtTime((55 + 330 * T) * m.k, t, 0.1); m.g.gain.setTargetAtTime(an * (m.k > 1 ? 0.035 : 0.018), t, 0.15); }
+    if (vol > 0.01) for (let i = 0; i < Math.min(3, stoesse); i++) {
+      const at = t + i * 0.02, k = 0.45 + 0.55 * T, s = ctx.createBufferSource(), b = ctx.createBiquadFilter(), g = ctx.createGain();
+      s.buffer = this.noiseBuf; b.type = 'bandpass'; b.frequency.value = 900 + Math.random() * 250; b.Q.value = 2.2;
+      g.gain.setValueAtTime(1.5 * k, at); g.gain.exponentialRampToValueAtTime(0.001, at + 0.07); s.connect(b); b.connect(g); g.connect(N.out); s.start(at, Math.random() * 1.5, 0.09);
+      const o = ctx.createOscillator(), h = ctx.createGain(); o.frequency.setValueAtTime(130, at); o.frequency.exponentialRampToValueAtTime(55, at + 0.1);
+      h.gain.setValueAtTime(0.9 * k, at); h.gain.exponentialRampToValueAtTime(0.001, at + 0.13); o.connect(h); h.connect(N.out); o.start(at); o.stop(at + 0.14);
+    }
   }
   trainHorn(vol = 0.2) {
     if (!this.ctx || vol < 0.01) return;

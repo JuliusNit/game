@@ -164,7 +164,7 @@ export class Train {
     this.cars = [];
     // Neue Welt: Pendelzug mit Lok an beiden Enden, hält an beiden Streckenenden und fährt zurück, ohne zu wenden
     this.pendel = !!world.neu;
-    const n = this.pendel ? 5 : 4;
+    const n = this.pendel ? 3 : 4;   // drei Wagen lang: Lok, Wagen, Lok
     let off = 0;
     for (let i = 0; i < n; i++) {
       const m = i === 0 || (this.pendel && i === n - 1) ? models.loco : models.wagon;
@@ -277,6 +277,16 @@ export class Train {
       }
     }
   }
+  // Fahrgeräusch am Hörort: Nähe (0..1), Tempo und Schienenstöße (jede Achse über jeden Stoß, alle 30 m) seit dem letzten Bild
+  klang(ear) {
+    let d = 1e9, near = null;
+    for (const b of this.boxes || []) { const e = Math.hypot(b.x - ear.x, b.z - ear.z, (b.y - (ear.y || 0)) * 0.7); if (e < d) { d = e; near = b; } }
+    const s = this.s, alt = this.sAlt ?? s; this.sAlt = s;
+    const v = Math.max(0, 1 - d / 170), out = { vol: v * v, tempo: this.speed / this.maxSpeed, brems: this.speed < 7 && this.speed > 0.4 && this.bremst ? 1 : 0, near, stoesse: 0 };
+    if (d < 170 && s !== alt && Math.abs(s - alt) < 5) for (const c of this.cars) for (const dg of [28 * V16, c.len - 28 * V16]) for (const a of [-11 * V16, 11 * V16])
+      if (Math.floor((s - c.off - dg + a) / 30) !== Math.floor((alt - c.off - dg + a) / 30)) out.stoesse++;
+    return out;
+  }
   // Freie Strecke (m) eines Autos bis zur Haltelinie vor einem geschlossenen Bahnübergang
   haltVor(car) {
     let best = Infinity;
@@ -301,6 +311,7 @@ export class Train {
     else {
       const rest = this.dir > 0 ? s1 - this.s : this.s - s0;
       this.speed = Math.min(this.speed + 0.9 * dt, this.maxSpeed, Math.sqrt(2 * 0.9 * Math.max(0, rest)) + 0.05);
+      this.bremst = rest < this.maxSpeed ** 2 / 1.8;
       const d = Math.min(rest, this.speed * dt);
       this.s += this.dir * d;
       if (rest - d < 0.02) { this.dir = -this.dir; this.wait = 10; this.speed = 0; }
