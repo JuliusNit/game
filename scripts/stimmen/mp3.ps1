@@ -1,4 +1,5 @@
-# WAV-Dateien aus sprechen.py mit Windows-Bordmitteln in MP3 (48 kbit/s, mono) nach src/story/stimmen umwandeln
+# WAV-Dateien aus sprechen.py mit Windows-Bordmitteln in MP3 (96 kbit/s, mono, 48 kHz) nach src/story/stimmen umwandeln.
+# Nicht 24 kHz: da bleibt der Windows-Encoder immer bei 48 kbit/s, Zischlaute und Höhen klingen dann verzerrt.
 param([Parameter(Mandatory)][string]$Wav, [string]$Ziel)
 $ErrorActionPreference = 'Stop'
 $root = Resolve-Path "$PSScriptRoot\..\.."
@@ -18,7 +19,7 @@ foreach ($p in Get-ChildItem "$Wav\*.wav") {
   $src = Wait-Op ([Windows.Storage.StorageFile]::GetFileFromPathAsync($wav1)) ([Windows.Storage.StorageFile])
   $dst = Wait-Op ($folder.CreateFileAsync("$n.mp3", [Windows.Storage.CreationCollisionOption]::ReplaceExisting)) ([Windows.Storage.StorageFile])
   $prof = [Windows.Media.MediaProperties.MediaEncodingProfile]::CreateMp3([Windows.Media.MediaProperties.AudioEncodingQuality]::Low)
-  $prof.Audio.ChannelCount = 1; $prof.Audio.SampleRate = 24000; $prof.Audio.Bitrate = 48000
+  $prof.Audio.ChannelCount = 1; $prof.Audio.SampleRate = 48000; $prof.Audio.Bitrate = 96000
   $tc = New-Object Windows.Media.Transcoding.MediaTranscoder
   $r = Wait-Op ($tc.PrepareFileTranscodeAsync($src, $dst, $prof)) ([Windows.Media.Transcoding.PrepareTranscodeResult])
   if (-not $r.CanTranscode) { throw "${n}: $($r.FailureReason)" }
