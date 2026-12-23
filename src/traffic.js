@@ -537,7 +537,7 @@ export class Traffic {
       for (const w of m.wheels) w.spin.rotation.x = c.wheel;
       m.beam.visible = night && !c.dead; // Wrack: Licht aus
       if (m.headlight) m.headlight.visible = false;
-      if (m.lightbar) { const on = Math.floor(performance.now() / 1000 * 6 + c.flash) % 2 === 0; m.lightbar.blue.visible = on && !c.streife; m.lightbar.red.visible = !on && !c.streife; }
+      if (m.lightbar) { const on = Math.floor(performance.now() / 1000 * 6 + c.flash) % 2 === 0; m.lightbar.blue.visible = on || !!c.streife; m.lightbar.red.visible = !on || !!c.streife; }
     }
   }
 

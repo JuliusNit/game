@@ -2268,7 +2268,9 @@ function driveUnit(p, dt, T) {
   if (!p.leaving && p.kind === 'tank' && dist < 28) inp = halt(c); // Panzer hält Abstand und schießt
   if (c.speed > p.U.vmax || (p.route && Math.abs(diff) > 0.5 && c.speed > 14)) inp.throttle = 0;
   // Verdacht (Lieferung): nur langsam mit Abstand hinterherfahren, nicht jagen
-  if (p.folgt) { const soll = dist < 13 ? 0 : Math.min(38, Math.abs(T.speed || 0) + (dist - 20) * 0.3); inp.handbrake = false; if (c.speed > soll) { inp.throttle = 0; if (c.speed > soll + 2) inp.brake = 0.6; } if (dist < 13 && c.speed < 1) inp = halt(c); }
+  if (p.folgt) { const soll = dist < 13 ? 0 : Math.min(38, Math.abs(T.speed || 0) + (dist - 20) * 0.3, Math.abs(diff) > 0.6 ? 6 : 99); inp.handbrake = false;
+    p.wegT = (p.wegT || 0) + dt; if (p.wegT > 1.5) { p.wegT = 0; if (soll > 4 && p.wegP && p.rev <= 0 && Math.hypot(p.wegP[0] - c.x, p.wegP[1] - c.z) < 2) p.rev = 1.2; p.wegP = [c.x, c.z]; } // hängt fest
+    if (c.speed > soll) { inp.throttle = 0; if (c.speed > soll + 2) inp.brake = 0.6; } if (dist < 13 && c.speed < 1) inp = halt(c); }
   if (p.out || p.crew.length) inp = halt(c);   // Besatzung draußen: Fahrzeug steht
   // feststecken -> zurücksetzen
   else {
@@ -2293,7 +2295,7 @@ function updatePolice(dt, t) {
       c.reset(r.x, r.z, Math.atan2(G.x - r.x, G.z - r.z), r.y);
     }
     c.syncModel(p.model);
-    if (p.model.lightbar) { const on = Math.floor(t * 6) % 2 === 0, ruhig = p.folgt || game.wanted === 0; p.model.lightbar.blue.visible = on && !ruhig; p.model.lightbar.red.visible = !on && !ruhig; }
+    if (p.model.lightbar) { const on = Math.floor(t * 6) % 2 === 0, ruhig = p.folgt || game.wanted === 0; p.model.lightbar.blue.visible = on || ruhig; p.model.lightbar.red.visible = !on || ruhig; }
     if (p.leaving) continue;
     // Einkesseln -> aussteigen (ab 2 Sternen; bei 1 Stern wird festgenommen)
     if (p.U.crew && game.wanted >= 2 && !p.out && game.seen) {
@@ -3175,7 +3177,7 @@ function updateCity(dt, t) {
     arrow.material.color.set(j.crime ? 0xe74c3c : 0x2ecc71);
   } else {
     const lt = lief.text();
-    $('job').classList.toggle('hidden', !lt); arrowHolder.visible = !!lt && !lief.szene;
+    $('job').classList.toggle('hidden', !lt); if (lief.platzFuer !== (funk.cur || lt && 1)) { lief.platzFuer = funk.cur || lt && 1; lief.platz($('job'), funk.cur && lt ? funk.el : null); } arrowHolder.visible = !!lt && !lief.szene;
     if (lt) {
       $('job').classList.remove('crime'); $('job').textContent = lt; const z = lief.ziel;
       arrowHolder.position.set(player.x, player.y + 3.2, player.z); arrowHolder.rotation.y = Math.atan2(z.x - player.x, z.z - player.z); arrow.material.color.set(0xffb627);

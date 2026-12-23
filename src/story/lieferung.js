@@ -95,10 +95,15 @@ export class Lieferung {
     const lampen = world.lamps || [];
     const frei = (x, z, h, y0, tol = 0.3) => {                    // steht ein Auto hier eben und ohne Hindernis?
       const s = Math.sin(h), c = Math.cos(h);
-      for (const u of [-2.6, -1.3, 0, 1.3, 2.6]) for (const v of [-1.05, 0, 1.05]) { const px = x + s * u + c * v, pz = z + c * u - s * v; if (world.isWater(px, pz) || Math.abs(world.topAt(px, pz, y0 + 0.6) - y0) > tol) return false; }
+      for (let u = -2.6; u < 2.7; u += 0.65) for (const v of [-1.05, 1.05, 0, -0.55, 0.55]) { const px = x + s * u + c * v, pz = z + c * u - s * v; if (world.isWater(px, pz) || Math.abs(world.topAt(px, pz, y0 + 0.6) - y0) > tol) return false; }
       return !lampen.some((l) => { const dx = l.x - x, dz = l.z - z; return Math.abs(dx * s + dz * c) < 3 && Math.abs(dx * c - dz * s) < 1.5; });
     };
-    const weg = (a, b, y) => { const d = Math.hypot(b.x - a.x, b.z - a.z); for (let r = 1.2; r < d; r += 0.5) { const t = world.topAt(a.x + (b.x - a.x) * r / d, a.z + (b.z - a.z) * r / d, y + 0.7); if (Math.abs(t - y) > 0.7) return false; } return true; };
+    // Fußweg frei (Zäune, Hecken, Laternen)? Geprüft zu allen Stellen, an denen der Kontakt stehen kann
+    const fuss = (a, p, y) => [-2.75, 2.75, 4.6].every((u) => {
+      const bx = p.x + Math.sin(p.h) * u - Math.cos(p.h) * 1.5, bz = p.z + Math.cos(p.h) * u + Math.sin(p.h) * 1.5, dx = bx - a.x, dz = bz - a.z, d = Math.hypot(dx, dz);
+      for (let r = 0; r <= d; r += 0.1) if (Math.abs(world.topAt(a.x + dx * r / d, a.z + dz * r / d, y + 0.7) - y) > 0.7) return false;
+      return !lampen.some((l) => { const k = clamp(((l.x - a.x) * dx + (l.z - a.z) * dz) / (d * d), 0, 1); return Math.hypot(a.x + dx * k - l.x, a.z + dz * k - l.z) < 0.75; });
+    });
     for (const T of world.hs.towers) {
       if (T.klein) {
         const m = T.vols.find((v) => v.role === 'main'), q = m?.op[0].find((o) => o.k === 'door'); if (!q) continue;
@@ -112,7 +117,7 @@ export class Lieferung {
         const parken = (s2) => { const r = pathAt(e.path, s2), h = Math.atan2(r.tx * sg, r.tz * sg);
           for (let lat = e.half + 1.4; lat > e.half - 1.4; lat -= 0.2) { const x = r.x + r.nx * sg * lat, z = r.z + r.nz * sg * lat; if (frei(x, z, h, r.y)) return { x, z, h, y: world.topAt(x, z, r.y + 0.6) }; } return null; };
         const p1 = parken(s + sg * 1.4), p2 = p1 && parken(s + sg * 9); if (!p2) continue;
-        if (Math.hypot(p1.x - D.x, p1.z - D.z) < 3.2 || !weg(at(m.w0 - 1.3), p1, p1.y)) continue;
+        if (Math.hypot(p1.x - D.x, p1.z - D.z) < 3.2 || !fuss(at(m.w0 - 1.3), p1, p1.y)) continue;
         out.push({ name: 'Einfamilienhaus', haus: true, D, dy: T.y + 0.45, stufe: 1.1, p1, p2 });
       } else if (T.gew && T.t === 'hall') {
         const q = T.op[3].find((o) => o.k === 'big'); if (!q) continue;
@@ -120,7 +125,7 @@ export class Lieferung {
         for (const sg of [1, -1]) {                                // Auto quer vor dem Tor, Haus rechts
           const h = Math.atan2(T.nv[0] * sg, T.nv[1] * sg); if (-Math.cos(h) * -n[0] + Math.sin(h) * -n[1] < 0) continue;
           let ok = null;
-          for (const d of [6.5, 7.5, 5.5]) for (const l of [1.4, -2, 4]) { if (ok) break; const a = at(d, l * sg), b = at(d, (l + 7.6) * sg); if (frei(a.x, a.z, h, T.y) && frei(b.x, b.z, h, T.y)) ok = [a, b]; }
+          for (const d of [6.5, 7.5, 5.5]) for (const l of [1.4, -2, 4]) { if (ok) break; const a = at(d, l * sg), b = at(d, (l + 7.6) * sg); if (frei(a.x, a.z, h, T.y) && frei(b.x, b.z, h, T.y)) ok = fuss(at(1.2, 0), { ...a, h }, T.y) ? [a, b] : null; }
           if (!ok) continue;
           const mach = (a) => ({ x: a.x, z: a.z, h, y: world.topAt(a.x, a.z, T.y + 0.6) });
           out.push({ name: 'Lagerhalle', D: at(0.5, 0), dy: T.y, stufe: 0, p1: mach(ok[0]), p2: mach(ok[1]) }); break;
@@ -204,7 +209,7 @@ export class Lieferung {
   bild(p, l, fov, frei = false) { const y = this.ort.p1.y; const S = { p: [p.x, y + p.h, p.z], l: [l.x, y + l.h, l.z], fov, frei }; this.c.regie.shot = () => S; this.c.regie.camNeu = true; }
   async start(phase, O) {
     const { c } = this; this.phase = phase; this.ort = O; this.eil = false;
-    c.stopp(); this.setz(null);
+    c.stopp(); c.funk.clear(); this.setz(null);
     c.regie.zeige({ black: 1, kino: true }); this.skip.classList.add('an'); await this.wait(0.45);
     c.player().reset(O.p1.x, O.p1.z, O.p1.h, O.p1.y + 0.02);
     c.waffe(false);
@@ -248,7 +253,7 @@ export class Lieferung {
       this.bild({ ...at(-1.2, -6.2), h: 2.5 }, { ...at(4.4, 0.8), h: 0.8 }, 56); c.regie.zeige({ black: 0 }); this.tuer(0.35);
       const g = Promise.all([this.geh(bote, da), this.geh(ich, at(3.1, -1.3), bei)]); await this.wait(1.4);
       const rede = this.say(erst ? 'b_auto1' : wahl(['b_auto1', 'b_auto2'])); await g; this.schau(bote, ich); this.schau(ich, bote);
-      this.bild({ ...at(1.9, -1.6), h: 1.75 }, { ...at(4.9, 1.1), h: 1.15 }, 46); await this.wait(1.2); bote.hz = p.h; bote.arm = -1.5; await rede; bote.arm = 0;
+      this.bild({ ...at(1.5, 2.1), h: 1.65 }, { ...at(4.5, 0.85), h: 1.12 }, 46); await this.wait(1.2); bote.hz = p.h; bote.arm = -1.5; await rede; bote.arm = 0;
       this.bild({ ...at(13.4, -4.4), h: 1.5 }, { ...at(7, 0), h: 0.7 }, 46); this.geh(bote, O.D);
       const q = this.wagen.wo, d2 = this.buehne({ p1: q }).at;
       await this.geh(ich, d2(-2.9, 0), d2(-2.6, -1.5), d2(0.1, -1.45)); this.schau(ich, q); this.tuer(); ich.g.visible = false; await this.wait(0.7);
@@ -290,7 +295,7 @@ export class Lieferung {
       const ich = this.figur(c.figur(), at(0.1, -1.45).x, at(0.1, -1.45).z, p.h), bei = at(4.0, 0.5), da = at(4.4, 1.5); this.schau(bote, da);
       this.bild({ ...at(-1.2, -6.2), h: 2.5 }, { ...at(4.4, 0.8), h: 0.8 }, 56); c.regie.zeige({ black: 0 }); this.tuer();
       const g = Promise.all([this.geh(bote, da), this.geh(ich, at(3.0, -1.4), bei)]); await this.wait(1); await g; this.schau(ich, bote); this.schau(bote, ich);
-      this.bild({ ...at(1.9, -1.6), h: 1.75 }, { ...at(4.9, 1.1), h: 1.15 }, 46); await this.say(satz); await this.zahle();
+      this.bild({ ...at(1.5, 2.1), h: 1.65 }, { ...at(4.4, 0.85), h: 1.12 }, 46); await this.say(satz); await this.zahle();
       this.bild({ ...at(13.4, -4.4), h: 1.5 }, { ...at(7, 0), h: 0.7 }, 46); const q = O.p2, d2 = this.buehne({ p1: q }).at; this.geh(bote, at(1.9, 1.5));
       await this.geh(ich, d2(-2.9, 0), d2(-2.6, -1.5), d2(0.1, -1.45)); this.tuer(); ich.g.visible = false; await this.wait(0.6);
       await this.ende();
@@ -335,6 +340,7 @@ export class Lieferung {
     this.setz(null); this.entparke(this.eigen); this.eigen = null; this.entparke(this.wagen); this.wagen = null;
     this.paket?.removeFromParent(); this.paket = null;
     this.folgeEnde(); this.phase = 'aus'; this.verdacht = 0; this.A = this.B = null; this.ruheT = 60; c.traffic.streifeNah = 1; this.weg();
+    if (ohneModell) c.funk.clear();
     if (war) c.setCar(null, ohneModell);
   }
   // verloren (zu spät, erwischt): kurze Schwarzblende, danach sitzt man wieder im eigenen Auto
@@ -342,7 +348,7 @@ export class Lieferung {
     const { c } = this; this.phase = 'verloren'; this.setz(null);
     if (this.wagen) { c.regie.zeige({ black: 1 }); await this.wait(0.5); }
     this.abbruch(); this.S.naechste = c.clock.minutes + (1 + Math.random()) * TAG; c.save();
-    c.regie.zeige({ black: 0 }); c.funk.say(satz);
+    c.regie.zeige({ black: 0 }); c.funk.clear(); c.funk.say(satz);
   }
   geschnappt() { if (this.faehrt) this.verloren('l_fest'); }
   entkommen() { if (this.faehrt) { this.verdacht = 0; this.c.funk.say('l_weg'); } }
@@ -397,7 +403,7 @@ export class Lieferung {
     // stehen gelassene Autos wegräumen bzw. zum Ziel bringen, sobald man sie nicht mehr sieht
     if (this.rest && Math.hypot(this.rest.wo.x - P.x, this.rest.wo.z - P.z) > 150) { this.entparke(this.rest); this.rest = null; }
     if (this.phase === 'aus') {
-      if (!c.bereit() || c.funk.busy) return;
+      if (!c.bereit() || c.funk.busy || P.speed < 5) return;   // nur während der Fahrt
       this.ruheT -= dt; if (this.ruheT > 0) return; this.ruheT = 5;
       if (this.faellig()) this.anruf();
       return;
@@ -417,6 +423,11 @@ export class Lieferung {
     const puls = Math.max(this.verdacht, this.zeit < 25 ? 0.7 : 0.15), takt = 1.05 - puls * 0.45, h0 = this.herz || 0; this.herz = h0 + dt / takt;
     if (this.verdacht > 0 || this.zeit < 25) for (const o of [0, 0.27]) if (Math.floor(h0 - o) !== Math.floor(this.herz - o)) c.audio.beep(o ? 46 : 54, 0.12, (o ? 0.16 : 0.24) * (0.5 + puls * 0.5), 'sine');
     this.auge.classList.toggle('an', this.verdacht > 0 && c.game.wanted === 0); this.balken.style.width = Math.round(this.verdacht * 100) + '%';
+  }
+  // Auftragszeile und Verdacht rutschen unter den Untertitel, solange jemand redet
+  platz(job, unter) {
+    job.style.transform = ''; const r = job.getBoundingClientRect(), u = unter ? unter.getBoundingClientRect().bottom + 6 : r.top, d = Math.max(0, u - r.top);
+    if (d) job.style.transform = `translateY(${d}px)`; this.auge.style.top = `${(r.height ? r.bottom : 60) + d + 6}px`;
   }
   hinweis(t) { const n = performance.now(); if (n - (this.hinT || 0) < 3500) return; this.hinT = n; this.c.toast(t, '#e74c3c'); }
   get spannung() { return clamp(0.45 + this.verdacht * 0.45 + (this.zeit < 25 ? 0.2 : 0), 0, 1); }

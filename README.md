@@ -72,7 +72,8 @@ npm run build:single # eine einzige HTML-Datei nach dist-single/
 | `src/music.js` | Prozedurale Musik im Stil der 2000er-Rennspiele ohne Gesang (Liquid DnB, Rollers, DnB, Nu-Metal, Big Beat), Szene und Tempo steuern Stück und Intensität |
 | `src/main.js` | Spielablauf, HUD, Jobs, Polizei, Minikarte |
 | `src/partsModel.js` | Motoren und Tuningteile als Voxel-Modelle (Turbos, Kompressoren, Luftfilter, Nitro-Flaschen, Auspuffe, Fahrwerk) |
-| `src/story/` | Intro (`intro.js`, `schiene.js`), Funkstimmen mit Untertitel (`funk.js`, Texte `zeilen.json`, Aufnahmen `stimmen/`), Radio-Begleiter (`begleiter.js`) |
+| `src/story/` | Intro (`intro.js`, `schiene.js`), Funkstimmen mit Untertitel (`funk.js`, Texte `zeilen.json`, Aufnahmen `stimmen/`), Radio-Begleiter (`begleiter.js`), Lieferungen für Voss (`lieferung.js`) |
+| `src/schlaf.js` | Müde nach 24 Spielstunden, Schlafen in der Garage |
 | `src/neuwelt/layout.js`, `src/neuwelt/welt.js` | Neue Welt: Layout (Wasser, Straßen, Kreisel, Rampen, Sprungpunkte) und Generator mit Kachel-Streaming |
 | `src/neuwelt/spiel.js` | Neue Welt im Spiel: Kollision (Boden, Decks, Tunnel, Brüstungen, Häuser), Straßennetz für Verkehr/Navi/Polizei, Orte, Minikarte |
 | `src/neuwelt/spiel.js` | Neue Welt im Spiel: Kollision (Boden, Decks, Tunnel, Brüstungen, Häuser), Straßennetz für Verkehr/Navi/Polizei, Orte, Minikarte |
@@ -85,6 +86,9 @@ Doku: [Kernidee](docs/kernidee.md) · [Sessions](docs/sessions/)
 
 ## Änderungen
 
+- 2026-12-23 – **Lieferungen für Voss:** Nach ein paar Tagen (2 Tage, 3 Rennen und ein Umbau, spätestens nach 4 Tagen) ruft Voss beim Fahren an und will auch etwas haben: „Eine Hand wäscht die andere.“ Danach alle 2 bis 3 Tage. Punkt auf der Karte (Einfamilienhaus oder Lagerhalle, viele verschiedene), Szene mit Übergabe, Paket in den Kofferraum oder fremdes Auto übernehmen, auf Zeit zum Ziel, zweite Szene, mehr Geld als für ein Rennen. Bei Autos steht das eigene danach am Ziel bereit. Eigene Musik („Heiße Ware“, „Kalter Schweiß“), Herzklopfen und nervöse Sprüche. Neue Zeilen vorerst nur als Untertitel.
+- 2026-12-23 – **Polizeistreifen:** Drei Streifenwagen fahren immer durch die Stadt. Mit Ware an Bord werden sie misstrauisch, wenn man in ihrer Sicht über 150 km/h fährt oder irgendwo reinkracht (Balken „Verdacht“): erst folgt eine langsam, bei zu viel Mist gibt es einen Stern. Abliefern geht erst, wenn sie abgeschüttelt ist.
+- 2026-12-23 – **Schlafen:** Nach 24 Spielstunden ist man müde und muss in die Garage (Knopf „Schlafen“ oder von selbst beim Reinfahren), 8 Stunden vergehen. Müde gibt es keine Rennen und Aufträge, nach 28 Stunden schläft man am Steuer ein. Im Pause-Menü (nur bei unendlich Geld): „Test: Lieferung“ und „Test: Müde“.
 - 2026-12-23 – **Renngegner: neues Unterboden-Licht, Aussehen je Klasse, schwerer:** Der Neonschein kommt sichtbar aus den Röhren, jeder Gegner hat eine eigene Farbe. D fährt fast Serie, A sportlich, erst S+ wild (Bodykit-Sets, Blower, Zoomies). Gegner fahren je Klasse härter, S und S+ auch mit Motortausch. Klassengrenzen jetzt 50/66/84/105/135, S+ ist deutlich schwerer zu erreichen.
 - 2026-12-23 – **Kleidung kostet mehr:** T-Shirt 1.000 €, andere Oberteile bis 15.000 €, Kopfbedeckungen 2.000 bis 10.000 €, Schuhe ab 5.000 € steigend bis 25.000 €, Hosen 1.500 bis 8.000 €, Brillen 2.000 bis 6.000 €.
 - 2026-12-23 – **Eigener Charakter:** Nach dem Intro und vor der Autowahl baut man seine Figur (24 Voxel/m): drehbar, Pfeile für Kopf, Oberkörper, Beine und Schuhe, Bereich antippen = heranfahren. Haut, Augen, Haare und Bart frei wählbar. Am Anfang 3 Jacken, 3 Hosen, 3 Schuhe, weißer Rennhelm oder keiner; umziehen und weitere Kleidung kaufen in der Garage → Kleidung (insgesamt 10 Oberteile, 8 Hosen, 8 Schuhe, 7 Kopfbedeckungen, 4 Brillen). Die Figur sieht zu Fuß und in den Läden genauso aus.
