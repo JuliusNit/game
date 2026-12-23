@@ -1188,7 +1188,9 @@ export function buildHouses(W) {
   // Läden im Erdgeschoss bestehender Mittelhäuser, gut über die Stadt verteilt, Stile gemischt
   {
     const picks = [], used = new Set();
-    for (const kind of ['autohaus', 'tuning', 'makler', 'tuning', 'autohaus', 'makler', 'tuning']) {
+    // feste Plätze (2026-12-23): sonst springen die Läden bei jeder Straßenänderung; das nächste passende Haus (≤ 40 m)
+    // gewinnt, nur ohne eines entscheidet wieder die Verteilung über die Stadt
+    for (const [kind, fx, fz] of [['autohaus', 543, 431], ['tuning', 160, 783], ['makler', 737, 801], ['tuning', 248, 251], ['autohaus', 448, 882], ['makler', 713, 197], ['tuning', 289, 547]]) {
       let best = null, bv = -1e9;
       for (const c of shopCand) {
         if (used.has(c.T) || c.L < LADEN_MIN[kind] || c.dep < 8) continue;
@@ -1196,6 +1198,7 @@ export function buildHouses(W) {
         let v = picks.length ? Math.min(...picks.map((p) => dist(p, c))) : 300 - rr;
         if (picks.some((p) => p.style === c.style)) v -= 40;
         v += hsh(c.T.id, c.ei, 77) * 10;
+        const df = Math.hypot(c.x - fx, c.z - fz); if (df < 40) v = 1e4 - df;
         if (v > bv) { bv = v; best = c; }
       }
       if (!best) continue;
@@ -1318,7 +1321,10 @@ export function buildHouses(W) {
     }
   }
   // Einfamilienhäuser mit offener Garage (Immobilie): Tor auf, Auto drin
-  for (const K of kleinGar.slice().sort((a, b) => hsh(a.id, 3) - hsh(b.id, 3))) {
+  // feste Plätze wie bei den Läden: zuerst die Häuser an den bisherigen Stellen, sonst irgendeines
+  const fest = (K) => Math.min(...[[1051, 585], [754, 1052]].map(([x, z]) => Math.hypot(K.o[0] - x, K.o[1] - z)));
+  const rang = (K) => { const d = fest(K); return d < 40 ? d - 100 : hsh(K.id, 3); };
+  for (const K of kleinGar.slice().sort((a, b) => rang(a) - rang(b))) {
     if (orte.filter((o) => o.size === 'haus').length >= 2) break;
     const g = K.gar, dc = (g.u0 + g.u1) / 2, at = (u, w) => [K.o[0] + K.tv[0] * u + K.nv[0] * w, K.o[1] + K.tv[1] * u + K.nv[1] * w];
     const r = at(dc, -1.8), rr = Math.hypot(r[0] - CENTER[0], r[1] - CENTER[1]);

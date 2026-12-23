@@ -89,6 +89,7 @@ Doku: [Kernidee](docs/kernidee.md) · [Sessions](docs/sessions/)
 
 ## Änderungen
 
+- 2026-12-23 – **Vier Straßen vierspurig:** Straße 11 (vom Nordrand über die Flussbrücke bis Boulevard 12), Straße 14 (Strandpromenade bis Kreisel 7/5), die Straße auf dem Galeriedach (Dach 31) und die lange Querstraße im Nordosten (N330) haben jetzt zwei Spuren je Richtung mit doppelter Mittellinie, breitere Gehwege und Laternen auf beiden Seiten. Häuser rücken zurück, Läden und Garagen bleiben an ihrem Platz.
 - 2026-12-23 – **Zug fährt in der Stadt:** Zwischen Hafen und Ostrand pendelt jetzt ein Zug über das Viadukt (Lok an beiden Enden, drei Wagen). An den drei Bahnübergängen gehen Schranken mit Blinklicht zu, Autos warten, Fußgänger drehen um. Die Räder sitzen auf den Schienen.
 - 2026-12-23 – **Nur eigene Autos in der Garage:** Der Testmodus „Unendlich Geld“ verschenkt keine Autos mehr. In der Garage stehen nur das Startauto und Autos, die man selbst im Autohaus holt (dort weiter kostenlos). Aus alten Spielständen verschwinden einmalig die geschenkten Autos, die nie gefahren wurden.
 - 2026-12-23 – **Lieferungen vertont:** Alle 45 Sätze rund um die Lieferungen und die Müdigkeit sind gesprochen (Voss, du und der Kontakt mit eigener Stimme). Sätze bleiben beim ersten Abspielen nicht mehr stumm: Der Funk wartet, bis die Aufnahme geladen ist.
