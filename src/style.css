@@ -154,9 +154,8 @@ html, body, button { font-family: 'Pixelify Sans', 'Courier New', monospace; }
 .tbtn.pedal span { position: relative; z-index: 1; }
 .tbtn.gas.pedal span { margin-bottom: 12%; }
 .tbtn.brake.pedal { align-items: flex-end; }
-/* NOS-Pedal über dem Gas: gleich breit, gleiche Pixelgröße (24 Pixel breit); steckt im #left-pad,
-   ist also nur da, wo auch Gas und Bremse sind */
-.tbtn.nos { left: 0; bottom: calc(max(30vh, 120px) + 10px); width: 18vh; height: 18vh; min-width: 80px; min-height: 80px; font-size: 15px; font-family: 'Press Start 2P', 'Pixelify Sans', monospace; }
+/* Runder NOS-Knopf über dem Gas; steckt im #left-pad, ist also nur da, wo auch Gas und Bremse sind */
+.tbtn.nos { left: 8px; bottom: calc(max(30vh, 120px) + 32px); width: 96px; height: 96px; filter: drop-shadow(0 4px 0 rgba(0,0,0,0.45)); }
 .tbtn.brake.pedal span { margin-bottom: 14%; }
 #wheel { image-rendering: pixelated; opacity: 0.92; filter: drop-shadow(4px 4px 0 rgba(0,0,0,0.45)); }
 #wheel-hint { font-size: 13px; text-shadow: 1px 1px 0 #000; }

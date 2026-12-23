@@ -1673,7 +1673,7 @@ $('tab-body').addEventListener('change', (e) => {
   state.tune[el.dataset.tune] = +el.value; saveState(state); audio.partSwap('suspension'); rebuildPlayerModel();
   if (mode === 'garage') for (const w of playerModel.wheels) if (w.front) w.pivot.rotation.y = Math.min(0.35, playerModel.steerVis ?? 0.35);
 });
-// Nitro: Balken unter dem Ladedruck + NOS-Pedal über dem Gas (Touch, controls.js), Taste N
+// Nitro: Balken unter dem Ladedruck + runder NOS-Knopf über dem Gas (Touch, controls.js), Taste N
 const nosHud = (() => { const wrap = document.createElement('div'); wrap.className = 'bar'; wrap.style.cssText = 'display:none'; const fill = document.createElement('div'); fill.style.cssText = 'height:100%;width:100%;background:linear-gradient(90deg,#2b6cff,#8fd0ff)'; wrap.appendChild(fill); $('speedo').appendChild(wrap); return { wrap, fill }; })();
 
 // Vorschau-Auto im Laden (Tuning: dein Auto mit dem angetippten Teil, Autohaus: das Modell)
@@ -3238,7 +3238,7 @@ function updateCity(dt, t) {
   $('boostbar').style.display = stats.boost > 0 || stats.cBoost > 0 ? '' : 'none';
   $('boost').style.width = ((player.boost + (player.cboostNow || 0)) / Math.max(0.01, stats.boost + (stats.cBoost || 0)) * 100).toFixed(0) + '%';
   nosHud.wrap.style.display = stats.nitroCap > 0 ? '' : 'none';
-  controls.setNos(stats.nitroCap > 0 && !game.walk, player.nitroLeft / Math.max(0.01, stats.nitroCap));
+  controls.setNos(stats.nitroCap > 0 && !game.walk, player.nitroLeft > 0.2);
   nosHud.fill.style.width = (player.nitroLeft / Math.max(0.01, stats.nitroCap) * 100).toFixed(0) + '%';
   updateFlashHud(dt);
   $('wanted').textContent = '★'.repeat(game.wanted);

@@ -29,7 +29,7 @@ Ein Handyspiel in einer Welt aus Voxeln (3D-Pixeln), in dem man in einer Stadt l
 - Die Garage bleibt bewusst klein und billig am Anfang (Julius findet sie so gut).
 
 ## Steuerung (Handy, quer)
-- Mit eingebautem Nitro sitzt über dem Gas ein drittes Pixel-Pedal „NOS“ (blauer Füllstand = Rest), nur beim Fahren sichtbar.
+- Mit eingebautem Nitro sitzt über dem Gas ein runder Pixel-Knopf „NOS“ (grau, gedrückt blau), nur beim Fahren sichtbar. Kein Pedal (Julius 2026-12-23).
 - Links: nur zwei Pedale, Gas und Bremse, beide Pixel-Art wie das Lenkrad und stufenlos (Finger weiter oben = stärker). Es gibt keine eigene Handbremse mehr: Ganz oben auf der Bremse (Drift-Zone, Warnstreifen) blockieren die Hinterräder, ein Tipp dort + lenken = Drift. Im Stand fährt die Bremse rückwärts. Darüber links der NOS-Knopf (runder Pixel-Art-Knopf, nur mit Nitro eingebaut sichtbar).
 - Rechts: Lenkrad, das man mit dem Daumen im Kreis „kurbelt“. Loslassen = Rückstellung zur Mitte; im Drift lenken die Vorderräder automatisch gegen.
 - Zu Fuß (Aussteigen-Knopf erscheint, wenn das Auto steht; E): links ein Knopf im großen Kreis zum Laufen, rechts der runde Schussknopf (Fadenkreuz) mit Munitionsbalken darunter und kleinem Nachladeknopf. Geschossen wird in die Richtung, in die die Figur läuft (mit leichter Zielhilfe). Sturm- und Scharfschützengewehr haben ein Zielfernrohr (Knopf über dem Schussknopf, Ziehen zielt, außerhalb tippen schließt). Läden kann man zu Fuß direkt betreten. Wischen dreht und neigt die Kamera. Springen per Sprung-Knopf (Pfeil nach oben neben dem Schussknopf) bzw. Leertaste, ca. 0,9 m hoch. Beim Schießen steht die Kamera fest hinter der Figur (bis 0,8 s danach): Figur läuft dann seitlich/rückwärts, Wischen dreht Figur und Kamera zusammen.

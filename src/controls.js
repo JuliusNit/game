@@ -203,13 +203,12 @@ export class Controls {
     this.wheelEl.style.transform = `rotate(${this.wheelDeg}deg)`;
   }
 
-  // NOS-Pedal: nur mit eingebautem Nitro; blauer Füllstand = Rest in der Flasche (0..1)
-  setNos(on, fill) {
+  // NOS-Knopf: nur mit eingebautem Nitro; grau, gedrückt blau, leer halb durchsichtig
+  setNos(on, voll) {
     this.nosEl.classList.toggle('hidden', !on);
     if (!on) { this.btn.nos = false; return; }
-    const rows = Math.round(Math.max(0, Math.min(1, fill)) * NOS_ROWS);
-    if (rows !== this.nosDrawn) { this.nosDrawn = rows; drawPixelNos(this.nosCv, rows); }
-    this.nosEl.style.transform = this.btn.nos ? 'perspective(400px) rotateX(22deg)' : '';
+    if (this.btn.nos !== this.nosDrawn) { this.nosDrawn = this.btn.nos; drawNosButton(this.nosCv, this.btn.nos); }
+    this.nosEl.style.opacity = voll ? '1' : '0.45';
   }
 
   get steer() { return this.wheelDeg / MAX_WHEEL; }
@@ -250,30 +249,26 @@ function drawPixelGas(cv, rows) {
   }
 }
 
-// NOS-Pedal als Pixel-Art (24x24): Platte wie beim Gas, blau gefüllt = Nitro-Rest
-const NOS_ROWS = 18; // Zeilen der Gummifläche (y 3..20)
-function drawPixelNos(cv, rows) {
+// Runder NOS-Knopf (24x24): grau, gedrückt blau
+function drawNosButton(cv, on) {
   const ctx = cv?.getContext?.('2d');
   if (!ctx) return;
-  const S = 24;
-  ctx.clearRect(0, 0, S, S);
-  for (let y = 0; y < S; y++) {
-    const inset = y < 3 ? 3 - y : y > S - 4 ? y - (S - 4) : 0; // abgeschrägte Ecken
-    for (let x = inset; x < S - inset; x++) {
-      const dl = x - inset, dr = S - 1 - inset - x, dt = y, db = S - 1 - y;
-      const d = Math.min(dl, dr, dt, db);
-      let col;
-      if (d === 0) col = '#0b0c0e';
-      else if (d === 1) col = (dl === 1 || dt === 1) && dr > 1 && db > 1 ? '#c3c9d1' : '#5b6069';
-      else if (d === 2) col = '#2a2d33';
-      else {
-        const r = S - 3 - y, rib = (y % 3) === 0; // Zeile von unten (1..18)
-        if (r <= rows) col = r === rows ? '#d3e6ff' : rib ? '#6fa8ff' : '#1d4fb8';
-        else col = rib ? '#3d424a' : '#1a1c20';
-      }
-      ctx.fillStyle = col; ctx.fillRect(x, y, 1, 1);
-    }
+  const C = on ? { hi: '#3a7bff', lo: '#0b2a6a', gl: '#8fc0ff', a: '#2f6ae0', b: '#1d4fb8' }
+    : { hi: '#a9b0b9', lo: '#33373e', gl: '#c3c9d1', a: '#6e747d', b: '#4f555e' };
+  const px = (x, y, col) => { ctx.fillStyle = col; ctx.fillRect(x, y, 1, 1); };
+  ctx.clearRect(0, 0, 24, 24);
+  for (let y = 0; y < 24; y++) for (let x = 0; x < 24; x++) {
+    const dx = x + 0.5 - 12, dy = y + 0.5 - 12, r = Math.hypot(dx, dy);
+    if (r >= 12) continue;
+    if (r >= 11) px(x, y, '#0b0c0e');                    // Rand
+    else if (r >= 10) px(x, y, dy > 0 ? C.lo : C.hi);    // Ring: unten Schatten, oben Licht
+    else px(x, y, dx + dy < -9 ? C.gl : dx + dy < 2 ? C.a : C.b);
   }
+  const glyph = { N: ['1001', '1101', '1011', '1001', '1001'], O: ['0110', '1001', '1001', '1001', '0110'], S: ['0111', '1000', '0110', '0001', '1110'] };
+  for (const [off, col] of [[1, '#0b0c0e'], [0, '#ffffff']]) // erst Schatten, dann Schrift
+    [...'NOS'].forEach((ch, i) => glyph[ch].forEach((row, gy) => [...row].forEach((b, gx) => {
+      if (b === '1') px(5 + i * 5 + gx + off, 10 + gy + off, col);
+    })));
 }
 
 // Bremspedal als Pixel-Art (28x36): Mischung aus Gas und alter Bremse. Hängepedal mit Hebelarm

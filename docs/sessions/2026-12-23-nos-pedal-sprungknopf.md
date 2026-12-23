@@ -10,4 +10,6 @@
 - `drawJumpIcon`: runder Pixel-Knopf 22×22 mit Metallring, Pfeil mit Schatten; der glatte graue CSS-Kreis dahinter ist weg.
 - Geprüft bei 844×390: Fahren, Karte, zu Fuß, Garage; Nitro zündet und wird leer.
 
+**Nachtrag (Julius: kein Pedal):** NOS ist wieder der runde Knopf wie vorher (96 px, `drawNosButton`), grau, gedrückt blau, leer halb durchsichtig. Bleibt im `#left-pad`, also nur sichtbar, wenn Gas und Bremse da sind. `drawPixelNos` ist weg.
+
 **Offen:** Auf echtem Handy ansehen.
