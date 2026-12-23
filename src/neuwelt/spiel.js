@@ -12,6 +12,7 @@ import * as L from './layout.js';
 import { buildGraph } from '../citygen.js';
 import { finishPath, pathAt, slicePath, CLS as OLDCLS } from '../geo.js';
 import { hash3 } from '../voxel.js';
+import { Karte } from './karte.js';
 import { GAR_TYPES } from '../garagenTypen.js';
 import { PALETTE } from '../blocks.js';
 import WeltWorker from './worker.js?worker&inline';
@@ -98,6 +99,7 @@ export class SpielWelt {
         return;
       }
     };
+    const dw = this.deckWeg = new Uint8Array(NN);   // Decks/Tunnel: Bit 1 Gehweg, Bit 2 Fahrbahn
     const raster = (pass) => {
       for (const R of W.roads) {
         if (R.cls.rail || !R.type) continue;
@@ -111,6 +113,7 @@ export class SpielWelt {
               const x = Math.floor(R.x[i] + nx * off), z = Math.floor(R.z[i] + nz * off);
               if (x < 0 || z < 0 || x >= N || z >= N) continue;
               put(x + N * z, y, t === -1 ? (R.cov[i] ? 4 : 3) : 1);
+              dw[x + N * z] |= Math.abs(off) > R.half ? 1 : 2;
               if (t === -1 && R.spec.open) this.halfOpen[x + N * z] = 1;
             }
           } else if (pass === 1) {
@@ -252,6 +255,13 @@ export class SpielWelt {
     if (Lr >= 0) return this.dk[c * K + Lr] !== 2;
     return this.W.gcnt[c] > 0;
   }
+  // Gehweg auf Brücke, Rampe oder im Tunnel (zählt für isRoad mit zur Straße)
+  deckGehweg(x, z, y) {
+    const xi = Math.floor(x), zi = Math.floor(z);
+    if (xi < 0 || zi < 0 || xi >= N || zi >= N) return false;
+    const c = xi + N * zi;
+    return this.deckWeg[c] === 1 && this.layerAt(c, x, z, y) >= 0;
+  }
   deckAt(x, z) {
     const xi = Math.floor(x), zi = Math.floor(z);
     if (xi < 0 || zi < 0 || xi >= N || zi >= N) return false;
@@ -374,12 +384,7 @@ export class SpielWelt {
     return this.W.updateStreaming(this.chunkGroup, x, z, Math.min(r, 520), budgetMs);
   }
   preload(x, z) { if (this.chunkGroup) this.W.updateStreaming(this.chunkGroup, x, z, 260, 2); }
-  minimapCanvas() {
-    // Minikarte der neuen Welt hat 2 m/px, das Spiel zeichnet 1 m/px
-    const m = this.W.minimap(), src = document.createElement('canvas'), cv = document.createElement('canvas');
-    src.width = m.w; src.height = m.h; src.getContext('2d').putImageData(new ImageData(m.data, m.w, m.h), 0, 0);
-    cv.width = N; cv.height = N; const ctx = cv.getContext('2d'); ctx.imageSmoothingEnabled = false; ctx.drawImage(src, 0, 0, N, N);
-    return cv;
-  }
+  // Kartenbild mit mehreren Pixeln je Meter (karte.js); wird immer mit Zielgröße N × N gezeichnet
+  minimapCanvas() { return (this.karte = new Karte(this.W, N, G)).canvas; }
 }
 export { PALETTE };

@@ -460,7 +460,7 @@ export function buildCarModel(st, opts = {}) {
           reg[I(ix, iy, iz)] = lipId ? 100 + lipId : 1;
         }
       }
-      if (F.lip && F.lip.end) { // senkrechte Endplatten am Splitter (sitzen an seiner Außenkante)
+      if (F.lip && F.lip.end && !opts._noBore) { // senkrechte Endplatten am Splitter (sitzen an seiner Außenkante)
         const xe = W2k - 0.08, ze = kitNoseF + prof(F.prof, 0) - cornerCut(F, xe, 0);
         for (let z = b.L - 0.24; z <= ze; z += r) boxM(xe - 0.03, xe, 0, F.lip.end, z, z, C.CARBON);
       }
@@ -569,7 +569,7 @@ export function buildCarModel(st, opts = {}) {
       const x = X(ix), ax = Math.abs(x), z = Zp(iz); if (z < zF || z > zCol[ix] + ext) continue;
       for (let iy = 0; Y(iy) < 0.06; iy++) if (!inArch(ax, lipW, z, Y(iy)) && (ax > W2k - 0.4 || z > b.L - 0.35)) reg[I(ix, iy, iz)] = 100 + (st.front === 'rubber' ? C.TRIM : carbon(x, Y(iy), z));
     }
-    if (st.front === 'attack') {
+    if (st.front === 'attack' && !opts._noBore) {
       { const xe = W2k - 0.1, zc = zCol[cell(xe + GX * r / 2)]; for (let z = zc - 0.1; z <= zc + ext; z += r) boxM(xe, xe, 0.05, 0.12, z, z, C.CARBON); } // Endplatten auf der Splitterkante
       for (let x = 0.3; x < W2k - 0.1; x += 0.3) boxM(x, x, 0.05, 0.08, b.L - 0.3, b.L - 0.12, C.TRIM); // Halter
       // Canards: zwei Flügelchen je Ecke, sitzen außen an der Stoßstange
@@ -585,7 +585,7 @@ export function buildCarModel(st, opts = {}) {
     }
   }
   if (kit && st.side) {
-    if (st.side === 'carbon') for (const zz of [zR + WR + 0.1, zR + WR + 0.1 + r]) fillM(lipW - 0.04, lipW + 0.05, 0, 0.16, zz, zz, () => C.CARBON); // Winglet vor dem Hinterrad
+    if (st.side === 'carbon' && !opts._noBore) for (const zz of [zR + WR + 0.1, zR + WR + 0.1 + r]) fillM(lipW - 0.04, lipW + 0.05, 0, 0.16, zz, zz, () => C.CARBON); // Winglet vor dem Hinterrad
   }
   if (kit && st.rear) {
     const race = st.rear === 'race', zEnd = race ? -0.2 : -0.06;
@@ -933,8 +933,9 @@ export function buildCarModel(st, opts = {}) {
   const bottles = kit && st.nitroBottles ? st.nitroBottles : null;
   let nitroAt = null;   // Mitte der Nitro-Flaschen (Karosserie-Koordinaten, vor zc)
   let trunkTr = null;   // Kofferraum-Bereich (für den aufklappbaren Deckel)
-  if (bottles && (b.bed || showcase)) {
-    const [lb, cnt] = bottles[0];
+  let trunkAt = null;   // Ladeboden-Mitte (x, y, z), Seite (-1 = hinten, 1 = vorn), Ladefläche? – für Lieferungen (story/lieferung.js)
+  if ((bottles && (b.bed || showcase)) || (opts.kofferraum && kit)) {
+    const [lb, cnt] = bottles ? bottles[0] : [0, 0];
     const D = lb <= 5 ? 0.133 : 0.178, LB = lb <= 5 ? 0.42 : lb <= 10 ? 0.53 : 0.68;
     let zc0, floorT;
     if (b.bed) { zc0 = b.bed[1] - 0.32; floorT = 0.5; }
@@ -946,9 +947,10 @@ export function buildCarModel(st, opts = {}) {
         for (let iy = 0; iy < GY; iy++) { const y = Y(iy); if (y <= floorT) continue; for (let ix = 0; ix < GX; ix++) if (reg[I(ix, iy, iz)] === 1 && Math.abs(X(ix)) < hwz && !(lidSkin(Math.abs(X(ix)), y, z) && !inLid(Math.abs(X(ix)), z, trunkKind))) reg[I(ix, iy, iz)] = 0; } }
       for (let iz = 0; iz < GZ; iz++) { const z = Zp(iz); if (z < tr[0] || z > tr[1]) continue; for (let ix = 0; ix < GX; ix++) { if (Math.abs(X(ix)) >= planHW(b, z) - 0.09) continue; for (let iy = GY - 1; iy >= 0; iy--) if (Y(iy) <= floorT && reg[I(ix, iy, iz)]) { reg[I(ix, iy, iz)] = 100 + C.TRIM; break; } } } // Teppich: oberste verbliebene Lage
     }
+    trunkAt = [0, floorT, zc0, !b.bed && bayKind !== 'front' ? 1 : -1, !!b.bed];
     // Flaschen aus derselben Bau-Funktion wie im Hologramm (partsModel.nitroBottleMesh), stehen auf dem Boden
     for (let k = 0; k < cnt; k++) partMeshes.push([nitroBottleMesh(lb, st.nitroHeater), 0, floorT, zc0 + (cnt === 2 ? (k - 0.5) * (D + 0.06) : 0)]);
-    nitroAt = [0, floorT + D * 0.6, zc0];   // Blickpunkt für die Garagen-Kamera
+    if (bottles) nitroAt = [0, floorT + D * 0.6, zc0];   // Blickpunkt für die Garagen-Kamera
   }
   // G) Federn/Federbeine in den Radhäusern (Farbe je Fahrwerk), Luftbälge beim Luftfahrwerk
   if (kit && fine) {
@@ -1390,7 +1392,7 @@ export function buildCarModel(st, opts = {}) {
       }
     }
   }
-  if (_grid) return { g, reg, m: { GX, GY, GZ, r, PAD, yc, WR, L: b.L, archEdge } };
+  if (_grid) return { g, reg, m: { GX, GY, GZ, r, PAD, yc, WR, L: b.L, lampBot, archEdge, open: (z, y) => Math.min(archEdge(z, y), cutEdge(z, y)) < 0.01 } };
   // Nur ausgewählte Voxel (Hologramm, z. B. Scheinwerfer): opts._pick(id, x, y, z, b) entscheidet je Voxel
   if (opts._pick) {
     let n = 0;
@@ -1443,7 +1445,7 @@ export function buildCarModel(st, opts = {}) {
   // Aufklappbarer Kofferraumdeckel (Garage, Nitro eingebaut): Außenhaut des geschlossenen Autos über dem Kofferraum
   // samt Flügel/Spoiler darauf wird ein eigenes Teil mit Scharnier an der Kabinenseite
   let trunk = null;
-  if (hinge && trunkTr) {
+  if ((hinge || opts.kofferraum) && trunkTr) {
     const cl = buildCarModel({ ...st, nitroBottles: null }, { res: r, _grid: true, _noPoke: true });
     const tg = new VoxGrid(GX, GY, GZ);
     let n = 0;
@@ -1742,22 +1744,36 @@ export function buildCarModel(st, opts = {}) {
     body.add(headlight);
   } else headlight = new THREE.Object3D();
 
-  // Unterbodenbeleuchtung: weicher Lichtschein auf dem Boden + LED-Leisten + echtes Licht
+  // Unterbodenbeleuchtung: Lichtschein der Leuchtröhren auf dem Boden + Schein an den Flanken + LED-Leisten + echtes Licht.
+  // Stufe st.glowLvl: 0 = nur zwei Röhren an den Schwellern, 1 = rundum (Spieler), 2 = rundum und kräftiger (Gegner S/S+)
   let underglow = null;
   if (!police && !traffic && st.underglow) {
-    const mat = new THREE.MeshBasicMaterial({ map: underglowTexture(), color: st.neon, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false });
-    const plane = new THREE.Mesh(new THREE.PlaneGeometry(b.W + 1.6, b.L + 1.8), mat);
+    const lvl = st.glowLvl ?? 1, gw = b.W + 2 * (st.flare || 0), M = 1.3;   // M = Rand, bis zu dem der Schein ausläuft
+    const glowMat = (map) => new THREE.MeshBasicMaterial({ map, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false,
+      polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -8, side: THREE.DoubleSide });
+    const mat = glowMat(underglowTexture(gw, b.L, M, st.neon, lvl));
+    const plane = new THREE.Mesh(new THREE.PlaneGeometry(gw + 2 * M, b.L + 2 * M), mat);
     plane.rotation.x = -Math.PI / 2;
-    plane.position.set(0, 0.03, b.L / 2 - zc);
+    plane.position.set(0, glowLight ? 0.03 : 0.06, b.L / 2 - zc);   // Gegner etwas höher, sonst verschwindet er im Gehweg
     plane.renderOrder = 2;
     group.add(plane);
+    // Schein, den der Boden an Schweller und Stoßstangen zurückwirft: dicht vor dem Blech, nach oben auslaufend
+    const mat2 = glowMat(flankTexture(st.neon)), hh = [0.26, 0.32, 0.4][lvl];
+    const wall = (len, x, z, ry) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(len, hh), mat2); m.position.set(x, 0.05 + hh / 2, z); m.rotation.y = ry; m.renderOrder = 2; group.add(m); };
+    for (const s of [-1, 1]) {
+      wall(b.L * 0.92, s * (gw / 2 + 0.03), b.L / 2 - zc, s * Math.PI / 2);
+      if (lvl) wall(gw * 0.9, 0, b.L / 2 - zc + s * (b.L / 2 + 0.12), s > 0 ? 0 : Math.PI);
+    }
     const lights = [];
     for (const zz of glowLight ? [zF - zc - 0.4, zR - zc + 0.4] : []) {
       const pl = new THREE.PointLight(st.neon, 5, 5, 1.6);
       pl.position.set(0, 0.12, zz);
       group.add(pl); lights.push(pl);
     }
-    underglow = { plane, lights, light: { set intensity(v) { for (const l of lights) l.intensity = v / 2; } } };
+    // Helligkeit der Scheine (0–1), z. B. tags schwächer
+    const setGlow = (v) => { mat.opacity = v; mat2.opacity = v * 0.5; };
+    setGlow(0.9);
+    underglow = { plane, lights, lvl, setGlow, light: { set intensity(v) { for (const l of lights) l.intensity = v / 2; } } };
   }
 
   let lightbar = null;
@@ -1777,31 +1793,51 @@ export function buildCarModel(st, opts = {}) {
   beam.visible = false;
   group.add(beam);
 
-  return { group, body, hood, trunk, wheels, steerVis, headlight, underglow, lightbar, beam, tailMat: beam.userData.tailMat, tailLight: headlight.userData?.tail, exOut: exOut.map(([x, y, z, ...d]) => [x, y + rideH, z - zc, ...d]), nitroAt: nitroAt && [nitroAt[0], nitroAt[1], nitroAt[2] - zc], dims: { L: b.L, W: b.W, rear: -zc, front: b.L - zc } };
+  return { group, body, hood, trunk, wheels, steerVis, headlight, underglow, lightbar, beam, tailMat: beam.userData.tailMat, tailLight: headlight.userData?.tail, exOut: exOut.map(([x, y, z, ...d]) => [x, y + rideH, z - zc, ...d]), nitroAt: nitroAt && [nitroAt[0], nitroAt[1], nitroAt[2] - zc], trunkAt: trunkAt && [trunkAt[0], trunkAt[1], trunkAt[2] - zc, trunkAt[3], trunkAt[4]], dims: { L: b.L, W: b.W, rear: -zc, front: b.L - zc } };
 }
 
-let ugTex = null;
-const smoothEdge = (u, v) => { const e = Math.min(u, 1 - u, v, 1 - v); return e < 0.06 ? 1 - e / 0.06 : 0; };
-function underglowTexture() {
-  if (ugTex) return ugTex;
-  const w = 64, h = 128;
+// Lichtschein am Boden, aus den Röhren gerechnet: Helligkeit fällt mit dem Abstand zur nächsten Röhre ab (Röhre 14 cm
+// über dem Boden), direkt darunter etwas heller, außen in der Neonfarbe auslaufend. Einmal je Autogröße, Farbe und Stufe.
+const ugTex = new Map();
+function neonPixel(d, i, rgb, a) {
+  const hot = clamp((a - 0.8) / 0.4, 0, 1) * 0.35;
+  for (let k = 0; k < 3; k++) d[i + k] = Math.round(255 * (rgb[k] + (1 - rgb[k]) * hot));
+  d[i + 3] = Math.round(clamp(a, 0, 1) * 255);
+}
+const rgbOf = (hex) => [(hex >> 16 & 255) / 255, (hex >> 8 & 255) / 255, (hex & 255) / 255];
+function canvasTex(w, h, fill) {
   const cv = document.createElement('canvas'); cv.width = w; cv.height = h;
-  const ctx = cv.getContext('2d');
-  const img = ctx.createImageData(w, h);
-  const ix0 = 0.25, iz0 = 0.2;
-  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
-    const u = (x + 0.5) / w, v = (y + 0.5) / h;
-    const dx = Math.max(ix0 - u, 0, u - (1 - ix0)), dz = Math.max(iz0 - v, 0, v - (1 - iz0)) * 1.25;
-    const d = Math.hypot(dx, dz);
-    // außen weich auslaufend, unter dem Auto gleichmäßig hell, am Rand am hellsten
-    let a = d > 0 ? Math.exp(-d * 15) * (1 - smoothEdge(u, v)) : 0.8 + 0.2 * Math.exp(-Math.min(u - ix0, 1 - ix0 - u) * 30);
-    const i = (x + w * y) * 4;
-    img.data[i] = img.data[i + 1] = img.data[i + 2] = 255; img.data[i + 3] = Math.round(clamp(a, 0, 1) * 255);
-  }
+  const ctx = cv.getContext('2d'), img = ctx.createImageData(w, h);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) fill(img.data, (x + w * y) * 4, (x + 0.5) / w, (y + 0.5) / h);
   ctx.putImageData(img, 0, 0);
-  ugTex = new THREE.CanvasTexture(cv);
-  ugTex.colorSpace = THREE.SRGBColorSpace;
-  return ugTex;
+  const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+function underglowTexture(W, L, M, neon, lvl) {
+  const key = [W.toFixed(2), L.toFixed(2), neon, lvl].join();
+  if (ugTex.has(key)) return ugTex.get(key);
+  const rgb = rgbOf(neon ?? 0x00e5ff), HX = W / 2 - 0.1, HZ = L / 2 - 0.15, h2 = 0.14 * 0.14, pow = [0.75, 0.9, 1.15][lvl];
+  const tube = (dx, dz) => { const d2 = dx * dx + dz * dz; return 0.75 * h2 / (d2 + h2) + 0.6 * Math.exp(-Math.sqrt(d2) * 1.9); };
+  const t = canvasTex(80, 160, (d, i, u, v) => {
+    const x = Math.abs((u - 0.5) * (W + 2 * M)), z = Math.abs((v - 0.5) * (L + 2 * M));
+    const side = L / 2 - 0.75;                                   // Seitenröhren enden vor den Stoßstangen
+    let a = tube(x - HX, Math.max(0, z - side)) + 0.35 * tube(x + HX, Math.max(0, z - side));
+    if (lvl) a = Math.max(a, tube(Math.max(0, x - HX + 0.1), z - HZ)) + 0.15 * Math.min(a, 1);
+    // zum Rand der Fläche weich auf null
+    const ex = (W / 2 + M - x) / 0.7, ez = (L / 2 + M - z) / 0.7;
+    neonPixel(d, i, rgb, a * pow * clamp(ex, 0, 1) * clamp(ez, 0, 1));
+  });
+  ugTex.set(key, t);
+  return t;
+}
+// Schein an der Flanke: unten hell, nach oben und zu den Enden auslaufend
+function flankTexture(neon) {
+  const key = 'f' + neon;
+  if (!ugTex.has(key)) {
+    const rgb = rgbOf(neon ?? 0x00e5ff);
+    ugTex.set(key, canvasTex(64, 32, (d, i, u, v) => neonPixel(d, i, rgb, 0.8 * v * v * Math.min(1, Math.min(u, 1 - u) * 7))));
+  }
+  return ugTex.get(key);
 }
 
 // Hologramm eines Karosserie-Teils (Front, Schweller, Heck, Kotflügel, Flügel): die Voxel, in denen sich das Auto mit

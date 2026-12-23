@@ -1,5 +1,5 @@
 // Strecken-Pool für Straßenrennen (grün) und Drift-Strecken (lila).
-// Auf der Karte stehen immer nur 3 Angebote; wer eins zu Ende fährt, bekommt 3 neue (siehe StreetRaces.reroll).
+// Alle Strecken stehen auf der Karte (StreetRaces.marke), Straßenrennen anderer Klassen nur blass.
 // Strecken sind Wegpunkte [x, z, y?] (y = 23 für Punkte auf dem Stelzen-Highway); die Navi verbindet sie
 // über das Straßennetz. Länge bestimmt Klasse (kurz/mittel/lang) und Geld.
 import { resampleOpen } from './driftcourse.js';

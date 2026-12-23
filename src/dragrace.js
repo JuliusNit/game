@@ -10,6 +10,7 @@ import * as THREE from 'three';
 import { DRAG } from './geo.js';
 import { VoxGrid, geometriesToGroup } from './voxel.js';
 import { TREE_LAMPS, TREE_GRID, dragTreeModel } from './dragprops.js';
+import { NEONS } from './tuning.js';
 import { CLASSES, classOf, classBadge, perfIndex, buildMatch } from './klassen.js';
 
 const V = 1 / 16;
@@ -57,14 +58,15 @@ export class DragRace {
 
   // ---------------------------------------------------------------- Tuner-Treff
   // Gegner-Auto, so stark wie das des Spielers
-  randomBuild() { const st = this.c.playerStats(); return buildMatch(classOf(st), perfIndex(st)); }
+  // (große Wette: Auto etwas stärker) mit Unterboden-Licht in wechselnder Farbe
+  randomBuild(tier) { const st = this.c.playerStats(); this.glow = (this.glow ?? Math.floor(Math.random() * NEONS.length)) + 1; return buildMatch(classOf(st), perfIndex(st) + tier * 1.5 - 1, { spread: 1, glow: this.glow }); }
   // Fahrerlager-Auto neu aufbauen, wenn der Spieler inzwischen in einer anderen Klasse fährt
   reclass(t, ci) {
     if (t.ci === ci) return;
-    t.ci = ci; t.stats = this.randomBuild(); t.et = null;
+    t.ci = ci; t.stats = this.randomBuild(t.tier); t.et = null;
     const { city, buildCarModel } = this.c;
     city.remove(t.model.group);
-    t.model = buildCarModel(t.stats);
+    t.model = buildCarModel(t.stats, { glowLight: false });
     t.model.group.position.set(t.home.x, t.home.y, t.home.z);
     t.model.group.rotation.y = Math.PI;
     if (t.model.headlight) t.model.headlight.visible = false;
@@ -77,8 +79,8 @@ export class DragRace {
     // fünf Autos nebeneinander, Nase zur Halle; Stufen gemischt
     const tiers = [0, 1, 2, 1, 0];
     tiers.forEach((tier, i) => {
-      const stats = this.randomBuild();
-      const model = buildCarModel(stats);
+      const stats = this.randomBuild(tier);
+      const model = buildCarModel(stats, { glowLight: false });
       const x = 503 + i * 4.2, z = 93;
       const y = world.topAt(x, z, -100);
       model.group.position.set(x, y, z);
@@ -180,30 +182,42 @@ export class DragRace {
     this.el.classList.add('hidden');
     this.c.setDialog(false);
   }
-  // Im lila Kreis: Gegner und Wette wählen
-  offer(spot) {
-    const { state, fmt, wanted, playerStats } = this.c;
-    if (this.race) return;
-    if (wanted() > 0) { this.c.toast('Mit der Polizei im Nacken fährt hier keiner gegen dich!', '#e74c3c'); return; }
-    const ci = classOf(playerStats());   // nur Gegner derselben Leistungsklasse
+  // Gegner und Zeiten für eine Strecke (Start-Dialog und Info-Karte der großen Karte)
+  waehle(spot) {
+    const { playerStats } = this.c, ci = classOf(playerStats());   // nur Gegner derselben Leistungsklasse
     if (this.street) {
-      if (!spot) return;
       this.spot = spot; this.S = spot.strip;
-      // je Strecke drei Gegner, neu ausgewürfelt nach 2 Minuten
+      // je Strecke drei Gegner, neu ausgewürfelt nach 2 Minuten (auf der Karte angenommen: bleiben, tunersT = Infinity)
       if (!spot.tuners || spot.tunersT < performance.now() - 120000 || spot.tunersCls !== perfIndex(playerStats())) {
         spot.tunersT = performance.now(); spot.tunersCls = perfIndex(playerStats());
         let ni = Math.floor(Math.random() * NAMES.length);
-        spot.tuners = [0, 1, 2].map((tier) => ({ tier, ci, stats: this.randomBuild(), name: NAMES[ni++ % NAMES.length], et: null }));
+        spot.tuners = [0, 1, 2].map((tier) => ({ tier, ci, stats: this.randomBuild(tier), name: NAMES[ni++ % NAMES.length], et: null }));
       }
     }
     if (this.myEt == null || this.myStats !== playerStats() || this.myS !== this.S) { this.myStats = playerStats(); this.myS = this.S; this.myEt = this.simulate(this.myStats); }
     const opts = this.street ? spot.tuners : [0, 1, 2].map((tier) => this.tuners.find((t) => t.tier === tier));
     if (!this.street) for (const t of opts) this.reclass(t, ci);
     for (const t of opts) if (t.et == null) t.et = this.simulate(t.stats);
+    return { opts, ci };
+  }
+  karte(spot) {
+    const { opts, ci } = this.waehle(spot);
+    return { klasse: ci, meine: ci, zusatz: `Deine Zeit: ca. ${this.myEt.toFixed(2).replace('.', ',')} s`,
+      gegner: opts.map((t) => ({ id: t.name, name: t.name, auto: t.stats.carName, text: `ca. ${t.et.toFixed(2).replace('.', ',')} s · Startgeld ${this.c.fmt(betOf(t))}`, einsatz: betOf(t), gewinn: betOf(t) })) };
+  }
+  // auf der Karte angenommen (Gegner i) und am Start angekommen
+  starte(spot, i) { const { opts } = this.waehle(spot); spot.tunersT = 0; this.start(opts[i]); }
+  // Im lila Kreis: Gegner und Wette wählen
+  offer(spot) {
+    const { state, fmt, wanted } = this.c;
+    if (this.race) return;
+    if (wanted() > 0) { this.c.toast('Mit der Polizei im Nacken fährt hier keiner gegen dich!', '#e74c3c'); return; }
+    if (this.street && !spot) return;
+    const { opts, ci } = this.waehle(spot);
     const rows = opts.map((t, i) => {
       const bet = betOf(t);
       const can = state.infinite || state.money >= bet;
-      return `<button class="drag-opp${can ? '' : ' off'}" data-i="${i}"${can ? '' : ' disabled'}>
+      return `<button class="drag-opp${can ? '' : ' off'}" data-i="${i}"${can ? '' : ' disabled'}>${this.c.avatar ? `<img class="ava" src="${this.c.avatar(t.name)}" alt="">` : ''}
         <b>${t.name}</b> ${classBadge(t.ci)}<br>
         ${t.stats.carName} · Bestzeit ca. ${t.et.toFixed(2).replace('.', ',')} s<br>
         Wette: <b>${fmt(bet)}</b></button>`;
@@ -239,14 +253,14 @@ export class DragRace {
       const npc = new Car(t.stats, world);
       npc.reset(b.x, b.z, this.dir, this.groundY(b.x, b.z));
       if (this.street) {
-        t.model = this.c.buildCarModel(t.stats); this.c.city.add(t.model.group);
+        t.model = this.c.buildCarModel(t.stats, { glowLight: false }); this.c.city.add(t.model.group);
         this.placeTree(); this.treeHolder.visible = true;
         // Strecke samt Bremsweg in beiden Richtungen verkehrsfrei
         const fw = [-30, this.S.len + 160].map((s) => ({ ...this.pos(0, s), y: this.S.y }));
         this.c.traffic.setClear([...fw, ...fw.slice().reverse()]);
         this.clearCorridor();
       }
-      this.race = { t, T, npc, phase: 'stage', clock: 0, amberAt: 1.6 + Math.random() * 0.8, react: 0.16 + (2 - t.tier) * 0.08 + Math.random() * 0.12,
+      this.race = { t, T, npc, phase: 'stage', clock: 0, amberAt: 1.6 + Math.random() * 0.8, react: 0.12 + (2 - t.tier) * 0.06 + (5 - t.ci) * 0.02 + Math.random() * 0.08,
         green: null, my: null, their: null, myTrap: 0, theirTrap: 0, myReact: null, jump: false };
       if (t.person) t.person.visible = false;
       this.c.resetCamera();

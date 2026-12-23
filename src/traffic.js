@@ -66,11 +66,12 @@ function cloneModel(m) {
     wheels: m.wheels.map((w) => ({ ...w, pivot: R(w.pivot), spin: R(w.spin) })) };
   if (m.underglow) {
     const lights = m.underglow.lights.map(R);
-    out.underglow = { plane: R(m.underglow.plane), lights, light: { set intensity(v) { for (const l of lights) l.intensity = v / 2; } } };
+    out.underglow = { ...m.underglow, plane: R(m.underglow.plane), lights, light: { set intensity(v) { for (const l of lights) l.intensity = v / 2; } } };
   }
   return out;
 }
 
+const STREIFEN = 3; // Streifenwagen auf Patrouille
 export class Traffic {
   constructor(scene, world, count = 30, hwCount = 14, lights = null, trucks = { hw: 8, city: 4 }) {
     this.scene = scene; this.world = world; this.cars = []; this.lights = lights;
@@ -141,6 +142,41 @@ export class Traffic {
     }
     this.chases = [];
     for (let i = 0; i < CHASES; i++) this.addChase(i);
+    this.streifen = []; this.streifeNah = 1;
+    for (let i = 0; i < STREIFEN; i++) this.addStreife(i);
+  }
+
+  // ---------- Polizeistreife: fährt ohne Blaulicht im normalen Verkehr mit (Lieferungen: story/lieferung.js) ----------
+  addStreife(i) {
+    const st = { ...computeStats(defaultState()), body: 'limo', wheelR: undefined, wb: undefined, rideHeight: 0.2, exhaust: null, scoop: false };
+    const model = buildCarModel(st, { police: true }); model.headlight.clear(); this.scene.add(model.group);
+    model.st = st; model.opts = { police: true };
+    const c = { model, mode: 'city', speed: 0, max: 10.5, wait: 0, wheel: 0, y: 0, streife: true, flash: 0, fernT: 5 + i * 15 };
+    const E = this.graph.edges.filter((e) => e.len > 30 && e.cls !== 'country');
+    this.enterEdge(c, E[Math.floor((i + 0.5) / STREIFEN * E.length)], i % 2 ? 1 : -1, 0, 0.5);
+    this.setzStreife(c); this.streifen.push(c); this.cars.push(c);
+  }
+  setzStreife(c) {
+    const p = polyAt(c.P, c.u), q = polyAt(c.P, c.u + 1);
+    c.x = p.x; c.z = p.z; c.y = c.yT = p.y; c.heading = Math.atan2(q.x - p.x, q.z - p.z); c.knock = null; c.wait = 0; c.speed = 8;
+  }
+  // Weit weg vom Spieler: nach einer Weile in seiner Nähe (außer Sichtweite) wieder auftauchen, damit man ab und zu einer
+  // begegnet. streifeNah < 1 = öfter (während einer Lieferung). fern = diese Streife sofort abseits neu einsetzen
+  updateStreifen(dt, player, fern = null) {
+    for (const c of fern ? [fern] : this.streifen) {
+      if (!fern) {
+        if (c.hidden || Math.hypot(c.x - player.x, c.z - player.z) < 280) continue;
+        c.fernT -= dt; if (c.fernT > 0) continue;
+      }
+      c.fernT = (20 + Math.random() * 40) * this.streifeNah;
+      const lo = fern ? 250 : 120, hi = fern ? 600 : 230, E = this.graph.edges.filter((e) => e.len > 30 && e.cls !== 'country');
+      for (let k = 0; k < 60; k++) {
+        const e = E[Math.floor(Math.random() * E.length)], m = pathAt(e.path, e.len / 2), d = Math.hypot(m.x - player.x, m.z - player.z), dir = Math.random() < 0.5 ? 1 : -1;
+        if (d < lo || d > hi || (this.clear && this.onRoute(m.x, m.z, m.y, Math.atan2(m.tx * dir, m.tz * dir)))) continue;
+        if (this.cars.some((o) => o !== c && !o.hidden && Math.hypot(o.x - m.x, o.z - m.z) < 14)) continue;
+        this.enterEdge(c, e, dir, 0, 0.5); this.setzStreife(c); break;
+      }
+    }
   }
 
   // ---------- Verfolgungsjagd: Kolonne aus 2–3 Szene-Autos + Streifenwagen ----------
@@ -268,6 +304,8 @@ export class Traffic {
         return !this.onRoute(p.x, p.z, p.y, Math.atan2(p.tx * d, p.tz * d));
       });
       if (free.length) opts = free;
+      const weiter = opts.filter((x) => !this.gesperrt(x.end === 0 ? x.e.b : x.e.a));
+      if (weiter.length) opts = weiter;
     }
     let nx = null, nlane = 0;
     // Streifenwagen nimmt an jeder Kreuzung denselben Weg wie sein Raser
@@ -396,6 +434,7 @@ export class Traffic {
     this.dt = dt; this.player = player;
     this.updateLod(dt, player);
     for (const c of this.cars) {
+      if (c.streife && c.hidden) { this.place(c, 0, night); continue; } // verfolgt gerade den Spieler (main.js police)
       if (c.fuse > 0) { c.fuse -= dt; if (c.fuse <= 0) this.explode(c); }
       if (c.dead) { c.deadT -= dt; c.speed = 0; if (c.deadT <= 0) this.respawn(c, player); this.place(c, dt, night); continue; }
       if (this.knocked(c, dt)) { this.place(c, dt, night); continue; }
@@ -420,6 +459,7 @@ export class Traffic {
         const ds = c.stop.u - c.u;
         if (ds > -0.5 && st !== 'g' && !(st === 'y' && ds < 5)) target = Math.min(target, Math.max(0, ds * 0.9));
       }
+      if (c.onEdge && this.gesperrt(c.node)) target = Math.min(target, Math.max(0, (c.P.len - 7 - c.u) * 0.9));
       this.honkCheck(c, player, target);
       if (c.gapP < Infinity) target = Math.min(target, Math.max(0, (c.gapP - 5.5) * 1.2));
       // Raser/Polizei, die im Kreuzungs-Knäuel feststecken, drängeln sich kurz durch
@@ -451,6 +491,7 @@ export class Traffic {
       this.place(c, dt, night);
     }
     this.updateChases(dt, player);
+    this.updateStreifen(dt, player);
   }
 
   updateHw(c, dt, player, night) {
@@ -495,11 +536,11 @@ export class Traffic {
       if (!on) { m.beam.visible = false; continue; }
       m.group.position.set(c.x, c.y, c.z);
       m.group.rotation.set(0, c.heading + (c.slip || 0), 0);
-      if (m.underglow) m.underglow.plane.material.opacity = night ? 0.95 : 0.55;
+      if (m.underglow) m.underglow.setGlow(night ? 0.95 : 0.55);
       for (const w of m.wheels) w.spin.rotation.x = c.wheel;
       m.beam.visible = night && !c.dead; // Wrack: Licht aus
       if (m.headlight) m.headlight.visible = false;
-      if (m.lightbar) { const on = Math.floor(performance.now() / 1000 * 6 + c.flash) % 2 === 0; m.lightbar.blue.visible = on; m.lightbar.red.visible = !on; }
+      if (m.lightbar) { const on = Math.floor(performance.now() / 1000 * 6 + c.flash) % 2 === 0; m.lightbar.blue.visible = on || !!c.streife; m.lightbar.red.visible = !on || !!c.streife; }
     }
   }
 
@@ -566,22 +607,23 @@ export class Traffic {
   // Gegenverkehr bleibt. Autos biegen nicht mehr in Rennrichtung auf die Route ein, wer schon drauf
   // ist, wird abseits (> 80 m vom Spieler) neu eingesetzt.
   // beide = true: auch kein Gegen- und Querverkehr (Intro)
+  // beide = 'sperre': abgesperrte Rennstrecke, dazu halten Autos in den Seitenstraßen vor der Absperrung an
   setClear(route, beide = false) {
     if (!route) { this.clear = null; return; }
-    const G = 16, cells = new Map();
+    const G = 16, cells = new Map(), sperre = beide === 'sperre';
     for (let i = 1; i < route.length; i++) {
       const a = route[i - 1], b = route[i];
       if (!a || !b) continue;   // null = Lücke zwischen zwei Teilstücken
       const L = Math.hypot(b.x - a.x, b.z - a.z);
       if (L < 0.01) continue;
       const sg = { ax: a.x, az: a.z, tx: (b.x - a.x) / L, tz: (b.z - a.z) / L, L, y: a.y != null && b.y != null ? (a.y + b.y) / 2 : null };
-      const r = 10;
+      const r = sperre ? 14 : 10;
       for (let gx = Math.floor((Math.min(a.x, b.x) - r) / G); gx <= Math.floor((Math.max(a.x, b.x) + r) / G); gx++)
         for (let gz = Math.floor((Math.min(a.z, b.z) - r) / G); gz <= Math.floor((Math.max(a.z, b.z) + r) / G); gz++) {
           const k = gx * 4096 + gz; if (!cells.has(k)) cells.set(k, []); cells.get(k).push(sg);
         }
     }
-    this.clear = { G, cells, beide };
+    this.clear = { G, cells, beide, sperre, r2: sperre ? 169 : 81, nodes: new Map() };
     const pl = this.player || { x: route[0].x, z: route[0].z };
     for (const c of this.cars) if (!c.dead && !c.hidden && this.onRoute(c.x, c.z, c.y, c.heading)) this.relocate(c, pl);
   }
@@ -594,9 +636,16 @@ export class Traffic {
       if (y != null && sg.y != null && Math.abs(y - sg.y) > 4) continue; // Brücke/Highway darüber zählt nicht
       const t = Math.max(0, Math.min(sg.L, (x - sg.ax) * sg.tx + (z - sg.az) * sg.tz));
       const dx = x - (sg.ax + sg.tx * t), dz = z - (sg.az + sg.tz * t);
-      if (dx * dx + dz * dz < 81 && (C.beide || fx * sg.tx + fz * sg.tz > 0.3)) return true;
+      if (dx * dx + dz * dz < C.r2 && (C.beide || fx * sg.tx + fz * sg.tz > 0.3)) return true;
     }
     return false;
+  }
+  // Kreuzung liegt auf der abgesperrten Rennstrecke: davor anhalten statt durch die Reifen zu fahren
+  gesperrt(n) {
+    const C = this.clear; if (!C || !C.sperre) return false;
+    let v = C.nodes.get(n);
+    if (v === undefined) C.nodes.set(n, v = this.onRoute(n.x, n.z, n.y ?? null, 0));
+    return v;
   }
   relocate(c, player) {
     if (c.parked) return;

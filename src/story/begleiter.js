@@ -22,6 +22,7 @@ export class Begleiter {
   // Ereignis melden (von main.js, streetrace.js, dragrace.js)
   melde(name) {
     const E = EREIGNIS[name]; if (!E || this.c.state.starterPending) return;
+    if (['sieg', 'niederlage', 'medaille'].includes(name)) this.c.state.story.rennen = (this.c.state.story.rennen || 0) + 1; // zählt für die Lieferungen
     if ((this.sperre[name] || 0) > 0) return;
     if (this.wart.some((w) => w.name === name)) return;
     this.sperre[name] = E[2];
@@ -52,7 +53,7 @@ export class Begleiter {
     const P = this.c.ort();
     const p = L.map((q) => ({ q, d: Math.hypot(q.x - P.x, q.z - P.z) + Math.random() * 250 })).sort((a, b) => a.d - b.d)[0].q;
     state.story.strecke = p.id; races.anbieten(p);
-    return wegpunkt(p.x, p.z) ? p : null;
+    return wegpunkt(p.x, p.z, p.y) ? p : null;
   }
   vorschlag() {
     const st = this.stufe, n = this.c.state.story.vorschlaege = (this.c.state.story.vorschlaege || 0) + 1;

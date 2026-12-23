@@ -1,7 +1,7 @@
 // Strecken-Pool der neuen Welt (1280 m, layout.js): Straßenrennen (grün) und Drift-Strecken (lila).
 // Gleiches Format wie racepool.js der alten Welt: Wegpunkte [x, z, y?], die die Navi über das Straßennetz verbindet,
 // dazu feste Stücke auf dem Highway (HWY) und über die Rampen der Trompeten/Kleeblätter (RAMP).
-// Auf der Karte stehen immer nur 3 Angebote (StreetRaces.pickOffers).
+// Alle Strecken stehen auf der Karte (StreetRaces.marke).
 //
 // Rampen (world.ramps, Reihenfolge aus welt.js): Highway-Richtung „Nord/Ost“ (Trompete 6 → Kleeblatt 26 →
 // Kleeblatt 8 → Trompete 7) hat Auf- und Abfahrten an jedem Knoten, die Gegenrichtung nur am Kleeblatt 8:

@@ -29,14 +29,20 @@ export const FAHRER = {
 };
 
 const GRIP = 0.62;      // Anteil der Reifenhaftung, den ein Fahrer mit koennen 1 in Kurven nutzt
+const INNEN = 0.6, INNEN_QUER = 1.5;   // Abstand (m) zur Bande an der Innenecke
+const OEFFNEN = 0.6;   // wie früh ein Drift vor der Innenbande aufgeht
 const VMIN = 0.8, VMAX = 1.1;   // Grenzen der Tempo-Anpassung
+// Härte je Klasse D … S+ (Julius, 2026-12-23: jede Klasse schwerer als die davor). 0 = zahm, 1 = gnadenlos:
+// mehr Kurventempo, der Favorit will weiter vorn sein, wartet weniger, wird am Schluss weniger nervös, macht weniger Fehler
+export const HART = [0.12, 0.24, 0.4, 0.5, 0.62, 0.9];
 
 export class Gegner {
   // rang 0 = Favorit (will vorn sein), 1, 2 dahinter; form = Anpassung an die letzten Ergebnisse des Spielers (0,94–1,05)
-  constructor(car, art, line, rang, form = 1) {
-    Object.assign(this, { car, art, line, rang, form });
+  constructor(car, art, line, rang, form = 1, ci = 0) {
+    const h = HART[ci];
+    Object.assign(this, { car, art, line, rang, form, h });
     const mu = this.mu = Math.min(car.st.muF, car.st.muR);
-    this.prof = speedProfile(line, 9.81 * mu * GRIP * art.koennen, 6);
+    this.prof = speedProfile(line, 9.81 * mu * (GRIP + 0.035 * Math.min(h, 0.6)) * art.koennen, 6 + 0.5 * h);
     this.idx = 0; this.s = 0; this.lat = 0; this.off = 0;   // Fortschritt, seitliche Lage
     this.want = null;                                         // gewünschte seitliche Lage (läuft weich nach)
     this.t = Math.random() * 20;
@@ -50,24 +56,26 @@ export class Gegner {
 
   // Tempo an den Spieler anpassen. me = { s, done }, total = Streckenlänge
   adapt(dt, me, total) {
+    const h = this.h;
     const gap = this.s - me.s;
     this.druckVon = gap > 0 && gap < 25;   // der Spieler hängt direkt hinten dran
 
     // jeder hat einen Wunschabstand, der langsam schwankt: mal zieht er vorbei, mal lässt er abreißen
     // im letzten Drittel werden die Vorderen nervös: der Vorsprung schmilzt, der Spieler kommt heran
     const nerv = this.nerv = Math.max(0, Math.min(1, (this.s / total - 0.6) / 0.25));
-    const wish = [7, 0, -9][this.rang] - nerv * 16 + Math.sin(this.t * 0.23 + this.rang * 2) * 9;
+    const wish = [7 + 18 * h, 10 * h, -9 + 8 * h][this.rang] - nerv * 16 * (1 - h) + Math.sin(this.t * 0.23 + this.rang * 2) * 9;
     let p = 1;
-    if (gap > wish) p = 1 - Math.min(0.2, (gap - wish) * 0.006);         // vorn: früher bremsen, Gas lupfen
+    if (gap > wish) p = 1 - Math.min(0.2 - 0.1 * h, (gap - wish) * 0.006);         // vorn: früher bremsen, Gas lupfen
     else p = 1 + Math.min(0.1, (wish - gap) * 0.003);                    // hinten: mehr riskieren
     // Schluss: der Führende darf sich nicht mehr absetzen, wer hinten liegt, holt nicht mehr künstlich auf
-    if (total - this.s < 220) p = Math.min(p, 0.97);
+    if (total - this.s < 220) p = Math.min(p, 0.97 + 0.06 * h);
     p = Math.max(VMIN, Math.min(VMAX, p)) * this.form;
     this.pace += (p - this.pace) * Math.min(1, dt * 0.8);
   }
 
   // others: [{ s, lat, car, me }] alle anderen im Rennen; cars: Verkehr [{ x, z, y, heading, speed, hl }]
   drive(dt, others, cars) {
+    const h = this.h;
     const L = this.line, P = L.pts, n = P.length, c = this.car, A = this.art;
     this.t += dt;
     if (this.done != null) return c.speed > 0.5 ? { throttle: 0, brake: 1, handbrake: false, steer: this.steerTo(this.lat * 0.5, 14).st } : IDLE;
@@ -138,14 +146,18 @@ export class Gegner {
 
     const tf = this.fehler && L.turns[this.turn];
     if (tf && L.cum[tf.i0] - this.s < 18) want = tf.sg > 0 ? lo : hi;
-    want = Math.max(lo, Math.min(hi, want));
+    // Bande an der Innenecke: Abstand lassen, quer deutlich mehr (die Nase zeigt nach innen)
+    const tn = L.turns[this.turn];
+    let il = lo, ih = hi;
+    if (tn && L.cum[tn.i0] - this.s < 6 + v * 0.8 && tn.R < 30) { const e = this.driftOn || this.plan ? INNEN_QUER : INNEN; if (tn.sg > 0) ih = Math.max(lo + 0.3, hi - e); else il = Math.min(hi - 0.3, lo + e); }
+    want = Math.max(il, Math.min(ih, want));
     if (this.want === null) this.want = this.lat;
     const rate = (1.2 + v * 0.11) * dt;
     this.want += Math.max(-rate, Math.min(rate, want - this.want));
 
     // 4. Tempo
     let j = i; while (j < n - 1 && L.cum[j] < this.s + 2 + v * 0.12) j++;
-    let vt = this.prof[j] * Math.min(1.03, this.pace);   // aufholen vor allem auf der Geraden, nicht mit unmöglichem Kurventempo
+    let vt = this.prof[j] * Math.min(1.03 + 0.02 * h, this.pace);   // aufholen vor allem auf der Geraden, nicht mit unmöglichem Kurventempo
     // außerhalb der Ideallinie ist die Innenbahn enger
     if (tf && L.cum[tf.i0] - this.s < 10) vt *= 0.86;
     vt = Math.min(vt, brakeFor);
@@ -160,7 +172,7 @@ export class Gegner {
     if (tu && this.plan === undefined) this.plan = Math.abs(tu.ang) > 0.9 && tu.R < 28 && P[tu.i0].wl + P[tu.i0].wr > 4.1 && P[tu.i1].wl + P[tu.i1].wr > 4.1 && Math.random() < A.drift + (this.copy || 0);
     // (nicht auf schmalen Rampen zwischen Leitwänden)
     // unter Druck kurz vor Schluss: verbremst sich mal und wird nach außen getragen – innen ist Platz
-    if (tu && this.plan !== undefined && this.turnSeen !== tu) { this.turnSeen = tu; if (this.nerv > 0.15 && this.druckVon && Math.random() < 0.4) { this.fehler = true; this.plan = false; } }
+    if (tu && this.plan !== undefined && this.turnSeen !== tu) { this.turnSeen = tu; if (this.nerv > 0.15 && this.druckVon && Math.random() < 0.4 * (1 - 0.85 * h)) { this.fehler = true; this.plan = false; } }
     let hb = false, steer;
     // in engen Kurven näher vor das Auto zielen, sonst schneidet es nach innen in die Leitwand
     const kk = Math.max(Math.abs(L.k[i]), Math.abs(L.k[Math.min(n - 1, i + 6)]));
@@ -175,7 +187,10 @@ export class Gegner {
       hb = this.tap > 0;
       // Fahrtrichtung (nicht Nase) auf die Linie lenken: reinlenken = enger, lösen = weiter
       const e = -diff * D.sg;                            // > 0: Kurve muss enger werden
-      const rel = hb ? 1 : Math.max(left > 5 ? 0.45 : -0.4, Math.min(1, 0.8 + e * 1.2));
+      let rel = hb ? 1 : Math.max(left > 5 ? 0.45 : -0.4, Math.min(1, 0.8 + e * 1.2));
+      // Bande an der Innenecke: Drift öffnen, bevor die Nase hängen bleibt
+      const room = D.sg > 0 ? P[i].wr - this.lat : P[i].wl + this.lat;
+      if (room < 1.6) rel = Math.min(rel, Math.max(-0.5, (room - 0.4) * OEFFNEN));
       if (left > 2 && !(this.tap < -0.5 && !c.driftMode) && this.off < 7) {
         steer = D.sg * rel; brake = 0;
         throttle = v > vt + 2.5 ? 0.35 : 1;

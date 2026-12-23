@@ -11,7 +11,7 @@ export class Controls {
     this.wheelHeld = false;
     this.keys = {};
     this.touchUsed = false;
-    this.btn = { gas: false, hb: false, brake: false, fire: false };
+    this.btn = { gas: false, hb: false, brake: false, fire: false, nos: false };
 
     window.addEventListener('keydown', (e) => { this.keys[e.code] = true; if (e.code === 'Space') e.preventDefault(); });
     window.addEventListener('keyup', (e) => { this.keys[e.code] = false; });
@@ -26,6 +26,10 @@ export class Controls {
     };
     bindBtn('btn-fire', 'fire');
     bindBtn('btn-jump', 'jump');
+    bindBtn('btn-nos', 'nos');
+    this.nosEl = document.getElementById('btn-nos');
+    this.nosCv = document.getElementById('nos-px');
+    this.nosDrawn = null;
     drawJumpIcon(document.getElementById('jump-px'));
     drawFireButton(document.getElementById('fire-px'));
     drawReloadIcon(document.getElementById('reload-px'));
@@ -199,6 +203,14 @@ export class Controls {
     this.wheelEl.style.transform = `rotate(${this.wheelDeg}deg)`;
   }
 
+  // NOS-Knopf: nur mit eingebautem Nitro; grau, gedrückt blau, leer halb durchsichtig
+  setNos(on, voll) {
+    this.nosEl.classList.toggle('hidden', !on);
+    if (!on) { this.btn.nos = false; return; }
+    if (this.btn.nos !== this.nosDrawn) { this.nosDrawn = this.btn.nos; drawNosButton(this.nosCv, this.btn.nos); }
+    this.nosEl.style.opacity = voll ? '1' : '0.45';
+  }
+
   get steer() { return this.wheelDeg / MAX_WHEEL; }
   input() { return { throttle: this.throttle, brake: this.brake, handbrake: this.handbrake, steer: this.steer }; }
 }
@@ -235,6 +247,28 @@ function drawPixelGas(cv, rows) {
     const edge = x === 6 || x === 17 || y === PH || y === 39;
     px(x, y, edge ? '#0b0c0e' : (x % 3 === 0 ? '#6e747d' : '#a9b0b9'));
   }
+}
+
+// Runder NOS-Knopf (24x24): grau, gedrückt blau
+function drawNosButton(cv, on) {
+  const ctx = cv?.getContext?.('2d');
+  if (!ctx) return;
+  const C = on ? { hi: '#3a7bff', lo: '#0b2a6a', gl: '#8fc0ff', a: '#2f6ae0', b: '#1d4fb8' }
+    : { hi: '#a9b0b9', lo: '#33373e', gl: '#c3c9d1', a: '#6e747d', b: '#4f555e' };
+  const px = (x, y, col) => { ctx.fillStyle = col; ctx.fillRect(x, y, 1, 1); };
+  ctx.clearRect(0, 0, 24, 24);
+  for (let y = 0; y < 24; y++) for (let x = 0; x < 24; x++) {
+    const dx = x + 0.5 - 12, dy = y + 0.5 - 12, r = Math.hypot(dx, dy);
+    if (r >= 12) continue;
+    if (r >= 11) px(x, y, '#0b0c0e');                    // Rand
+    else if (r >= 10) px(x, y, dy > 0 ? C.lo : C.hi);    // Ring: unten Schatten, oben Licht
+    else px(x, y, dx + dy < -9 ? C.gl : dx + dy < 2 ? C.a : C.b);
+  }
+  const glyph = { N: ['1001', '1101', '1011', '1001', '1001'], O: ['0110', '1001', '1001', '1001', '0110'], S: ['0111', '1000', '0110', '0001', '1110'] };
+  for (const [off, col] of [[1, '#0b0c0e'], [0, '#ffffff']]) // erst Schatten, dann Schrift
+    [...'NOS'].forEach((ch, i) => glyph[ch].forEach((row, gy) => [...row].forEach((b, gx) => {
+      if (b === '1') px(5 + i * 5 + gx + off, 10 + gy + off, col);
+    })));
 }
 
 // Bremspedal als Pixel-Art (28x36): Mischung aus Gas und alter Bremse. Hängepedal mit Hebelarm
@@ -344,16 +378,25 @@ function drawFireButton(cv) {
     else px(x, y, dx + dy < -6 ? 'rgba(214,74,52,0.8)' : 'rgba(160,40,26,0.75)');
   }
 }
-// Springen: Pixel-Pfeil nach oben (16x16)
+// Springen: runder Pixel-Knopf (22x22) mit Metallring wie der Lauf-Kreis, Pfeil nach oben
 function drawJumpIcon(cv) {
   const ctx = cv?.getContext?.('2d');
   if (!ctx) return;
-  ctx.fillStyle = '#0b0c0e';
-  for (let y = 1; y < 9; y++) ctx.fillRect(8 - y, y, y * 2, 1);
-  ctx.fillRect(5, 8, 6, 7);
-  ctx.fillStyle = '#ffffff';
-  for (let y = 2; y < 8; y++) ctx.fillRect(9 - y, y, y * 2 - 2, 1);
-  ctx.fillRect(6, 8, 4, 6);
+  const S = 22, c = S / 2;
+  const px = (x, y, col) => { ctx.fillStyle = col; ctx.fillRect(x, y, 1, 1); };
+  for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
+    const dx = x + 0.5 - c, dy = y + 0.5 - c, r = Math.hypot(dx, dy), l = (-dx - dy) / r;
+    if (r >= 11) continue;
+    if (r >= 10) px(x, y, '#0b0c0e');
+    else if (r >= 8.6) px(x, y, l > 0.5 ? '#c3c9d1' : l > -0.3 ? '#7d848e' : '#4f555e');
+    else px(x, y, dx + dy < -5 ? '#4a505a' : dx + dy < 4 ? '#3a3f47' : '#2a2d33');
+  }
+  // Pfeil: erst Schatten (1 Pixel versetzt), dann weiß
+  for (const [o, col] of [[1, '#0b0c0e'], [0, '#ffffff']]) {
+    ctx.fillStyle = col;
+    for (let i = 0; i < 5; i++) ctx.fillRect(10 - i + o, 5 + i + o, 2 + i * 2, 1);
+    ctx.fillRect(9 + o, 10 + o, 4, 6);
+  }
 }
 // Nachladen: Pixel-Pfeil im Kreis (16x16)
 function drawReloadIcon(cv) {

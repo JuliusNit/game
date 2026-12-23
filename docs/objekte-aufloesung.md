@@ -30,6 +30,7 @@ Stand: 2026-12-09 (Spielerautos 24, Motorteile 32, Felgen 48 Voxel/m).
 | ~~Ampeln, Bahn, Zug, Kakteen, Schranken, Fußgänger~~ | `src/worldfx.js` | ~~0,125 / 0,25 m~~ → **0,0625 m** | 0,0625 m | erledigt 2026-12-08; Ampel-Lampen selbst sind noch einfache Leuchtkästen |
 | ~~Läden, Bank, Autohaus, Waffenladen, Möbelhaus innen~~ | `src/interiorRoom.js` | ~~Raum 0,25 m~~ → **0,0625 m** | 0,0625 m | erledigt 2026-12-08 (Raum, Einrichtung, Personal) |
 | ~~Spielfigur zu Fuß, Fußgänger, Verkäufer~~ | `src/interiorRoom.js` (`buildPerson`) | ~~0,125 m~~ → ~~0,0625 m~~ → **24 Voxel/m (0,0417 m)** | 24 Voxel/m | erledigt 2026-12-08, auf 24/m 2026-12-20 (Julius) |
+| ~~Eigene Spielfigur mit Kleidung, Umkleide~~ | `src/charakter.js`, `src/charakterEditor.js` | **24 Voxel/m (0,0417 m)** | 24 Voxel/m | neu 2026-12-23 |
 | ~~Läden außen: Schild (1-m-Leuchtblock), Schaufenster~~ | `src/buildings.js`, `src/props.js` | ~~1 m~~ → **0,0625 m** | 0,0625 m | erledigt 2026-12-08: 3D-Schild mit Leuchtbuchstaben, Pfosten, Sockel, Türgriffe |
 | Hängebrücke: Seile, Hänger, Träger, Pfeilerköpfe | `src/landmarks.js` | glatte Kästen (keine Voxel) | Voxel 0,0625 m | offen: als Voxel-Modelle mit Nieten/Fachwerk bauen |
 | Ampel-Lampen | `src/worldfx.js` | glatte Leuchtkästen 0,28 m | Voxel 0,0625 m | offen (schalten Farbe, daher eigene Meshes) |

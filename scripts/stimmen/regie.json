@@ -1,42 +1,95 @@
 {
   "figuren": {
     "voss": {
-      "stimme": "A German woman in her mid thirties, native German speaker without accent. Warm, slightly husky, low alto voice, clearly female. Late-night radio host, intimate close microphone, natural conversational delivery, clean studio recording.",
+      "stimme": "Eine deutsche Frau um die vierzig mit tiefer, warmer, voller Altstimme, viel Brustresonanz, ganz leicht rau. Sie spricht wach, direkt und ruhig, mit echtem Interesse an ihrem Gegenüber. Schlicht und ehrlich, wie im normalen Gespräch: nicht gespielt, nicht verführerisch, nicht theatralisch, nicht gelangweilt, keine Werbestimme. Flüssiges, natürliches Tempo, der Einstieg ist präsent und aufmerksam.",
       "stimmungen": {
-        "ruhig": ["Es ist kurz nach Mitternacht, und du bist immer noch unterwegs. Das gefällt mir. Bleib dran, ich hab noch was für dich.", "Calm, confident, a little mysterious and amused, relaxed pace with natural pauses."],
-        "wach": ["Achtung, da vorne kommt eine enge Kurve! Runter vom Gas, einlenken, und jetzt wieder voll drauf. Ja, genau so!", "Energetic, urgent and encouraging, like a co-driver talking fast during a race."],
-        "sanft": ["Ganz ruhig. Du bist in Sicherheit. Ich weiß, das tut weh, aber du musst da jetzt nicht alleine durch.", "Soft, quiet, compassionate and serious, slow, almost whispering but still voiced."]
+        "normal": [
+          "Test, test. Hier ist der Nachtfunk. Und du da, im grauen Benz. Ja, genau du. Nee, nicht das Radio. Ich. Kannst mich Voss nennen. Ich krieg alles mit, was hier in der Stadt schnell fährt.",
+          ""
+        ]
       }
     },
     "du": {
-      "stimme": "A young German man, about 21 years old, native German speaker without accent. Clear, natural, youthful male voice, medium pitch, casual everyday speech like talking to a friend, clean recording.",
+      "stimme": "Ein junger deutscher Mann, 19 bis 20 Jahre alt, mit heller, eher hoher, jugendlicher Männerstimme (Tenor), klar und lebendig. Er spricht spontan und echt wie im wirklichen Leben, nicht vorgelesen, nie genervt oder gelangweilt, mit deutlicher, aber glaubwürdiger Gefühlsregung und lebhafter Satzmelodie.",
+      "hoehe": 0.95,
       "stimmungen": {
-        "locker": ["Ja, keine Ahnung, ich fahr halt einfach gern nachts durch die Stadt. Wieso, was hast du denn heute noch so vor?", "Relaxed, curious, a bit cheeky, natural spontaneous conversation."],
-        "verwirrt": ["Hä, warte mal, was war das denn jetzt? Hat da gerade wirklich jemand meinen Namen gesagt?", "Surprised, puzzled and slightly nervous, natural spontaneous reaction."],
-        "panik": ["Nein, nein, nein! Hallo? Hörst du mich? Bitte, sag doch was! Komm schon!", "Panicking, shouting desperately, voice cracking with fear."],
-        "matt": ["Mein Kopf... was ist passiert? Ich kann mich an gar nichts mehr erinnern.", "Weak, dazed, just woke up injured, quiet and breathy, slow."],
-        "wut": ["Das werden die bereuen. Ich schwöre dir, ich finde jeden Einzelnen von denen.", "Quietly furious, bitter, determined, tense jaw, grieving."]
+        "locker": [
+          "Äh... redet mein Radio grad mit mir? Okay... und was willst du von mir? Und wer sind die zwei dunklen Autos hinter uns? Milo! Die Karre glänzt ja richtig.",
+          "Erst verdutzt und neugierig, dann gespannt, am Ende begeistert und lachend."
+        ],
+        "wut": [
+          "Die Krähen. Die haben ihn umgebracht.",
+          "Fassungslos und aufgebracht, den Tränen nahe, die Stimme zittert vor Wut."
+        ],
+        "panik": [
+          "Milo? Milo! Antworte!",
+          "Ruft in Panik nach seinem Freund, laut, verzweifelt, die Stimme bricht."
+        ]
       }
     },
     "milo": {
-      "stimme": "A grown German man, about 24 years old, native German speaker without accent. Clearly male, medium-low chest voice, slightly raspy, lively and quick casual street delivery, clean recording.",
+      "stimme": "Ein junger deutscher Mann, Anfang zwanzig, mit normaler, leicht rauer Männerstimme. Der lustige beste Freund, redet schnell und locker, spontan und echt wie im wirklichen Leben, nicht vorgelesen, nicht übertrieben.",
       "stimmungen": {
-        "froh": ["Alter, das ist ja der Wahnsinn! Komm, wir fahren noch eine Runde, das wird richtig gut!", "Excited, grinning and friendly, talking to a buddy, not shouting, voice stays low."],
-        "panik": ["Ey, pass auf! Was soll das? Hör auf damit, bist du verrückt? Nein!", "Alarmed and scared, raised male voice, still low in pitch, not screaming."]
+        "froh": [
+          "Ey, da bist du ja endlich! Schau mal nach links, ich steh direkt neben dir.",
+          "Freut sich, ungeduldig, grinst beim Reden."
+        ],
+        "panik": [
+          "Ey, was macht der da? Der drängt mich ab!",
+          "Erschrocken, laut, immer panischer."
+        ]
       }
     },
     "krähe": {
-      "stimme": "A German man, about 45 years old, native German speaker without accent. Very deep, rough, gravelly male voice, clean recording.",
+      "stimme": "Ein deutscher Mann, Mitte vierzig, mit sehr tiefer, rauer Stimme. Ruhig und kalt, echt und bedrohlich, nicht theatralisch.",
       "stimmungen": {
-        "drohend": ["Du hast hier nichts verloren. Das war deine letzte Warnung, Kleiner.", "Cold, threatening, slow and menacing, quiet."]
+        "drohend": [
+          "Diese Stadt gehört den Krähen.",
+          "Langsam, kalt, verächtlich."
+        ]
       }
     }
   },
   "zeilen": {
-    "p01": "verwirrt", "p07": "verwirrt", "p08": "matt", "p09": "wut", "p10": "matt", "p11": "wut",
-    "m05": "panik", "m06": "panik",
-    "t_gas": "wach", "t_brems": "wach", "t_drift": "wach", "t_frei": "wach", "v05": "wach", "sieg1": "wach",
-    "polizei1": "wach", "polizei2": "wach", "drift1": "wach", "auf1": "wach",
-    "v07": "sanft", "v08": "sanft", "v09": "sanft", "plausch1": "sanft"
+    "p07": "panik",
+    "p09": "wut",
+    "p11": "wut",
+    "m05": "panik",
+    "m06": "panik"
+  },
+  "einzeln": {
+    "du": {
+      "stimme": "Ein junger deutscher Mann, 19 bis 20 Jahre alt, mit heller, eher hoher, jugendlicher Männerstimme (Tenor), klar und lebendig. Er spricht spontan und echt wie im wirklichen Leben, nicht vorgelesen, nie genervt oder gelangweilt, mit deutlicher, aber glaubwürdiger Gefühlsregung und lebhafter Satzmelodie.",
+      "zeilen": {
+        "p01": "Völlig verdutzt und neugierig, lacht fast ungläubig, die Stimme geht am Ende hoch.",
+        "p02": "Neugierig und gespannt, ein bisschen aufgeregt, echte Frage.",
+        "p03": "Lässt sich darauf ein, aufgeregt vor seinem ersten Rennen, hörbares Lächeln.",
+        "p04": "Freut sich riesig, seinen besten Freund zu sehen, begeistert und lachend.",
+        "p05": "Neugierig, leicht beunruhigt, senkt die Stimme etwas.",
+        "p07": "Ruft in Panik nach seinem Freund, laut, verzweifelt, die Stimme bricht.",
+        "p08": "Gerade aufgewacht, verwirrt, außer Atem, ängstlich, beim zweiten Satz drängend.",
+        "p09": "Fassungslos und aufgebracht, den Tränen nahe, die Stimme zittert vor Wut.",
+        "p10": "Aufgewühlt und misstrauisch, will es unbedingt wissen, wird eindringlich.",
+        "p11": "Entschlossen und aufgebracht, voller Wut im Bauch, angespannt."
+      }
+    },
+    "milo": {
+      "stimme": "Ein junger deutscher Mann, Anfang zwanzig, mit normaler, leicht rauer Männerstimme. Der lustige beste Freund, redet schnell und locker, spontan und echt wie im wirklichen Leben, nicht vorgelesen, nicht übertrieben.",
+      "zeilen": {
+        "m01": "Freut sich, ungeduldig, grinst beim Reden.",
+        "m02": "Total aufgedreht vor dem Rennen, lacht dabei.",
+        "m03": "Erst ernst und leiser, dann winkt er ab und macht Mut.",
+        "m04": "Jubelt laut im Fahrtwind, lacht.",
+        "m05": "Erschrocken, laut, immer panischer.",
+        "m06": "Schreit in Todesangst."
+      }
+    },
+    "krähe": {
+      "stimme": "Ein deutscher Mann, Mitte vierzig, mit sehr tiefer, rauer Stimme. Ruhig und kalt, echt und bedrohlich, nicht theatralisch.",
+      "zeilen": {
+        "k01": "Langsam, kalt, verächtlich.",
+        "k02": "Leise, fast genüsslich, drohend."
+      }
+    }
   }
 }
