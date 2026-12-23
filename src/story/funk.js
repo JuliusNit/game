@@ -12,7 +12,7 @@ function ende(b) { const d = b.getChannelData(0); let i = d.length - 1; while (i
 export class Funk {
   constructor(audio, music) {
     this.audio = audio; this.music = music;
-    this.bufs = {}; this.queue = []; this.cur = null; this.vol = 1; this.duckTo = 0.35;
+    this.bufs = {}; this.lad = {}; this.queue = []; this.cur = null; this.vol = 1; this.duckTo = 0.35;
     const el = this.el = document.createElement('div');
     el.id = 'funk'; el.className = 'aus';
     el.innerHTML = '<div class="fk-kopf"><span class="fk-wave"><i></i><i></i><i></i><i></i><i></i></span><b></b></div><div class="fk-text"></div><div class="fk-info"></div>';
@@ -55,12 +55,18 @@ export class Funk {
     if (this.bufs[id] !== undefined) return Promise.resolve(this.bufs[id]);
     const ctx = this.audio.ctx, url = URLS[`./stimmen/${id}.mp3`];
     if (!ctx || !url) return Promise.resolve(null);
-    return fetch(url).then((r) => r.arrayBuffer()).then((ab) => ctx.decodeAudioData(ab)).then((b) => { b.ende = ende(b); return (this.bufs[id] = b); })
+    return this.lad[id] ??= fetch(url).then((r) => r.arrayBuffer()).then((ab) => ctx.decodeAudioData(ab)).then((b) => { b.ende = ende(b); return (this.bufs[id] = b); })
       .catch((e) => { console.warn('Stimme nicht geladen:', id, e); return (this.bufs[id] = null); });
   }
   // Zeile sprechen; Promise ist fertig, wenn sie zu Ende ist. info = Zusatzzeile unter dem Untertitel (z. B. Rennen)
   say(id, { info = '', nach = 0.25 } = {}) {
     return new Promise((ok) => { this.buf(id); this.queue.push({ id, info, nach, ok }); });
+  }
+  // Erst starten, wenn die Aufnahme bereit ist (sonst bliebe der Satz beim ersten Mal stumm), höchstens 2 s warten
+  geladen(q, dt) {
+    if (this.bufs[q.id] !== undefined || !this.audio.ctx || !URLS[`./stimmen/${q.id}.mp3`]) return true;
+    this.buf(q.id);
+    return (q.warten = (q.warten || 0) + dt) > 2;
   }
   start(q) {
     const [who, text] = ZEILEN[q.id], F = FIGUREN[who];
@@ -123,7 +129,7 @@ export class Funk {
       if (c.t < c.dur + c.nach) return;
       this.stopSrc(); this.cur = null; c.ok();
     }
-    if (this.queue.length) this.start(this.queue.shift());
+    if (this.queue.length) { if (this.geladen(this.queue[0], dt)) this.start(this.queue.shift()); }
     else if (c) { this.el.classList.add('aus'); this.duck(false); }
   }
 }
