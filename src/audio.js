@@ -5,6 +5,7 @@
 // Verzerrung), Turbo-Pfeifen, Flattern und Fehlzündungs-Knaller sind ebenfalls Aufnahmen.
 // Schaltvorgänge (Klack, Zündunterbrechung), Hupe, Zughorn, Reifen, Sirene: Synth.
 // Werkstatt: echte Aufnahme (Halle, Hebebühnen-Pumpe, Metallschläge) + Schlagschrauber, Ratsche, Lackierpistole.
+import { tonLaden } from './tonladen.js';
 import s_i4_low from './sounds/i4_low.wav?url';
 import s_i4_high from './sounds/i4_high.wav?url';
 import s_i6_low from './sounds/i6_low.wav?url';
@@ -461,7 +462,7 @@ export class Audio {
     for (const [k, bank] of Object.entries(ENGINE_BANKS)) bank.forEach((l, i) => { urls[k + i] = l.url; });
     this.bufP = {};
     for (const [k, u] of Object.entries(urls)) {
-      this.bufP[k] = fetch(u).then((r) => r.arrayBuffer()).then((ab) => this.ctx.decodeAudioData(ab)).then((b) => {
+      this.bufP[k] = tonLaden(u).then((ab) => this.ctx.decodeAudioData(ab)).then((b) => {
         this.bufs[k] = b;
         if (k === 'turbo') {
           const s = this.ctx.createBufferSource(); s.buffer = b; s.loop = true;
@@ -597,7 +598,7 @@ export class Audio {
   loadWorkshop() {
     if (!this.ctx || this.ws) return;
     this.ws = { ready: false };
-    fetch(werkstattUrl).then((r) => r.arrayBuffer()).then((ab) => this.ctx.decodeAudioData(ab)).then((b) => {
+    tonLaden(werkstattUrl).then((ab) => this.ctx.decodeAudioData(ab)).then((b) => {
       const sr = b.sampleRate;
       const ch = [...Array(b.numberOfChannels)].map((_, i) => b.getChannelData(i));
       const peak = (a, e) => { let best = a * sr, m = 0; for (let i = Math.floor(a * sr); i < e * sr; i++) { const v = Math.abs(ch[0][i]); if (v > m) { m = v; best = i; } } return best / sr; };
