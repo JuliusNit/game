@@ -67,6 +67,10 @@ npm run build:single # eine einzige HTML-Datei nach dist-single/
 | `src/tuning.js` | Autos (Autohaus), Teile, Felgen, Lacke, Garagen-Einrichtung, Spielstand (localStorage) |
 | `src/charakter.js`, `src/charakterEditor.js` | Eigene Spielfigur (Aussehen, Kleidung, Accessoires) in 24 Voxel/m und der Editor dazu |
 | `src/garage.js` | Garage mit fester Kamera (Innenausbau je Immobilie) |
+| `src/anpassen.js` | Garage einrichten: Leiste, Ziehen, Drehen, Platzieren, Lager |
+| `src/garagenKatalog.js` | Alle Garagen-Objekte, Preise, Werkzeug-Bedarf der Tuningteile |
+| `src/garagenRaster.js` | Raster, Belegung, Torzone, Fahrweg des Autos auf die Bühne |
+| `src/garagenModelle.js` | Voxel-Modelle der Garagen-Objekte |
 | `src/immobilien.js` | Immobilien (Preis, Ort, Beschreibung), Innenausbau je Immobilie, Modell für den Makler |
 | `src/makler.js` | Immobilienmakler innen (24 Voxel/m) mit Modelltisch |
 | `src/controls.js` | Touch-Lenkrad und Tasten |
@@ -92,6 +96,7 @@ Doku: [Kernidee](docs/kernidee.md) · [Sessions](docs/sessions/)
 ## Änderungen
 
 - 2026-12-23 – **Breitere Gehwege, kleinere Innenhöfe:** In der Stadt stehen die Häuserzeilen bis zu 3 m weiter innen im Block, der Gehweg ist entsprechend breiter und die Straßen wirken weniger eng. Mindestens 8 m Hof bleiben. Wo eine Garage oder ein Treffen im zugebauten Hof steht, fehlt jetzt ein Haus, durch die Lücke fährt man hinein.
+- 2026-12-23 – **Garage selbst einrichten:** In der Garage gibt es unter „Garage“ jetzt Autos, Anpassen und Stellplätze. Anpassen hat Boden, Wand, Beleuchtung, Interieur und Werkstatt mit 65 Objekten (Sofateile, Tische, Teppiche, Stehlampen, Poster, Werkzeug). Objekte rasten auf einem gepunkteten 1-m-Raster ein (Wand 0,5 m): ziehen, drehen (R), Haken = platzieren, X = ins Lager. Fünf Hebebühnen (Wagenheber bis Unterflur) stehen, wo man will; das Auto fährt immer darauf. Vor dem Tor darf nur die Bühne stehen. Bessere Teile brauchen eine Bühnenstufe und Werkzeug, das in der Garage steht. Alte Einrichtung wird übernommen. Epoxid-Boden ist jetzt dunkelgrau statt schwarz.
 - 2026-12-23 – **Neues Viertel im Südosten:** Die Felder zwischen Straße 21, Kreisel 8/23 und Landstraße 33 sind jetzt Stadt: sechs vierspurige Alleen, geschlossene Zeilen mittelhoher Häuser, Wohngassen in den großen Blöcken und ein weiterer Bahnübergang. Läden und Häuser im Rest der Stadt bleiben, wo sie waren (feste Blocknummern).
 - 2026-12-23 – **Renngegner auf der Minimap:** In Straßenrennen und Drag-Rennen ist jeder Gegner ein roter Pfeil in Fahrtrichtung, auf der Minimap und auf der großen Karte. Wer weiter weg ist, klebt kleiner und blasser am Kartenrand.
 - 2026-12-23 – **Ziellinie mit Bogen:** Am Ziel steht ein schwarz-weiß karierter Bogen über der Straße, darunter eine karierte Ziellinie von Bordstein zu Bordstein. Bei allen Straßenrennen, Straßen-Drifts und Drag-Rennen, nur während des Rennens. Die Füße stehen neben der Fahrbahn; wer dagegen fährt, prallt ab.
