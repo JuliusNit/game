@@ -436,7 +436,6 @@ export function buildHouses(W) {
     q.forEach((a, i) => { const c = q[(i + 1) % q.length], l = Math.hypot(c[0] - a[0], c[1] - a[1]), w = ((a[0] + c[0]) / 2 - f[0]) * n[0] + ((a[1] + c[1]) / 2 - f[1]) * n[1] - l * 0.05; if (w < v0) { v0 = w; i0 = i; } });
     return [...q.slice(i0), ...q.slice(0, i0)];
   };
-  const START = [454, 285], drives = new Map();   // Startgarage; Hofeinfahrten der geschlossenen Blöcke (Block → Viereck)
   const hb = new Set(); let curBl = -1;   // Blöcke mit mindestens einem Haus: Boden wird Gehweg (welt.js setTowers)
   const house = (q, ht, placed, fe = 0) => {
     hb.add(curBl);
@@ -577,7 +576,7 @@ export function buildHouses(W) {
       core.push(x0 + x + N * (z0 + z)); sx += x0 + x + 0.5; sz += z0 + z + 0.5;
     }
     if (!core.length) return { id: bl.id, y, core, n: 0 };
-    return { id: bl.id, y, core, n: core.length, cx: sx / core.length, cz: sz / core.length, ent: best ? [ex, ez] : null, auf: !!best && best.length >= 5 && Math.max(...[(k) => k % wd, (k) => (k / wd) | 0].map((g) => Math.max(...best.map(g)) - Math.min(...best.map(g)))) >= 3, t: curT };   // auf: Einfahrt breit genug für ein Auto
+    return { id: bl.id, y, core, n: core.length, cx: sx / core.length, cz: sz / core.length, ent: best ? [ex, ez] : null, t: curT };
   };
   let curT = [1, 0];
   // Häuserfronten zum Hof bis zum Boden (Julius, 2026-12-18): liegt der Hof tiefer als das Erdgeschoss, geht die Fassade
@@ -1057,8 +1056,6 @@ export function buildHouses(W) {
     // Rechtwinklige Ecken bekommen ein Eckhaus; an Kurven, Kreiseln, stumpfen, spitzen und einspringenden Ecken steht die
     // gemeinsame Wand auf der Winkelhalbierenden, die Häuser werden Trapeze und füllen den Streifen ohne Lücke.
     const segsAll = [];
-    let nHof = 0, yHof = 0; if (zone === 'mid') for (let z = bl.z0; z <= bl.z1; z++) for (let x = bl.x0; x <= bl.x1; x++) if (lab[x + N * z] === bl.id && F[x + N * z] >= Z.set + Z.D + 0.5) { nHof++; yHof += W.th[x + N * z]; }
-    const wantDrive = !gassen && nHof >= 300 && (Math.hypot(cx - START[0], cz - START[1]) < 60 || hsh(bl.id, 88) < 0.4);
     const denseLoop = (lp, E, m, corners, nrm) => {
       for (const k of corners) {
         k.ok = k.convex && k.alpha < 1.85 && k.alpha > 1.3; k.p0 = Math.max(Z.D * 0.6, Math.min(Z.D * 1.6, Z.D / Math.tan(k.alpha / 2)));
@@ -1145,19 +1142,6 @@ export function buildHouses(W) {
             const at = (f) => [g.a[0] + (g.b[0] - g.a[0]) * f, g.a[1] + (g.b[1] - g.a[1]) * f];
             front.push({ p0: at(i / k), p1: at((i + 1) / k), w0: i ? nn : g.wa, w1: i < k - 1 ? nn : g.wb, t, n: nn, l: l / k });
           }
-        }
-      }
-      // Hofeinfahrt (5 m) zwischen zwei geraden Häusern, wo der Hof genutzt wird; sonst bleibt die Zeile zu
-      if (wantDrive && !drives.has(bl.id)) {
-        const c = front.map((h) => ({ h, dp: depthAt(h) })).filter(({ h, dp }) => (h.w0 === h.n || h.w1 === h.n) && h.l >= 12.5 && dp > 2 * Z.D && atRoad((h.p0[0] + h.p1[0]) / 2, (h.p0[1] + h.p1[1]) / 2));
-        const dy = (h) => Math.abs(thAt((h.p0[0] + h.p1[0]) / 2, (h.p0[1] + h.p1[1]) / 2) - yHof / nHof);   // Straße möglichst auf Hofhöhe
-        for (const { h } of c.sort((a, b) => dy(a.h) - dy(b.h))) {
-          const D5 = 5, n = h.n, end = h.w1 === h.n, e = end ? h.p1 : [h.p0[0] + h.t[0] * D5, h.p0[1] + h.t[1] * D5], a = [e[0] - h.t[0] * D5, e[1] - h.t[1] * D5], q = [a, e, [e[0] + n[0] * (Z.D + 1), e[1] + n[1] * (Z.D + 1)], [a[0] + n[0] * (Z.D + 1), a[1] + n[1] * (Z.D + 1)]];
-          if (!free(placed, q) || !okIn(q, bl.id, -0.05)) continue;
-          if (end) h.p1 = a; else h.p0 = e;
-          h.l -= D5; placed.push({ q, b: bbOf(q) }); drives.set(bl.id, q);
-          laneOut(a, [-n[0], -n[1]], h.t, 0, 1, 0, D5);
-          break;
         }
       }
       let H = [];
@@ -1508,7 +1492,8 @@ export function buildHouses(W) {
   const yardDeko = (Y) => ({ deko: 1, yb: Y.y + 0.12, yg: Y.y - 0.3, gar: [], cars: [] });
   const garsAt = [];
   // Startgarage: im Hof hinter der Blockecke am Bild (Julius, 2026-12-17), klein mit einem offenen Tor
-  const usable = yards.filter((Y) => Y.n > 0 && Y.auf && Y.id < NEU_ID).sort((a, b) => Math.hypot(a.cx - START[0], a.cz - START[1]) - Math.hypot(b.cx - START[0], b.cz - START[1]));
+  const START = [454, 285];
+  const usable = yards.filter((Y) => Y.n > 0 && Y.id < NEU_ID).sort((a, b) => Math.hypot(a.cx - START[0], a.cz - START[1]) - Math.hypot(b.cx - START[0], b.cz - START[1]));
   for (const Y of usable) {
     // Doppelgarage 8,5 × 9 m, 4 m hoch (Hebebühne passt), zwei Tore; das rechte (von innen) ist der Arbeitsplatz (Julius, 2026-12-20)
     const L1 = 8.5, D1 = 9, B = fitBox(Y, L1, D1); if (!B) continue;
@@ -1524,7 +1509,7 @@ export function buildHouses(W) {
     break;
   }
   // Hof-Garage: großer Hof, einstöckiger Bau mit vier offenen Toren hinten, davor geparkte Autos (Tuner und normale)
-  for (const Y of yards.filter((Y) => !Y.used && Y.auf && Y.id < NEU_ID && Y.n >= 500).sort((a, b) => b.n - a.n)) {
+  for (const Y of yards.filter((Y) => !Y.used && Y.id < NEU_ID && Y.n >= 500).sort((a, b) => b.n - a.n)) {
     if (garsAt.some((g) => Math.hypot(g.x - Y.cx, g.z - Y.cz) < 250) || Math.hypot(Y.cx - CENTER[0], Y.cz - CENTER[1]) > 470) continue;
     // sechs Tore im 4-m-Raster (jedes Tor ein Stellplatz mit Platz für eine Hebebühne), 4 m hoch
     const L2 = 24.5, D2 = 7.5, B = fitBox(Y, L2, D2); if (!B) continue;
@@ -1543,7 +1528,7 @@ export function buildHouses(W) {
   }
   // Tuning-Treffen: zwei Reihen Tuner gegenüber, Gasse dazwischen
   let treffen = 0;
-  for (const Y of yards.filter((Y) => !Y.used && Y.auf && Y.id < NEU_ID && Y.n >= 450).sort((a, b) => hsh(a.id, 5) - hsh(b.id, 5))) {
+  for (const Y of yards.filter((Y) => !Y.used && Y.id < NEU_ID && Y.n >= 450).sort((a, b) => hsh(a.id, 5) - hsh(b.id, 5))) {
     if (treffen >= 2) break;
     if (garsAt.some((g) => Math.hypot(g.x - Y.cx, g.z - Y.cz) < 200)) continue;
     const T = yardDeko(Y), t = Y.t, n = [-t[1], t[0]];
@@ -1625,6 +1610,6 @@ export function buildHouses(W) {
   }
   stats.ms = Math.round(performance.now() - t0);
   stats.towers = towers.length;
-  if (W.hausTest) W.hausTest = { drives, F, lab, blocks, dA, yards, ZONE };   // Prüfskript tools/hauscheck.mjs
+  if (W.hausTest) W.hausTest = { F, lab, blocks, dA, yards, ZONE };   // Prüfskript tools/hauscheck.mjs
   return { group, mask, stats, bankLoops, towers, walk, pave: pv, orte, footprints };
 }
