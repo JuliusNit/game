@@ -304,6 +304,8 @@ export class Traffic {
         return !this.onRoute(p.x, p.z, p.y, Math.atan2(p.tx * d, p.tz * d));
       });
       if (free.length) opts = free;
+      const weiter = opts.filter((x) => !this.gesperrt(x.end === 0 ? x.e.b : x.e.a));
+      if (weiter.length) opts = weiter;
     }
     let nx = null, nlane = 0;
     // Streifenwagen nimmt an jeder Kreuzung denselben Weg wie sein Raser
@@ -457,6 +459,7 @@ export class Traffic {
         const ds = c.stop.u - c.u;
         if (ds > -0.5 && st !== 'g' && !(st === 'y' && ds < 5)) target = Math.min(target, Math.max(0, ds * 0.9));
       }
+      if (c.onEdge && this.gesperrt(c.node)) target = Math.min(target, Math.max(0, (c.P.len - 7 - c.u) * 0.9));
       this.honkCheck(c, player, target);
       if (c.gapP < Infinity) target = Math.min(target, Math.max(0, (c.gapP - 5.5) * 1.2));
       // Raser/Polizei, die im Kreuzungs-Knäuel feststecken, drängeln sich kurz durch
@@ -604,22 +607,23 @@ export class Traffic {
   // Gegenverkehr bleibt. Autos biegen nicht mehr in Rennrichtung auf die Route ein, wer schon drauf
   // ist, wird abseits (> 80 m vom Spieler) neu eingesetzt.
   // beide = true: auch kein Gegen- und Querverkehr (Intro)
+  // beide = 'sperre': abgesperrte Rennstrecke, dazu halten Autos in den Seitenstraßen vor der Absperrung an
   setClear(route, beide = false) {
     if (!route) { this.clear = null; return; }
-    const G = 16, cells = new Map();
+    const G = 16, cells = new Map(), sperre = beide === 'sperre';
     for (let i = 1; i < route.length; i++) {
       const a = route[i - 1], b = route[i];
       if (!a || !b) continue;   // null = Lücke zwischen zwei Teilstücken
       const L = Math.hypot(b.x - a.x, b.z - a.z);
       if (L < 0.01) continue;
       const sg = { ax: a.x, az: a.z, tx: (b.x - a.x) / L, tz: (b.z - a.z) / L, L, y: a.y != null && b.y != null ? (a.y + b.y) / 2 : null };
-      const r = 10;
+      const r = sperre ? 14 : 10;
       for (let gx = Math.floor((Math.min(a.x, b.x) - r) / G); gx <= Math.floor((Math.max(a.x, b.x) + r) / G); gx++)
         for (let gz = Math.floor((Math.min(a.z, b.z) - r) / G); gz <= Math.floor((Math.max(a.z, b.z) + r) / G); gz++) {
           const k = gx * 4096 + gz; if (!cells.has(k)) cells.set(k, []); cells.get(k).push(sg);
         }
     }
-    this.clear = { G, cells, beide };
+    this.clear = { G, cells, beide, sperre, r2: sperre ? 169 : 81, nodes: new Map() };
     const pl = this.player || { x: route[0].x, z: route[0].z };
     for (const c of this.cars) if (!c.dead && !c.hidden && this.onRoute(c.x, c.z, c.y, c.heading)) this.relocate(c, pl);
   }
@@ -632,9 +636,16 @@ export class Traffic {
       if (y != null && sg.y != null && Math.abs(y - sg.y) > 4) continue; // Brücke/Highway darüber zählt nicht
       const t = Math.max(0, Math.min(sg.L, (x - sg.ax) * sg.tx + (z - sg.az) * sg.tz));
       const dx = x - (sg.ax + sg.tx * t), dz = z - (sg.az + sg.tz * t);
-      if (dx * dx + dz * dz < 81 && (C.beide || fx * sg.tx + fz * sg.tz > 0.3)) return true;
+      if (dx * dx + dz * dz < C.r2 && (C.beide || fx * sg.tx + fz * sg.tz > 0.3)) return true;
     }
     return false;
+  }
+  // Kreuzung liegt auf der abgesperrten Rennstrecke: davor anhalten statt durch die Reifen zu fahren
+  gesperrt(n) {
+    const C = this.clear; if (!C || !C.sperre) return false;
+    let v = C.nodes.get(n);
+    if (v === undefined) C.nodes.set(n, v = this.onRoute(n.x, n.z, n.y ?? null, 0));
+    return v;
   }
   relocate(c, player) {
     if (c.parked) return;

@@ -9,6 +9,7 @@ import { VoxGrid, geometriesToGroup } from './voxel.js';
 import { buildMarkerIcon } from './markericon.js';
 import { COURSES, buildCourse, locate, ConeField, buildGateLine } from './driftcourse.js';
 import { buildLine } from './rennlinie.js';
+import { Rennbarriere } from './rennbarriere.js';
 import { Gegner, FAHRER, track } from './gegner.js';
 import { POOL, buildRoute, buildTour, lenClass, tourLimit, tourNeed } from './racepool.js';
 import { NEONS } from './tuning.js';
@@ -20,7 +21,7 @@ const MEDALS = [['Gold', 0xf1c40f, 1500], ['Silber', 0xc8ccd2, 600], ['Bronze', 
 
 export class StreetRaces {
   // ctx: { city, world, nav, traffic, player, Car, buildCarModel, computeStats, defaultState, PARTS, PAINTS, audio, toast, fmt,
-  //        state, saveState, setDialog(bool), playerStats(), wanted(), resetCamera(), addMarker(m), removeMarker(m) }
+  //        state, saveState, lights, setDialog(bool), stoss(v), playerStats(), wanted(), resetCamera(), addMarker(m), removeMarker(m) }
   constructor(ctx) {
     this.c = ctx;
     this.pool = ctx.pool || POOL;   // Strecken-Pool: alte Welt racepool.js, neue Welt neuwelt/strecken.js
@@ -259,12 +260,17 @@ export class StreetRaces {
         if (k < nCp) { let bi = i, bk = 9; for (let j = Math.max(25, i - 25); j < Math.min(n - 8, i + 25); j++) { const c = Math.abs(line.k[j]) + Math.abs(j - i) * 1e-4; if (c < bk) { bk = c; bi = j; } } i = bi; }
         cps.push(this.gateAt(route, i, k === nCp));
       }
+      // Tore enden an der Bande
+      for (const g of cps) { g.wl = Math.min(g.wl, line.al[g.i]); g.wr = Math.min(g.wr, line.ar[g.i]); }
       const flag = cps[cps.length - 1];
-      this.race = { spot, bet, ci: this.myClass(), line, route, total, racers, flag, cps, cp: 0, phase: 'count', clock: 0, me: { me: true, car: player, idx: 0, s: 0, lat: 0, off: 0, done: null, drift: 0 }, last: -1, near: [], nearT: 0 };
-      // Route in Rennrichtung verkehrsfrei; auf schmalen Straßen auch der Gegenverkehr, sonst kommt keiner aneinander vorbei
-      const clear = [...route];
-      for (let i = n - 1; i > 0; i--) if (line.pts[i].wl + line.pts[i].wr < 8) { const q = route[i], b = route[i - 1]; clear.push(null, q, b); }
-      this.c.traffic.setClear(clear);
+      const wall = (spot.wall ||= new Rennbarriere(line, world)).build(city);
+      wall.show(0);
+      // Fußgänger bleiben draußen, Ampeln mitten auf der Strecke verschwinden solange
+      world.gesperrt = (x, z, y) => { const i = (this.race?.me.idx || 0) + wall.E; return wall.dist(x, z, i - 80, i + 260, y) < 0.6; };
+      this.c.lights?.ausblenden((h) => wall.dist(h.x, h.z, 0, wall.M.length, h.y) < 0.3);
+      this.race = { spot, bet, wall, ci: this.myClass(), line, route, total, racers, flag, cps, cp: 0, phase: 'count', clock: 0, me: { me: true, car: player, idx: 0, s: 0, lat: 0, off: 0, done: null, drift: 0 }, last: -1, near: [], nearT: 0 };
+      // abgesperrte Strecke: gar kein Verkehr, Autos in den Seitenstraßen warten vor den Reifen
+      this.c.traffic.setClear(route, 'sperre');
       this.showCp();
       this.hud.classList.remove('hidden');
       this.hud.innerHTML = 'Countdown …';
@@ -334,6 +340,8 @@ export class StreetRaces {
     const el = R.clock - R.go;
     // Fortschritt aller Autos auf der Strecke (Spieler mit größerem Fenster, Abkürzungen zählen)
     if (me.done == null) track(me, line, player.x, player.z, 60);
+    const stoss = R.wall.collide(player, me.idx); R.wall.show(me.idx);
+    if (stoss > 2) this.c.stoss?.(stoss);
     for (const o of R.racers) o.locate();
     // Autos des Verkehrs in Streckennähe (nicht jedes Bild alle durchsuchen)
     if ((R.nearT -= dt) <= 0) { R.nearT = 0.3; R.near = traffic.cars.filter((q) => !q.hidden && R.racers.some((o) => Math.abs(q.x - o.car.x) < 80 && Math.abs(q.z - o.car.z) < 80)); }
@@ -350,6 +358,7 @@ export class StreetRaces {
         if (o.needsReset && (Math.hypot(o.car.x - player.x, o.car.z - player.z) > 25 || o.lost > 5)) o.resetToLine();
       }
       traffic.collide(o.car);
+      R.wall.collide(o.car, o.idx);
       o.car.syncModel(o.model);
       if (o.done == null && o.idx >= line.pts.length - 3) o.done = el;
     }
@@ -408,6 +417,7 @@ export class StreetRaces {
     const R = this.race;
     if (!R) return;
     for (const o of R.racers) this.dropModel(o.model);
+    R.wall.dispose(); this.c.world.gesperrt = null; this.c.lights?.ausblenden();
     for (const c of R.cps) if (c.mesh) { this.c.city.remove(c.mesh); c.mesh = null; this.c.removeMarker(c.m); c.m = null; }
     this.c.traffic.setClear(null);
     this.hud.classList.add('hidden');
