@@ -52,3 +52,10 @@ export async function bisRennen() {
   fahrer.extra = (C, I, P) => { const id = G().funk.cur?.id; if (id === 't_lenk') C.steer = Math.sin(I.ich.s / 6) * 0.5; if (id === 't_brems' && P.speed > 14) { C.throttle = 0; C.brake = 0.6; } if (id === 't_kamera') G().state.carView = 1; if (id === 't_drift' && P.speed > 9 && Math.floor(I.ich.s) % 9 === 0) C.handbrake = true; };
   fahrer.eil = true; for (let i = 0; i < 14 && G().intro.phase !== 'halt'; i++) await lauf(0.5, 0); fahrer.eil = false; neu(5);
 }
+// direkt zum Unfall springen (Brücke), danach T.hinten(...) laufen lassen
+export async function bisUnfall() {
+  await bisRennen(); const I = G().intro, P = G().player, s = I.M.bruecke + 12, p = I.S.at(s, 1.8);
+  I.warte.length = 0; G().funk.clear(); I.shot = null; I.zahl(''); P.reset(p.x, p.z, p.h, p.y + 0.1); P.vx = 26; I.ich.s = s; I.phase = 'frei';
+  Object.assign(I.milo, { s: s + 15, lat: -1.6, v: 26 }); I.kr.forEach((k, i) => Object.assign(k, { s: s - 15 - i * 8, v: 26 }));
+  I.unfall();
+}

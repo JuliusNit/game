@@ -2972,6 +2972,7 @@ function updateCity(dt, t) {
   if (train.collide(player, (imp) => { camState.shake = 1; audio.burst(0.5, 120, 0.6); })) endDrift(true);
   for (const p of police) train.collide(p.car);
   peds.update(dt, player, NEUWELT || player.x > CMIN - 20 && player.x < CMAX + 20 && player.z > CMIN - 20 && player.z < CMAX + 20);
+  intro.leute(peds.peds);
   updateRoute(dt);
   const rideT = game.onTruck, ride0 = rideT && { x: rideT.x, z: rideT.z, y: rideT.y, h: rideT.heading };
   traffic.update(dt, focus, night);
@@ -3077,6 +3078,7 @@ function updateCity(dt, t) {
 
   // Marker
   game.nearMarker = null;
+  if (intro.active) for (const m of markers) m.mesh.visible = false;   // auch Rennen, die erst im Intro dazukommen
   for (const m of intro.active ? [] : [...markers]) {
     m.mesh.children[1].rotation.z += dt;
     const ic = m.mesh.userData.icon;
@@ -3403,7 +3405,7 @@ function initStory() {
   intro = new Intro({ city, world, nav, races, traffic, fx, audio, funk, clock, camera, controls, Car, buildCarModel, computeStats, defaultState,
     player: () => player, touch: () => !document.body.classList.contains('desktop'), carView: () => state.carView ?? 0,
     setCar: (s) => { storyCar = s; },
-    enter: () => { leaveGarage(true); player.reset(228, 396, 0); for (const m of markers) m.mesh.visible = false; },
+    enter: (p) => { leaveGarage(true); player.reset(p.x, p.z, p.h); for (const m of markers) m.mesh.visible = false; },
     warm: () => { streamWarm = false; }, camNeu: () => { camState.init = false; },
     smoke: (x, y, z) => emitSmoke(x, y, z, 0, 0),
     fertig: () => { for (const m of markers) m.mesh.visible = true; game.hp = 100; flame.visible = false; if (state.cars.length === 0) state.starterPending = true; enterGarage(true); } });

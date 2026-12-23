@@ -55,7 +55,7 @@ export class Explosions {
   }
 
   // große Explosion (Tanklaster): power ~1
-  blast(x, y, z, power = 1) {
+  blast(x, y, z, power = 1, rauch = 1) {
     const R = (a) => (Math.random() - 0.5) * a;
     for (let i = 0; i < 220 * power; i++) {
       // Feuerball: Kugel aus Partikeln, schnell nach außen, steigt auf
@@ -70,7 +70,7 @@ export class Explosions {
       const a = Math.random() * Math.PI * 2, sp = 8 + Math.random() * 16;
       this.emitFire(x + R(2), y + 1.5, z + R(2), Math.cos(a) * sp, 8 + Math.random() * 12, Math.sin(a) * sp, 2.5 + Math.random(), 0.18 + Math.random() * 0.3, 'debris', y + 0.1);
     }
-    for (let i = 0; i < 70; i++) this.emitSmoke(x + R(6), y + 2 + Math.random() * 4, z + R(6), R(6), 3 + Math.random() * 4, R(6), 1.5 + Math.random() * 2);
+    for (let i = 0; i < 70 * rauch; i++) this.emitSmoke(x + R(6), y + 2 + Math.random() * 4, z + R(6), R(6), 3 + Math.random() * 4, R(6), 1.5 + Math.random() * 2);
     this.flash.position.set(x, y + 4, z);
     this.flashT = 1;
     this.burning.push({ x, y, z, t: 22 });

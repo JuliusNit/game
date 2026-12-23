@@ -85,5 +85,6 @@ Stücken; daraus folgt die Drehzahl der Aufnahme. Im Spiel wird jede Schleife mi
   Audi-A5-Aufnahmen; keine gleichmäßigen Stücke bzw. ein 500-Hz-Piepen darin).
 
 ## Story-Stimmen (src/story/stimmen/)
-- 72 Sprachaufnahmen (Voss, Du, Milo, Krähe), erzeugt mit `scripts/stimmen/sprechen.ps1` aus der eingebauten Windows-Stimme „Stefan“; Texte und Tonhöhe je Figur in `src/story/zeilen.json`. Nichts heruntergeladen.
+- 72 Sprachaufnahmen, erzeugt mit [Piper](https://github.com/OHF-Voice/piper1-gpl) (läuft lokal): `scripts/stimmen/sprechen.py` (WAV), dann `scripts/stimmen/mp3.ps1`. Texte, Stimme, Tonhöhe und Gefühl je Figur/Zeile in `src/story/zeilen.json`.
+- Stimmen (huggingface.co/rhasspy/piper-voices, de_DE): Voss = `karlsson` (low; Daten: M-AILABS, © 2017–2019 by the original creators @ M-AILABS, freie Nutzung auch kommerziell), Du = `thorsten` (high, CC0), Milo und Krähe = `thorsten_emotional` (medium, CC0; Milo „amused“, Krähe „angry“).
 - Radio- und Funkklang (Bandpass, Verzerrung, Rauschen, Knacken) entstehen erst im Spiel (`src/story/funk.js`), die Aufnahmen selbst sind trocken. Eigene Stimme ohne Filter.

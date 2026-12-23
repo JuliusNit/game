@@ -33,7 +33,7 @@ export class Funk {
     this.ein = {
       radio: chain(bq('highpass', 340, 0.8), bq('peaking', 1500, 1, 7), shape(4), bq('highpass', 300, 0.7), bq('lowpass', 3300, 0.9), amp(0.62)),
       funk: chain(bq('highpass', 520, 0.9), bq('peaking', 1900, 1.4, 9), shape(8), bq('highpass', 450, 0.8), bq('lowpass', 2700, 1.1), amp(0.5)),
-      direkt: amp(1.55),
+      direkt: amp(1.05),
     };
     // eigene Stimme: trocken, etwas wärmer, dazu ein kurzer Nachhall wie im Auto
     const warm = bq('lowshelf', 220, 0, 2.5), klar = bq('highshelf', 3200, 0, 3), room = ctx.createConvolver(), rg = amp(0.22);
