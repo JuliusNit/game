@@ -10,7 +10,7 @@
 - `drawJumpIcon`: runder Pixel-Knopf 22×22 mit Metallring, Pfeil mit Schatten; der glatte graue CSS-Kreis dahinter ist weg.
 - Geprüft bei 844×390: Fahren, Karte, zu Fuß, Garage; Nitro zündet und wird leer.
 
-**Nachtrag (Julius: kein Pedal):** NOS ist wieder der runde Knopf wie vorher (96 px, `drawNosButton`), grau, gedrückt blau, leer halb durchsichtig. Bleibt im `#left-pad`, also nur sichtbar, wenn Gas und Bremse da sind. `drawPixelNos` ist weg.
+**Nachtrag (Julius: kein Pedal):** NOS ist wieder der runde Knopf wie vorher (erst 96 px, dann auf Wunsch 72 px, mittig über dem Gas; `drawNosButton`), grau, gedrückt blau, leer halb durchsichtig. Bleibt im `#left-pad`, also nur sichtbar, wenn Gas und Bremse da sind. `drawPixelNos` ist weg.
 
 **Kombiinstrument (Julius):** Mitte unten als drei Kreise. Neu `src/tacho.js` (Canvas 132×54, 2-fach vergrößert, 3-fach auf großen Bildschirmen, 1-fach unter 640 px Breite). Drehzahlskala folgt `maxRpm` (rot ab 92 %), Tachoskala der rechnerischen Spitze des Autos. Hintergrund wird nur bei neuer Skala gezeichnet, Vordergrund nur bei sichtbarer Änderung. Ladedruck- und Nitro-Balken nur, wenn eingebaut. Die alten Elemente `#spd`, `#gear`, `#rpm`, `#boost` gibt es nicht mehr.
 
