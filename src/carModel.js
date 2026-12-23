@@ -460,7 +460,7 @@ export function buildCarModel(st, opts = {}) {
           reg[I(ix, iy, iz)] = lipId ? 100 + lipId : 1;
         }
       }
-      if (F.lip && F.lip.end) { // senkrechte Endplatten am Splitter (sitzen an seiner Außenkante)
+      if (F.lip && F.lip.end && !opts._noBore) { // senkrechte Endplatten am Splitter (sitzen an seiner Außenkante)
         const xe = W2k - 0.08, ze = kitNoseF + prof(F.prof, 0) - cornerCut(F, xe, 0);
         for (let z = b.L - 0.24; z <= ze; z += r) boxM(xe - 0.03, xe, 0, F.lip.end, z, z, C.CARBON);
       }
@@ -569,7 +569,7 @@ export function buildCarModel(st, opts = {}) {
       const x = X(ix), ax = Math.abs(x), z = Zp(iz); if (z < zF || z > zCol[ix] + ext) continue;
       for (let iy = 0; Y(iy) < 0.06; iy++) if (!inArch(ax, lipW, z, Y(iy)) && (ax > W2k - 0.4 || z > b.L - 0.35)) reg[I(ix, iy, iz)] = 100 + (st.front === 'rubber' ? C.TRIM : carbon(x, Y(iy), z));
     }
-    if (st.front === 'attack') {
+    if (st.front === 'attack' && !opts._noBore) {
       { const xe = W2k - 0.1, zc = zCol[cell(xe + GX * r / 2)]; for (let z = zc - 0.1; z <= zc + ext; z += r) boxM(xe, xe, 0.05, 0.12, z, z, C.CARBON); } // Endplatten auf der Splitterkante
       for (let x = 0.3; x < W2k - 0.1; x += 0.3) boxM(x, x, 0.05, 0.08, b.L - 0.3, b.L - 0.12, C.TRIM); // Halter
       // Canards: zwei Flügelchen je Ecke, sitzen außen an der Stoßstange
@@ -585,7 +585,7 @@ export function buildCarModel(st, opts = {}) {
     }
   }
   if (kit && st.side) {
-    if (st.side === 'carbon') for (const zz of [zR + WR + 0.1, zR + WR + 0.1 + r]) fillM(lipW - 0.04, lipW + 0.05, 0, 0.16, zz, zz, () => C.CARBON); // Winglet vor dem Hinterrad
+    if (st.side === 'carbon' && !opts._noBore) for (const zz of [zR + WR + 0.1, zR + WR + 0.1 + r]) fillM(lipW - 0.04, lipW + 0.05, 0, 0.16, zz, zz, () => C.CARBON); // Winglet vor dem Hinterrad
   }
   if (kit && st.rear) {
     const race = st.rear === 'race', zEnd = race ? -0.2 : -0.06;
@@ -1390,7 +1390,7 @@ export function buildCarModel(st, opts = {}) {
       }
     }
   }
-  if (_grid) return { g, reg, m: { GX, GY, GZ, r, PAD, yc, WR, L: b.L, archEdge } };
+  if (_grid) return { g, reg, m: { GX, GY, GZ, r, PAD, yc, WR, L: b.L, lampBot, archEdge, open: (z, y) => Math.min(archEdge(z, y), cutEdge(z, y)) < 0.01 } };
   // Nur ausgewählte Voxel (Hologramm, z. B. Scheinwerfer): opts._pick(id, x, y, z, b) entscheidet je Voxel
   if (opts._pick) {
     let n = 0;

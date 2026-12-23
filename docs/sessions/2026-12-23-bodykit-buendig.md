@@ -17,3 +17,9 @@
 Vergleich (oben vorher, unten nachher): `bilder/2026-12-23-bodykit-buendig.jpg`
 
 **Offen:** nichts.
+
+## Nachtrag: Rinne zwischen Stoßstange und Rad
+
+**Gewünscht:** Die markierte Lücke zwischen Frontstoßstange und Vorderrad (Silhouette-Front, Supra) darf bei keinem Teil an keinem Auto entstehen, alles testen.
+
+**Ergebnis:** Der Ausschnitt zeigte die obere Reihe des Vergleichsbilds (alter Stand); im neuen Stand ist die Rinne zu (`bilder/2026-12-23-bodykit-rinne.jpg`: links oben alt, daneben neu). `tools/kitcheck.mjs` sucht jetzt gezielt nach solchen Rinnen. Gegenprobe am alten Stand: findet sie in jeder getesteten Supra-Kombination. Neuer Stand: 1815 Kombinationen (11 Autos, jeder Kotflügel mit jeder Front, jedem Schweller, jedem Heck, dazu Zufallsmischungen mit Fahrwerk, Fahrhöhe, Spurplatten, Radstand): 0 Lücken, 0 Stufen.
