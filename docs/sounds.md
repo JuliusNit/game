@@ -88,6 +88,7 @@ Stücken; daraus folgt die Drehzahl der Aufnahme. Im Spiel wird jede Schleife mi
 - 72 Sprachaufnahmen, erzeugt mit [Qwen3-TTS](https://github.com/QwenLM/Qwen3-TTS) 1.7B (Apache 2.0, läuft lokal auf der Grafikkarte). Ablauf steht oben in `scripts/stimmen/sprechen.py`; Python-Umgebung auf Julius' PC: `C:\Users\juliu\.cache\stimmen\venv`.
 - Texte: `src/story/zeilen.json`. Beschreibung der Stimmen und Stimmung je Satz: `scripts/stimmen/regie.json`. Die Stimmen sind frei erfunden (keine echte Person nachgemacht): Voss = Frau um 40, Du = junger Mann um 20 (gut anderthalb Halbtöne tiefer gestellt, `hoehe`), Milo = junger Mann Anfang 20, Krähe = tiefer Mann um 45.
 - Neue Sätze klingen wie die alten, weil `scripts/stimmen/vorlagen/` je Figur und Stimmung eine feste Vorlage enthält.
+- **Laden:** Aufnahmen immer über `tonLaden()` (`src/tonladen.js`), nie `fetch` auf eingebettete Dateien. Stimmen an der gebauten Datei mit gesperrtem `connect-src` prüfen, nicht nur am Dev-Server.
 - **Aussprache:** Voss = „Woss“, Milo = „Miilo“, Krähen mit langem e. `sprechen.py` ersetzt die Namen über „aussprache“ in `regie.json` nur für die Sprachausgabe, prüfen mit `scripts/stimmen/namen.ps1`.
 - Fertige WAVs zum Neu-Umwandeln: `C:\Users\juliu\.cache\stimmen\intro-wav`. `p07` (Milo-Ruf) ist aus zwei Aufnahmen zusammengesetzt: „Milo?“ fragend, „Milo! Antworte!“ geschrien.
 - Radio- und Funkklang entstehen erst im Spiel (`src/story/funk.js`), die Aufnahmen selbst sind trocken. Eigene Stimme ohne Filter.
