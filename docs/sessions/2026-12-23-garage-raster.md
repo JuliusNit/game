@@ -20,7 +20,7 @@ Julius: „mehr Farben für Sofas und mehr Designs für Tische, mehrere Größen
 - Objektfamilien: `fam()` im Katalog legt je Farbe eine eigene id an. Die alten ids gelten weiter (Standardfarbe).
 - `garagenDesigns.js`: Modelle nach Größe (`it.w`, `it.d`, `it.h`) und Farbe (Palettennummern A, B, C). Alte Modelle werden über `um` umgefärbt.
 - Leiste zeigt ein Bild je Design und Größe; Farbfelder erscheinen, sobald man das Objekt in der Hand hat. Umfärben kauft die neue Farbe, die alte kommt ins Lager.
-- Größere Ausführungen können als Werkzeug zählen (Feld `als`, zurzeit unbenutzt).
+- Große Ausführungen zählen als Werkzeug (`als`), z. B. Werkzeugwagen XL = Werkzeugwagen.
 - Prüfen: `messen()` und `bogen([...])` in `tools/garagentest.js`.
 
 ![Möbel](bilder/2026-12-23-garage-moebel.jpg)
@@ -30,8 +30,8 @@ Julius: „mehr Farben für Sofas und mehr Designs für Tische, mehrere Größen
 
 ## Nachtrag: weniger Werkzeug
 Julius: „weniger generelles Werkzeug, das nimmt zu viel Platz ein, reduziere auf 60 Prozent“.
-- 8 statt 14 Geräte, nötig sind 5 statt 8 (Boden: 5 statt 8 Kacheln). Bedarf je Teil: `REGEL` im Katalog.
-- Alte Spielstände: `gestrichen()` tauscht XL-Geräte gegen die normalen und erstattet den Rest.
+- Zum Tunen nötig sind 5 statt 8 Geräte (Boden: 5 statt 8 Kacheln). Bedarf je Teil: `REGEL` im Katalog.
+- Danach: „ästhetische alle behalten“. Die zuerst gestrichenen 6 Geräte sind wieder da, als freiwillige Deko.
 
 ## Entscheidungen
 - Eine Bühne je Garage; eine neue tauscht die alte aus (alte ins Lager). Das Lager gilt für alle Garagen.

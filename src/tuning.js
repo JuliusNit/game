@@ -1,7 +1,7 @@
 // Tuning-Teile, Garagen-Einrichtung, Spielstand (localStorage)
 
 import { ENGINES, CARS, CAL, carById, redline, peakPS } from './cars.js';
-import { altZuNeu, fehltIn, itemById, gestrichen } from './garagenKatalog.js';
+import { altZuNeu, fehltIn, itemById } from './garagenKatalog.js';
 import { IMMO } from './immobilien.js';
 export { CARS, carById, ENGINES };
 
@@ -416,13 +416,9 @@ export function loadState() {
       g.items = []; g.neu = u.neu; for (const id of u.lager) lagerPlus(s, id);
       for (const o of [g.decor || {}, g.decorOwned || {}]) for (const k of Object.keys(o)) if (!DECOR[k]) delete o[k];
     }
-    // gestrichenes Werkzeug: Ersatz wird beim nächsten Betreten aufgestellt, sonst gibt es das Geld zurück
-    for (const id of [...g.items.map((p) => p.id), ...(g.neu || [])]) { const x = gestrichen(id); if (x) { s.money += x[1]; if (x[0]) (g.neu ||= []).push(x[0]); } }
-    if (g.neu) g.neu = g.neu.filter((id) => itemById(id));
     g.items = g.items.filter((p) => itemById(p.id));
     g.decor = { ...n.decor, ...(g.decor || {}) }; g.decorOwned = { ...n.decorOwned, ...(g.decorOwned || {}) }; if (!Array.isArray(g.slots) || !g.slots.length) g.slots = [0];
   }
-  for (const [id, n] of Object.entries(s.lager || {})) if (!itemById(id)) { const x = gestrichen(id); delete s.lager[id]; if (x) { s.money += x[1] * n; if (x[0]) lagerPlus(s, x[0], n); } }
   if (!s.garages[s.curGar]) s.curGar = 'start';
   s.decor = s.garages[s.curGar].decor; s.decorOwned = s.garages[s.curGar].decorOwned;   // gleiche Objekte (zeigen auf die aktuelle Garage)
   s.tune = { ...TUNE_DEFAULT, ...(s.tune || {}) };
