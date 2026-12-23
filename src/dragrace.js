@@ -10,6 +10,7 @@ import * as THREE from 'three';
 import { DRAG } from './geo.js';
 import { VoxGrid, geometriesToGroup } from './voxel.js';
 import { TREE_LAMPS, TREE_GRID, dragTreeModel } from './dragprops.js';
+import { Zielbogen, breite } from './zielbogen.js';
 import { NEONS } from './tuning.js';
 import { CLASSES, classOf, classBadge, perfIndex, buildMatch } from './klassen.js';
 
@@ -256,6 +257,11 @@ export class DragRace {
         const fw = [-30, this.S.len + 160].map((s) => ({ ...this.pos(0, s), y: this.S.y }));
         this.c.traffic.setClear([...fw, ...fw.slice().reverse()]);
         this.clearCorridor();
+        // Zielbogen über der Ziellinie (nur während des Rennens)
+        const { x, z, dx, dz, y, len } = { ...this.S, ...this.pos(0, this.S.len) }, pts = [];
+        for (let s = len - 39; s <= len; s += 3) pts.push({ ...this.pos(0, s), y });
+        const [wl, wr] = breite(world, pts);
+        this.bogen = new Zielbogen({ x, z, y: world.topAt(x, z, y + 0.5), dx, dz, rx: -dz, rz: dx, wl, wr }, world, this.c.city);
       }
       this.race = { t, T, npc, phase: 'stage', clock: 0, amberAt: 1.6 + Math.random() * 0.8, react: 0.12 + (2 - t.tier) * 0.06 + (5 - t.ci) * 0.02 + Math.random() * 0.08,
         green: null, my: null, their: null, myTrap: 0, theirTrap: 0, myReact: null, jump: false };
@@ -333,6 +339,7 @@ export class DragRace {
     npc.update(dt, R.their != null ? { throttle: 0, brake: 1, handbrake: false, steer } : { throttle: thr, brake: 0, handbrake: false, steer });
     if (this.street) { this.c.traffic.collide(npc); if ((R.clearT = (R.clearT || 0) - dt) <= 0) { R.clearT = 0.25; this.clearCorridor(); } }
     npc.syncModel(R.t.model);
+    const stoss = this.bogen?.collide(player) || 0; if (stoss > 2) this.c.stoss?.(stoss);
     if (R.green != null) {
       const el = R.clock - R.green;
       if (R.myReact == null && player.speed > 0.5) R.myReact = el;
@@ -398,6 +405,7 @@ export class DragRace {
     if (this.street) {
       this.c.city.remove(t.model.group); t.model = null;
       this.treeHolder.visible = false;
+      this.bogen?.dispose(); this.bogen = null;
       this.c.traffic.setClear(null);
     } else {
       t.model.group.position.set(t.home.x, t.home.y, t.home.z);

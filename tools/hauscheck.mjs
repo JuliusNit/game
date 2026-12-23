@@ -15,10 +15,11 @@ if (process.argv[2]) {
 }
 const T1 = performance.now(); W.hausTest = true;
 const hs = buildHouses(W); console.log('Zeit Gelände', Math.round(T1 - T0), 'Häuser', Math.round(performance.now() - T1));
-const { F, lab, blocks, dA, yards, ZONE, drives } = W.hausTest, N = 1280;
+const { F, lab, blocks: bls, dA, yards, ZONE, drives } = W.hausTest, N = 1280;
 const inside = (p, x, z) => { let c = false; for (let i = 0, j = p.length - 1; i < p.length; j = i++) if ((p[i][1] > z) !== (p[j][1] > z) && x < (p[j][0] - p[i][0]) * (z - p[i][1]) / (p[j][1] - p[i][1]) + p[i][0]) c = !c; return c; };
 // Häuser in 0,25-m-Zellen rastern (kleine Fugen sichtbar); id je Haus
 const S = 4, M = N * S, hm = new Uint16Array(M * M); let nh = 0, over = 0;
+const blocks = {}; for (const b of bls) blocks[b.id] = b;
 const houses = hs.footprints.filter(([, v]) => v >= 1 && v <= 3);
 for (const [q, v] of houses) {
   nh++; let x0 = 1e9, z0 = 1e9, x1 = -1e9, z1 = -1e9;
@@ -41,10 +42,11 @@ for (let c = 0; c < N * N; c++) if (free[c] && !seen[c]) {
   while (st.length) { const k = st.pop(), x = k % N, z = (k / N) | 0; n++; x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) { const q = k + i + N * j; if (free[q] && !seen[q]) { seen[q] = 1; st.push(q); } } }
   const len = Math.hypot(x1 - x0 + 1, z1 - z0 + 1); if (n >= 2) list.push({ b: lab[c], zone: blocks[lab[c]].zone, len: +len.toFixed(1), x: (x0 + x1) >> 1, z: (z0 + z1) >> 1 });
 }
-const nb = new Set(blocks.filter((b) => b.maxF >= 7 && b.zone === 'mid').map((b) => b.id));
+const nb = new Set(bls.filter((b) => b.maxF >= 7 && b.zone === 'mid').map((b) => b.id));
 const hist = {}; for (const g of list) { const k = g.len < 3 ? '<3' : g.len < 6 ? '3-6' : g.len < 10 ? '6-10' : g.len < 20 ? '10-20' : '>20'; hist[k] = (hist[k] || 0) + 1; }
 const st = hs.stats; console.log('Häuser', st.houses, 'hoch', st.high, 'mittel', st.mid, 'klein', st.low, 'Höfe', st.hoefe, 'Reihengaragen', st.reihengaragen, 'Treffen', st.treffen, 'Orte', hs.orte.length); console.log('Blöcke', nb.size, 'Lücken', list.length, JSON.stringify(hist), 'Überlappung m²', (over / S / S).toFixed(1));
 if (process.env.HOCH) writeFileSync(process.env.HOCH, houses.filter(([, v]) => v === 3).map(([q]) => q.flat().map((v) => v.toFixed(2)).join()).sort().join('\n') + '\nBANK ' + JSON.stringify(hs.bankLoops));
+// Blöcke nach Nummer (blocknummern.js)
 const per = {}; for (const g of list) (per[g.b] ||= []).push(g); 
 const nper = {}; for (const id of nb) { const k = (per[id] || []).length; nper[k] = (nper[k] || 0) + 1; } console.log('Lücken je Block', JSON.stringify(nper)); console.log('Hofeinfahrten', drives.size, '| genutzte Höfe:', yards.filter((y) => y.used).map((y) => `${y.cx | 0},${y.cz | 0}${drives.has(y.id) ? 'E' : ''}`).join(' '), '| Garagen', hs.orte.filter((o) => o.type === 'garage').map((o) => `${o.size}@${o.x | 0},${o.z | 0}`).join(' '));
 for (const [b, g] of Object.entries(per)) console.log(b, blocks[b].zone, blocks[b].n + 'm²', yards.find((y) => y.id === +b)?.used ? 'Hof genutzt' : '', g.map((q) => `${q.len}@${q.x},${q.z}`).join(' '));

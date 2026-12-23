@@ -10,6 +10,7 @@
 import * as THREE from 'three';
 import * as L from './layout.js';
 import { B } from '../blocks.js';
+import { BLOCKNUMMERN, NEU_ID, NEU_HAUS, HW_HAUS } from './blocknummern.js';
 import { planTower } from './hochhaus.js';
 import { planMid } from './mittelhaus.js';
 import { planHall, planFence } from './lagerhalle.js';
@@ -271,6 +272,22 @@ export function buildHouses(W) {
     }
     blocks.push(bl);
   }
+  // feste Block- und Hausnummern (blocknummern.js): neue Blöcke verschieben die alten nicht
+  let hno = 0;   // laufende Hausnummer (Zufallswerte je Haus)
+  {
+    const alt = new Map(), neu = new Int32Array(blocks.length);
+    for (const [x, z, n, id, h0] of BLOCKNUMMERN) { const l = lab[x + N * z]; if (l >= 0 && !alt.has(l) && Math.abs(blocks[l].n - n) < n * 0.2) alt.set(l, [id, h0]); }
+    let k = NEU_ID;
+    for (const bl of blocks) {
+      bl.neu = L.inNeuSuedost(bl.sx / bl.n, bl.sz / bl.n);
+      const a = !bl.neu && alt.get(bl.id);
+      if (a) bl.h0 = a[1];
+      neu[bl.id] = a ? a[0] : k++;
+    }
+    for (let c = 0; c < NN; c++) if (lab[c] >= 0) lab[c] = neu[lab[c]];
+    for (const bl of blocks) bl.id = neu[bl.id];
+    blocks.sort((a, b) => a.id - b.id);
+  }
   // Kacheln à 128 m (Sichtbarkeit)
   const T = 128, NT = N / T, tiles = new Map();
   const buf = (x, z) => { const k = Math.max(0, Math.min(NT - 1, Math.floor(x / T))) + NT * Math.max(0, Math.min(NT - 1, Math.floor(z / T))); let b = tiles.get(k); if (!b) tiles.set(k, (b = new GBuf())); return b; };
@@ -420,46 +437,39 @@ export function buildHouses(W) {
     return [...q.slice(i0), ...q.slice(0, i0)];
   };
   const START = [454, 285], drives = new Map();   // Startgarage; Hofeinfahrten der geschlossenen Blöcke (Block → Viereck)
-  // Nummer eines Hauses = Startwert für Stil, Farben und Fassade. Die geschlossenen Zeilen der Mittelhäuser zählen in einem
-  // eigenen Bereich und belegen im alten so viele Nummern wie vor dem Umbau (Block → Anzahl): Hochhäuser, kleine Häuser und
-  // Hallen sehen dadurch genau so aus wie vorher (Julius, 2026-12-23)
-  const ZEILE_NR = {"0":8,"10":16,"18":11,"19":11,"21":2,"25":3,"26":7,"27":5,"29":6,"31":16,"34":17,"35":10,"38":13,"39":13,"40":12,"41":4,"43":8,"44":10,"45":8,"46":16,"54":14,"55":13,"56":7,"60":6,"61":4,"66":0,"67":2,"68":0,"71":0,"74":0,"84":0,"87":0,"94":18,"96":4,"101":4,"107":4,"111":10,"112":4,"118":13,"119":7,"120":4,"121":4,"125":15,"131":6,"132":4,"133":4,"134":10,"135":23,"143":16,"145":8};
-  let nr = 0, zeile = -1;
-  const nextId = () => (zeile < 0 ? nr : 20000 + zeile * 100 + nr - zeile0) + 1;
-  let zeile0 = 0;
   const hb = new Set(); let curBl = -1;   // Blöcke mit mindestens einem Haus: Boden wird Gehweg (welt.js setTowers)
   const house = (q, ht, placed, fe = 0) => {
     hb.add(curBl);
     let y0 = 1e9, y1 = -1e9;
     for (const p of samples(q)) { const t = thAt(p[0], p[1]); y0 = Math.min(y0, t); y1 = Math.max(y1, t); }
     let top = y1 + ht;
-    if (ht >= 11) pend.push({ q, yb: y1, yg: y0, ht, id: nextId() });   // Hochhaus (hochhaus.js) bzw. mittelhohes Haus (mittelhaus.js) aus Voxeln
-    else { const T = planKlein(q, fe, y1, y0, ht, nextId()); towers.push(T); top = y1 + T.ymax; stats.klein[T.st]++; if (T.gar) kleinGar.push(T); }   // kleines Haus aus Voxeln (kleinhaus.js), fe = Kante zur Straße
+    if (ht >= 11) pend.push({ q, yb: y1, yg: y0, ht, id: hno + 1 });   // Hochhaus (hochhaus.js) bzw. mittelhohes Haus (mittelhaus.js) aus Voxeln
+    else { const T = planKlein(q, fe, y1, y0, ht, hno + 1); towers.push(T); top = y1 + T.ymax; stats.klein[T.st]++; if (T.gar && curBl < NEU_ID) kleinGar.push(T); }   // kleines Haus aus Voxeln (kleinhaus.js), fe = Kante zur Straße
     placed.push({ q, b: bbOf(q), top });
     markPoly(q, ht >= 26 ? 3 : ht >= 11 ? 2 : 1);
-    stats.houses++; nr++; stats[ht >= 26 ? 'high' : ht >= 11 ? 'mid' : 'low']++;
+    stats.houses++; hno++; stats[ht >= 26 ? 'high' : ht >= 11 ? 'mid' : 'low']++;
   };
   // Lagerhalle (lagerhalle.js) im Gewerbehof: Grundriss q = rect(o, t, n, 0..len, 0..dep), Boden auf Hofhöhe yP
   const hall = (q, o, t, n, len, dep, yP, ds, placed) => {
     hb.add(curBl);
     let y0 = yP; for (const p of samples(q)) y0 = Math.min(y0, thAt(p[0], p[1]));
-    const T = planHall(o, t, n, len, dep, yP, y0 - 0.4, nextId(), ds);
+    const T = planHall(o, t, n, len, dep, yP, y0 - 0.4, hno + 1, ds);
     towers.push(T);
     placed.push({ q, b: bbOf(q), top: yP + T.ymax });
     markPoly(q, 1);
-    stats.houses++; nr++; stats.low++;
+    stats.houses++; hno++; stats.low++;
   };
   // Backstein-Fabrik bzw. Werkhalle (fabrik.js), Grundriss wie hall()
   let lagerGar = 0;
   const fab = (q, o, t, n, len, dep, yP, kind, ds, placed, gdir = 0) => {
     hb.add(curBl);
     let y0 = yP; for (const p of samples(q)) y0 = Math.min(y0, thAt(p[0], p[1]));
-    const T = planFab(o, t, n, len, dep, yP, y0 - 0.4, nextId(), kind, ds, !!gdir);
+    const T = planFab(o, t, n, len, dep, yP, y0 - 0.4, hno + 1, kind, ds, !!gdir);
     towers.push(T);
     if (gdir) lagerRoom(T, o, t, n, len, dep, yP, ds, gdir);
     placed.push({ q, b: bbOf(q), top: yP + T.ymax });
     markPoly(q, kind === 'werk' ? 2 : 1);
-    stats.houses++; nr++; stats.low++;
+    stats.houses++; hno++; stats.low++;
   };
   // Alte Lagerhalle als Garage (Julius, 2026-12-20): eine Backstein-Werkhalle (fabrik.js 'halle'), Einfahrt durchs Giebeltor
   // am Vorplatz. Arbeitsplatz hinter dem Tor, Stellplätze zwischen den Pfeilern an beiden Längswänden (Nase zur Wand).
@@ -492,7 +502,7 @@ export function buildHouses(W) {
   const bigGarage = (q, o, t, n, len, dep, yP, placed) => {
     hb.add(curBl);
     let y0 = yP; for (const p of samples(q)) y0 = Math.min(y0, thAt(p[0], p[1]));
-    const L2 = Math.min(len, 36), D2 = Math.min(dep, 16), H = 5.8, Hd = 4.3, id = nextId();
+    const L2 = Math.min(len, 36), D2 = Math.min(dep, 16), H = 5.8, Hd = 4.3, id = hno + 1;
     const oo = [o[0] + t[0] * (len - L2) / 2, o[1] + t[1] * (len - L2) / 2];
     const nd = Math.max(2, Math.floor((L2 - 1) / 6)), pitch = (L2 - 1) / nd, cs = [];
     const at = (u, w) => [oo[0] + t[0] * u + n[0] * w, oo[1] + t[1] * u + n[1] * w];
@@ -510,7 +520,7 @@ export function buildHouses(W) {
     for (let k = 0; k < nb; k++) R.slots.push({ x: nb > 1 ? xr0 + (xr1 - xr0) * k / (nb - 1) : xr0, z: zb, rot: 0 });
     R.plaetze = R.slots.length; R.hebebuehnen = 3;
     orte.push({ type: 'garage', size: 'halle', name: 'Große Garage', x: r[0], z: r[1], y: yP, plaetze: R.plaetze, hebebuehnen: 3, room: R });
-    stats.houses++; nr++;
+    stats.houses++; hno++;
   };
   // Hinterhof eben (Julius, 2026-12-17): Häuser und Gelände dürfen schräg sein, der Hof dahinter liegt flach auf der
   // Höhe der Einfahrt (größte Lücke zur Straße). Weitere Lücken bekommen Rampen (welt.js yardH). Liefert den Hof
@@ -608,7 +618,7 @@ export function buildHouses(W) {
   // weißen Linien und geparkten Autos entlang der Fahrbahn. Nur Flächen mit Zufahrt zu einer Straße und ≥ 4,5 m Durchfahrtshöhe.
   const hwCell = new Uint8Array(NN);
   const hwPark = () => {
-    curBl = -1; const tP = performance.now();
+    curBl = -1; hno = HW_HAUS; const tP = performance.now();
     const STREET = new Set(['boulevard', 'avenue', 'street', 'lane', 'country', 'ring']);
     const dS = new Float32Array(NN).fill(999), dO = new Float32Array(NN).fill(999), pier = new Uint8Array(NN);
     for (const R of W.roads) {
@@ -814,7 +824,7 @@ export function buildHouses(W) {
       const T = p.ht >= 26 ? planTower(p.q, p.yb, p.yg, p.ht, p.id, info) : planMid(p.q, p.yb, p.yg, p.ht, p.id, info);
       towers.push(T);
       downFacade(T, p, info);
-      if (T.mid) T.E.forEach((e, i) => {   // Straßenkanten der Mittelhäuser: mögliche Läden im Erdgeschoss (orte.js)
+      if (T.mid && curBl < NEU_ID) T.E.forEach((e, i) => {   // Straßenkanten der Mittelhäuser: mögliche Läden im Erdgeschoss (orte.js)
         if (!e.street || !e.open || e.L < 8.5) return;
         let dep = 0; for (const f of T.E) dep = Math.max(dep, (f.px - e.px) * e.nx + (f.pz - e.pz) * e.nz);
         shopCand.push({ T, ei: i, L: e.L, dep, x: e.px + e.tx * e.L / 2, z: e.pz + e.tz * e.L / 2, style: T.style });
@@ -822,8 +832,9 @@ export function buildHouses(W) {
     }
     pend.length = 0;
   };
+  let hNeu = NEU_HAUS;
   for (const bl of blocks) {
-    curBl = -1;
+    curBl = -1; hNeu = Math.max(hNeu, hno); hno = bl.h0 ?? hNeu;
     if (bl.n < 80 || bl.farm > bl.n * 0.5) {
       if (bl.n >= 80) {
         const { ox, oz, w, h } = win(bl), fv = winField(bl, ox, oz, w, h, 0);
@@ -890,7 +901,8 @@ export function buildHouses(W) {
     let tDom = [1, 0], lDom = 0;
     for (const lp of loops) for (let i = 0; i < lp.length; i++) { const p0 = lp[i], p1 = lp[(i + 1) % lp.length], l = Math.hypot(p1[0] - p0[0], p1[1] - p0[1]); if (l > lDom && atRoad((p0[0] + p1[0]) / 2, (p0[1] + p1[1]) / 2)) { lDom = l; tDom = [(p1[0] - p0[0]) / l, (p1[1] - p0[1]) / l]; } }
     curT = tDom;
-    if (zone === 'low') {
+    const gassen = zone === 'mid' && L.inGassenZone(cx, cz);
+    if (zone === 'low' || gassen) {
       const yardT = gStr ? 0.3 : Z.D + Z.set;   // Gewerbe bis an die Straße: Hof reicht bis an den Gehweg
       const yv = winField(bl, ox, oz, w, h, yardT);
       const yl = march(yv, w, h, ox, oz).map((l) => simplify(l, gStr ? 1.2 : 0.4)).filter((l) => l.length >= 3);   // gerade Kanten statt Treppen
@@ -898,7 +910,7 @@ export function buildHouses(W) {
       for (const Y of yl) {
         const A = area(Y); if (Math.abs(A) < (gStr ? 150 : 500)) continue;
         // große Innenflächen außen / an der Autobahn: Gewerbe; sonst (stadtnah, kleinere Flächen) Wohngassen
-        const kind = gStr || (Math.abs(A) >= 2500 && (hwNear || r > 560) && !kueste) ? 'gew' : 'wohn';
+        const kind = gStr || (!gassen && Math.abs(A) >= 2500 && (hwNear || r > 560) && !kueste) ? 'gew' : 'wohn';
         if (yl.some((o) => o !== Y && inside(o, Y[0][0], Y[0][1]))) continue;   // Loch, kein Hof
         const a = Y[0], t = tDom, n = [-t[1], t[0]];
         let u0 = 1e9, u1 = -1e9, v0 = 1e9, v1 = -1e9;
@@ -1030,7 +1042,7 @@ export function buildHouses(W) {
                 const k = hsh(bl.id, Math.round(u), Math.round(v * side)), len = 9 + Math.round(k * 3), dep = 8 + Math.round(k * 2);
                 const vA = v + side * (laneW / 2 + 2.5), vB = v + side * (laneW / 2 + 2.5 + dep);
                 const q2 = rect(a, t, n, u, u + len, Math.min(vA, vB), Math.max(vA, vB));
-                if (okIn(q2, bl.id, Z.set + 1) && free(placed, q2)) { house(q2, heightOf(kueste ? 'mix' : 'low', bl.id, s++, q2[0], false), placed, side > 0 ? 0 : 2); u += len + 2; }   // 2 m statt 4 m Abstand (dichter)
+                if (okIn(q2, bl.id, Z.set + 1) && free(placed, q2)) { house(q2, heightOf(kueste || gassen ? 'mix' : 'low', bl.id, s++, q2[0], false), placed, side > 0 ? 0 : 2); u += len + 2; }   // 2 m statt 4 m Abstand (dichter)
                 else u += 2;
               }
             } });
@@ -1046,7 +1058,7 @@ export function buildHouses(W) {
     // gemeinsame Wand auf der Winkelhalbierenden, die Häuser werden Trapeze und füllen den Streifen ohne Lücke.
     const segsAll = [];
     let nHof = 0; if (zone === 'mid') for (let z = bl.z0; z <= bl.z1; z++) for (let x = bl.x0; x <= bl.x1; x++) if (lab[x + N * z] === bl.id && F[x + N * z] >= Z.set + Z.D + 0.5) nHof++;
-    const wantDrive = nHof >= 300 && (Math.hypot(cx - START[0], cz - START[1]) < 60 || hsh(bl.id, 88) < 0.4);
+    const wantDrive = !gassen && nHof >= 300 && (Math.hypot(cx - START[0], cz - START[1]) < 60 || hsh(bl.id, 88) < 0.4);
     const denseLoop = (lp, E, m, corners, nrm) => {
       for (const k of corners) {
         k.ok = k.convex && k.alpha < 1.85 && k.alpha > 1.3; k.p0 = Math.max(Z.D * 0.6, Math.min(Z.D * 1.6, Z.D / Math.tan(k.alpha / 2)));
@@ -1223,7 +1235,6 @@ export function buildHouses(W) {
       if (Fs(mx + n[0] * 0.7, mz + n[1] * 0.7) < Fs(mx - n[0] * 0.7, mz - n[1] * 0.7)) n = [-n[0], -n[1]];
       segsAll.push({ a, b, n });
     }
-    if (zone === 'mid') { zeile = bl.id; zeile0 = nr; }
     for (const lp of sloops) {
       const m = lp.length;
       const E = lp.map((p, i) => { const q = lp[(i + 1) % m], dx = q[0] - p[0], dz = q[1] - p[1], l = Math.hypot(dx, dz) || 1e-6; return { t: [dx / l, dz / l], l }; });
@@ -1378,7 +1389,6 @@ export function buildHouses(W) {
         }
       }
     }
-    if (zeile >= 0) { nr = zeile0 + (ZEILE_NR[bl.id] || 0); zeile = -1; }
     for (const f of later) f();
     if (zone !== 'low') { const Yd = flatYard(bl, Z); if (Yd) { yards.push(Yd); for (const p of pend) p.yg = Math.min(p.yg, Yd.y - 0.15); } }
     planPend(placed);
@@ -1404,7 +1414,7 @@ export function buildHouses(W) {
         const yh = thAt(house[0], house[1]) - 0.3;
         gb.box(house[0], house[1], t, 10, 8, yh, yh + 5, HCOL.low); gb.gable(house[0], house[1], t, 10, 8, yh + 5, 2.5, HCOL.low);
         for (const q of [barn, house]) { const c = W.c(q[0], q[1]); mask[c] = 1; }
-        stats.farms++; stats.houses += 2; nr += 2; stats.low += 2;
+        stats.farms++; stats.houses += 2; hno += 2; stats.low += 2;
         if (k < 0.6 && ok(mill, 6)) {
           // Windmühle: achteckiger Turm, Kappe, vier Flügel zur Straße hin
           const ym = thAt(mill[0], mill[1]) - 0.3, oct = [];
@@ -1422,7 +1432,7 @@ export function buildHouses(W) {
             const A = P(-5, -0.9), Bq = P(5, -0.9), C = P(5, 0.9), D = P(-5, 0.9);
             const m = n.map((v) => -v); gb.tri(A, Bq, C, n, c1); gb.tri(A, C, D, n, c1); gb.tri(A, Bq, C, m, c1); gb.tri(A, C, D, m, c1);
           }
-          mask[W.c(mill[0], mill[1])] = 2; stats.houses++; nr++; stats.mid++;
+          mask[W.c(mill[0], mill[1])] = 2; stats.houses++; hno++; stats.mid++;
         }
       }
     }
@@ -1496,7 +1506,7 @@ export function buildHouses(W) {
   const yardDeko = (Y) => ({ deko: 1, yb: Y.y + 0.12, yg: Y.y - 0.3, gar: [], cars: [] });
   const garsAt = [];
   // Startgarage: im Hof hinter der Blockecke am Bild (Julius, 2026-12-17), klein mit einem offenen Tor
-  const usable = yards.filter((Y) => Y.n > 0 && Y.auf).sort((a, b) => Math.hypot(a.cx - START[0], a.cz - START[1]) - Math.hypot(b.cx - START[0], b.cz - START[1]));
+  const usable = yards.filter((Y) => Y.n > 0 && Y.auf && Y.id < NEU_ID).sort((a, b) => Math.hypot(a.cx - START[0], a.cz - START[1]) - Math.hypot(b.cx - START[0], b.cz - START[1]));
   for (const Y of usable) {
     // Doppelgarage 8,5 × 9 m, 4 m hoch (Hebebühne passt), zwei Tore; das rechte (von innen) ist der Arbeitsplatz (Julius, 2026-12-20)
     const L1 = 8.5, D1 = 9, B = fitBox(Y, L1, D1); if (!B) continue;
@@ -1512,7 +1522,7 @@ export function buildHouses(W) {
     break;
   }
   // Hof-Garage: großer Hof, einstöckiger Bau mit vier offenen Toren hinten, davor geparkte Autos (Tuner und normale)
-  for (const Y of yards.filter((Y) => !Y.used && Y.auf && Y.n >= 500).sort((a, b) => b.n - a.n)) {
+  for (const Y of yards.filter((Y) => !Y.used && Y.auf && Y.id < NEU_ID && Y.n >= 500).sort((a, b) => b.n - a.n)) {
     if (garsAt.some((g) => Math.hypot(g.x - Y.cx, g.z - Y.cz) < 250) || Math.hypot(Y.cx - CENTER[0], Y.cz - CENTER[1]) > 470) continue;
     // sechs Tore im 4-m-Raster (jedes Tor ein Stellplatz mit Platz für eine Hebebühne), 4 m hoch
     const L2 = 24.5, D2 = 7.5, B = fitBox(Y, L2, D2); if (!B) continue;
@@ -1531,7 +1541,7 @@ export function buildHouses(W) {
   }
   // Tuning-Treffen: zwei Reihen Tuner gegenüber, Gasse dazwischen
   let treffen = 0;
-  for (const Y of yards.filter((Y) => !Y.used && Y.auf && Y.n >= 450).sort((a, b) => hsh(a.id, 5) - hsh(b.id, 5))) {
+  for (const Y of yards.filter((Y) => !Y.used && Y.auf && Y.id < NEU_ID && Y.n >= 450).sort((a, b) => hsh(a.id, 5) - hsh(b.id, 5))) {
     if (treffen >= 2) break;
     if (garsAt.some((g) => Math.hypot(g.x - Y.cx, g.z - Y.cz) < 200)) continue;
     const T = yardDeko(Y), t = Y.t, n = [-t[1], t[0]];
@@ -1546,7 +1556,7 @@ export function buildHouses(W) {
   }
   // Reihengaragen (Optik): Zeile mit 3–6 Toren, meist zu, manchmal eins offen mit Auto
   let reihen = 0;
-  for (const Y of yards.filter((Y) => !Y.used && Y.n >= 150).sort((a, b) => hsh(a.id, 6) - hsh(b.id, 6))) {
+  for (const Y of yards.filter((Y) => !Y.used && Y.n >= 150).sort((a, b) => (a.id >= NEU_ID) - (b.id >= NEU_ID) || hsh(a.id, 6) - hsh(b.id, 6))) {
     if (reihen >= 10) break;
     if (garsAt.some((g) => Math.hypot(g.x - Y.cx, g.z - Y.cz) < 90)) continue;
     for (let k = 6; k >= 3; k--) {
