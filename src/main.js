@@ -2934,6 +2934,7 @@ function drawBigMap() {
   ctx.fillStyle = '#fff'; ctx.strokeStyle = '#000'; ctx.lineWidth = 3;
   ctx.beginPath(); ctx.moveTo(0, -14); ctx.lineTo(10, 12); ctx.lineTo(0, 6); ctx.lineTo(-10, 12); ctx.closePath(); ctx.stroke(); ctx.fill();
   ctx.restore();
+  seite.platz();
 }
 function openBigMap() {
   // Julius 2026-12-20: beim Öffnen ganz rausgezoomt, ganze Karte sichtbar
@@ -2984,7 +2985,9 @@ function fahrHin(m, text) {
 }
 const garVon = (m) => world.places.find((p) => p.type === 'garage' && Math.hypot(p.x - m.x, p.z - m.z) < 1);
 const symbolURL = {};
-const seite = new KartenSeite({ el: $('map-seite'), state, save: () => saveState(state), fmt,
+const seite = new KartenSeite({ el: $('map-seite'), box: $('map-box'), state,
+  ort: (m) => { const cv = $('bigmap'), f = (cv.clientWidth || 1) / cv.width, h = mapHits.find((q) => q.list.includes(m)), [x, y] = h ? [h.x, h.y] : toScreen(m.x, m.z); return { x: cv.offsetLeft + cv.clientLeft + x * f, y: cv.offsetTop + cv.clientTop + y * f, r: 24 }; },
+  save: () => saveState(state), fmt,
   symbol: (k) => (symbolURL[k] ||= iconSprite(k, 2).toDataURL()), avatar: (id) => avatarURL(renderer, id),
   rennen: (p) => (p.kind === 'drag' ? drag.karte(p) : races.karte(p)), markers: () => markers, geaendert: () => drawBigMap(), zu: () => closeBigMap(),
   annehmen: (m, i) => { if (fahrHin(m, 'Angenommen! Fahr zum Start')) nimmAn({ m, i }); },
@@ -2996,6 +2999,7 @@ function mapTap(px, py) {
   const hit = mapHits.filter((h) => h.list[0].kind !== 'target' && h.list[0].kind !== 'checkpoint').map((h) => ({ h, d: Math.hypot(h.x - px, h.y - py) })).filter((q) => q.d < r).sort((a, b) => a.d - b.d)[0]?.h;
   if (hit && hit.list[0].kind === 'waypoint') { removeMarker(game.waypoint); game.waypoint = null; game.route = null; nimmAn(null); toast('Wegpunkt gelöscht'); drawBigMap(); return; }
   if (hit) { seite.waehle(hit.list); return; }
+  if (seite.liste.length) { seite.waehle([]); return; }   // daneben getippt: erst den Kasten schließen
   if (!setWaypoint(x, z)) { toast('Da führt keine Straße hin'); return; }
   toast('Route gesetzt', '#b06bff');
   drawBigMap();
