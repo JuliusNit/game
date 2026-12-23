@@ -16,7 +16,7 @@ npm run build:single # eine einzige HTML-Datei nach dist-single/
 
 - **Handy:** links GAS und BREMSE, beide stufenlos (Finger weiter oben = stärker). Ganz oben auf der Bremse (gelb-orange Streifen) blockieren die Hinterräder: ein Tipp dort + lenken = Drift. Im Stand fährt die Bremse rückwärts. Rechts das Lenkrad: Daumen im Kreis bewegen, um es zu drehen. Loslassen = Lenkrad dreht von selbst zurück (im Drift Richtung Gegenlenken).
 - **Hupe:** Mitte des Lenkrads antippen (PC: H).
-- **Navi:** Minikarte antippen, dann auf der großen Karte eine Straße antippen = Ziel setzen. Ein Symbol antippen = Kasten direkt daneben (Rennen: benötigte Klasse, Startgeld, Gewinn, Gegner) mit „Annehmen“ oder „Nur hinfahren“. Rechts lassen sich Symbole ein- und ausblenden. Durch den Kreis fahren = angekommen bzw. Auftrag erledigt.
+- **Navi:** Minikarte antippen, dann auf der großen Karte eine Straße antippen = Ziel setzen. Ein Symbol antippen = kleiner Kasten direkt daneben (Rennen: benötigte Klasse, Startgeld, Gewinn, Teilnehmer, Autos) mit „Hinfahren“; gestartet wird im Kreis am Start. Rechts lassen sich Symbole ein- und ausblenden. Durch den Kreis fahren = angekommen bzw. Auftrag erledigt.
 - **PC:** W/S Gas/Bremse, A/D lenken, Leertaste = Bremse ganz oben (Drift), H Hupe, R zurücksetzen, N zum Abend/Morgen vorspulen, J nächste Jahreszeit, M nächstes Musikstück, Enter losfahren.
 - **Musik:** 🎵-Knopf schaltet die Musik an/aus (wird gespeichert).
 - **Uhr:** oben links (Uhrzeit, Jahreszeit, Wetter). Antippen = nächste Jahreszeit (zum Testen).
@@ -89,6 +89,7 @@ Doku: [Kernidee](docs/kernidee.md) · [Sessions](docs/sessions/)
 
 ## Änderungen
 
+- 2026-12-23 – **Rennen mit 4 bis 12 Autos, kleiner Kasten auf der Karte:** Straßenrennen haben jetzt 4, 6, 8, 10 oder 12 Teilnehmer (mit dir): lange Strecken viele, kurze und sehr kurvige wenige. Aufstellung in Zweierreihen, in großen Feldern startest du in der Mitte. Gemischte Automodelle statt zehnmal desselben. Bei mehr Teilnehmern zahlt jeder weniger Startgeld, der Gewinn bleibt gleich. Wer im Ziel ist, macht Platz. Der Kasten auf der Karte ist viel kleiner und zeigt nur noch Klasse, Geld, Teilnehmerzahl und Autos; „Annehmen“ ist weg, es gibt nur „Hinfahren“.
 - 2026-12-23 – **Neuer Tag beim Verlassen der Garage:** Der Knopf „Schlafen“ ist weg. Fährt man aus der Garage raus, beginnt der nächste Tag um 8 Uhr. Hat man heute noch nichts gemacht, fragt das Spiel erst nach: nächster Tag, heute weiterfahren oder in der Garage bleiben.
 - 2026-12-23 – **Info-Kasten direkt am Symbol:** Tippt man auf der großen Karte ein Rennen oder ein anderes Symbol an, erscheint der Kasten direkt daneben (rechts, links, darüber oder darunter, wo Platz ist) statt in der rechten Leiste. Bei Rennen steht oben die benötigte Klasse neben der Klasse deines Autos (rot, wenn sie nicht passt). Rechts sind nur noch die Schalter zum Ein- und Ausblenden.
 - 2026-12-23 – **NOS-Pedal und Pixel-Sprungknopf:** NOS ist jetzt ein Pedal wie Gas und Bremse (kippt beim Drücken, blauer Füllstand = Rest in der Flasche) und nur noch beim Fahren da, nicht mehr in Garage oder Karte. Der Sprungknopf zu Fuß ist richtig pixelig mit Metallring.

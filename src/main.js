@@ -2920,30 +2920,9 @@ function setWaypoint(x, z, y) {
   if (t2 < 0) return false;
   const M = N / 2, c = t2 % (M * M), wx = (c % M) * 2 + 1, wz = Math.floor(c / M) * 2 + 1;
   if (game.waypoint) removeMarker(game.waypoint);
-  nimmAn(null);
   game.waypoint = addMarker({ kind: 'waypoint', x: wx, z: wz, y, color: 0xb06bff });
   game.routeT = 0;
   updateRoute(0, true);
-  return true;
-}
-// auf der Karte angenommenes Rennen { m: Marker, i: Drag-Gegner }: startet, sobald man am Start ankommt
-function nimmAn(v) {
-  if (game.angenommen?.m.spot.tuners) game.angenommen.m.spot.tunersT = 0;
-  game.angenommen = v;
-  if (v?.m.spot.tuners) v.m.spot.tunersT = Infinity;   // die ausgesuchten Drag-Gegner bleiben
-}
-function startAngenommen() {
-  const { m, i } = game.angenommen, p = m.spot;
-  if (races.active || (drag && drag.active)) return false;
-  if (lief.faehrt || lief.szene || schlaf.muede) { nimmAn(null); return false; }   // Hinweis kommt vom Kreis selbst
-  // Lage hat sich geändert: der normale Dialog im Kreis klärt es
-  const K = m.kind === 'drag' ? drag.karte(p) : races.karte(p), geld = m.kind === 'drag' ? K.gegner[i].einsatz : K.einsatz;
-  if (game.wanted > 0 || m.fremd || (!state.infinite && state.money < geld)) {
-    nimmAn(null); toast(game.wanted > 0 ? 'Erst die Polizei abhängen!' : 'Zu wenig Geld fürs Startgeld', '#e74c3c'); return false;
-  }
-  game.angenommen = null; game.ignoreMarker = m;
-  if (game.waypoint) { removeMarker(game.waypoint); game.waypoint = null; game.route = null; }
-  if (m.kind === 'drag') drag.starte(p, i); else races.starte(p);
   return true;
 }
 function fahrHin(m, text) {
@@ -2955,16 +2934,15 @@ const symbolURL = {};
 const seite = new KartenSeite({ el: $('map-seite'), box: $('map-box'), state,
   ort: (m) => { const cv = $('bigmap'), f = (cv.clientWidth || 1) / cv.width, h = mapHits.find((q) => q.list.includes(m)), [x, y] = h ? [h.x, h.y] : toScreen(m.x, m.z); return { x: cv.offsetLeft + cv.clientLeft + x * f, y: cv.offsetTop + cv.clientTop + y * f, r: 24 }; },
   save: () => saveState(state), fmt,
-  symbol: (k) => (symbolURL[k] ||= iconSprite(k, 2).toDataURL()), avatar: (id) => avatarURL(renderer, id),
+  symbol: (k) => (symbolURL[k] ||= iconSprite(k, 2).toDataURL()),
   rennen: (p) => (p.kind === 'drag' ? drag.karte(p) : races.karte(p)), markers: () => markers, geaendert: () => drawBigMap(), zu: () => closeBigMap(),
-  annehmen: (m, i) => { if (fahrHin(m, 'Angenommen! Fahr zum Start')) nimmAn({ m, i }); },
   hinfahren: (m) => fahrHin(m, 'Route gesetzt'), teleport: (m) => teleportGarage(garVon(m)),
   garage: (m) => { const p = garVon(m); return { besitz: !!p && ownsGar(p), preis: GAR_TYPES[p?.room?.size]?.price }; } });
 // Karte angetippt (Kartenpixel): Symbol → Info in der Seitenleiste, Wegpunkt → löschen, sonst Ziel setzen
 function mapTap(px, py) {
   const cv = $('bigmap'), r = 18 * cv.width / (cv.clientWidth || cv.width), [x, z] = toWorld(px, py);
   const hit = mapHits.filter((h) => h.list[0].kind !== 'target' && h.list[0].kind !== 'checkpoint').map((h) => ({ h, d: Math.hypot(h.x - px, h.y - py) })).filter((q) => q.d < r).sort((a, b) => a.d - b.d)[0]?.h;
-  if (hit && hit.list[0].kind === 'waypoint') { removeMarker(game.waypoint); game.waypoint = null; game.route = null; nimmAn(null); toast('Wegpunkt gelöscht'); drawBigMap(); return; }
+  if (hit && hit.list[0].kind === 'waypoint') { removeMarker(game.waypoint); game.waypoint = null; game.route = null; toast('Wegpunkt gelöscht'); drawBigMap(); return; }
   if (hit) { seite.waehle(hit.list); return; }
   if (seite.liste.length) { seite.waehle([]); return; }   // daneben getippt: erst den Kasten schließen
   if (!setWaypoint(x, z)) { toast('Da führt keine Straße hin'); return; }
@@ -3067,7 +3045,7 @@ function updateCity(dt, t) {
     const on = near && !o.airborne && (o.drifting || (o.wheelspin && o.spinAmt > 0.5)), v = on && worldVel(o);
     for (const side of [-1, 1]) {
       const wx = o.x - s * 1.3 + c * side * 0.86, wz = o.z - c * 1.3 - s * side * 0.86;
-      skids.track('r' + k + side, wx, o.y, wz, on);
+      skids.track('r' + (o.rid ??= k) + side, wx, o.y, wz, on);
       if (on && Math.random() < 0.3) emitSmoke(wx, o.y + 0.25, wz, v.x, v.z);   // dünner als beim Spieler, damit man noch etwas sieht
     }
   }
@@ -3167,7 +3145,6 @@ function updateCity(dt, t) {
     const d = Math.hypot(m.x - player.x, m.z - player.z) + (Math.abs((m.y ?? player.y) - player.y) > 3 ? 99 : 0);
     if (m.kind === 'target' && d < 4.6 && game.job && game.job.marker === m) { completeJob(); continue; }
     if (m.kind === 'waypoint' && d < 4.6) { removeMarker(m); game.waypoint = null; game.route = null; toast('Ziel erreicht!', '#b06bff'); audio.beep(880, 0.12); continue; }
-    if (d < 6 && !game.foot && m.spot && game.angenommen?.m === m) { if (startAngenommen()) break; continue; }
     if (d < 4.2 && !game.foot) {
       game.nearMarker = m;
       if (game.ignoreMarker === m) continue;
@@ -3535,7 +3512,7 @@ function initStory() {
     figur: footWalker, waffe: (an) => { if (footGun) footGun.visible = an; }, sicht: sightLine, einheit: spawnUnit, setWanted: (n) => setWanted(n),
     setCar: (s, ohneModell) => { storyCar = s; if (!ohneModell) rebuildPlayerModel(); }, modell: (offen) => { kofferraum = offen; rebuildPlayerModel(); player.syncModel(playerModel); return playerModel; },
     camNeu: () => { camState.init = false; }, stopp: () => { endDrift(true); player.vx = player.vy = player.w = 0; },
-    wegpunktWeg: () => { nimmAn(null); if (game.waypoint) { removeMarker(game.waypoint); game.waypoint = null; } game.route = null; } });
+    wegpunktWeg: () => { if (game.waypoint) { removeMarker(game.waypoint); game.waypoint = null; } game.route = null; } });
 }
 
 // ---------- Startbildschirm (titel.js): Fortsetzen, Neues Spiel, Optionen; Musik ab dem ersten Tippen ----------

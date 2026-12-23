@@ -6,12 +6,13 @@ import { Nav } from '../../src/nav.js';
 import { KLASSENRENNEN } from '../../src/neuwelt/klassenrennen.js';
 import { buildRoute } from '../../src/racepool.js';
 import { buildLine, speedProfile } from '../../src/rennlinie.js';
-import { Gegner, FAHRER, track } from '../../src/gegner.js';
+import { Gegner, FAHRER, track, fahrerfeld, startplatz, spielerPlatz } from '../../src/gegner.js';
 import { Rennbarriere } from '../../src/rennbarriere.js';
 import { buildMatch, CLASSES } from '../../src/klassen.js';
 import { Car } from '../../src/car.js';
 import { carBody, writeCar, knock, boxContact, resolve } from '../../src/physics.js';
 const w = new SpielWelt(), nav = new Nav(w), sel = process.argv[2] || 'alle', N = +(process.argv[3] || 3), PG = +(process.argv[4] || 0.6);
+const mix = (ci, x, i, oft) => { const s = buildMatch(ci, x, { oft: i ? oft : null }); oft[s.carId] = (oft[s.carId] || 0) + 1; return s; };   // gemischtes Feld wie im Spiel
 const dt = 1 / 60, MID = [40, 58, 75, 94, 119, 152];
 const K = {}, BN = {}, ANG = []; let stoesse = 0, draussen = 0, sumW = 0, sumN = 0, hang = 0;
 for (const p of KLASSENRENNEN) {
@@ -20,17 +21,17 @@ for (const p of KLASSENRENNEN) {
   const wall = process.env.OHNE ? null : new Rennbarriere(line, w); let bande = 0, drau = 0;   // OHNE=1: ohne Absperrung
   const R = { win: 0, t: [], lead: [], swaps: 0, hit: 0, dr: 0, reset: 0, gapMax: 0, near: 0, frames: 0, spread: 0, driftT: 0, npcT: [] };
   for (let run = 0; run < N; run++) {
-    const x = MID[p.ci], cars = [];
-    const mk = (st, i) => { const q = line.pts[[14, 14, 5, 5][i]], c = new Car(st, w), l = i % 2 ? Math.min(1.5, q.wr) : -Math.min(1.5, q.wl); c.reset(q.x - q.dz * l, q.z + q.dx * l, Math.atan2(q.dx, q.dz), q.y + 0.2); cars.push(c); return c; };
-    const foes = p.opp.map((id, i) => new Gegner(mk({ ...buildMatch(p.ci, x) }, i), FAHRER[id], line, i, 1, p.ci));
-    const me = new Gegner(mk({ ...buildMatch(p.ci, x) }, 3), { spur: 0.1, schlenker: 0.3, block: 0, druck: 0.2, drift: 0.2, koennen: 1 }, line, 0);
-    me.prof = speedProfile(line, 9.81 * Math.min(me.car.st.muF, me.car.st.muR) * PG, 6.5); me.me = true; me.react = 0.3;
+    const x = MID[p.ci], cars = [], mein = spielerPlatz(p.n), sl = (i) => (i < mein ? i : i + 1);
+    const mk = (st, i) => { const q = startplatz(line, i, p.n), c = new Car(st, w); c.reset(q.x, q.z, q.h, q.y + 0.2); cars.push(c); return c; };
+    const oft = {}; const foes = fahrerfeld(p.opp, p.n - 1, p.ci).map((id, i) => Object.assign(new Gegner(mk({ ...mix(p.ci, x, i, oft) }, sl(i)), FAHRER[id], line, i, 1, p.ci, p.n), { idx: startplatz(line, sl(i), p.n).i }));
+    const me = new Gegner(mk({ ...buildMatch(p.ci, x) }, mein), { spur: 0.1, schlenker: 0.3, block: 0, druck: 0.2, drift: 0.2, koennen: 1 }, line, 0);
+    me.prof = speedProfile(line, 9.81 * Math.min(me.car.st.muF, me.car.st.muR) * PG, 6.5); me.me = true; me.react = 0.3; me.idx = startplatz(line, mein, p.n).i;
     const all = [me, ...foes]; let t = 0, lastPos = null, touch = 0;
     while (t < 400 && all.some((o) => o.done == null) && !(me.done != null && t > me.done + 15)) {
       t += dt;
-      for (const o of all) o.locate();
+      for (const o of all) if (!o.weg) { o.locate(); if (o !== me && o.done != null && t - o.done > 2.5 && foes.length > 3) { o.weg = true; o.car.y -= 500; } }
       for (const o of all) {
-        if (t < o.react) continue;
+        if (t < o.react || o.weg) continue;
         if (o !== me) o.adapt(dt, me, line.total);
         if (o !== me && t > 3) { if (o.driftOn && !o.dOn) { o.dOn = true; o.dMax = 0; } if (o.dOn) { o.dMax = Math.max(o.dMax, Math.abs(o.car.beta)); if (!o.driftOn) { o.dOn = false; ANG.push(o.dMax * 57.3); } } } if (o.driftOn) o.dT = t; o.car.update(dt, o.drive(dt, all.filter((q) => q !== o), []));
         if (o.needsReset) { if (process.env.RESETS && o !== me) console.log('  reset', p.id, o.art.name, 'i', o.idx, o.car.x.toFixed(0), o.car.z.toFixed(0), 'off', o.off.toFixed(1), 'lost', o.lost.toFixed(1), 'Kurve R', line.turns.find((q) => q.i1 > o.idx - 15)?.R.toFixed(0), 'Drift vor', (t - (o.dT ?? -99)).toFixed(1)); o.resetToLine(); if (o !== me) R.reset++; }
@@ -46,14 +47,14 @@ for (const p of KLASSENRENNEN) {
       const pos = foes.filter((o) => o.s > me.s).length; if (lastPos !== null && pos !== lastPos && t > 4) R.swaps++; lastPos = pos;
       if (me.done == null && t > 3) { R.frames++; if (foes.some((o) => Math.abs(o.s - me.s) < 20)) R.near++; for (const o of foes) if (o.car.drifting) R.driftT += dt; }
     }
-    const foeT = foes.map((o) => o.done ?? 999), best = Math.min(...foeT);
+    const foeT = foes.map((o) => o.done ?? 999), best = Math.min(...foeT); R.platz = (R.platz || '') + ' ' + (1 + foeT.filter((v) => v < (me.done ?? 999)).length);
     if (me.done != null && me.done < best) R.win++;
     R.t.push(me.done ?? 999); R.npcT.push(best); R.lead.push((me.done ?? 999) - best); R.dr += foes.reduce((s, o) => s + o.drifts, 0);
   }
   const av = (a) => a.reduce((x, y) => x + y, 0) / a.length;
   stoesse += bande; draussen += drau;
   sumW += R.win; sumN += N; hang += R.reset;
-  console.log(p.id, CLASSES[p.ci].id.padEnd(2), p.name.padEnd(24), `Sieg ${R.win}/${N}`, `Zeit ${av(R.t).toFixed(0)} s (Ø ${(line.total / av(R.t) * 3.6).toFixed(0)} km/h)`, 'Abstand', R.lead.map((v) => v.toFixed(1)).join(' '), '| nah dran', Math.round(R.near / R.frames * 100) + '%', 'Wechsel', (R.swaps / N).toFixed(1), 'Kontakt', (R.hit / N).toFixed(1), 'Drifts', (R.dr / N).toFixed(1), `${(R.driftT / N).toFixed(1)} s`, 'Reset', R.reset);
+  console.log(p.id, CLASSES[p.ci].id.padEnd(2), p.name.padEnd(24), `${p.n} Autos`, `Sieg ${R.win}/${N}`, 'Platz' + R.platz, `Zeit ${av(R.t).toFixed(0)} s (Ø ${(line.total / av(R.t) * 3.6).toFixed(0)} km/h)`, 'Abstand', R.lead.map((v) => v.toFixed(1)).join(' '), '| nah dran', Math.round(R.near / R.frames * 100) + '%', 'Wechsel', (R.swaps / N).toFixed(1), 'Kontakt', (R.hit / N).toFixed(1), 'Drifts', (R.dr / N).toFixed(1), `${(R.driftT / N).toFixed(1)} s`, 'Reset', R.reset);
 }
 if (!process.env.OHNE) console.log('Bande: harte Stöße je Rennen', (stoesse / sumN).toFixed(1), 'Bilder außerhalb', draussen, JSON.stringify(BN));
 console.log('gesamt Siege', sumW, '/', sumN, 'Resets', hang, JSON.stringify(K), 'Driftwinkel Median', Math.round(ANG.sort((a, b) => a - b)[ANG.length >> 1]) + '°, oberes Viertel ab', Math.round(ANG[(ANG.length * 0.75) | 0]) + '°');

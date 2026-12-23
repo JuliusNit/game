@@ -1,4 +1,4 @@
-// Große Karte: Kasten direkt neben dem angetippten Symbol (Rennen mit Klasse, Startgeld, Gewinn und Gegnern, Garagen, Läden,
+// Große Karte: Kasten direkt neben dem angetippten Symbol (Rennen mit Klasse, Geld, Teilnehmern und Autos, Garagen, Läden,
 // Aufträge) und rechts die Schalter zum Ein- und Ausblenden der Symbole. Zeichnet nur; Handeln übernimmt main.js über ctx.
 import { classBadge } from './klassen.js';
 
@@ -22,28 +22,26 @@ const NAMEN = { tuning: 'Tuning-Shop', autohaus: 'Autohaus', makler: 'Immobilien
 const ART = { street: 'Straßenrennen', drag: 'Drag-Rennen', drift: 'Drift-Strecke' };
 
 export class KartenSeite {
-  // ctx: { el, box, ort() → { x, y, r } des Symbols im Kartenfenster, state, save(), fmt, symbol(kind) → Bild-Adresse, avatar(id) → Bild-Adresse, rennen(spot) → Daten, markers(), geaendert(), zu(),
-  //        annehmen(m, gegner), hinfahren(m), teleport(m) | null, garage(m) → { besitz, preis } }
+  // ctx: { el, box, ort() → { x, y, r } des Symbols im Kartenfenster, state, save(), fmt, symbol(kind) → Bild-Adresse, rennen(spot) → Daten, markers(), geaendert(), zu(),
+  //        hinfahren(m), teleport(m) | null, garage(m) → { besitz, preis } }
   constructor(ctx) {
-    this.c = ctx; this.liste = []; this.m = null; this.opt = 0;
+    this.c = ctx; this.liste = []; this.m = null;
     for (const el of [ctx.el, ctx.box]) el.addEventListener('click', (e) => { const b = e.target.closest('[data-k]'); if (b && !b.disabled) this.klick(b.dataset.k, b.dataset.v); });
   }
   aus() { return (this.c.state.karteAus ||= []); }
   sichtbar(m) { return !GRUPPEN.some(([id, , , f]) => this.aus().includes(id) && f(m)); }
-  waehle(liste) { this.liste = liste; this.m = liste.length === 1 ? liste[0] : null; this.opt = 0; this.zeige(); this.c.box.scrollTop = 0; }
+  waehle(liste) { this.liste = liste; this.m = liste.length === 1 ? liste[0] : null; this.zeige(); this.c.box.scrollTop = 0; }
   klick(k, v) {
     const { c, m } = this;
     if (k === 'zu') return c.zu();
     if (k === 'weg') { this.liste = []; this.m = null; }
     if (k === 'liste') this.m = null;
-    if (k === 'eins') { this.m = this.liste[+v]; this.opt = 0; }
-    if (k === 'opt') this.opt = +v;
+    if (k === 'eins') this.m = this.liste[+v];
     if (k === 'filter') {
       const a = this.aus(), i = a.indexOf(v); if (i < 0) a.push(v); else a.splice(i, 1);
       this.pruefe();
     }
     if (k === 'alle') { c.state.karteAus = v === '1' ? [] : GRUPPEN.map((g) => g[0]); this.pruefe(); }
-    if (k === 'annehmen') return c.annehmen(m, this.opt);
     if (k === 'hin') return c.hinfahren(m);
     if (k === 'tele') return c.teleport(m);
     this.zeige();
@@ -70,8 +68,7 @@ export class KartenSeite {
   platz() {
     const { box } = this.c, P = this.liste.length && this.c.ort(this.m || this.liste[0]);
     if (!P || box.classList.contains('hidden')) return;
-    const W = box.parentElement.clientWidth, H = box.parentElement.clientHeight, R = 8, g = P.r + 4, frei = Math.floor(Math.max(W - R - P.x - g, P.x - g - R)) - 1;
-    box.style.maxWidth = Math.min(540, frei >= 330 ? frei : W - 2 * R) + 'px';   // schmaler machen, bevor er das Symbol verdeckt
+    const W = box.parentElement.clientWidth, H = box.parentElement.clientHeight, R = 8, g = P.r + 4;
     const w = box.offsetWidth, h = box.offsetHeight;
     const mitte = (v, s, S) => Math.max(R, Math.min(S - s - R, v - s / 2));
     let x, y;
@@ -86,22 +83,12 @@ export class KartenSeite {
   }
   rennKarte(m) {
     const { c } = this, p = m.spot, R = c.rennen(p), km = p.len >= 1000 ? (p.len / 1000).toFixed(1).replace('.', ',') + ' km' : p.len + ' m';
-    let h = `<div class="mk-karte ${m.kind}">` + this.kopf(m, `${ART[m.kind]} · ${km}${p.laps > 1 ? ` · ${p.laps} Runden` : ''}`) + '<div class="mk-spalten"><div>';
-    h += `<div class="mk-klasse${m.fremd ? ' falsch' : ''}"><span>Benötigt</span>${p.ci != null ? classBadge(p.ci) : '<b>alle</b>'}<span class="r">Dein Auto</span>${classBadge(R.meine)}</div>`;
-    if (p.desc) h += `<div class="mk-text">${p.desc}</div>`;
-    const g = R.gegner, o = m.kind === 'drag' ? g[Math.min(this.opt, g.length - 1)] : null;
-    const start = o ? o.einsatz : R.einsatz, ziel = o ? o.gewinn : R.gewinn;
-    h += `<div class="mk-geld"><div><small>Startgeld</small><b>${start ? c.fmt(start) : 'keins'}</b></div><div><small>${m.kind === 'drift' ? 'Gold' : 'Sieg'}</small><b class="plus">+${c.fmt(ziel)}</b></div></div>`;
-    if (R.zusatz) h += `<div class="mk-text">${R.zusatz}</div>`;
-    h += '</div>';
-    if (g.length) h += `<div><div class="mk-text">${o ? 'Gegner aussuchen' : 'Du fährst gegen'}</div>` + g.map((q, i) => {
-      const inn = `<img class="ava" src="${c.avatar(q.id)}" alt=""><span><b>${q.name}</b><small>${q.auto ? q.auto + '<br>' : ''}${q.text}</small></span>`;
-      return o ? `<button class="mk-geg${q === o ? ' an' : ''}" data-k="opt" data-v="${i}" aria-pressed="${q === o}">${inn}</button>` : `<div class="mk-geg">${inn}</div>`;
-    }).join('') + '</div>';
-    h += '</div><div class="mk-knoepfe">';
-    const arm = !c.state.infinite && c.state.money < (start || 0);
-    h += `<button class="big" data-k="annehmen"${arm || m.fremd ? ' disabled' : ''}>${m.fremd ? 'Falsche Klasse' : arm ? 'Zu wenig Geld' : 'Annehmen'}</button>`;
-    return h + '<button class="big alt" data-k="hin">Nur hinfahren</button></div></div>';
+    const arm = !c.state.infinite && c.state.money < R.einsatz;
+    return `<div class="mk-karte ${m.kind}">` + this.kopf(m, `${ART[m.kind]} · ${km}${p.laps > 1 ? ` · ${p.laps} Runden` : ''}`)
+      + `<div class="mk-klasse${m.fremd ? ' falsch' : ''}"><span>Benötigt</span>${p.ci != null ? classBadge(p.ci) : '<b>alle</b>'}<span class="r">Du</span>${classBadge(R.meine)}</div>
+      <div class="mk-geld"><span>Start <b${arm ? ' class="arm"' : ''}>${R.einsatz ? c.fmt(R.einsatz) + (R.bis ? ' bis ' + c.fmt(R.bis) : '') : 'gratis'}</b></span><span>${m.kind === 'drift' ? 'Gold' : 'Sieg'} <b class="plus">+${c.fmt(R.gewinn)}</b></span></div>`
+      + (R.n ? `<div class="mk-autos"><b>${R.n} Teilnehmer</b>${R.autos ? '<br>' + R.autos : ''}</div>` : '')
+      + '<button class="big" data-k="hin">Hinfahren</button></div>';
   }
   ortKarte(m) {
     const { c } = this, G = m.kind === 'garage' ? c.garage(m) : null;

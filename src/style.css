@@ -389,6 +389,8 @@ body.desktop #ammo { right: auto; left: calc(50% - max(15vh, 55px)); }
 #race-ui { position: fixed; inset: 0; z-index: 40; display: flex; align-items: center; justify-content: center; background: rgba(8, 6, 14, 0.55); }
 #race-ui.hidden, #race-load.hidden, #race-hud.hidden { display: none; }
 .race-green .drag-title:not(.win):not(.lose) { color: #3dff5a; }
+.drag-tab.viele td, .drag-tab.viele th { padding: 1px 6px; font-size: 13px; border-bottom-width: 1px; }
+@media (max-height: 480px) { #race-ui .drag-box { padding: 8px 12px; gap: 5px; max-height: 96vh; } #race-ui .drag-title { font-size: 18px; margin: 0; } #race-ui .drag-sub { font-size: 12px; line-height: 1.25; } #race-ui .big { padding: 7px; font-size: 14px; margin: 0; } .drag-tab.viele td, .drag-tab.viele th { padding: 0 6px; font-size: 12px; line-height: 1.3; } }
 .drag-tab tr.me td { color: #ffe066; }
 #race-load { --acc: #2ecc71; position: fixed; inset: 0; z-index: 45; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; background: #0d0a12; }
 #race-load .logo span { color: var(--acc); }
@@ -505,7 +507,6 @@ body.story:not(.kino) #st-skip { top: calc(min(22vh, 150px) + 18px); }
 @keyframes st-puls { 0% { outline: 5px solid #ffb627; } 100% { outline: 5px solid transparent; } }
 @media (max-height: 480px) { #funk .fk-text { font-size: 15px; } body.kino #funk .fk-text { font-size: 17px; } #st-tipp { padding: 8px 14px; top: 34%; } #st-tipp b { font-size: 14px; } #st-tipp span { font-size: 15px; } }
 @media (prefers-reduced-motion: reduce) { #st-black.flacker::after { animation-duration: 16s; } .st-puls { animation: none; outline: 5px solid #ffb627; } }
-.race-riv { padding: 6px 10px; background: #231d30; border: 3px solid #0b0c0e; color: #eee; line-height: 1.4; } .race-riv span { font-size: 13px; opacity: 0.75; }
 /* Lieferungen für Voss: Verdacht-Balken unter den Sternen, Überspringen in den Szenen */
 #verdacht { position: fixed; left: 50%; top: calc(118px + env(safe-area-inset-top)); transform: translateX(-50%); z-index: 20; display: none; align-items: center; gap: 10px; padding: 7px 10px; background: #1c1f24; border: 3px solid #0b0c0e; font-family: 'Press Start 2P', monospace; font-size: 10px; color: #7db4ff; pointer-events: none; }
 #verdacht.an { display: flex; } #verdacht b { font-weight: 400; animation: wantedLost 0.9s steps(2) infinite; }
@@ -561,24 +562,21 @@ body.kino #verdacht { display: none; }
 .mk-kopf small { display: block; opacity: 0.8; } .mk-kopf div > b { font-size: 16px; }
 .mk-kopf button { background: #2a2e35; border: 2px solid #0b0c0e; min-width: 32px; min-height: 32px; padding: 2px 8px; margin-left: 4px; }
 .mk-text { font-size: 13px; opacity: 0.9; }
-.mk-geld { display: flex; gap: 8px; } .mk-geld > div { flex: 1; background: #22262d; padding: 6px 8px; } .mk-geld small { display: block; opacity: 0.75; } .mk-geld b { font-size: 16px; } .mk-geld .plus { color: #3dff5a; }
-.mk-geg { display: flex; align-items: center; gap: 8px; padding: 4px 6px; background: #22262d; border: 2px solid #0b0c0e; text-align: left; } .mk-geg small { display: block; opacity: 0.8; font-size: 12px; } .mk-geg.an { border-color: #ffd34d; background: #38321c; }
+.mk-geld { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 10px; } .mk-geld .plus { color: #3dff5a; } .mk-geld .arm { color: #ff6b5e; }
+.mk-autos { font-size: 11px; line-height: 1.35; opacity: 0.9; }
 .ava { width: 48px; height: 48px; flex: none; background: #4a5566; border: 2px solid #0b0c0e; image-rendering: auto; }
 .mk-eins, .mk-filter button { display: flex; align-items: center; gap: 8px; min-height: 36px; padding: 4px 8px; background: #22262d; border: 2px solid #0b0c0e; text-align: left; } .mk-eins span:not(.kl), .mk-filter span { flex: 1; }
 .mk-filter { display: flex; flex-direction: column; gap: 4px; } .mk-filter i { font-style: normal; opacity: 0.7; } .mk-filter .aus { opacity: 0.4; } .mk-filter .aus span { text-decoration: line-through; }
-#map-box .big { width: 100%; padding: 10px; font-size: 15px; margin: 0; }
-#map-box .big:disabled { opacity: 0.5; }
-.race-riv { display: flex; align-items: center; gap: 10px; }
+#map-box .big { width: 100%; padding: 6px; font-size: 13px; margin: 0; }
 .drag-opp .ava { float: left; margin-right: 10px; }
 @media (max-aspect-ratio: 1/1) {
   #bigmap { height: min(94vw, 55vh); width: min(94vw, 55vh); }
   #map-seite { width: min(94vw, 460px); max-height: 38vh; flex: 0 1 auto; min-height: 0; }
 }
-/* Kasten neben dem angetippten Symbol: breit und flach, damit er auch am Handy ganz draufpasst */
-#map-box { position: absolute; z-index: 2; width: max-content; max-width: min(540px, calc(100vw - 16px)); max-height: calc(100vh - 16px); overflow-y: auto; color: #eee; font-size: 14px; line-height: 1.3; scrollbar-width: thin; scrollbar-color: #3a3f47 transparent; filter: drop-shadow(0 6px 14px rgba(0, 0, 0, 0.7)); }
+/* Kasten neben dem angetippten Symbol: klein */
+#map-box { position: absolute; z-index: 2; width: max-content; max-width: 230px; max-height: calc(100vh - 16px); overflow-y: auto; color: #eee; font-size: 12px; line-height: 1.3; scrollbar-width: thin; scrollbar-color: #3a3f47 transparent; filter: drop-shadow(0 6px 14px rgba(0, 0, 0, 0.7)); }
 #map-box.hidden { display: none; }
-#map-box .mk-karte { min-width: 250px; }
-.mk-spalten { display: flex; gap: 10px; } .mk-spalten > div { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; gap: 6px; } .mk-spalten > div:only-child { max-width: 330px; }
-.mk-klasse { white-space: nowrap; display: flex; align-items: center; gap: 6px; font-size: 13px; background: #22262d; padding: 6px 8px; } .mk-klasse .r { margin-left: auto; } .mk-klasse.falsch { background: #5a1f1a; }
-.mk-knoepfe { display: flex; gap: 12px; padding: 0 4px 4px 0; }
+#map-box .mk-karte { min-width: 190px; padding: 7px; gap: 5px; }
+#map-box .mk-kopf { gap: 6px; } #map-box .mk-kopf div > b { font-size: 13px; } #map-box .mk-kopf small { font-size: 11px; } #map-box .mk-kopf button { min-width: 28px; min-height: 28px; padding: 0 6px; } #map-box .mk-text { font-size: 11px; }
+.mk-klasse { white-space: nowrap; display: flex; align-items: center; gap: 5px; font-size: 12px; background: #22262d; padding: 3px 6px; } .mk-klasse .r { margin-left: auto; } .mk-klasse.falsch { background: #5a1f1a; }
 @media (max-height: 480px) { #map-box .mk-karte { padding: 7px; gap: 5px; } #map-box .ava { width: 40px; height: 40px; } #map-box .big { padding: 7px; font-size: 13px; } #map-box .mk-text, #map-box .mk-geg small { font-size: 11px; line-height: 1.2; } #map-box .mk-geg { padding: 3px 5px; gap: 6px; } #map-box .mk-klasse { font-size: 11px; gap: 4px; padding: 4px 6px; } #map-box .mk-geld b { font-size: 14px; } }

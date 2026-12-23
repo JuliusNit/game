@@ -187,7 +187,7 @@ export class DragRace {
     const { playerStats } = this.c, ci = classOf(playerStats());   // nur Gegner derselben Leistungsklasse
     if (this.street) {
       this.spot = spot; this.S = spot.strip;
-      // je Strecke drei Gegner, neu ausgewürfelt nach 2 Minuten (auf der Karte angenommen: bleiben, tunersT = Infinity)
+      // je Strecke drei Gegner, neu ausgewürfelt nach 2 Minuten
       if (!spot.tuners || spot.tunersT < performance.now() - 120000 || spot.tunersCls !== perfIndex(playerStats())) {
         spot.tunersT = performance.now(); spot.tunersCls = perfIndex(playerStats());
         let ni = Math.floor(Math.random() * NAMES.length);
@@ -201,12 +201,9 @@ export class DragRace {
     return { opts, ci };
   }
   karte(spot) {
-    const { opts, ci } = this.waehle(spot);
-    return { klasse: ci, meine: ci, zusatz: `Deine Zeit: ca. ${this.myEt.toFixed(2).replace('.', ',')} s`,
-      gegner: opts.map((t) => ({ id: t.name, name: t.name, auto: t.stats.carName, text: `ca. ${t.et.toFixed(2).replace('.', ',')} s · Startgeld ${this.c.fmt(betOf(t))}`, einsatz: betOf(t), gewinn: betOf(t) })) };
+    const { opts, ci } = this.waehle(spot), w = opts.map(betOf);
+    return { meine: ci, einsatz: Math.min(...w), bis: Math.max(...w), gewinn: Math.max(...w), n: 2, autos: [...new Set(opts.map((t) => t.stats.carName))].join(' oder ') };
   }
-  // auf der Karte angenommen (Gegner i) und am Start angekommen
-  starte(spot, i) { const { opts } = this.waehle(spot); spot.tunersT = 0; this.start(opts[i]); }
   // Im lila Kreis: Gegner und Wette wählen
   offer(spot) {
     const { state, fmt, wanted } = this.c;

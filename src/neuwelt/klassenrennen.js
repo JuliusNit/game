@@ -8,7 +8,18 @@ const R = (i) => ({ ramp: i });
 const RAMP = R;
 const P = 21;   // Plateau-Höhe
 
-const race = (ci, id, name, desc, opp, wp, o = {}) => ({ id: 'k-' + id, kind: 'street', ci, name, desc, opp, wp, ...o });
+const race = (ci, id, name, desc, opp, wp, o = {}) => ({ id: 'k-' + id, kind: 'street', ci, name, desc, opp, wp, n: TEILNEHMER[id], ...o });
+
+// Teilnehmer samt Spieler (Julius, 2026-12-23: 4 bis 12, immer gerade): lange Strecken viele, kurze und sehr kurvige wenige.
+// Gemessen mit scripts/strecken/messen-feld.mjs: unter 700 m 4, unter 1000 m 6, unter 1400 m 8, unter 1800 m 10, sonst 12; ab 65° Kurve je 100 m zwei weniger
+export const TEILNEHMER = {
+  d1: 6, d2: 4, d3: 4, d4: 6, d5: 4, d6: 4,
+  c1: 8, c2: 6, c3: 4, c4: 6, c5: 4, c6: 4,
+  b1: 10, b2: 8, b3: 10, b4: 8, b5: 8, b6: 4,
+  a1: 12, a2: 10, a3: 8, a4: 8, a5: 10, a6: 8,
+  s1: 8, s2: 12, s3: 10, s4: 12, s5: 10, s6: 10,
+  p1: 12, p2: 12, p3: 12, p4: 12, p5: 12, p6: 12,
+};
 
 export const KLASSENRENNEN = [
   // ---------------- D: kurz und eckig, viele Gassen
