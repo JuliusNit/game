@@ -204,11 +204,11 @@ export function buildCarModel(st, opts = {}) {
   pal[C.PLATETXT] = { color: 0x22252a, jitter: 0.02 };
   pal[C.BLUE] = { color: 0x1e6bff, group: 'glow', jitter: 0 };
   pal[C.RED] = { color: 0xff2020, group: 'glow', jitter: 0 };
-  // Reifen je Sorte: Drift ganz schwarz ohne Muster, Serie mit Profil + grauem Ring, Sport mit weißer, Semislick mit gelber Flankenschrift
+  // Reifen je Sorte: Drift ganz schwarz ohne Muster, Serie mit Profil + grauem Ring, Sport mit weißer, Semislick mit farbiger Flankenschrift (wählbar, ab Werk gelb)
   const tLook = police || traffic ? 'serie' : st.tireLook || 'serie';
   pal[C.TIRE] = { color: tLook === 'drift' ? 0x090909 : tLook === 'semi' ? 0x1c1c1d : 0x151515, jitter: tLook === 'drift' ? 0.02 : 0.05 };
   pal[C.TIRE2] = { color: tLook === 'drift' ? 0x090909 : tLook === 'sport' ? 0x232323 : 0x2a2a2a, jitter: tLook === 'drift' ? 0.02 : 0.05 };
-  pal[C.TIRELET] = { color: tLook === 'semi' ? 0xf2c014 : 0xdcdcdc, jitter: 0.03 };
+  pal[C.TIRELET] = { color: tLook === 'semi' ? st.tireColor ?? 0xf2c014 : 0xdcdcdc, jitter: 0.03 };
   pal[C.RIM] = { color: st.rimColor ?? b.rimColor ?? 0xc2c7cf, jitter: 0.04, group: st.rimChrome ? 'chrome' : undefined };
   pal[C.HUB] = { color: 0x55595f, jitter: 0.05 };
   pal[C.DISC] = { color: 0x7d8084, jitter: 0.08 };
@@ -1595,7 +1595,7 @@ export function buildCarModel(st, opts = {}) {
           continue;
         }
         let id = C.TIRE;
-        if (!coarse && tLook !== 'drift' && d > WR - r && (ix === 0 || ix === w - 1)) continue; // Schulter abgerundet (äußerste Pixelreihe weg)
+        if (!coarse && d > WR - r && (ix === 0 || ix === w - 1)) continue; // Schulter abgerundet (äußerste Pixelreihe weg)
         if (d > WR - rOuter * 1.05) {                                  // Lauffläche
           if (tLook === 'serie') id = Math.floor((ang + Math.PI) * 18 / Math.PI) % 2 ? C.TIRE : C.TIRE2;
           else if (tLook === 'sport') id = Math.floor((ang + Math.PI) * 30 / Math.PI + ix * 0.5) % 2 ? C.TIRE : C.TIRE2;
