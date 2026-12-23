@@ -71,6 +71,7 @@ npm run build:single # eine einzige HTML-Datei nach dist-single/
 | `src/garagenKatalog.js` | Alle Garagen-Objekte, Preise, Werkzeug-Bedarf der Tuningteile |
 | `src/garagenRaster.js` | Raster, Belegung, Torzone, Fahrweg des Autos auf die Bühne |
 | `src/garagenModelle.js` | Voxel-Modelle der Garagen-Objekte |
+| `src/garagenDesigns.js` | Modelle, die es in mehreren Größen, Designs und Farben gibt |
 | `src/immobilien.js` | Immobilien (Preis, Ort, Beschreibung), Innenausbau je Immobilie, Modell für den Makler |
 | `src/makler.js` | Immobilienmakler innen (24 Voxel/m) mit Modelltisch |
 | `src/controls.js` | Touch-Lenkrad und Tasten |
@@ -95,6 +96,7 @@ Doku: [Kernidee](docs/kernidee.md) · [Sessions](docs/sessions/)
 
 ## Änderungen
 
+- 2026-12-23 – **Garage: viel mehr Farben, Designs und Größen:** 172 Objekte in zusammen über 2000 Varianten. Sofas in drei Designs (Modern, Lounge, Chesterfield) als Einzelteile oder fertig, je 20 Farben. 26 Tische, dazu Sessel, Stühle, Teppiche, Poster, Flaggen, Neonschilder, Lampen, Spiele und Werkzeug in mehreren Größen und Farben. Farbe wählen: Objekt in die Hand nehmen, unten auf ein Farbfeld tippen (auch bei aufgestellten Objekten). 8 neue Böden und 9 neue Wände.
 - 2026-12-23 – **Garage selbst einrichten:** In der Garage gibt es unter „Garage“ jetzt Autos, Anpassen und Stellplätze. Anpassen hat Boden, Wand, Beleuchtung, Interieur und Werkstatt mit 65 Objekten (Sofateile, Tische, Teppiche, Stehlampen, Poster, Werkzeug). Objekte rasten auf einem gepunkteten 1-m-Raster ein (Wand 0,5 m): ziehen, drehen (R), Haken = platzieren, X = ins Lager. Fünf Hebebühnen (Wagenheber bis Unterflur) stehen, wo man will; das Auto fährt immer darauf. Vor dem Tor darf nur die Bühne stehen. Bessere Teile brauchen eine Bühnenstufe und Werkzeug, das in der Garage steht. Alte Einrichtung wird übernommen. Epoxid-Boden ist jetzt dunkelgrau statt schwarz.
 - 2026-12-23 – **Neues Viertel im Südosten:** Die Felder zwischen Straße 21, Kreisel 8/23 und Landstraße 33 sind jetzt Stadt: sechs vierspurige Alleen, geschlossene Zeilen mittelhoher Häuser, Wohngassen in den großen Blöcken und ein weiterer Bahnübergang. Läden und Häuser im Rest der Stadt bleiben, wo sie waren (feste Blocknummern).
 - 2026-12-23 – **Renngegner auf der Minimap:** In Straßenrennen und Drag-Rennen ist jeder Gegner ein roter Pfeil in Fahrtrichtung, auf der Minimap und auf der großen Karte. Wer weiter weg ist, klebt kleiner und blasser am Kartenrand.

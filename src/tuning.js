@@ -308,10 +308,16 @@ export const NEONS = [0x00e5ff, 0xff2bd6, 0x39ff14, 0xff3b1f, 0x8a5cff];
 // Beläge für den ganzen Raum: Stufe 0 = Start. Alles andere (Möbel, Werkzeug, Bühnen) sind Objekte aus garagenKatalog.js
 export const DECOR = {
   walls: { name: 'Wände', items: [
-    { name: 'Wie das Gebäude', price: 0 }, { name: 'Verputzt', price: 600 }, { name: 'Weiß + Rennstreifen', price: 1500 },
+    { name: 'Wie das Gebäude', price: 0 }, { name: 'Verputzt', price: 600 }, { name: 'Weiß + Rennstreifen', price: 1500, chip: 0xc0392b },
+    { name: 'Streifen blau', price: 1500, chip: 0x2f6fb5, art: 'streifen', a: 200 }, { name: 'Streifen gelb', price: 1500, chip: 0xf1c40f, art: 'streifen', a: 11 }, { name: 'Streifen grün', price: 1500, chip: 0x2f8f4d, art: 'streifen', a: 201 },
+    { name: 'Anthrazit', price: 1200, chip: 0x4a4e55, art: 'glatt', a: 202 }, { name: 'Backstein weiß', price: 1800, chip: 0xd9d6cf, art: 'stein', a: 203, b: 204 }, { name: 'Holzpaneele', price: 2200, chip: 0x9a6a3a, art: 'holz', a: 205, b: 206 },
+    { name: 'Wellblech', price: 1400, chip: 0x9da3a8, art: 'blech', a: 17, b: 207 }, { name: 'Halbhoch blau', price: 1300, chip: 0x35608f, art: 'halb', a: 200 }, { name: 'Halbhoch grün', price: 1300, chip: 0x3f7a55, art: 'halb', a: 201 },
   ] },
   floor: { name: 'Boden', items: [
     { name: 'Boden des Gebäudes', price: 0 }, { name: 'Fliesen', price: 800 }, { name: 'Epoxid', price: 1800 }, { name: 'Schachbrett', price: 2500 },
+    { name: 'Epoxid rot', price: 1800, chip: 0x8f3030, art: 'glatt', a: 208 }, { name: 'Epoxid blau', price: 1800, chip: 0x35608f, art: 'glatt', a: 209 }, { name: 'Epoxid hellgrau', price: 1800, chip: 0xb4b8bc, art: 'glatt', a: 210 },
+    { name: 'Schachbrett rot', price: 2600, chip: 0xb22222, art: 'schach', a: 18, b: 13 }, { name: 'Schachbrett blau', price: 2600, chip: 0x2f6fb5, art: 'schach', a: 200, b: 13 }, { name: 'Fliesen schwarz', price: 1100, chip: 0x35383d, art: 'fliesen', a: 211, b: 39 },
+    { name: 'Holzdielen', price: 2400, chip: 0x9a6a3a, art: 'dielen', a: 205, b: 206 }, { name: 'Riffelblech', price: 2800, chip: 0x9da3a8, art: 'riffel', a: 212, b: 213 },
   ] },
   light: { name: 'Beleuchtung', items: [
     { name: 'Eine Glühbirne', price: 0 }, { name: 'Neonröhren', price: 700 }, { name: 'LED + RGB-Streifen', price: 2200 },

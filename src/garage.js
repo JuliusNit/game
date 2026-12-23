@@ -7,7 +7,7 @@
 // Das Auto fährt vom Tor auf die Bühne, egal wo und wie herum sie steht; Tuning-Ansichten drehen sich mit (carSlot).
 import * as THREE from 'three';
 import { VoxGrid, geometriesToGroup, hash3 } from './voxel.js';
-import { NEONS } from './tuning.js';
+import { NEONS, DECOR } from './tuning.js';
 import { buildLift, buildStage } from './lift.js';
 import { Raster, WAENDE, masse, rechteck, linien, wandHoehe } from './garagenRaster.js';
 import { itemById, WAND } from './garagenKatalog.js';
@@ -165,7 +165,7 @@ export class Garage {
       const ax = c * hw + sn * hl, az = sn * hw + c * hl; return [s.x - ax, s.z - az, s.x + ax, s.z + az];
     };
     const WALLS = Object.fromEntries(Object.entries(WAENDE).map(([k, w]) => [k, { n: w.n, at: (a) => w.at(R, a) }]));
-    this.bodenY = d.floor >= 1 ? F : 0; this.wandHell = d.walls >= 1; this.wandVor = d.walls >= 1 ? F * 1.05 : 0.004;   // Belag: eine Voxel-Lage
+    this.bodenY = d.floor >= 1 ? F : 0; this.wandHell = d.walls >= 1 && !['glatt', 'holz'].includes(DECOR.walls.items[d.walls]?.art); this.wandVor = d.walls >= 1 ? F * 1.05 : 0.004;   // Belag: eine Voxel-Lage
     this.stand = this.raster.stand(); this.setObjekte();
 
     // --- Boden (Stufe 0 = Boden des Gebäudes): eine Lage über dem Rohboden, 24 px/m ---
@@ -174,6 +174,14 @@ export class Garage {
       const lines = R.slots.filter((s, k) => k && k < gs.length).map((s) => carRect(s, 0.25));
       const tex = pixelTex(pw, ph, (i, j) => {
         const x = R.X0 + (i + 0.5) / VPM, z = R.Z0 + (j + 0.5) / VPM;
+        const bl = DECOR.floor.items[d.floor];
+        switch (bl?.art) {
+          case 'glatt': return lines.some((r) => (Math.abs(x - r[0]) < 0.06 || Math.abs(x - r[2]) < 0.06) && z > r[1] && z < r[3]) ? 11 : bl.a;
+          case 'schach': return (Math.floor((x - R.X0) * 2) + Math.floor((z - R.Z0) * 2)) % 2 ? bl.a : bl.b;
+          case 'fliesen': return i % 18 === 0 || j % 18 === 0 ? bl.b : bl.a;
+          case 'dielen': { const k = Math.floor(i / 4); return i % 4 === 0 || (j + k * 17) % 48 === 0 ? bl.b : (k * 7) % 5 === 0 && j % 7 < 5 ? 16 : bl.a; }   // Dielen 17 cm × 2 m
+          case 'riffel': { const u = i % 8, w = j % 8; return (u < 4 && w < 4 && u === w) || (u >= 4 && w >= 4 && u - 4 === 7 - w) ? bl.b : bl.a; }
+        }
         if (d.floor === 1) return (i % 18 === 0 || j % 18 === 0) ? 9 : 8;                                  // Fliesen 75 cm mit Fuge
         if (d.floor === 2) return lines.some((r) => (Math.abs(x - r[0]) < 0.06 || Math.abs(x - r[2]) < 0.06) && z > r[1] && z < r[3]) ? 11 : 10; // Epoxid, gelbe Linien an den Plätzen
         return (Math.floor((x - R.X0) * 2) + Math.floor((z - R.Z0) * 2)) % 2 ? 12 : 13;                    // Schachbrett 50 cm
@@ -190,8 +198,16 @@ export class Garage {
         const tex = pixelTex(pw, ph, (i, jj) => {
           const j = ph - 1 - jj, a = a0 + (i + 0.5) / VPM, h = (j + 0.5) / VPM;
           if (wk === 'G' && R.doors.some((dr) => a > dr.x0 && a < dr.x1 && h < dr.h + 0.05)) return 0;
+          const wv = DECOR.walls.items[d.walls], st = wv?.art === 'streifen' ? wv.a : 5;
+          switch (wv?.art) {
+            case 'glatt': return h < 0.17 ? 20 : wv.a;
+            case 'stein': { const r = Math.floor(j / 3); return j % 3 === 0 || (i + (r & 1) * 3) % 7 === 0 ? wv.b : wv.a; }
+            case 'holz': return i % 5 === 0 ? wv.b : h < 0.17 ? 29 : wv.a;
+            case 'blech': return h < 0.17 ? 39 : i % 4 < 2 ? wv.a : wv.b;
+            case 'halb': return h < 0.17 ? 39 : h < 1.25 ? wv.a : h < 1.32 ? 20 : 4;
+          }
           if (d.walls === 1) return hash3(i >> 1, j >> 1, 9) < 0.08 ? 7 : 3;                               // Putz mit Flecken
-          if (h >= 1.6 && h < 1.85) return 5;                                                               // Rennstreifen
+          if (h >= 1.6 && h < 1.85) return st;                                                              // Rennstreifen
           if ((h >= 1.5 && h < 1.55) || (h >= 1.9 && h < 1.95)) return 20;
           if (h < 0.17) return 39;                                                                          // Sockelleiste
           return 4;

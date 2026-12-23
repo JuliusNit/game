@@ -1,7 +1,7 @@
 // Garage anpassen (Julius, 2026-12-23): Leiste wie beim Tuning (Boden, Wand, Beleuchtung, Interieur, Werkstatt), Objekte im
 // gepunkteten Raster verschieben (rastet ein), Drehen (R), Haken = platzieren, X = ins Lager. Gekauft wird erst beim Haken.
 import * as THREE from 'three';
-import { ANPASSEN, ITEMS, itemById } from './garagenKatalog.js';
+import { ANPASSEN, itemById, familien, farbenVon, chipFarbe } from './garagenKatalog.js';
 import { Raster, rechteck, hit } from './garagenRaster.js';
 import { itemModell } from './garagenModelle.js';
 import { buildStage } from './lift.js';
@@ -44,23 +44,24 @@ export class Anpassen {
 
   // ---------- Leiste ----------
   titel() {
-    const e = this.hand; if (e) return e.grund ? e.grund : e.it.name + (this.quelle === 'kauf' ? ' · ' + this.fmt(e.it.price) : '');
+    const e = this.hand; if (e) return e.grund ? e.grund : e.it.name + (e.it.farbe ? ' · ' + e.it.desc : '') + (this.quelle === 'kauf' ? ' · ' + this.fmt(e.it.price) : '');
     const k = ANPASSEN.find((c) => c.id === this.kat), s = k?.subs.find((q) => q[0] === this.sub);
     return s ? s[1] : k ? k.name : this.offen ? 'Garage anpassen' : 'Garage';
   }
   leiste() {
+    if (this.hand) return this.farbfelder();
     if (!this.offen) return [['autos', 'auto', 'Autos'], ['anpassen', 'sofa', 'Anpassen'], ['platz', 'garage', 'Stellplätze']].map(([a, ic, n]) => `<button class="pxbtn tile" data-ga="${a}">${icon(ic)}${n}</button>`).join('');
     const k = ANPASSEN.find((c) => c.id === this.kat), s = k?.subs.find((q) => q[0] === this.sub);
     if (!k) return ANPASSEN.map((c) => `<button class="pxbtn tile" data-gk="${c.id}">${icon(c.icon)}${c.name}</button>`).join('');
     if (!s) return k.subs.map(([id, n, ic]) => `<button class="pxbtn tile" data-gs="${id}">${icon(ic)}${n}</button>`).join('');
     if (s[3] === 'deko') return DECOR[s[0]].items.map((it, i) => {
       const own = this.state.decorOwned[s[0]].includes(i), inst = this.state.decor[s[0]] === i, w = this.wahl === i;
-      return `<button class="pxbtn tile txt ${inst ? 'inst' : ''} ${w ? 'sel' : ''}" data-gd="${i}">${icon(s[2])}<span>${it.name}</span><span class="pr">${inst ? 'DRIN' : own ? 'GEKAUFT' : w ? 'KAUFEN ' + this.fmt(it.price) : this.fmt(it.price)}</span></button>`;
+      return `<button class="pxbtn tile txt ${inst ? 'inst' : ''} ${w ? 'sel' : ''}" data-gd="${i}">${it.chip != null ? `<i class="belag" style="background:${chipFarbe(it)}"></i>` : icon(s[2])}<span>${it.name}</span><span class="pr">${inst ? 'DRIN' : own ? 'GEKAUFT' : w ? 'KAUFEN ' + this.fmt(it.price) : this.fmt(it.price)}</span></button>`;
     }).join('');
-    const da = new Set(this.g().items.map((p) => p.id));
-    return ITEMS.filter((x) => x.sub === s[0]).map((x) => {
-      const n = this.state.lager?.[x.id] || 0;
-      return `<button class="pxbtn tile txt bild ${da.has(x.id) ? 'inst' : ''}" data-gi="${x.id}"><img src="${this.bild(x.id)}" alt=""><span>${x.stufe ? 'Stufe ' + x.stufe + ': ' : ''}${x.name}${x.farbe ? '<br>' + x.desc : ''}</span><span class="pr">${n ? n + '× IM LAGER' : this.fmt(x.price)}</span></button>`;
+    const da = new Set(this.g().items.map((p) => itemById(p.id).fam)), L = this.state.lager || {};
+    return familien(s[0]).map((x) => {
+      const alle = farbenVon(x.id), n = alle.reduce((a, q) => a + (L[q.id] || 0), 0); if (!L[x.id]) x = alle.find((q) => L[q.id]) || x;
+      return `<button class="pxbtn tile txt bild ${da.has(x.fam) ? 'inst' : ''}" data-gi="${x.id}">${this.img(x.id)}<span>${x.stufe ? 'Stufe ' + x.stufe + ': ' : ''}${x.name}${alle.length > 1 ? `<br>${alle.length} ${x.bildChip ? 'Motive' : 'Farben'}` : ''}</span><span class="pr">${n ? n + '× IM LAGER' : this.fmt(x.price)}</span></button>`;
     }).join('');
   }
   klick(b) {
@@ -71,6 +72,7 @@ export class Anpassen {
     if (d.gs) { this.sub = d.gs; this.wahl = null; this.render(); $('gv-bar').scrollLeft = 0; return; }
     if (d.gd != null) { this.belag(+d.gd); return; }
     if (d.gi) this.neu(d.gi);
+    if (d.gf) this.faerbe(d.gf);
   }
   // Belag für den ganzen Raum: erstes Tippen zeigt ihn (gekaufte sind sofort drin), zweites Tippen kauft
   belag(i) {
@@ -85,7 +87,7 @@ export class Anpassen {
   neu(id) {
     const it = itemById(id), n = this.state.lager?.[id] || 0, G = this.garage;
     if (!n && !this.canAfford(it.price)) { this.toast('Zu wenig Geld', '#e74c3c'); return; }
-    this.quelle = n ? 'lager' : 'kauf'; this.herkunft = null;
+    this.herkunft = null;
     const alt = it.kind === 'buehne' && this.g().items.find((p) => itemById(p.id).kind === 'buehne');
     if (alt) G.raster.items = this.g().items.filter((p) => p !== alt);   // nur eine Bühne je Garage: die alte wird getauscht
     let p = alt && !G.raster.pruefe({ ...alt, id }) ? { ...alt, id } : G.raster.suche(id);
@@ -97,18 +99,31 @@ export class Anpassen {
   }
   // aufgestelltes Objekt antippen = wieder in die Hand
   greife(p) {
-    this.quelle = 'raum'; this.herkunft = p;
+    this.herkunft = p;
     this.garage.raster.items = this.g().items.filter((q) => q !== p);
     for (const m of this.garage.objekte.children) if (m.userData.p === p) { this.garage.objekte.remove(m); break; }
     this.inHand(p);
   }
   inHand(p) { this.garage.nimm(p); this.garage.dekoZiel(p); this.garage.setView('deko'); this.audio.partSwap('decor'); this.render(); }
+  // Woher kommt das Objekt in der Hand? Aufgestellt und unverändert = kostet nichts, sonst Lager oder Kauf
+  get quelle() { const e = this.hand; return !e ? null : this.herkunft?.id === e.id ? 'raum' : this.state.lager?.[e.id] ? 'lager' : 'kauf'; }
+  // Farbfelder: dasselbe Objekt an derselben Stelle in anderer Farbe
+  farbfelder() {
+    const e = this.hand, l = farbenVon(e.id); if (l.length < 2) return '';
+    return l.map((x) => { const n = this.state.lager?.[x.id]; return `<button class="pxbtn farbe ${x.id === e.id ? 'sel' : ''}" data-gf="${x.id}" title="${x.desc}">${x.bildChip ? this.img(x.id) : `<i style="background:${chipFarbe(x)}"></i>`}${n ? `<b>${n}</b>` : ''}</button>`; }).join('');
+  }
+  faerbe(id) {
+    const e = this.hand, bar = $('gv-bar'), s = bar.scrollLeft; if (!e || e.id === id) return;
+    this.garage.nimm({ ...e.p, id }); this.audio.partSwap('decor'); this.render(); bar.scrollLeft = s;
+  }
   drehe() { if (this.garage.drehe()) this.render(); }
   platziere() {
     const e = this.hand; if (!e) return;
     if (e.grund) { this.toast(e.grund, '#e74c3c'); return; }
+    const war = this.herkunft, neu = !war || war.id !== e.id;
     if (this.quelle === 'kauf') { if (!this.spend(e.it.price)) { this.toast('Zu wenig Geld', '#e74c3c'); return; } this.audio.cash(); }
     else if (this.quelle === 'lager') lagerPlus(this.state, e.id, -1);
+    if (war && neu) lagerPlus(this.state, war.id);   // umgefärbt: die alte Farbe wandert ins Lager
     const g = this.g();
     if (e.it.kind === 'buehne') for (const q of g.items) if (itemById(q.id).kind === 'buehne' && q !== this.herkunft) lagerPlus(this.state, q.id);
     g.items = [...this.garage.raster.items, { ...e.p }];
@@ -116,9 +131,9 @@ export class Anpassen {
   }
   insLager() {
     const e = this.hand; if (!e) return;
-    if (this.quelle !== 'raum') { this.abbrechen(); return; }
-    const g = this.g(); g.items = this.garage.raster.items; lagerPlus(this.state, e.id);
-    this.audio.partSwap('decor'); this.toast(`${e.it.name} ins Lager gelegt`, '#f39c12'); this.fertig(e.it);
+    if (!this.herkunft) { this.abbrechen(); return; }
+    const g = this.g(); g.items = this.garage.raster.items; lagerPlus(this.state, this.herkunft.id);
+    this.audio.partSwap('decor'); this.toast(`${itemById(this.herkunft.id).name} ins Lager gelegt`, '#f39c12'); this.fertig(e.it);
   }
   // alles bleibt, wie es war
   abbrechen(still = false) {
@@ -172,12 +187,23 @@ export class Anpassen {
     const [a, b] = this.garage.box(e.p), v = new THREE.Vector3(), W = window.innerWidth, H = window.innerHeight; let r = -1, t = 9, lo = -9;
     for (let i = 0; i < 8; i++) { v.set(i & 1 ? b.x : a.x, i & 2 ? b.y : a.y, i & 4 ? b.z : a.z).project(this.garage.camera); if (v.z > 1) continue; r = Math.max(r, v.x); t = Math.min(t, -v.y); lo = Math.max(lo, -v.y); }
     const bw = el.offsetWidth || 130, bh = el.offsetHeight || 130;
-    const x = Math.max(8, Math.min(W - bw - 10, (r + 1) / 2 * W + 14)), y = Math.max(76, Math.min(H - bh - 12, ((t + lo) / 2 + 1) / 2 * H - bh / 2));
+    const x = Math.max(8, Math.min(W - bw - 10, (r + 1) / 2 * W + 14)), y = Math.max(76, Math.min(H - bh - 78, ((t + lo) / 2 + 1) / 2 * H - bh / 2));
     el.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px)`;
     $('gh-dreh').style.visibility = e.it.kind === 'wand' ? 'hidden' : 'visible'; $('gh-ok').classList.toggle('zu', !!e.grund);
   }
 
   // ---------- Vorschaubild eines Objekts ----------
+  // sofort, wenn schon fotografiert; sonst nachladen (2 je Bild), damit lange Listen sofort aufgehen
+  img(id, cls = '') {
+    if (this.bilder.has(id)) return `<img class="${cls}" src="${this.bilder.get(id)}" alt="">`;
+    if (!this.laedt) { this.laedt = true; setTimeout(() => this.nachladen(), 0); }
+    return `<img class="${cls}" data-bild="${id}" src="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==" alt="">`;
+  }
+  nachladen() {
+    const l = [...document.querySelectorAll('img[data-bild]')]; if (!l.length) { this.laedt = false; return; }
+    for (const m of l.slice(0, 2)) { m.src = this.bild(m.dataset.bild); delete m.dataset.bild; m.removeAttribute('data-bild'); }
+    setTimeout(() => this.nachladen(), 16);
+  }
   bild(id) {
     if (this.bilder.has(id)) return this.bilder.get(id);
     const N = 96, it = itemById(id), sc = new THREE.Scene(), R = this.renderer; let m;
