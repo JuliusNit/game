@@ -965,7 +965,7 @@ function enterGarage(first = false) {
   garage.parkNow(); // immer gerade auf dem Stand, auch ohne Einfahr-Animation
   if (state.starterPending) { $('garage-ui').classList.remove('hidden'); setGv('off'); renderUI(); }
   else if (first) { $('garage-ui').classList.add('hidden'); setGv('idle'); }
-  else { $('garage-ui').classList.add('hidden'); setGv('anim'); garage.playEnter(() => { if (mode === 'garage') { setGv('idle'); if (schlaf?.muede) schlaf.schlafen(); } }); }
+  else { $('garage-ui').classList.add('hidden'); setGv('anim'); garage.playEnter(() => { if (mode === 'garage') setGv('idle'); }); }
   resize();
 }
 
@@ -1014,7 +1014,7 @@ function holoModel(k, i, st2) {
 }
 $('gv-back').innerHTML = icon('back');
 $('gv-lock').style.background = `url(${iconURL('lock')}) center / contain no-repeat`;
-$('gv-btns').innerHTML = [['bett', 'bett', 'Schlafen'], ['tune', 'tune', 'Tuning'], ['look', 'kleidung', 'Kleidung'], ['deco', 'garage', 'Garage'], ['stats', 'stats', 'Werte']].map(([a, ic, n]) => `<button class="pxbtn" data-gv="${a}">${icon(ic)}${n}</button>`).join('');
+$('gv-btns').innerHTML = [['tune', 'tune', 'Tuning'], ['look', 'kleidung', 'Kleidung'], ['deco', 'garage', 'Garage'], ['stats', 'stats', 'Werte']].map(([a, ic, n]) => `<button class="pxbtn" data-gv="${a}">${icon(ic)}${n}</button>`).join('');
 
 function setGv(st) {
   gv.state = st;
@@ -1165,7 +1165,7 @@ function gvBack() {
   if (gv.state === 'shop') { if (gv.sub) gvShopOpen(null); else closeShop(); return; }
   if (gv.state === 'anim') { garage.skipAnim(); return; }
   if (gv.state === 'panel') { if (gv.setupFromTune) { gv.setupFromTune = false; setGv('tune'); garage.setView('over'); } else setGv('idle'); return; }
-  if (gv.state === 'idle') { if (schlaf.aktiv) return; if (schlaf.muede) { schlaf.schlafen(); return; } audio.start(); setGv('anim'); $('gv-load').classList.add('hidden'); garage.playLeave(() => leaveGarage()); return; }
+  if (gv.state === 'idle') { audio.start(); schlaf.raus(() => { setGv('anim'); $('gv-load').classList.add('hidden'); garage.playLeave(() => leaveGarage()); }); return; }
   if (gv.state !== 'tune') return;
   if (gv.sub) { gv.sub = null; gv.sel = null; garage.hoodT = 0; garage.trunkT = 0; garage.setView('over'); garage.shiftT = 0; gvShowCar(); holo.set(null); renderGv(); return; }
   if (gv.cat) { gv.cat = null; renderGv(); return; }
@@ -1176,7 +1176,6 @@ $('gv-load').addEventListener('click', () => garage.skipAnim());
 $('gv-btns').addEventListener('click', (e) => {
   const b = e.target.closest('[data-gv]'); if (!b) return;
   audio.start();
-  if (b.dataset.gv === 'bett') { schlaf.schlafen(); return; }
   if (b.dataset.gv === 'tune') { setGv('tune'); garage.setView('over'); return; }
   if (b.dataset.gv === 'look') { umziehen(); return; }
   uiTab = b.dataset.gv === 'deco' ? (ownsGar(curGarage()) ? 'decor' : 'kauf') : 'stats';
@@ -1339,7 +1338,7 @@ $('btn-reload').addEventListener('pointerdown', (e) => { e.preventDefault(); sta
 
 $('b-drive').addEventListener('click', () => {
   audio.start();
-  if (mode === 'garage') { if (state.starterPending) { toast('Wähle zuerst dein Startauto!', '#f39c12'); return; } leaveGarage(); } else if (mode === 'interior') closeShop();
+  if (mode === 'garage') { if (state.starterPending) { toast('Wähle zuerst dein Startauto!', '#f39c12'); return; } schlaf.raus(() => leaveGarage()); } else if (mode === 'interior') closeShop();
 });
 
 function tabsFor(ctx) {
@@ -1578,7 +1577,7 @@ $('tab-body').addEventListener('click', (e) => {
   if (act === 'accent') { state.accent = +btn.dataset.i; saveState(state); audio.partSwap('paint'); rebuildPlayerModel(); if (mode === 'interior') showPreview(); renderUI(); return; }
   const row = btn.closest('.item');
   if (act === 'reset') {
-    if (btn.dataset.confirm) { Object.assign(state, defaultState()); state.quality = 'pixel'; saveState(state); rebuildPlayerModel(); syncGarages(); game.curGarage = null; setLook(state.char); walker = null; if (mode === 'garage') prepGarage(curGarage()); renderUI(); if (mode === 'garage') neuerCharakter(); return; }
+    if (btn.dataset.confirm) { Object.assign(state, defaultState()); state.quality = 'pixel'; schlaf.neu(); saveState(state); rebuildPlayerModel(); syncGarages(); game.curGarage = null; setLook(state.char); walker = null; if (mode === 'garage') prepGarage(curGarage()); renderUI(); if (mode === 'garage') neuerCharakter(); return; }
     btn.dataset.confirm = 1; btn.textContent = 'Wirklich?'; return;
   }
   if (act === 'inf') { state.infinite = !state.infinite; if (state.infinite) unlockAll(state); syncGarages(); saveState(state); if (mode === 'garage') buildGarageRoom(); renderUI(); return; }
@@ -3203,7 +3202,7 @@ function updateCity(dt, t) {
       if (player.speed > 9) continue;
       if (SHOPS[m.kind]) continue; // Knopf „Aussteigen“
       if (m.kind === 'voss') continue; // Lieferung (story/lieferung.js)
-      if (m.kind !== 'target' && (lief.faehrt || lief.szene || schlaf.muede)) { game.ignoreMarker = m; toast(schlaf.muede ? 'Zu müde! Erst in der Garage schlafen' : 'Erst die Lieferung abgeben!', '#ffb627'); continue; }
+      if (m.kind !== 'target' && (lief.faehrt || lief.szene || schlaf.muede)) { game.ignoreMarker = m; toast(schlaf.muede ? 'Zu müde! Erst in die Garage, dann beginnt ein neuer Tag' : 'Erst die Lieferung abgeben!', '#ffb627'); continue; }
       if ((m.kind === 'legal' || m.kind === 'crime') && !game.job) { startJob(m); continue; }
       if (m.kind === 'drag' && drag && !drag.active && !races.active) { game.ignoreMarker = m; drag.offer(m.spot); continue; }
       if ((m.kind === 'street' || m.kind === 'drift') && !races.active && !(drag && drag.active)) { game.ignoreMarker = m; races.offer(m); continue; }
@@ -3556,7 +3555,7 @@ function initStory() {
   state.story.rennen ??= Object.values(state.raceWins || {}).reduce((a, b) => a + b, 0);
   state.story.start ??= state.story.rennen ? Math.max(0, clock.minutes - 3 * 1440) : clock.minutes;
   const ruhig = () => mode === 'city' && !titleScene && !intro.active && !game.walk && !races.active && !(drag && drag.active) && !game.dialog && !schlaf.aktiv;
-  schlaf = new Schlaf({ state, clock, save: () => saveState(state), toast, funk, regie: intro, stadt: () => mode === 'city' && !titleScene, heil: () => { game.hp = 100; },
+  schlaf = new Schlaf({ state, clock, save: () => saveState(state), toast, funk, regie: intro, stadt: () => mode === 'city' && !titleScene, heil: () => { game.hp = 100; }, beschaeftigt: () => !!game.job || game.wanted > 0 || races.active || !!(drag && drag.active) || lief.aktiv,
     frei: () => ruhig() && !lief.faehrt && !lief.szene && lief.phase !== 'anruf' && game.wanted === 0, garage: () => enterGarage(true),
     wegpunkt: () => { if (!lief.ziel) { const g = curGarage(); setWaypoint(g.x, g.z); } } });
   lief = new Lieferung({ city, world, nav, traffic, funk, audio, clock, state, races, fmt, toast, camera, game, regie: intro, buildCarModel, computeStats, defaultState, buildPerson, animatePerson, addMarker, removeMarker,
@@ -3616,4 +3615,4 @@ $('t-yes').addEventListener('click', () => {
 $('t-opt').addEventListener('click', () => { audio.start(); setPaused(true); });
 
 // Debug-Zugriff für Tests
-window.__game = { charEd, gotoGarage: (gid) => { const p = world.places.find((q) => q.type === 'garage' && (q.gid || 'start') === gid); if (p) teleportGarage(p); }, renderer, audio, city, garage, get clouds() { return clouds; }, get sky() { return sky; }, get player() { return player; }, get state() { return state; }, get mode() { return mode; }, leaveGarage, enterGarage, setNight, skipDayNight, skipSeason, clock, get tod() { return tod; }, get season() { return seasonSt; }, openShop, closeShop, rebuildPlayerModel, switchCar, get playerModel() { return playerModel; }, camera, world: () => world, game, police, setWanted, officers, damageUnit, fireRay, get heli() { return heli; }, get traffic() { return traffic; }, get races() { return races; }, get drag() { return drag; }, controls, fx, funk, get intro() { return intro; }, get begleiter() { return begleiter; }, get lief() { return lief; }, get schlaf() { return schlaf; }, exitCar, enterCar, get interior() { return interior; }, step: (n = 1, dt = 1 / 60) => { for (let i = 0; i < n; i++) { t += dt; updateCity(dt, t); } } };
+window.__game = { charEd, gv, gvBack, gotoGarage: (gid) => { const p = world.places.find((q) => q.type === 'garage' && (q.gid || 'start') === gid); if (p) teleportGarage(p); }, renderer, audio, city, garage, get clouds() { return clouds; }, get sky() { return sky; }, get player() { return player; }, get state() { return state; }, get mode() { return mode; }, leaveGarage, enterGarage, setNight, skipDayNight, skipSeason, clock, get tod() { return tod; }, get season() { return seasonSt; }, openShop, closeShop, rebuildPlayerModel, switchCar, get playerModel() { return playerModel; }, camera, world: () => world, game, police, setWanted, officers, damageUnit, fireRay, get heli() { return heli; }, get traffic() { return traffic; }, get races() { return races; }, get drag() { return drag; }, controls, fx, funk, get intro() { return intro; }, get begleiter() { return begleiter; }, get lief() { return lief; }, get schlaf() { return schlaf; }, exitCar, enterCar, get interior() { return interior; }, step: (n = 1, dt = 1 / 60) => { for (let i = 0; i < n; i++) { t += dt; updateCity(dt, t); } } };

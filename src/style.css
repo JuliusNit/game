@@ -517,6 +517,7 @@ body.kino #verdacht { display: none; }
 #muede.an { display: block; animation: lider 6s ease-in-out infinite; }
 @keyframes lider { 0%, 62%, 100% { transform: scaleY(1.25); } 76% { transform: scaleY(0.95); } 82% { transform: scaleY(1.2); } 90% { transform: scaleY(0.9); } }
 #zzz { position: fixed; inset: 0; z-index: 40; display: none; flex-wrap: wrap; align-content: center; justify-content: center; gap: 14px; pointer-events: none; font-family: 'Press Start 2P', monospace; color: #7fe3ff; }
+#tag-frage { position: fixed; inset: 0; z-index: 40; display: none; align-items: center; justify-content: center; background: rgba(8, 6, 14, 0.55); } #tag-frage.an { display: flex; } #tag-frage .drag-sub { font-size: 15px; line-height: 1.5; text-align: center; }
 #zzz.an { display: flex; } #zzz b { font-weight: 400; font-size: 34px; animation: zzz 1.5s ease-in-out infinite; } #zzz b:nth-child(2) { font-size: 26px; animation-delay: 0.2s; } #zzz b:nth-child(3) { font-size: 18px; animation-delay: 0.4s; }
 #zzz span { flex-basis: 100%; text-align: center; font-size: 12px; line-height: 1.6; color: #c9ccd2; }
 @keyframes zzz { 0%, 100% { transform: translateY(0); opacity: 0.5; } 50% { transform: translateY(-10px); opacity: 1; } }
