@@ -15,8 +15,14 @@
 - Zum Testen: Pause-Menü „Test: Lieferung“ / „Test: Müde“ (nur bei unendlich Geld).
 - Beim Neuladen mitten in einer Lieferung ruft Voss einfach noch einmal an.
 
+## Stimmen (nachgereicht)
+- Alle 45 neuen Sätze mit Qwen3-TTS gesprochen, neue Vorlagen `bote-knapp` und `voss-wach` (Verdacht, Jagd, Zeitdruck).
+- Eigene Sätze: Gefühl aus einer frei gespielten Aufnahme („einzeln“ in `regie.json`), damit mit dem Modell Base nachgesprochen, Stimmklang immer aus `du-locker`, `hoehe` 0,91. Direkt aus „einzeln“ klingt jeder Satz nach einer anderen Person.
+- „Voss“ für die Sprachausgabe als „Foss“ schreiben. Lautstärke auf Effektivwert 0,109.
+- Fehler behoben (`funk.js`): Sätze außerhalb des Intros blieben beim ersten Abspielen stumm, weil der Untertitel vor der geladenen Aufnahme startete.
+
 ## Offen
-- Die neuen Zeilen haben noch keine Stimmen, nur Untertitel. Die Session „Authentische Stimmen“ baut gerade alle Stimmen neu; danach dort `bote` in die Regie aufnehmen und die neuen Zeilen sprechen.
+- Ausgewählt per Spracherkennung und Klangvergleich, nicht per Gehör: Julius sollte reinhören.
 
 ## Bilder
 ![Szenen](bilder/2026-12-23-lieferungen.jpg)

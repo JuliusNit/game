@@ -11,6 +11,10 @@
         "normal": [
           "Test, test. Hier ist der Nachtfunk. Und du da, im grauen Benz. Ja, genau du. Nee, nicht das Radio. Ich. Kannst mich Voss nennen. Ich krieg alles mit, was hier in der Stadt schnell fährt.",
           ""
+        ],
+        "wach": [
+          "Pass auf, die sind direkt hinter dir. Bieg da vorne ab und bleib nicht stehen. Los, du schaffst das.",
+          "Wach und eindringlich, etwas schneller, ernsthaft besorgt um ihr Gegenüber, aber beherrscht. Kein Geschrei."
         ]
       }
     },
@@ -53,6 +57,15 @@
           "Langsam, kalt, verächtlich."
         ]
       }
+    },
+    "bote": {
+      "stimme": "Ein deutscher Mann, etwa vierzig, mit tiefer, trockener, leicht rauchiger Stimme. Vorsichtig und sachlich, redet wie im normalen Leben, nicht vorgelesen, nicht theatralisch, kein Bösewicht.",
+      "stimmungen": {
+        "knapp": [
+          "Stell den Wagen da hinten ab und mach das Licht aus. Wir machen das kurz und ohne großes Gerede.",
+          "Gedämpft und knapp, steht direkt vor seinem Gegenüber, ein Hauch von trockenem Humor."
+        ]
+      }
     }
   },
   "zeilen": {
@@ -60,7 +73,12 @@
     "p09": "wut",
     "p11": "wut",
     "m05": "panik",
-    "m06": "panik"
+    "m06": "panik",
+    "l_verdacht": "wach",
+    "l_jagd": "wach",
+    "l_weg": "wach",
+    "l_knapp": "wach",
+    "p_krass": "wut"
   },
   "einzeln": {
     "du": {
@@ -75,7 +93,22 @@
         "p08": "Kommt zu sich, schwer atmend, benommen, dann schlagartig voller Angst um seinen Freund.",
         "p09": "Den Tränen nahe, die Stimme zittert, erst tonlos vor Schock, dann bricht die Wut heraus.",
         "p10": "Aufgewühlt, misstrauisch, fast vorwurfsvoll, die Stimme zittert noch, wird lauter.",
-        "p11": "Wütend und fest entschlossen, durch zusammengebissene Zähne, schwört Rache."
+        "p11": "Wütend und fest entschlossen, durch zusammengebissene Zähne, schwört Rache.",
+        "l02": "Gut gelaunt, ein bisschen stolz, dann neugierig, die Frage geht am Ende hoch.",
+        "l04": "Völlig überrascht, lacht kurz ungläubig, dann neugierig.",
+        "l06": "Neugierig und etwas misstrauisch, senkt die Stimme.",
+        "p_hol1": "Etwas überrumpelt, unsicher, aber höflich.",
+        "p_nein": "Aufgewühlt und hin- und hergerissen, schlechtes Gewissen, zögert.",
+        "p_nerv1": "Sehr nervös, atmet schnell, redet sich selbst gut zu.",
+        "p_nerv2": "Sehr aufgeregt, außer Atem, die Stimme zittert leicht.",
+        "p_nerv3": "Hektisch und nervös, beim letzten Satz beschwört er sich selbst.",
+        "p_nerv4": "Fleht leise und angespannt vor sich hin, beim zweiten Mal drängender.",
+        "p_nerv5": "Angespannt und ängstlich, malt sich aus, was passiert.",
+        "p_streife": "Erschrickt, dann angespannt und vorsichtig, senkt die Stimme.",
+        "p_verdacht": "Aufgeschreckt und panisch, spricht schnell.",
+        "p_gib": "Erleichtert, noch etwas außer Atem, freundlich.",
+        "m_warn": "Müde, gähnt fast, spricht langsam und weich.",
+        "m_auf": "Ausgeschlafen und frisch, zufrieden, voller Tatendrang."
       }
     },
     "milo": {

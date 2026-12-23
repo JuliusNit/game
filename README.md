@@ -34,7 +34,7 @@ npm run build:single # eine einzige HTML-Datei nach dist-single/
 | `src/neuwelt/strecken.js` | Strecken-Pool der neuen Welt: Klassenrennen, 7 Drag- und 16 Drift-Strecken (Highway mit Rampen, Tunnel, Galerie, Containergassen-Parcours, 6 Kreisel) |
 | `src/neuwelt/klassenrennen.js` | 36 Straßenrennen, sechs je Leistungsklasse, durch Häuserblocks und Tunnel |
 | `src/gegner.js`, `src/rennlinie.js` | Gegner im Straßenrennen (18 Fahrer mit Stil, blocken, drängeln, driften, passen sich an) und die Strecke dazu (Breite, Ideallinie, Kurven) |
-| `src/rennbarriere.js` | Absperrung der Straßenrennen: Banden, Leuchtpfeile, Reifenstapel und ihre Kollision, nur während des Rennens |
+| `src/rennbarriere.js` | Absperrung der Straßenrennen, nur in Kurven: Banden, Leuchtpfeile, Reifenstapel und ihre Kollision, nur während des Rennens |
 | `src/racepool.js` | Strecken-Pool: 30 feste Straßenrennen/Drift-Strecken als Wegpunkte (Highway-Stücke und Rampen exakt), alle auf der Karte |
 | `src/driftcourse.js` | Drift-Strecken: Pylonen-Parcours (Driftplatz), Kreisel-Runden (Sternplatz), Voxel-Pylonen, Tore |
 | `src/markericon.js` | Schwebende Pixel-Symbole über Marker-Kreisen (16 Voxel/m) |
@@ -89,6 +89,8 @@ Doku: [Kernidee](docs/kernidee.md) · [Sessions](docs/sessions/)
 
 ## Änderungen
 
+- 2026-12-23 – **Lieferungen vertont:** Alle 45 Sätze rund um die Lieferungen und die Müdigkeit sind gesprochen (Voss, du und der Kontakt mit eigener Stimme). Sätze bleiben beim ersten Abspielen nicht mehr stumm: Der Funk wartet, bis die Aufnahme geladen ist.
+- 2026-12-23 – **Absperrung nur noch in Kurven:** Rot-weiße Banden, Leuchtpfeile und Reifen stehen bei Straßenrennen nur noch in den Kurven, kurz davor und danach. Geraden sind an den Seiten offen, dort kann man auch von der Strecke fahren.
 - 2026-12-23 – **Eigene Stimme tiefer:** Deine Spielfigur spricht noch einen knappen Halbton tiefer.
 - 2026-12-23 – **Natürliche Stimmen, Voss ist eine Frau:** Die 72 Sätze von Intro und Begleiter neu gesprochen (Qwen3-TTS statt Piper), frei und in Alltagssprache statt vorgelesen; Texte dafür lockerer. Voss ist jetzt eine Frau mit warmer, tiefer Stimme, du hast eine junge Männerstimme, Milo und die Krähe sind ebenfalls neu. Das Radio rauscht nicht mehr und verzerrt nur ab und zu ganz kurz, der Funk von Milo und den Krähen ist klarer.
 - 2026-12-23 – **Rennen mit 4 bis 12 Autos, kleiner Kasten auf der Karte:** Straßenrennen haben jetzt 4, 6, 8, 10 oder 12 Teilnehmer (mit dir): lange Strecken viele, kurze und sehr kurvige wenige. Aufstellung in Zweierreihen, in großen Feldern startest du in der Mitte. Gemischte Automodelle statt zehnmal desselben. Bei mehr Teilnehmern zahlt jeder weniger Startgeld, der Gewinn bleibt gleich. Wer im Ziel ist, macht Platz. Der Kasten auf der Karte ist viel kleiner und zeigt nur noch Klasse, Geld, Teilnehmerzahl und Autos; „Annehmen“ ist weg, es gibt nur „Hinfahren“.
