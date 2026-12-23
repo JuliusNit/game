@@ -12,4 +12,6 @@
 
 **Nachtrag (Julius: kein Pedal):** NOS ist wieder der runde Knopf wie vorher (96 px, `drawNosButton`), grau, gedrückt blau, leer halb durchsichtig. Bleibt im `#left-pad`, also nur sichtbar, wenn Gas und Bremse da sind. `drawPixelNos` ist weg.
 
+**Kombiinstrument (Julius):** Mitte unten als drei Kreise. Neu `src/tacho.js` (Canvas 132×54, 2-fach vergrößert, 3-fach auf großen Bildschirmen, 1-fach unter 640 px Breite). Drehzahlskala folgt `maxRpm` (rot ab 92 %), Tachoskala der rechnerischen Spitze des Autos. Hintergrund wird nur bei neuer Skala gezeichnet, Vordergrund nur bei sichtbarer Änderung. Ladedruck- und Nitro-Balken nur, wenn eingebaut. Die alten Elemente `#spd`, `#gear`, `#rpm`, `#boost` gibt es nicht mehr.
+
 **Offen:** Auf echtem Handy ansehen.

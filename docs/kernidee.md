@@ -29,6 +29,7 @@ Ein Handyspiel in einer Welt aus Voxeln (3D-Pixeln), in dem man in einer Stadt l
 - Die Garage bleibt bewusst klein und billig am Anfang (Julius findet sie so gut).
 
 ## Steuerung (Handy, quer)
+- Unten Mitte: Pixel-Kombiinstrument (`src/tacho.js`), links Drehzahl, Mitte Gang mit km/h als Zahl darüber, rechts Tacho, schwarze Blende in Form der Kreise (Julius 2026-12-23).
 - Mit eingebautem Nitro sitzt über dem Gas ein runder Pixel-Knopf „NOS“ (grau, gedrückt blau), nur beim Fahren sichtbar. Kein Pedal (Julius 2026-12-23).
 - Links: nur zwei Pedale, Gas und Bremse, beide Pixel-Art wie das Lenkrad und stufenlos (Finger weiter oben = stärker). Es gibt keine eigene Handbremse mehr: Ganz oben auf der Bremse (Drift-Zone, Warnstreifen) blockieren die Hinterräder, ein Tipp dort + lenken = Drift. Im Stand fährt die Bremse rückwärts. Darüber links der NOS-Knopf (runder Pixel-Art-Knopf, nur mit Nitro eingebaut sichtbar).
 - Rechts: Lenkrad, das man mit dem Daumen im Kreis „kurbelt“. Loslassen = Rückstellung zur Mitte; im Drift lenken die Vorderräder automatisch gegen.

@@ -29,6 +29,7 @@ import { Car } from './car.js';
 import { boxContact, resolve, carBody, writeCar, knock, rayBox } from './physics.js';
 import { Explosions } from './explosion.js';
 import { Controls } from './controls.js';
+import { Tacho } from './tacho.js';
 import { Garage } from './garage.js';
 import { Audio } from './audio.js';
 import { Music } from './music.js';
@@ -1673,8 +1674,8 @@ $('tab-body').addEventListener('change', (e) => {
   state.tune[el.dataset.tune] = +el.value; saveState(state); audio.partSwap('suspension'); rebuildPlayerModel();
   if (mode === 'garage') for (const w of playerModel.wheels) if (w.front) w.pivot.rotation.y = Math.min(0.35, playerModel.steerVis ?? 0.35);
 });
-// Nitro: Balken unter dem Ladedruck + runder NOS-Knopf über dem Gas (Touch, controls.js), Taste N
-const nosHud = (() => { const wrap = document.createElement('div'); wrap.className = 'bar'; wrap.style.cssText = 'display:none'; const fill = document.createElement('div'); fill.style.cssText = 'height:100%;width:100%;background:linear-gradient(90deg,#2b6cff,#8fd0ff)'; wrap.appendChild(fill); $('speedo').appendChild(wrap); return { wrap, fill }; })();
+// Kombiinstrument unten in der Mitte (Drehzahl, Gang, Tempo, Ladedruck, Nitro)
+const tacho = new Tacho($('speedo'));
 
 // Vorschau-Auto im Laden (Tuning: dein Auto mit dem angetippten Teil, Autohaus: das Modell)
 let preview = null;
@@ -3232,14 +3233,13 @@ function updateCity(dt, t) {
   audio.update(player, { siren: Math.max(game.wanted > 0 ? 1 : 0, traffic.sirenNear(ear)), muted, tunnel });
 
   // HUD
-  $('spd').textContent = Math.round(player.kmh);
-  $('gear').textContent = player.gearLabel;
-  $('rpm').style.width = (player.rpm / stats.maxRpm * 100).toFixed(1) + '%';
-  $('boostbar').style.display = stats.boost > 0 || stats.cBoost > 0 ? '' : 'none';
-  $('boost').style.width = ((player.boost + (player.cboostNow || 0)) / Math.max(0.01, stats.boost + (stats.cBoost || 0)) * 100).toFixed(0) + '%';
-  nosHud.wrap.style.display = stats.nitroCap > 0 ? '' : 'none';
+  tacho.update({
+    rpm: player.rpm, maxRpm: stats.maxRpm, kmh: Math.abs(player.kmh), gear: player.gearLabel,
+    vmax: stats.maxRpm * 2 * Math.PI / 60 * player.wr / (stats.ratios[stats.ratios.length - 1] * stats.final) * 3.6,
+    boost: stats.boost > 0 || stats.cBoost > 0 ? (player.boost + (player.cboostNow || 0)) / Math.max(0.01, stats.boost + (stats.cBoost || 0)) : null,
+    nitro: stats.nitroCap > 0 ? player.nitroLeft / stats.nitroCap : null,
+  });
   controls.setNos(stats.nitroCap > 0 && !game.walk, player.nitroLeft > 0.2);
-  nosHud.fill.style.width = (player.nitroLeft / Math.max(0.01, stats.nitroCap) * 100).toFixed(0) + '%';
   updateFlashHud(dt);
   $('wanted').textContent = '★'.repeat(game.wanted);
   $('wanted').classList.toggle('lost', game.wanted > 0 && !game.seen); // blinkt: Polizei sucht dich, sieht dich aber nicht

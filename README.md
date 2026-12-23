@@ -89,6 +89,7 @@ Doku: [Kernidee](docs/kernidee.md) · [Sessions](docs/sessions/)
 
 ## Änderungen
 
+- 2026-12-23 – **Kombiinstrument:** Die Anzeige unten in der Mitte besteht aus Kreisen wie im echten Auto: links Drehzahlmesser mit rotem Bereich, in der Mitte der Gang, rechts der Tacho, dazu die km/h als Zahl über dem Gang. Schwarze Blende, die der Form folgt. Ladedruck und Nitro sind kleine Balken in den Uhren.
 - 2026-12-23 – **Neuer Tag beim Verlassen der Garage:** Der Knopf „Schlafen“ ist weg. Fährt man aus der Garage raus, beginnt der nächste Tag um 8 Uhr. Hat man heute noch nichts gemacht, fragt das Spiel erst nach: nächster Tag, heute weiterfahren oder in der Garage bleiben.
 - 2026-12-23 – **Info-Kasten direkt am Symbol:** Tippt man auf der großen Karte ein Rennen oder ein anderes Symbol an, erscheint der Kasten direkt daneben (rechts, links, darüber oder darunter, wo Platz ist) statt in der rechten Leiste. Bei Rennen steht oben die benötigte Klasse neben der Klasse deines Autos (rot, wenn sie nicht passt). Rechts sind nur noch die Schalter zum Ein- und Ausblenden.
 - 2026-12-23 – **NOS-Knopf und Pixel-Sprungknopf:** Der runde NOS-Knopf ist grau und wird beim Drücken blau. Er ist nur noch beim Fahren zusammen mit Gas und Bremse da, nicht mehr in Garage oder Karte. Der Sprungknopf zu Fuß ist richtig pixelig mit Metallring.
