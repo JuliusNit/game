@@ -63,6 +63,7 @@ npm run build:single # eine einzige HTML-Datei nach dist-single/
 | `src/explosion.js` | Explosionen (Feuerball, Rauch, Trümmer, Lichtblitz, brennendes Wrack), Leuchtspur und Funken beim Schießen |
 | `src/physics.js` | Stoßphysik: Autos als Kästen, Impuls mit Masse/Drehimpuls/Reibung (Auto, Verkehr, Zug, Wände) |
 | `src/tuning.js` | Autos (Autohaus), Teile, Felgen, Lacke, Garagen-Einrichtung, Spielstand (localStorage) |
+| `src/charakter.js`, `src/charakterEditor.js` | Eigene Spielfigur (Aussehen, Kleidung, Accessoires) in 24 Voxel/m und der Editor dazu |
 | `src/garage.js` | Garage mit fester Kamera (Innenausbau je Immobilie) |
 | `src/immobilien.js` | Immobilien (Preis, Ort, Beschreibung), Innenausbau je Immobilie, Modell für den Makler |
 | `src/makler.js` | Immobilienmakler innen (24 Voxel/m) mit Modelltisch |
@@ -84,6 +85,7 @@ Doku: [Kernidee](docs/kernidee.md) · [Sessions](docs/sessions/)
 
 ## Änderungen
 
+- 2026-12-23 – **Eigener Charakter:** Nach dem Intro und vor der Autowahl baut man seine Figur (24 Voxel/m): drehbar, Pfeile für Kopf, Oberkörper, Beine und Schuhe, Bereich antippen = heranfahren. Haut, Augen, Haare und Bart frei wählbar. Am Anfang 3 Jacken, 3 Hosen, 3 Schuhe, weißer Rennhelm oder keiner; umziehen und weitere Kleidung kaufen in der Garage → Kleidung (insgesamt 10 Oberteile, 8 Hosen, 8 Schuhe, 7 Kopfbedeckungen, 4 Brillen). Die Figur sieht zu Fuß und in den Läden genauso aus.
 - 2026-12-23 – **Spurplatten und Fahrhöhe bewegen nur noch die Räder:** Spurplatten machen die Karosserie nicht mehr breiter, Federn und Motor bleiben bei Spurplatten und Fahrhöhe an ihrem Platz. Spurplatten gehen jetzt bis 100 mm je Seite (vorher 30 mm), der Grip-Bonus bleibt bei höchstens 30 mm stehen. Steht der Reifen bei tiefem Auto in der Außenhaut, wird nur der Radlauf um den Reifen freigeschnitten, damit nichts durchstößt.
 - 2026-12-23 – **Bodykits überall bündig:** Front, Schweller, Heck und Kotflügel laufen am Radlauf in dieselbe Kante und passen in jeder Mischung (auch mit Serienteilen) ohne Lücken, Stufen und Löcher. Stoßstangen und Schweller reichen bis ans Rad, Verbreiterungen bis zum Boden, Splitter folgen der Stoßstange, Einlässe und Radhäuser sind innen sauber dunkel. Geprüft: 1815 Kombinationen an allen 11 Autos ohne Lücke (`node tools/kitcheck.mjs [auto]`).
 - 2026-12-23 – **Driftreifen abgerundet, Farben für Semislicks:** Driftreifen haben jetzt dieselbe runde Schulter wie die anderen Reifen. Die Flankenschrift der Semislicks gibt es in 12 Farben (Garage → Tuning → Fahrwerk → Reifenfarbe, kostenlos, je Auto gespeichert).

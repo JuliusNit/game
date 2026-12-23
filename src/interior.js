@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { VoxGrid, geometriesToGroup, hash3 } from './voxel.js';
 import { WEAPONS, buildWeaponModel } from './weapons.js';
 import { buildRoom, buildPerson } from './interiorRoom.js';
+import { buildSpieler, lookKey } from './charakter.js';
 import { buildMaklerRoom, MK_TABLE } from './makler.js';
 import { buildImmoModel, immoById, PART_NORMAL, ROOM } from './immobilien.js';
 
@@ -31,7 +32,7 @@ export class Interior {
     this.camera.lookAt(0, 1.3, -0.5);
     this.time = 0;
     this.build();
-    this.person = buildPerson();
+    this.person = buildSpieler();
     this.person.position.set(...({ bank: [-1.2, 0, 1.6], tuning: [2.6, 0, 1.4], moebel: [2.4, 0, 1.8], autohaus: [2.2, 0, 2.4], waffen: [2.6, 0, 2.2], makler: [0, 0, 3] }[kind]));
     this.person.rotation.y = Math.PI;
     this.scene.add(this.person);
@@ -460,6 +461,13 @@ export class Interior {
       const wx = nx * co + nz * si, wz = -nx * si + nz * co;
       this.immoParts[k].visible = wx * cx + wz * cz < 0;
     }
+  }
+
+  // Spielfigur neu bauen, wenn man sich inzwischen umgezogen hat
+  zeigeSpieler() {
+    const alt = this.person; if (alt.userData.lookKey === lookKey()) return;
+    this.person = buildSpieler(); this.person.position.copy(alt.position); this.person.rotation.copy(alt.rotation); this.person.visible = alt.visible;
+    this.scene.remove(alt); this.scene.add(this.person);
   }
 
   update(dt) {

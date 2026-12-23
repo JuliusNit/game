@@ -21,6 +21,8 @@ import { Barriers } from './barriers.js';
 import { RoadMarks } from './roadmarks.js';
 import { Landmarks } from './landmarks.js';
 import { Interior, buildPerson, animatePerson } from './interior.js';
+import { buildSpieler, setLook, defaultLook } from './charakter.js';
+import { CharakterEditor } from './charakterEditor.js';
 import { IMMO, immoBySize } from './immobilien.js';
 import { buildCarModel, buildCarPartModel, buildCarLampModel } from './carModel.js';
 import { Car } from './car.js';
@@ -499,7 +501,7 @@ function updateShooting(dt) {
   f.recoil = 1;
   if (game.scope) camState.scopePitch = Math.min(0.5, camState.scopePitch + 0.012 * W.dmg); // Rückstoß
   const s = Math.sin(h), c = Math.cos(h);
-  const x0 = f.x + s * 0.7 - c * 0.2, z0 = f.z + c * 0.7 + s * 0.2, y0 = f.y + 1.35;
+  const x0 = f.x + s * 0.7 - c * 0.2, z0 = f.z + c * 0.7 + s * 0.2, y0 = f.y + 1.23;
   for (let i = 0; i < W.pellets; i++) fireRay(W, x0, y0, z0, h);
   fx.spark(x0 + s * 0.3, y0, z0 + c * 0.3);
   if (W.id === 'rpg') { audio.burst(0.5, 400, 0.4); audio.burst(0.3, 1500, 0.2); }
@@ -546,7 +548,7 @@ function updateHealth(dt) {
 const WALK_V = 2.0, RUN_V = 5.5, FOOT_R = 0.3, JUMP_V = 6;
 let footGun = null;
 function footWalker() {
-  if (!walker) { walker = buildPerson(); walker.traverse((o) => { if (o.isMesh) o.castShadow = true; }); }
+  if (!walker) { walker = buildSpieler(); walker.traverse((o) => { if (o.isMesh) o.castShadow = true; }); }
   return walker;
 }
 // Waffe in die rechte Hand: Lauf zeigt im Arm-System nach −y (Arm nach vorn gestreckt = Lauf nach vorn)
@@ -1002,7 +1004,7 @@ function holoModel(k, i, st2) {
 }
 $('gv-back').innerHTML = icon('back');
 $('gv-lock').style.background = `url(${iconURL('lock')}) center / contain no-repeat`;
-$('gv-btns').innerHTML = [['tune', 'tune', 'Tuning'], ['deco', 'garage', 'Garage'], ['stats', 'stats', 'Werte']].map(([a, ic, n]) => `<button class="pxbtn" data-gv="${a}">${icon(ic)}${n}</button>`).join('');
+$('gv-btns').innerHTML = [['tune', 'tune', 'Tuning'], ['look', 'kleidung', 'Kleidung'], ['deco', 'garage', 'Garage'], ['stats', 'stats', 'Werte']].map(([a, ic, n]) => `<button class="pxbtn" data-gv="${a}">${icon(ic)}${n}</button>`).join('');
 
 function setGv(st) {
   gv.state = st;
@@ -1165,6 +1167,7 @@ $('gv-btns').addEventListener('click', (e) => {
   const b = e.target.closest('[data-gv]'); if (!b) return;
   audio.start();
   if (b.dataset.gv === 'tune') { setGv('tune'); garage.setView('over'); return; }
+  if (b.dataset.gv === 'look') { umziehen(); return; }
   uiTab = b.dataset.gv === 'deco' ? (ownsGar(curGarage()) ? 'decor' : 'kauf') : 'stats';
   setGv('panel');
 });
@@ -1207,6 +1210,7 @@ function openShop(kind) {
   game.overlay = kind;
   mode = 'interior';
   interior = interiors[kind] ||= new Interior(kind);
+  interior.zeigeSpieler();
   $('hud').classList.add('hidden');
   uiContext = kind;
   uiTab = kind === 'tuning' ? 'tuning' : kind === 'moebel' ? 'decor' : kind === 'autohaus' ? 'cars' : kind === 'waffen' ? 'waffen' : kind === 'makler' ? 'immo' : 'bank';
@@ -1252,10 +1256,31 @@ function closeShop() {
   resize();
 }
 
+// ---------- Eigener Charakter (charakter.js, charakterEditor.js) ----------
+const charEd = new CharakterEditor({ audio, toast, fmt, frei: () => !!state.infinite, zahle: (p) => spend(p) });
+setLook(state.char);
+function charUebernehmen(look, gekauft = []) {
+  state.char = { ...look };
+  state.kleidung ||= {};
+  for (const [k, i] of gekauft) (state.kleidung[k] ||= []).push(i);
+  setLook(state.char); saveState(state);
+  if (walker) { city.remove(walker); walker = null; footGun = null; } // Figur beim nächsten Aussteigen neu bauen
+}
+// Neues Spiel: nach dem Intro erst der Charakter, dann die Wahl des Startautos
+function neuerCharakter() {
+  setGv('off'); $('garage-ui').classList.add('hidden');
+  charEd.open({ look: state.char || defaultLook(), neu: true, fertig: (look) => { charUebernehmen(look); $('garage-ui').classList.remove('hidden'); renderUI(); } });
+}
+// Zu Hause umziehen (Garage → Kleidung)
+function umziehen() {
+  setGv('off');
+  charEd.open({ look: state.char, owned: state.kleidung, neu: false, fertig: (look, gekauft) => { if (look) { charUebernehmen(look, gekauft); toast('Gespeichert!', '#39d353'); } setGv('idle'); } });
+}
+
 // ---------- Aussteigen / Einsteigen ----------
 let walker = null;
 function startWalk(dir, place) {
-  if (!walker) { walker = buildPerson(); walker.traverse((o) => { if (o.isMesh) o.castShadow = true; }); }
+  if (!walker) { walker = buildSpieler(); walker.traverse((o) => { if (o.isMesh) o.castShadow = true; }); }
   city.add(walker);
   const s = Math.sin(player.heading), c = Math.cos(player.heading);
   // Fahrertür: links vom Auto
@@ -1541,7 +1566,7 @@ $('tab-body').addEventListener('click', (e) => {
   if (act === 'accent') { state.accent = +btn.dataset.i; saveState(state); audio.partSwap('paint'); rebuildPlayerModel(); if (mode === 'interior') showPreview(); renderUI(); return; }
   const row = btn.closest('.item');
   if (act === 'reset') {
-    if (btn.dataset.confirm) { Object.assign(state, defaultState()); state.quality = 'pixel'; saveState(state); rebuildPlayerModel(); syncGarages(); game.curGarage = null; if (mode === 'garage') prepGarage(curGarage()); renderUI(); return; }
+    if (btn.dataset.confirm) { Object.assign(state, defaultState()); state.quality = 'pixel'; saveState(state); rebuildPlayerModel(); syncGarages(); game.curGarage = null; setLook(state.char); walker = null; if (mode === 'garage') prepGarage(curGarage()); renderUI(); if (mode === 'garage') neuerCharakter(); return; }
     btn.dataset.confirm = 1; btn.textContent = 'Wirklich?'; return;
   }
   if (act === 'inf') { state.infinite = !state.infinite; if (state.infinite) unlockAll(state); syncGarages(); saveState(state); if (mode === 'garage') buildGarageRoom(); renderUI(); return; }
@@ -3347,7 +3372,11 @@ function frame(now) {
   // Musik: Garage/Läden ruhig, Fahren je nach Tempo, Polizeijagd hart
   music.update(mode !== 'city' ? 'garage' : game.wanted > 0 ? 'chase' : 'drive',
     mode !== 'city' ? 0.1 : game.wanted > 0 ? 1 : game.foot ? 0.2 : clamp(player.speed / 30, 0, 1) * 0.85 + (player.driftMode ? 0.15 : 0));
-  if (mode === 'garage') {
+  if (mode === 'garage' && charEd.active) {
+    charEd.update(dt); charEd.render(renderer);
+    audio.update(player, { garage: true, muted });
+    if (NEUWELT && world.places.length) { const gp = curGarage(); world.preload(gp.x, gp.z); }
+  } else if (mode === 'garage') {
     garage.update(dt);
     player.rpm += ((900 + Math.max(0, Math.sin(t * 0.7)) * 0) - player.rpm) * dt * 3;
     player.throttle = 0; player.boost = 0;
@@ -3410,7 +3439,7 @@ function initStory() {
     enter: (p) => { leaveGarage(true); player.reset(p.x, p.z, p.h); for (const m of markers) m.mesh.visible = false; },
     warm: () => { streamWarm = false; }, camNeu: () => { camState.init = false; },
     smoke: (x, y, z) => emitSmoke(x, y, z, 0, 0),
-    fertig: () => { for (const m of markers) m.mesh.visible = true; game.hp = 100; flame.visible = false; if (state.cars.length === 0) state.starterPending = true; enterGarage(true); } });
+    fertig: () => { for (const m of markers) m.mesh.visible = true; game.hp = 100; flame.visible = false; if (state.cars.length === 0) state.starterPending = true; enterGarage(true); if (state.starterPending) neuerCharakter(); } });
   // Spielstand von vor der Story: Voss begrüßt niemanden als Neuling, die Stufe zählt ab dem jetzigen Ruf
   const altStand = !state.starterPending && !state.story.funk;
   begleiter = new Begleiter({ funk, state, save: () => saveState(state), races, fmt,
@@ -3468,4 +3497,4 @@ $('t-yes').addEventListener('click', () => {
 $('t-opt').addEventListener('click', () => { audio.start(); setPaused(true); });
 
 // Debug-Zugriff für Tests
-window.__game = { gotoGarage: (gid) => { const p = world.places.find((q) => q.type === 'garage' && (q.gid || 'start') === gid); if (p) teleportGarage(p); }, renderer, audio, city, garage, get clouds() { return clouds; }, get sky() { return sky; }, get player() { return player; }, get state() { return state; }, get mode() { return mode; }, leaveGarage, enterGarage, setNight, skipDayNight, skipSeason, clock, get tod() { return tod; }, get season() { return seasonSt; }, openShop, closeShop, rebuildPlayerModel, switchCar, get playerModel() { return playerModel; }, camera, world: () => world, game, police, setWanted, officers, damageUnit, fireRay, get heli() { return heli; }, get traffic() { return traffic; }, get races() { return races; }, get drag() { return drag; }, controls, fx, funk, get intro() { return intro; }, get begleiter() { return begleiter; }, exitCar, enterCar, get interior() { return interior; }, step: (n = 1, dt = 1 / 60) => { for (let i = 0; i < n; i++) { t += dt; updateCity(dt, t); } } };
+window.__game = { charEd, gotoGarage: (gid) => { const p = world.places.find((q) => q.type === 'garage' && (q.gid || 'start') === gid); if (p) teleportGarage(p); }, renderer, audio, city, garage, get clouds() { return clouds; }, get sky() { return sky; }, get player() { return player; }, get state() { return state; }, get mode() { return mode; }, leaveGarage, enterGarage, setNight, skipDayNight, skipSeason, clock, get tod() { return tod; }, get season() { return seasonSt; }, openShop, closeShop, rebuildPlayerModel, switchCar, get playerModel() { return playerModel; }, camera, world: () => world, game, police, setWanted, officers, damageUnit, fireRay, get heli() { return heli; }, get traffic() { return traffic; }, get races() { return races; }, get drag() { return drag; }, controls, fx, funk, get intro() { return intro; }, get begleiter() { return begleiter; }, exitCar, enterCar, get interior() { return interior; }, step: (n = 1, dt = 1 / 60) => { for (let i = 0; i < n; i++) { t += dt; updateCity(dt, t); } } };
