@@ -38,6 +38,9 @@ const ZONE = {
   mid: { D: 14, W: 16, set: 0.4, gap: 0.3 },
   low: { D: 10, W: 11, set: 3, gap: 2.5 },   // kleine Häuser dichter (Julius, 2026-12-17; vorher set 4, gap 5)
 };
+// Breiter Gehweg (Julius, 2026-12-23): Häuserzeilen rücken bis zu INSET m von der Gehwegkante in den Block, der Innenhof wird
+// entsprechend kleiner. Nur so weit, dass in der Mitte mindestens 2 × HOF_MIN m Hof bleiben.
+const INSET = 3, HOF_MIN = 4;
 const hsh = (a, b, c = 0) => { let h = (a * 374761393 + b * 668265263 + c * 2147483647) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
 const ru = (a, b, r) => Math.max(r, Math.min(a, b)) - Math.hypot(Math.max(r - a, 0), Math.max(r - b, 0));
 
@@ -253,6 +256,7 @@ export function buildHouses(W) {
     const r = dA[c] < 0 ? dA[c] : ru(dA[c], dB[c], 4);
     F[c] = Math.min(r, bad[c] - 0.7, dH[c] < 30 ? dH[c] - 30 : 99);   // Highway/Rampen: 30 m frei (Anschlussstellen)
   }
+  const F0 = F.slice();   // Feld ohne Einrücken der Häuserzeilen (INSET): Zufahrten laufen auch durch Nachbarblöcke
   // 3) Baublöcke = zusammenhängende Flächen F > 0
   const lab = new Int32Array(NN).fill(-1), blocks = [], stack = [];
   for (let s = 0; s < NN; s++) {
@@ -283,7 +287,7 @@ export function buildHouses(W) {
     const fv = new Float32Array(w * h).fill(-1);
     for (let j = 1; j < h - 1; j++) for (let i = 1; i < w - 1; i++) {
       const x = ox + i, z = oz + j; if (x < 0 || z < 0 || x >= N || z >= N) continue;
-      const c = x + N * z; fv[i + w * j] = lab[c] === bl.id ? F[c] - thr : Math.min(-0.01, F[c] - thr);
+      const c = x + N * z; fv[i + w * j] = lab[c] === bl.id ? F[c] - thr : Math.min(-0.01, F0[c] - thr);
     }
     return fv;
   };
@@ -522,7 +526,7 @@ export function buildHouses(W) {
   // nicht mehr eine Fläche darüber – sonst deckt der angehobene Gehweg der Blöcke sie zu (Julius, 2026-12-12).
   // pv.full: Zelle ganz in einer Fläche → Höhe; pv.part: Randzellen → Liste der Flächen (Punkt-im-Vieleck je Säule)
   // pv.ln: weiße Linien auf dem Asphalt (Parkplätze): Zelle → Liste von Vierecken
-  const pv = { polys: [], full: new Float32Array(NN).fill(NaN), part: new Map(), yy: new Float32Array(NN).fill(NaN), yw: new Float32Array(NN), lanes: [], ln: new Map() };
+  const pv = { polys: [], full: new Float32Array(NN).fill(NaN), part: new Map(), yy: new Float32Array(NN).fill(NaN), yw: new Float32Array(NN), wide: new Uint8Array(NN), lanes: [], ln: new Map() };
   // Gassen/Zufahrten bis auf die Fahrbahn (Julius, 2026-12-18): Stück vom Gassenende (uR, Richtung dir zur Straße) quer durch
   // den Gehweg; welt.js fields() macht dort aus dem Gehweg Fahrbahn (Bordstein an den Seiten wie an einer Einfahrt)
   const outQ = (a, t, n, uR, dir, v0, v1) => rect(a, t, n, Math.min(uR - dir * 2, uR + dir * 6), Math.max(uR - dir * 2, uR + dir * 6), v0, v1);
@@ -729,7 +733,7 @@ export function buildHouses(W) {
   let bankLoops = null;
   const towers = [], pend = [], shopCand = [], kleinGar = [], yards = [], orte = [];
   // Kanten der Hochhäuser, an denen ein Nachbarhaus anliegt: keine Vorsprünge, Fenster erst über dem Nachbarn
-  const planPend = (placed) => {
+  const planPend = (placed, pend, set) => {
     for (const p of pend) {
       const n = p.q.length;
       let cx = 0, cz = 0; for (const a of p.q) { cx += a[0] / n; cz += a[1] / n; }
@@ -742,7 +746,7 @@ export function buildHouses(W) {
           const o = placed.find((o) => o.q !== p.q && o.top !== undefined && inside(o.q, x, z));
           if (o) { hits++; ct = Math.max(ct, o.top); }
         }
-        const street = [0.25, 0.5, 0.75].filter((f) => dA[W.c(a[0] + dx * f + nx * 1.2, a[1] + dz * f + nz * 1.2)] < 1.6).length >= 2;
+        const street = [0.25, 0.5, 0.75].filter((f) => dA[W.c(a[0] + dx * f + nx * 1.2, a[1] + dz * f + nz * 1.2)] < set + 1.2).length >= 2;
         let yard = NaN;   // Kante zum tieferen Hof: Fassade bis zum Hofboden (orte.js downOps)
         if (hits < 2 && !street) { const c = W.c(a[0] + dx * 0.5 + nx * 1.5, a[1] + dz * 0.5 + nz * 1.5); if (!isNaN(pv.yy[c]) && pv.yw[c] > 0.8) yard = pv.yy[c] + 0.12; }
         return hits >= 2 ? { open: false, ct } : { open: true, street, yard };
@@ -756,8 +760,8 @@ export function buildHouses(W) {
         shopCand.push({ T, ei: i, L: e.L, dep, x: e.px + e.tx * e.L / 2, z: e.pz + e.tz * e.L / 2, style: T.style });
       });
     }
-    pend.length = 0;
   };
+  const rows = [];   // Häuserzeilen je Block {bl, Z, placed, pend, Y}; geplant wird erst, wenn die Hofeinfahrten feststehen
   for (const bl of blocks) {
     curBl = -1;
     if (bl.n < 80 || bl.farm > bl.n * 0.5) {
@@ -793,14 +797,24 @@ export function buildHouses(W) {
     const fz = bl.zv >= 0 ? L.ZONEN[bl.zv].zone : null, gStr = fz === 'gewStr';   // feste Zone (layout.js ZONEN)
     if (fz) zone = gStr ? 'low' : fz;
     if (gStr) hb.add(bl.id);   // Rand zwischen Zaun und Gehweg befestigt statt Gras
-    const Z = ZONE[zone], hwNear = bl.hw < 70;
+    const hwNear = bl.hw < 70;
+    // Strandpromenade hat schon 8 m Gehweg, lockere Zeilen haben Vorgärten: dort nicht einrücken
+    let ins = zone === 'low' || bl.prom ? 0 : Math.min(INSET, bl.maxF - ZONE[zone].D - ZONE[zone].set - HOF_MIN);
+    if (ins < 0.75) ins = 0;
+    const Z = ZONE[zone];
+    // nur zur Straße hin einrücken (nicht an Böschungen, Tunneln oder Zonengrenzen, sonst beult die Häuserlinie aus)
+    if (ins) for (let z = bl.z0; z <= bl.z1; z++) for (let x = bl.x0; x <= bl.x1; x++) {
+      const c = x + N * z; if (lab[c] !== bl.id) continue;
+      if (F0[c] <= ins + 0.6 && dA[c] <= ins + 2) pv.wide[c] = 1;   // Streifen vor den Häusern: glatter Gehweg (welt.js strip)
+      F[c] = Math.min(ru(dA[c], dB[c], 4) - ins, bad[c] - 0.7, dH[c] < 30 ? dH[c] - 30 : 99);
+    }
     // an der Küste kein Gewerbe (Julius, 2026-12-17): Wohnviertel aus mittelgroßen und kleinen Häusern
     const kueste = zone === 'low' && cx - L.coastX(cz) < 150, hz = kueste ? 'mix' : zone;
     const { ox, oz, w, h } = win(bl);
     const placed = [], later = [];
     // an der Grenze einer festen Zone (layout.js ZONEN) zählt die Blockkante wie eine Straße: Häuserzeile schließt den Block
-    const zEdge = (x, z) => bl.zv >= 0 && [[3.5, 0], [-3.5, 0], [0, 3.5], [0, -3.5]].some(([dx, dz]) => L.zoneAt(x + dx, z + dz) !== bl.zv && F[W.c(x + dx, z + dz)] > 0);
-    const atRoad = (x, z) => dA[W.c(x, z)] <= Z.set + 3.5 || zEdge(x, z);   // +3,5 statt +2: dA ist je 1 m-Zelle gerundet, die geglättete Kante liegt bis 1 m daneben (vorher fielen Fronten direkt an der Straße weg)
+    const zEdge = (x, z) => bl.zv >= 0 && [[3.5, 0], [-3.5, 0], [0, 3.5], [0, -3.5]].some(([dx, dz]) => L.zoneAt(x + dx, z + dz) !== bl.zv && F0[W.c(x + dx, z + dz)] > 0);
+    const atRoad = (x, z) => dA[W.c(x, z)] <= Z.set + ins + 3.5 || zEdge(x, z);   // +3,5 statt +2: dA ist je 1 m-Zelle gerundet, die geglättete Kante liegt bis 1 m daneben (vorher fielen Fronten direkt an der Straße weg)
     // Eckhaus: Fronten entlang beider Straßen (Länge pa / pb), Seitenwände rechtwinklig zur jeweiligen Straße,
     // hinten treffen sie sich – bei 90° ein Rechteck, an schrägen Ecken ein Viereck, das beiden Straßen folgt (keine Raute)
     const cornerQ = (k, push) => {
@@ -816,7 +830,8 @@ export function buildHouses(W) {
       }
       return [c, B1, [B1[0] + nb[0] * sP, B1[1] + nb[1] * sP], A1];
     };
-    const cornerOk = (k, push) => noPortal(cornerQ(k, push)) && samples(cornerQ(k, push)).every((s) => Fs(s[0], s[1]) >= Z.set - 0.15 && labAt(s[0], s[1]) === bl.id);
+    const slim = (k, q) => { const f = Math.hypot(q[2][0] - q[1][0], q[2][1] - q[1][1]), g = Math.hypot(q[2][0] - q[3][0], q[2][1] - q[3][1]); return !k.trap && (Math.max(f, g) > Z.D * 1.95 || (k.alpha > 1.95 && Math.min(f, g) < 0.6 * Math.max(f, g))); };   // ungleich lange Fronten an stumpfen Ecken: hinten kein langer Keil
+    const cornerOk = (k, push) => !slim(k, cornerQ(k, push)) && noPortal(cornerQ(k, push)) && samples(cornerQ(k, push)).every((s) => Fs(s[0], s[1]) >= Z.set - 0.15 && labAt(s[0], s[1]) === bl.id);
 
     // ---- Innenflächen locker bebauter Blöcke: stadtnah Wohngassen mit kleinen Häusern, außen/an der Autobahn Gewerbe ----
     const fv = winField(bl, ox, oz, w, h, Z.set);
@@ -848,7 +863,7 @@ export function buildHouses(W) {
         const ext = (u, v, dir) => {       // Zufahrt bis zur Straße (höchstens 45 m)
           for (let d = 0; d < 45; d += 0.5) {
             const p = P(u + dir * d, v), c = W.c(p[0], p[1]);
-            if (F[c] <= 0.3) return dA[c] < 2 ? d + 1 : -1;
+            if (F0[c] <= 0.3) return dA[c] < 2 ? d + 1 : -1;
           }
           return -1;
         };
@@ -1135,8 +1150,10 @@ export function buildHouses(W) {
       }
     }
     for (const f of later) f();
-    if (zone !== 'low') { const Yd = flatYard(bl, Z); if (Yd) { yards.push(Yd); for (const p of pend) p.yg = Math.min(p.yg, Yd.y - 0.15); } }
-    planPend(placed);
+    if (zone !== 'low') {
+      const Yd = flatYard(bl, Z); if (Yd) yards.push(Yd);
+      rows.push({ bl, Z, ins, placed, pend: pend.splice(0), Y: Yd, t: curT });
+    } else planPend(placed, pend.splice(0), Z.set + ins);
   }
 
 
@@ -1185,27 +1202,6 @@ export function buildHouses(W) {
 
   // ---- Läden und Garagen (orte.js, Julius 2026-12-17) ----
   const dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
-  // Läden im Erdgeschoss bestehender Mittelhäuser, gut über die Stadt verteilt, Stile gemischt
-  {
-    const picks = [], used = new Set();
-    for (const kind of ['autohaus', 'tuning', 'makler', 'tuning', 'autohaus', 'makler', 'tuning']) {
-      let best = null, bv = -1e9;
-      for (const c of shopCand) {
-        if (used.has(c.T) || c.L < LADEN_MIN[kind] || c.dep < 8) continue;
-        const rr = Math.hypot(c.x - CENTER[0], c.z - CENTER[1]); if (rr > 460) continue;
-        let v = picks.length ? Math.min(...picks.map((p) => dist(p, c))) : 300 - rr;
-        if (picks.some((p) => p.style === c.style)) v -= 40;
-        v += hsh(c.T.id, c.ei, 77) * 10;
-        if (v > bv) { bv = v; best = c; }
-      }
-      if (!best) continue;
-      used.add(best.T);
-      const S = planLaden(best.T, best.ei, kind, best.T.id);
-      best.T.laden = S;
-      picks.push({ x: best.x, z: best.z, style: best.style });
-      orte.push({ type: kind, name: { autohaus: 'Autohaus', tuning: 'Tuning', makler: 'Immobilienmakler' }[kind], x: S.ring.x, z: S.ring.z, y: thAt(S.ring.x, S.ring.z) + 0.15, stil: best.style });
-    }
-  }
   // Garagen in Hinterhöfen: Startgarage (klein), Hof-Garage (mittel), Tuning-Treffen, Reihengaragen (Optik)
   const coreMap = new Int32Array(NN).fill(-1), occ = new Uint8Array(NN);
   for (const Y of yards) for (const c of Y.core) coreMap[c] = Y.id;
@@ -1226,7 +1222,8 @@ export function buildHouses(W) {
     for (let z = Math.max(0, Math.floor(z0)); z <= Math.min(N - 1, z1); z++) for (let x = Math.max(0, Math.floor(x0)); x <= Math.min(N - 1, x1); x++) if (inside(q, x + 0.5, z + 0.5)) fn(x + N * z);
   };
   // Bau im hinteren Drittel des Hofs: Rückwand an der Hofseite gegenüber der Einfahrt, Front zur Einfahrt
-  const fitBox = (Y, L, D) => {
+  const fitBox = (Y, L, D) => { if (!findBox(Y, L, D)) return null; openYard(Y); const B = findBox(Y, L, D); if (B) takeQ(B.q); return B; };
+  const findBox = (Y, L, D) => {
     const e = Y.ent || [Y.cx, Y.cz];
     let dx = Y.cx - e[0], dz = Y.cz - e[1]; const l = Math.hypot(dx, dz);
     if (l < 1) { dx = -Y.t[1]; dz = Y.t[0]; } else { dx /= l; dz /= l; }
@@ -1238,10 +1235,50 @@ export function buildHouses(W) {
     for (let wb = wmax; wb > wmax - 14; wb -= 0.5) for (let du = 0; du <= (u1 - u0) / 2; du += 0.5) for (const sg of [1, -1]) {
       const uc = (u0 + u1) / 2 + sg * du, o = [e[0] + t[0] * (uc - L / 2) + n[0] * (wb - D), e[1] + t[1] * (uc - L / 2) + n[1] * (wb - D)];
       const q = rect(o, t, n, -0.6, L + 0.6, -0.6, D + 0.6);
-      if (freeQ(Y, q)) { takeQ(q); return { o, t, n }; }
+      if (freeQ(Y, q)) return { o, t, n, q };
       if (!du) break;
     }
     return null;
+  };
+  // Garage im geschlossenen Hof (Julius, 2026-12-23): ein Haus der Zeile weglassen, durch die Lücke fährt man in den Hof.
+  // Prüft, ob ein Auto (2 × GR m Platz) vom Hof bis zur Straße kommt; wenn nicht, fällt das am besten passende Haus weg.
+  const GR = 1.9;
+  const driveIn = (Q, skip) => {
+    const { bl, placed, Y } = Q, w = 2 * (bl.x1 - bl.x0 + 3), h = 2 * (bl.z1 - bl.z0 + 3), g = new Uint8Array(w * h), st = [];
+    for (const o of placed) if (o !== skip) for (let j = Math.max(0, Math.floor((o.b[1] - GR - bl.z0 + 1) * 2)); j < Math.min(h, (o.b[3] + GR - bl.z0 + 1) * 2); j++) for (let i = Math.max(0, Math.floor((o.b[0] - GR - bl.x0 + 1) * 2)); i < Math.min(w, (o.b[2] + GR - bl.x0 + 1) * 2); i++)
+      if (!g[i + w * j] && polyDist(o.q, bl.x0 - 1 + (i + 0.5) / 2, bl.z0 - 1 + (j + 0.5) / 2) < GR) g[i + w * j] = 1;
+    for (const c of Y.core) { const k = 2 * (c % N - bl.x0 + 1) + w * 2 * (((c / N) | 0) - bl.z0 + 1); if (!g[k]) { g[k] = 2; st.push(k); } }
+    while (st.length) {
+      const k = st.pop(), i = k % w, j = (k / w) | 0, x = bl.x0 - 1 + (i + 0.5) / 2, z = bl.z0 - 1 + (j + 0.5) / 2, c = W.c(x, z);
+      if (F[c] < 1.2 && dA[c] < 1.7 && offRamp([[x - 1, z - 1], [x + 1, z - 1], [x + 1, z + 1], [x - 1, z + 1]])) return true;
+      if (lab[c] !== bl.id) continue;
+      for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const I = i + a, J = j + b; if (I < 0 || J < 0 || I >= w || J >= h || g[I + w * J]) continue; g[I + w * J] = 2; st.push(I + w * J); }
+    }
+    return false;
+  };
+  let removed = 0;
+  const openYard = (Y) => {
+    const Q = rows.find((r) => r.Y === Y); if (!Q || driveIn(Q)) return;
+    const cand = [];
+    for (const p of Q.pend) {
+      // Häuser mit genau einer Straßenfront (keine Eckhäuser); schmal und auf Höhe des Hofs zuerst
+      const fr = p.q.map((a, i) => { const b = p.q[(i + 1) % 4]; return { l: Math.hypot(b[0] - a[0], b[1] - a[1]), m: [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2] }; }).filter((e) => Fs(e.m[0], e.m[1]) < Q.Z.set + 1.2 && dA[W.c(e.m[0], e.m[1])] < Q.Z.set + Q.ins + 2);
+      if (fr.length !== 1 || fr[0].l < 7) continue;
+      cand.push({ p, v: Math.abs(thAt(fr[0].m[0], fr[0].m[1]) - Y.y) * 8 + Math.abs(fr[0].l - 10) });
+    }
+    cand.sort((a, b) => a.v - b.v);
+    for (const { p } of cand) {
+      const o = Q.placed.find((k) => k.q === p.q); if (!driveIn(Q, o)) continue;
+      Q.pend.splice(Q.pend.indexOf(p), 1); Q.placed.splice(Q.placed.indexOf(o), 1);
+      const fi = footprints.findIndex((f) => f[0] === p.q); footprints.splice(fi, 1);
+      markCells(p.q, (c) => { mask[c] = 0; });
+      for (const [q, v] of footprints) { const b = bbOf(q); if (!(b[2] < o.b[0] - 1 || b[0] > o.b[2] + 1 || b[3] < o.b[1] - 1 || b[1] > o.b[3] + 1)) markCells(q, (c) => { mask[c] = v; }); }
+      stats[p.ht >= 26 ? 'high' : 'mid']--; removed++;
+      for (const c of Y.core) coreMap[c] = -1;
+      curT = Q.t; Object.assign(Y, flatYard(Q.bl, Q.Z));   // Hof mit neuer Einfahrt: Höhe und Lage neu
+      for (const c of Y.core) coreMap[c] = Y.id;
+      return;
+    }
   };
   const carSpot = (Y, x, z, hx, hz) => {
     const q = rect([x - hx * 2.4 + hz * 1.15, z - hz * 2.4 - hx * 1.15], [hx, hz], [-hz, hx], 0, 4.8, 0, 2.3);
@@ -1249,7 +1286,7 @@ export function buildHouses(W) {
     takeQ(q); return true;
   };
   const yardDeko = (Y) => ({ deko: 1, yb: Y.y + 0.12, yg: Y.y - 0.3, gar: [], cars: [] });
-  const garsAt = [];
+  const garsAt = [], nOrte = orte.length;
   // Startgarage: im Hof hinter der Blockecke am Bild (Julius, 2026-12-17), klein mit einem offenen Tor
   const START = [454, 285];
   const usable = yards.filter((Y) => Y.n > 0).sort((a, b) => Math.hypot(a.cx - START[0], a.cz - START[1]) - Math.hypot(b.cx - START[0], b.cz - START[1]));
@@ -1290,6 +1327,7 @@ export function buildHouses(W) {
   for (const Y of yards.filter((Y) => !Y.used && Y.n >= 450).sort((a, b) => hsh(a.id, 5) - hsh(b.id, 5))) {
     if (treffen >= 2) break;
     if (garsAt.some((g) => Math.hypot(g.x - Y.cx, g.z - Y.cz) < 200)) continue;
+    openYard(Y);
     const T = yardDeko(Y), t = Y.t, n = [-t[1], t[0]];
     for (const sg of [-1, 1]) for (let k = -3; k <= 3; k++) {
       const x = Y.cx + t[0] * k * 2.8 + n[0] * sg * 4.2, z = Y.cz + t[1] * k * 2.8 + n[1] * sg * 4.2;
@@ -1317,6 +1355,31 @@ export function buildHouses(W) {
       break;
     }
   }
+  // Jetzt stehen die Hofeinfahrten fest: Häuserzeilen planen (Fenster und Vorsprünge auch zur neuen Lücke hin)
+  for (const Q of rows) { if (Q.Y) for (const p of Q.pend) p.yg = Math.min(p.yg, Q.Y.y - 0.15); planPend(Q.placed, Q.pend, Q.Z.set + Q.ins); }
+  const shopOrte = [];
+  // Läden im Erdgeschoss bestehender Mittelhäuser, gut über die Stadt verteilt, Stile gemischt
+  {
+    const picks = [], used = new Set();
+    for (const kind of ['autohaus', 'tuning', 'makler', 'tuning', 'autohaus', 'makler', 'tuning']) {
+      let best = null, bv = -1e9;
+      for (const c of shopCand) {
+        if (used.has(c.T) || c.L < LADEN_MIN[kind] || c.dep < 8) continue;
+        const rr = Math.hypot(c.x - CENTER[0], c.z - CENTER[1]); if (rr > 460) continue;
+        let v = picks.length ? Math.min(...picks.map((p) => dist(p, c))) : 300 - rr;
+        if (picks.some((p) => p.style === c.style)) v -= 40;
+        v += hsh(c.T.id, c.ei, 77) * 10;
+        if (v > bv) { bv = v; best = c; }
+      }
+      if (!best) continue;
+      used.add(best.T);
+      const S = planLaden(best.T, best.ei, kind, best.T.id);
+      best.T.laden = S;
+      picks.push({ x: best.x, z: best.z, style: best.style });
+      shopOrte.push({ type: kind, name: { autohaus: 'Autohaus', tuning: 'Tuning', makler: 'Immobilienmakler' }[kind], x: S.ring.x, z: S.ring.z, y: thAt(S.ring.x, S.ring.z) + 0.15, stil: best.style });
+    }
+  }
+  orte.splice(nOrte, 0, ...shopOrte);   // Reihenfolge wie bisher: Läden vor den Hofgaragen
   // Einfamilienhäuser mit offener Garage (Immobilie): Tor auf, Auto drin
   for (const K of kleinGar.slice().sort((a, b) => hsh(a.id, 3) - hsh(b.id, 3))) {
     if (orte.filter((o) => o.size === 'haus').length >= 2) break;
@@ -1331,6 +1394,7 @@ export function buildHouses(W) {
       doors: [{ x0: -g.dw / 2, x1: g.dw / 2, h: 2.15, lift: true }], slots: [{ x: 0, z: CAR_Z, rot: 0 }], obst: [], wins: [], plaetze: 1, hebebuehnen: 0 };
     orte.push({ type: 'garage', size: 'haus', name: 'Haus mit Garage', x: r[0], z: r[1], y: thAt(r[0], r[1]) + 0.15, plaetze: 1, hebebuehnen: 0, room: R });
   }
+  stats.einfahrten = removed;
   stats.orte = orte.length; stats.hoefe = yards.length; stats.reihengaragen = reihen; stats.treffen = treffen;
 
   hwPark();
@@ -1355,6 +1419,8 @@ export function buildHouses(W) {
   // (im Straßenbereich nur oben neben einem Einschnitt: dort liegt die Fahrbahn tiefer und deckt den Boden nicht ab)
   const ditch = (c) => { for (let d = 1; d <= 10; d++) for (const o of [d, d * N]) for (const q of [c + o, c - o]) if (q >= 0 && q < NN && W.th[q] < G - 1.2 && !W.wat[q]) return true; return false; };
   for (let it = 4; it <= 10; it++) for (let c = 10 * N; c < NN - 10 * N; c++) if (!walk[c] && lab[c] < 0 && !W.wat[c] && !W.quay[c] && W.surf[c] !== B.SAND && W.th[c] >= G - 0.5 && dA[c] < 8 && (dA[c] > -0.5 || ditch(c)) && (walk[c - 1] === it || walk[c + 1] === it || walk[c - N] === it || walk[c + N] === it)) walk[c] = it + 1;
+  // Randzellen zwischen Block und Gehweg (halb Gehweg, halb Block) gehören zum breiten Gehweg dazu
+  for (let it = 1; it <= 2; it++) for (let c = N; c < NN - N; c++) if (!pv.wide[c] && lab[c] < 0 && dA[c] < 1.5 && !W.wat[c] && !W.gcnt[c] && [c - 1, c + 1, c - N, c + N, c - N - 1, c - N + 1, c + N - 1, c + N + 1].some((q) => pv.wide[q] === it)) pv.wide[c] = it + 1;
   // Meshes
   const mat = new THREE.MeshLambertMaterial({ vertexColors: true });
   const group = new THREE.Group(); group.name = 'haeuser';
@@ -1368,6 +1434,6 @@ export function buildHouses(W) {
     const m = new THREE.Mesh(g, mat); m.castShadow = m.receiveShadow = true; group.add(m);
   }
   stats.ms = Math.round(performance.now() - t0);
-  stats.towers = towers.length;
+  stats.towers = towers.length; stats.houses -= removed;
   return { group, mask, stats, bankLoops, towers, walk, pave: pv, orte, footprints };
 }
