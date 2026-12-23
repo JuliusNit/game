@@ -35,6 +35,12 @@ def schneide(a, sr):
     grenze = 0.1 * np.abs(a).max()
     return a * min(0.95 / np.abs(a).max(), 0.16 / np.sqrt(np.mean(a[np.abs(a) > grenze] ** 2)))
 
+def sprich(id):
+    """Satz mit fester Aussprache der Namen (nur für die Sprachausgabe, Untertitel bleiben)"""
+    t = J['zeilen'][id][1]
+    for a, b in R['aussprache'].items(): t = re.sub(rf'\b{a}\b', b, t)
+    return t
+
 def wort(t): return re.sub(r'[^a-zäöüß ]', '', t.lower().replace('-', ' ')).split()
 def treffer(soll, ist):
     a, b = ''.join(wort(soll)), ''.join(wort(ist))
@@ -63,15 +69,15 @@ def zeilen(ziel, nur):
         jobs.sort(key=lambda j: len(J['zeilen'][j[0]][1]))
         for i in range(0, len(jobs), 6):
             t = jobs[i:i + 6]
-            w, sr = m.generate_voice_clone(text=[J['zeilen'][id][1] for id, _ in t], language=['German'] * len(t), voice_clone_prompt=p * len(t))
+            w, sr = m.generate_voice_clone(text=[sprich(id) for id, _ in t], language=['German'] * len(t), voice_clone_prompt=p * len(t))
             for (id, k), a in zip(t, w): sf.write(ziel / f'{id}-{k}.wav', schneide(a, sr), sr)
         print(wer, st, len(ids), flush=True)
 
 def einzeln(ziel, nur):
     m = lade('VoiceDesign'); jobs = [(F, id) for F in R['einzeln'].values() for id in F['zeilen'] if not nur or id in nur for _ in range(5)]
-    for i in range(0, len(jobs), 15):
-        t = jobs[i:i + 15]
-        w, sr = m.generate_voice_design(text=[J['zeilen'][id][1] for _, id in t], language=['German'] * len(t), instruct=[F['stimme'] + ' ' + F['zeilen'][id] for F, id in t])
+    for i in range(0, len(jobs), 10):
+        t = jobs[i:i + 10]
+        w, sr = m.generate_voice_design(text=[sprich(id) for _, id in t], language=['German'] * len(t), instruct=[F['stimme'] + ' ' + F['zeilen'][id] for F, id in t])
         for k, ((_, id), a) in enumerate(zip(t, w)): sf.write(ziel / f'{id}-{(i + k) % 5}.wav', schneide(a, sr), sr)
 
 def waehlen(quelle, ziel):
