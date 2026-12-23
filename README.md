@@ -90,6 +90,7 @@ Doku: [Kernidee](docs/kernidee.md) · [Sessions](docs/sessions/)
 
 ## Änderungen
 
+- 2026-12-23 – **Renngegner auf der Minimap:** In Straßenrennen und Drag-Rennen ist jeder Gegner ein roter Pfeil in Fahrtrichtung, auf der Minimap und auf der großen Karte. Wer weiter weg ist, klebt kleiner und blasser am Kartenrand.
 - 2026-12-23 – **Ziellinie mit Bogen:** Am Ziel steht ein schwarz-weiß karierter Bogen über der Straße, darunter eine karierte Ziellinie von Bordstein zu Bordstein. Bei allen Straßenrennen, Straßen-Drifts und Drag-Rennen, nur während des Rennens. Die Füße stehen neben der Fahrbahn; wer dagegen fährt, prallt ab.
 - 2026-12-23 – **Hafen mit Kaimauer, Zug mit Fahrgeräusch:** Der Hafen fällt zum Meer nicht mehr schräg ab, sondern endet an einer senkrechten Kaimauer mit Pollern und Fendern. Das Gleis geht 22 m weiter bis vorn an die Kante. Der Zug ist drei Wagen lang (Lok, Wagen, Lok), rollt hörbar, macht „ta-tack“ und quietscht beim Bremsen.
 - 2026-12-23 – **Zug fährt in der Stadt:** Zwischen Hafen und Ostrand pendelt jetzt ein Zug über das Viadukt (Lok an beiden Enden, drei Wagen). An den drei Bahnübergängen gehen Schranken mit Blinklicht zu, Autos warten, Fußgänger drehen um. Die Räder sitzen auf den Schienen.
