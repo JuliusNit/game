@@ -44,8 +44,6 @@ export function freeSzene(list) { for (const m of list) { m.busy = null; if (m.m
 // Modell einmal bauen (ohne Punktlichter fürs Neon: nur der Lichtschein am Boden, spart Leistung)
 export function szeneModel(m, scene) {
   if (!m.model) { m.model = buildCarModel(m.stats, { glowLight: false, res: 1 / 16 }); // Szene-Autos in Welt-Feinheit (16/m): ~2 statt ~9 MB je Auto
-    m.model.headlight.clear(); scene.add(m.model.group);
-    // ohne Punktlicht: Schein größer und etwas höher (bei 3 cm verschwindet er im Gehweg)
-    if (m.model.underglow) { m.model.underglow.plane.scale.set(2.1, 1.45, 1); m.model.underglow.plane.position.y = 0.08; } }
+    m.model.headlight.clear(); scene.add(m.model.group); }
   return m.model;
 }

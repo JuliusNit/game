@@ -2966,7 +2966,7 @@ function updateCity(dt, t) {
   }
   updatePolice(dt, t);
   if (drag) drag.update(dt, t);
-  if (races) races.update(dt);
+  if (races) races.update(dt, night);
   updateShooting(dt);
   carCollisions();
   lights.update(dt);
@@ -3021,7 +3021,7 @@ function updateCity(dt, t) {
   if (playerModel.tailMat) playerModel.tailMat.opacity = braking ? 1 : 0.55;
   if (playerModel.tailLight) playerModel.tailLight.intensity = braking ? 5 : 2.2;
   // Unterboden-Neon flackert leicht
-  if (playerModel.underglow) { playerModel.underglow.light.intensity = night ? 10 : 3; playerModel.underglow.plane.material.opacity = (night ? 0.95 : 0.55) * (0.9 + Math.sin(t * 3) * 0.1); }
+  if (playerModel.underglow) { playerModel.underglow.light.intensity = night ? 10 : 3; playerModel.underglow.setGlow((night ? 0.95 : 0.55) * (0.9 + Math.sin(t * 3) * 0.1)); }
 
   // Rauch + durchgehende Reifenspuren an den Hinterrädern
   // Rauch nur bei kräftigem Durchdrehen (Burnout) oder im Drift; leichter Schlupf beim Anfahren raucht nicht (Julius, 2026-12-21)
