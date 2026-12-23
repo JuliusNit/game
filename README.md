@@ -89,6 +89,7 @@ Doku: [Kernidee](docs/kernidee.md) · [Sessions](docs/sessions/)
 
 ## Änderungen
 
+- 2026-12-23 – **Eigene Stimme tiefer:** Deine Spielfigur spricht noch einen knappen Halbton tiefer.
 - 2026-12-23 – **Natürliche Stimmen, Voss ist eine Frau:** Die 72 Sätze von Intro und Begleiter neu gesprochen (Qwen3-TTS statt Piper), frei und in Alltagssprache statt vorgelesen; Texte dafür lockerer. Voss ist jetzt eine Frau mit warmer, tiefer Stimme, du hast eine junge Männerstimme, Milo und die Krähe sind ebenfalls neu. Das Radio rauscht nicht mehr und verzerrt nur ab und zu ganz kurz, der Funk von Milo und den Krähen ist klarer.
 - 2026-12-23 – **Rennen mit 4 bis 12 Autos, kleiner Kasten auf der Karte:** Straßenrennen haben jetzt 4, 6, 8, 10 oder 12 Teilnehmer (mit dir): lange Strecken viele, kurze und sehr kurvige wenige. Aufstellung in Zweierreihen, in großen Feldern startest du in der Mitte. Gemischte Automodelle statt zehnmal desselben. Bei mehr Teilnehmern zahlt jeder weniger Startgeld, der Gewinn bleibt gleich. Wer im Ziel ist, macht Platz. Der Kasten auf der Karte ist viel kleiner und zeigt nur noch Klasse, Geld, Teilnehmerzahl und Autos; „Annehmen“ ist weg, es gibt nur „Hinfahren“.
 - 2026-12-23 – **Kein Bewusstlos-Werden mehr:** Ohne Fahndung sinkt das Leben höchstens auf 1 und erholt sich dann wieder. Man wird nicht mehr neben das Auto versetzt und verliert den Auftrag nicht. In einer Verfolgung kann man weiterhin sterben.
