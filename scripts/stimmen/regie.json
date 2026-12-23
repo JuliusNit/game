@@ -6,12 +6,16 @@
         "normal": [
           "Test, test. Hier ist der Nachtfunk. Und du da, im grauen Benz. Ja, genau du. Nee, nicht das Radio. Ich. Kannst mich Voss nennen. Ich krieg alles mit, was hier in der Stadt schnell fährt.",
           ""
+        ],
+        "wach": [
+          "Pass auf, die sind direkt hinter dir. Bieg da vorne ab und bleib nicht stehen. Los, du schaffst das.",
+          "Wach und eindringlich, etwas schneller, ernsthaft besorgt um ihr Gegenüber, aber beherrscht. Kein Geschrei."
         ]
       }
     },
     "du": {
       "stimme": "Ein junger deutscher Mann, 19 bis 20 Jahre alt, mit heller, eher hoher, jugendlicher Männerstimme (Tenor), klar und lebendig. Er spricht spontan und echt wie im wirklichen Leben, nicht vorgelesen, nie genervt oder gelangweilt, mit deutlicher, aber glaubwürdiger Gefühlsregung und lebhafter Satzmelodie.",
-      "hoehe": 0.95,
+      "hoehe": 0.91,
       "stimmungen": {
         "locker": [
           "Äh... redet mein Radio grad mit mir? Okay... und was willst du von mir? Und wer sind die zwei dunklen Autos hinter uns? Milo! Die Karre glänzt ja richtig.",
@@ -48,6 +52,15 @@
           "Langsam, kalt, verächtlich."
         ]
       }
+    },
+    "bote": {
+      "stimme": "Ein deutscher Mann, etwa vierzig, mit tiefer, trockener, leicht rauchiger Stimme. Vorsichtig und sachlich, redet wie im normalen Leben, nicht vorgelesen, nicht theatralisch, kein Bösewicht.",
+      "stimmungen": {
+        "knapp": [
+          "Stell den Wagen da hinten ab und mach das Licht aus. Wir machen das kurz und ohne großes Gerede.",
+          "Gedämpft und knapp, steht direkt vor seinem Gegenüber, ein Hauch von trockenem Humor."
+        ]
+      }
     }
   },
   "zeilen": {
@@ -55,7 +68,12 @@
     "p09": "wut",
     "p11": "wut",
     "m05": "panik",
-    "m06": "panik"
+    "m06": "panik",
+    "l_verdacht": "wach",
+    "l_jagd": "wach",
+    "l_weg": "wach",
+    "l_knapp": "wach",
+    "p_krass": "wut"
   },
   "einzeln": {
     "du": {
@@ -70,7 +88,22 @@
         "p08": "Gerade aufgewacht, verwirrt, außer Atem, ängstlich, beim zweiten Satz drängend.",
         "p09": "Fassungslos und aufgebracht, den Tränen nahe, die Stimme zittert vor Wut.",
         "p10": "Aufgewühlt und misstrauisch, will es unbedingt wissen, wird eindringlich.",
-        "p11": "Entschlossen und aufgebracht, voller Wut im Bauch, angespannt."
+        "p11": "Entschlossen und aufgebracht, voller Wut im Bauch, angespannt.",
+        "l02": "Gut gelaunt, ein bisschen stolz, dann neugierig, die Frage geht am Ende hoch.",
+        "l04": "Völlig überrascht, lacht kurz ungläubig, dann neugierig.",
+        "l06": "Neugierig und etwas misstrauisch, senkt die Stimme.",
+        "p_hol1": "Etwas überrumpelt, unsicher, aber höflich.",
+        "p_nein": "Aufgewühlt und hin- und hergerissen, schlechtes Gewissen, zögert.",
+        "p_nerv1": "Sehr nervös, atmet schnell, redet sich selbst gut zu.",
+        "p_nerv2": "Sehr aufgeregt, außer Atem, die Stimme zittert leicht.",
+        "p_nerv3": "Hektisch und nervös, beim letzten Satz beschwört er sich selbst.",
+        "p_nerv4": "Fleht leise und angespannt vor sich hin, beim zweiten Mal drängender.",
+        "p_nerv5": "Angespannt und ängstlich, malt sich aus, was passiert.",
+        "p_streife": "Erschrickt, dann angespannt und vorsichtig, senkt die Stimme.",
+        "p_verdacht": "Aufgeschreckt und panisch, spricht schnell.",
+        "p_gib": "Erleichtert, noch etwas außer Atem, freundlich.",
+        "m_warn": "Müde, gähnt fast, spricht langsam und weich.",
+        "m_auf": "Ausgeschlafen und frisch, zufrieden, voller Tatendrang."
       }
     },
     "milo": {
