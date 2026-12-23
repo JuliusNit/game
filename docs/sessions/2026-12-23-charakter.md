@@ -16,5 +16,5 @@
 
 ## Offen
 - Im Auto sitzt wie bisher niemand sichtbar (gilt für alle Autos).
-- Preise der Kleidung sind ein Vorschlag, Julius hat sie nicht vorgegeben.
+- Preise (Julius): T-Shirt 1.000 €, Jacken und Besonderes mehr, Schuhe ab 5.000 € steigend, Kopfbedeckungen 2.000 bis 10.000 €. Hosen und Brillen hat er nicht genannt, die sind passend gewählt.
 - Am echten Handy noch nicht getestet.
