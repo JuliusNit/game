@@ -1,6 +1,7 @@
 // Tuning-Teile, Garagen-Einrichtung, Spielstand (localStorage)
 
 import { ENGINES, CARS, CAL, carById, redline, peakPS } from './cars.js';
+import { altZuNeu, fehltIn, itemById } from './garagenKatalog.js';
 import { IMMO } from './immobilien.js';
 export { CARS, carById, ENGINES };
 
@@ -304,13 +305,8 @@ export const PAINTS = [
 ];
 export const NEONS = [0x00e5ff, 0xff2bd6, 0x39ff14, 0xff3b1f, 0x8a5cff];
 
-// Garagen-Einrichtung: Stufe 0 = nichts/Start
+// Beläge für den ganzen Raum: Stufe 0 = Start. Alles andere (Möbel, Werkzeug, Bühnen) sind Objekte aus garagenKatalog.js
 export const DECOR = {
-  tool: { name: 'Werkstatt-Werkzeug', items: [
-    { name: 'Alte Werkbank', price: 0, desc: 'Werkzeugstufe 1' },
-    { name: 'Werkzeugwagen + Wand', price: 2500, desc: 'Werkzeugstufe 2 – schaltet bessere Teile frei' },
-    { name: 'Profi-Werkzeug + Kompressor', price: 8000, desc: 'Werkzeugstufe 3 – alle Teile' },
-  ] },
   walls: { name: 'Wände', items: [
     { name: 'Wie das Gebäude', price: 0 }, { name: 'Verputzt', price: 600 }, { name: 'Weiß + Rennstreifen', price: 1500 },
   ] },
@@ -319,15 +315,6 @@ export const DECOR = {
   ] },
   light: { name: 'Beleuchtung', items: [
     { name: 'Eine Glühbirne', price: 0 }, { name: 'Neonröhren', price: 700 }, { name: 'LED + RGB-Streifen', price: 2200 },
-  ] },
-  poster: { name: 'Poster', items: [
-    { name: 'Keine', price: 0 }, { name: 'Ein Poster', price: 150 }, { name: 'Poster-Wand', price: 600 },
-  ] },
-  sofa: { name: 'Sofa-Ecke', items: [
-    { name: 'Leer', price: 0 }, { name: 'Alte Couch', price: 400 }, { name: 'Ledersofa + Tisch', price: 2000 },
-  ] },
-  gym: { name: 'Gym-Ecke', items: [
-    { name: 'Leer', price: 0 }, { name: 'Hantelbank', price: 500 }, { name: 'Rack + Boxsack', price: 1800 },
   ] },
 };
 
@@ -340,7 +327,7 @@ export function defaultState() {
   for (const k of Object.keys(PARTS)) { owned[k] = [0]; installed[k] = 0; }
   const start = newGarage();
   const decor = start.decor, decorOwned = start.decorOwned;
-  return { autosSelbst: true, garages: { start }, curGar: 'start', carGar: {}, money: 2000, bank: 0, rep: 0, owned, installed, paint: 0, paintsOwned: [0], neon: 0, decor, decorOwned, night: false, quality: 'auto', car: 'mx5', cars: [], setups: {}, starterPending: true, v: 4, char: null, kleidung: {}, weapons: ['pistole'], weapon: 'pistole', mag: {}, ammo: {},
+  return { autosSelbst: true, garages: { start }, curGar: 'start', carGar: {}, lager: {}, money: 2000, bank: 0, rep: 0, owned, installed, paint: 0, paintsOwned: [0], neon: 0, decor, decorOwned, night: false, quality: 'auto', car: 'mx5', cars: [], setups: {}, starterPending: true, v: 4, char: null, kleidung: {}, weapons: ['pistole'], weapon: 'pistole', mag: {}, ammo: {},
     tune: { ...TUNE_DEFAULT }, finish: 0, finishesOwned: [0], livery: 0, liveriesOwned: [0], accent: 1, rimColor: 0, caliperColor: 0, tireColor: 0 };
 }
 
@@ -411,12 +398,19 @@ export function loadState() {
   // Garagen (2026-12-20): Einrichtung je Garage, Stellplätze, jedes Auto steht in einer Garage.
   // Alte Spielstände: bisherige Einrichtung = Startgarage, die ersten zwei Autos stehen dort (zweiter Platz geschenkt)
   if (oldGar || !s.garages.start) {
-    const g = newGarage(); g.decor = { ...g.decor, ...(s.decor || {}) }; g.decorOwned = { ...g.decorOwned, ...(s.decorOwned || {}) };
+    const g = newGarage(); g.decor = { ...g.decor, ...(s.decor || {}) }; g.decorOwned = { ...g.decorOwned, ...(s.decorOwned || {}) }; delete g.items; delete g.neu;
     s.garages = { ...(s.garages || {}), start: g }; s.curGar = 'start'; s.carGar = {};
     [...new Set([s.car, ...(s.cars || [])].filter((id) => (s.cars || []).includes(id)))].slice(0, 2).forEach((id, i) => { s.carGar[id] = 'start'; if (i) g.slots[1] = 0; });
   }
-  for (const g of Object.values(s.garages)) {
+  for (const [gid, g] of Object.entries(s.garages)) {
     const n = newGarage();
+    // Raster-Garage (2026-12-23): alte Einrichtungs-Stufen werden zu Objekten (aufgestellt beim nächsten Betreten, Rest ins Lager)
+    if (!Array.isArray(g.items)) {
+      const u = altZuNeu(g.decor, s.infinite ? {} : g.decorOwned, !gid.startsWith('haus'));
+      g.items = []; g.neu = u.neu; for (const id of u.lager) lagerPlus(s, id);
+      for (const o of [g.decor || {}, g.decorOwned || {}]) for (const k of Object.keys(o)) if (!DECOR[k]) delete o[k];
+    }
+    g.items = g.items.filter((p) => itemById(p.id));
     g.decor = { ...n.decor, ...(g.decor || {}) }; g.decorOwned = { ...n.decorOwned, ...(g.decorOwned || {}) }; if (!Array.isArray(g.slots) || !g.slots.length) g.slots = [0];
   }
   if (!s.garages[s.curGar]) s.curGar = 'start';
@@ -447,14 +441,20 @@ export function switchCar(s, id) {
 export function saveState(s) {
   try { localStorage.setItem(SAVE_KEY, JSON.stringify(s)); } catch { memoryStore = JSON.parse(JSON.stringify(s)); }
 }
-// Werkzeugstufe: die beste Werkstatt aus allen eigenen Garagen
-export function toolLevel(s) { return s.infinite ? DECOR.tool.items.length : Math.max(...Object.values(s.garages || { a: s }).map((g) => g.decor.tool)) + 1; } // Testmodus: höchste Stufe
+// Was fehlt, um das Teil einzubauen? gid = in dieser Garage, ohne gid = in der am besten ausgestatteten eigenen. Testmodus: nichts
+export function fehlt(s, k, it, gid) {
+  if (s.infinite || !it || (it.tool || 1) < 2) return [];
+  if (gid && s.garages[gid]) return fehltIn(s.garages[gid], k, it);
+  return Object.values(s.garages).map((g) => fehltIn(g, k, it)).sort((a, b) => a.length - b.length)[0] || [];
+}
+// Lager: gekaufte Objekte, die gerade nirgends stehen (für alle Garagen gemeinsam)
+export function lagerPlus(s, id, n = 1) { s.lager ||= {}; s.lager[id] = Math.max(0, (s.lager[id] || 0) + n); if (!s.lager[id]) delete s.lager[id]; }
 
 // ---------- Garagen ----------
 export function newGarage() {
   const decor = {}, decorOwned = {};
   for (const k of Object.keys(DECOR)) { decor[k] = 0; decorOwned[k] = [0]; }
-  return { decor, decorOwned, slots: [0] };   // slots[0] = Arbeitsplatz, weitere: Ausbaustufe (garagenTypen.js SLOT_LEVELS)
+  return { decor, decorOwned, slots: [0], items: [], neu: ['buehne1', 'werkbank'] };   // slots[0] = Arbeitsplatz, weitere: Ausbaustufe (garagenTypen.js SLOT_LEVELS)
 }
 // in Garage gid wechseln (Einrichtung dieser Garage wird zu s.decor); legt sie an, wenn neu gekauft
 export function switchGarage(s, gid) {
