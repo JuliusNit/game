@@ -1,5 +1,6 @@
-// Absperrung der Straßenrennen (Julius, 2026-12-23): steht nur während des Rennens.
-//   Bande     rot-weiße Leitwand an beiden Rändern der Strecke, auch quer vor jeder Seitenstraße
+// Absperrung der Straßenrennen (Julius, 2026-12-23): steht nur während des Rennens
+// und nur in den Kurven (zu[i]); Geraden sind an den Seiten offen, dort gibt es auch keine Kollision.
+//   Bande     rot-weiße Leitwand an beiden Rändern der Kurve, auch quer vor Seitenstraßen in der Kurve
 //   Pfeile    leuchtende Winkel (nur die zwei Striche, kein Schaft) auf der Bande am äußeren Kurvenrand, in Fahrtrichtung
 //   Reifen    Stapel hinter der Bande überall dort, wo die Straße weiterginge
 // Die Grenze ist ein Schlauch um die Fahrbahn-Mitte der Rennlinie (rennlinie.js): links al[i], rechts ar[i] Meter.
@@ -19,7 +20,9 @@ const WEICH = 0.35;      // so viel der Drehung aus einem Stoß bleibt übrig
 const INNEN = 1.5;       // Meter, um die die Bande an engen Innenecken zurücksteht
 const MAST = 0.65;       // Abstand Streckengrenze–Mast (Bande steht dazwischen)
 const PUSH = 0.25;       // Mitte der Bande hinter der Streckengrenze
-const VOR = 14, NACH = 24;   // Verlängerung vor dem Start (mit Abschluss) und hinter dem Ziel (offen)
+const VOR = 14, NACH = 24;   // Verlängerung vor dem Start und hinter dem Ziel
+const KURVE = [10, 8];   // so viele Meter vor und nach der Kurve steht die Bande schon bzw. noch
+const DICK = 0.5, REIF = 1.7;   // Außenseite der Bande bzw. der Reifen hinter der Streckengrenze
 
 // Streckengrenze quer zur Mitte: Bordstein bis Bordstein (Mittelstreifen bis 3 m zählt mit, feste Wände nicht);
 // Einmündungen bis 26 m Breite werden übergangen, dort läuft die Grenze gerade weiter
@@ -84,6 +87,11 @@ export class Rennbarriere {
   constructor(line, world) {
     this.world = world;
     this.extend(line);
+    // Streckenmeter mit Absperrung: nur die Kurven
+    this.zu = new Uint8Array(this.M.length);
+    for (const t of this.turns()) this.zu.fill(1, Math.max(0, t.i0 - KURVE[0]), t.i1 + KURVE[1] + 1);
+    for (let i = 0, z = -99; i < this.zu.length; i++) if (this.zu[i]) { if (i - z < 12) this.zu.fill(1, z, i); z = i; }   // Kurve direkt an Kurve: kein Loch dazwischen
+    this.reif = new Uint8Array(this.M.length);   // Bit 1/2: hinter der linken/rechten Bande stehen Reifen
     const plan = this.plan();
     this.stats = { bande: plan.wall.length, pfeile: plan.arrow.length, reifen: plan.tire.length + plan.tireH.length };
     this.items = plan;
@@ -176,7 +184,7 @@ export class Rennbarriere {
         const y = W.topAt(x, z, p.y + 0.5); if (Math.abs(y - p.y) > 0.6) continue;
         if (this.dist(x, z, p.i - FAR, p.i + FAR, y) < 0.4) continue;
         const t = { x, y, z, i: p.i, hoch: back > 1, alt: this.others(x, z, y, p.i, 0.6) }, c = cell(x, z);
-        if (!grid.has(c)) grid.set(c, []); grid.get(c).push(t); tire.push(t);
+        if (!grid.has(c)) grid.set(c, []); grid.get(c).push(t); tire.push(t); this.reif[p.i] |= sg < 0 ? 1 : 2;
       }
       // Pfeile am Außenrand der Kurven
       for (const t of turns) {
@@ -194,7 +202,9 @@ export class Rennbarriere {
     for (const sg of [-1, 1]) {
       const off = sg < 0 ? l : r; let chain = [];
       for (let u = 0; u <= (n - 1) * 4; u++) {   // Viertelmeter, damit enge Außenkurven keine Sprünge haben
-        const i = u >> 2, e = M[Math.min(n - 1, i + 1)], a = M[i], f = (u & 3) / 4, mix = (p, q) => p + (q - p) * f;
+        const i = u >> 2;
+        if (!this.zu[i]) { if (chain.length) { dress(chain, sg); chain = []; } continue; }   // Gerade: offen
+        const e = M[Math.min(n - 1, i + 1)], a = M[i], f = (u & 3) / 4, mix = (p, q) => p + (q - p) * f;
         const m = { x: mix(a.x, e.x), y: mix(a.y, e.y), z: mix(a.z, e.z), dx: mix(a.dx, e.dx), dz: mix(a.dz, e.dz) }, D = Math.hypot(m.dx, m.dz) || 1;
         const nx = -m.dz / D * sg, nz = m.dx / D * sg, o0 = mix(off[i], off[Math.min(n - 1, i + 1)]); let o = o0, d;
         // bis auf den Umriss hinausschieben (außen in Kurven weit); Kurveninnenseite: liegt schon auf der Strecke
@@ -211,10 +221,6 @@ export class Rennbarriere {
       }
       dress(chain, sg);
     }
-    // Abschluss hinter dem Start
-    const m = M[0], cap = [];
-    for (let t = -l[0]; t <= r[0]; t += 0.5) { const x = m.x - m.dz * t, z = m.z + m.dx * t; cap.push({ x: x - m.dx * PUSH, z: z - m.dz * PUSH, y: base(x, z, m.y), i: 0, nx: -m.dx, nz: -m.dz }); }
-    dress(cap, 0);
     return { wall, arrow, tire: tire.filter((t) => !t.hoch), tireH: tire.filter((t) => t.hoch) };
   }
   // Kurven der Fahrbahn-Mitte: Stücke mit Radius unter 40 m und mindestens 30° Richtungsänderung (sg + = rechts)
@@ -276,28 +282,35 @@ export class Rennbarriere {
       p.mesh.visible = d > -SEE[0] && d < SEE[1] && p.alt.every((j) => Math.abs(j - i) >= a);
     }
   }
-  // Auto an der Grenze halten; idx = sein Streckenmeter. Glatte Bande: man rutscht daran entlang
+  // Auto an der Bande halten; idx = sein Streckenmeter. Glatte Bande: man rutscht daran entlang.
+  // Auf Geraden darf man seitlich hinaus; wer draußen ist (car.bandeAus), stößt in der Kurve von außen an die Bande.
   collide(car, idx) {
-    const { M } = this, i = idx + this.E, a = i - 14, b = i + 30;
+    const { M, zu } = this, i = idx + this.E, a = i - 14, b = i + 30;
     if (Math.abs(M[Math.max(0, Math.min(M.length - 1, i))].y - car.y) > 4) return 0;
+    const mitte = this.dist(car.x, car.z, a, b), jm = this.j;
+    // Seite wechselt nur, wo offen ist (kein Durchtunneln); neu aufgestellt oder weit weg: Lage übernehmen
+    if (jm < 0 || !zu[jm] || mitte > 4 || mitte < -2) car.bandeAus = mitte > 0;
+    const aus = car.bandeAus, sg = aus ? -1 : 1;
     let hit = 0;
     for (let it = 0; it < 3; it++) {
       const B = carBody(car), s = Math.sin(B.h), c = Math.cos(B.h); let best = null;
       for (const [f, q] of [[1, 1], [1, -1], [-1, 1], [-1, -1], [0, 1], [0, -1]]) {
         const px = B.x + s * B.hl * f + c * B.hw * q, pz = B.z + c * B.hl * f - s * B.hw * q;
-        let d = this.dist(px, pz, a, b), j = this.j, nx, nz;
-        if (j < 0) continue;
-        const m = M[j], along = (px - m.x) * m.dx + (pz - m.z) * m.dz;
-        if (j === M.length - 1 && along > 0.3) continue;              // hinter dem Ziel offen
-        if (j === 0 && along < 0) { d = -along; nx = m.dx; nz = m.dz; } // Abschluss hinter dem Start
-        else { const L = Math.hypot(m.x - px, m.z - pz) || 1; nx = (m.x - px) / L; nz = (m.z - pz) / L; }
-        if (d > 0 && d < 4 && (!best || d > best.depth)) best = { depth: d, nx, nz, px, pz };
+        let d = this.dist(px, pz, a, b); const j = this.j;
+        if (j < 0 || !zu[j]) continue;
+        const m = M[j], ox = px - m.x, oz = pz - m.z;
+        if (j === M.length - 1 && ox * m.dx + oz * m.dz > 0.3) continue;   // hinter dem Ziel offen
+        if (aus) d = (this.reif[j] & (oz * m.dx - ox * m.dz > 0 ? 2 : 1) ? REIF : DICK) - d;
+        const L = Math.hypot(ox, oz) || 1;
+        if (d > 0 && d < 4 && (!best || d > best.depth)) best = { depth: d, nx: -ox / L * sg, nz: -oz / L * sg, px, pz };
       }
       if (!best) break;
       const v0x = B.vx, v0z = B.vz, w0 = B.w;
+      // steht das Auto am Anfang der Bande schon halb darüber, wird es sanft zur Seite geschoben statt versetzt
+      const weg = Math.min(best.depth + 0.002, 0.12 + Math.max(0, -(v0x * best.nx + v0z * best.nz)) * 0.06);
       resolve({ x: 0, z: 0, m: Infinity, I: Infinity, vx: 0, vz: 0, w: 0 }, B, { ...best, depth: 0 }, 0.15, 0.08, false);
       B.w = w0 + (B.w - w0) * WEICH;   // Bande gibt nach: der Stoß verdreht das Auto nur wenig
-      B.x += best.nx * (best.depth + 0.002); B.z += best.nz * (best.depth + 0.002);
+      B.x += best.nx * weg; B.z += best.nz * weg;
       writeCar(car, B);
       hit = Math.max(hit, Math.hypot(B.vx - v0x, B.vz - v0z));
     }
