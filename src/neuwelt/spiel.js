@@ -35,6 +35,9 @@ export class SpielWelt {
     this.N = N; this.G = G; this.neu = true;
     this.rounds = []; this.barriers = []; this.trees = []; this.cacti = []; this.buildings = []; this.parkSpots = [];
     this.monuments = []; this.details = {}; this.parkings = []; this.piers = [];
+    // Gleis für den Zug (Mittellinie mit Höhe je Abtastpunkt)
+    const B = W.roads.find((R) => R.cls.rail);
+    this.railPath = finishPath(Array.from({ length: B.n }, (_, i) => ({ x: B.x[i], z: B.z[i], y: B.y[i] })).filter((p) => p.x < N - 2 && p.z < N - 2), false);   // nur bis zum Kartenrand
     this.collision();
     this.network();
     this.spots();
