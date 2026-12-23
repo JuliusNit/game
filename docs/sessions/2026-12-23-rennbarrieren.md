@@ -16,8 +16,14 @@ Die Rennstrecke soll nur während des Rennens von einer Barriere eingegrenzt sei
 ## Gemessen
 - `scripts/strecken/barriere.mjs [id|ci]`: Umriss, Masten, Pfeile je Kurve für alle 36 Strecken. `barriere-bild.mjs` zeichnet Draufsichten als SVG.
 - `scripts/strecken/rennsim.mjs` fährt jetzt mit Bande (`OHNE=1` ohne).
-MESSUNG
+- Nach dem Zusammenführen mit „jede Klasse schwerer“, Bot-Grip 0,64, je Strecke 1 Rennen: 0 Bilder außerhalb der Bande. Siege mit Bande 11/36 (D 5, C 1, B 1, A 2, S 2, S+ 0), ohne Bande 12/36 (3, 3, 1, 1, 1, 3). Resets 13 statt 17. Harte Stöße aller vier Autos je Rennen: D/C 8, B 14, A 15, S 20, S+ 34. Je Klasse ist die Stichprobe klein.
+- Im Spiel k-d6 mit Bot bis ins Ziel: kein Bild außerhalb, kein Verkehr auf der Strecke, danach Absperrung weg und Verkehr frei, rund 36 ms je Bild im Vorschaufenster.
+
+![Im Rennen bei Nacht](bilder/2026-12-23-rennbarrieren.jpg)
+![Reifen hinter der Bande](bilder/2026-12-23-rennbarrieren-reifen.jpg)
 
 ## Offen
+- Kleine Restlücken laut Messskript: hinter dem Start von k-d1 und k-a3, kurz vor dem Ziel von k-p3.
+- In S+ stoßen die Autos noch oft an die Bande.
 - Schwierigkeit mit Bot gemessen, nicht mit Julius' Fahrweise. Stellschrauben: `WEICH`, `INNEN` in `rennbarriere.js`.
 - Drift-Strecken, Drag-Rennen und das Intro haben keine Absperrung.

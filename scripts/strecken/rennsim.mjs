@@ -12,7 +12,7 @@ import { buildMatch, CLASSES } from '../../src/klassen.js';
 import { Car } from '../../src/car.js';
 import { carBody, writeCar, knock, boxContact, resolve } from '../../src/physics.js';
 const w = new SpielWelt(), nav = new Nav(w), sel = process.argv[2] || 'alle', N = +(process.argv[3] || 3), PG = +(process.argv[4] || 0.6);
-const dt = 1 / 60, MID = [40, 57, 72, 87, 104, 125];
+const dt = 1 / 60, MID = [40, 58, 75, 94, 119, 152];
 const K = {}, BN = {}, ANG = []; let stoesse = 0, draussen = 0, sumW = 0, sumN = 0, hang = 0;
 for (const p of KLASSENRENNEN) {
   if (sel !== 'alle' && sel !== p.id && +sel !== p.ci) continue;
@@ -22,7 +22,7 @@ for (const p of KLASSENRENNEN) {
   for (let run = 0; run < N; run++) {
     const x = MID[p.ci], cars = [];
     const mk = (st, i) => { const q = line.pts[[14, 14, 5, 5][i]], c = new Car(st, w), l = i % 2 ? Math.min(1.5, q.wr) : -Math.min(1.5, q.wl); c.reset(q.x - q.dz * l, q.z + q.dx * l, Math.atan2(q.dx, q.dz), q.y + 0.2); cars.push(c); return c; };
-    const foes = p.opp.map((id, i) => new Gegner(mk({ ...buildMatch(p.ci, x) }, i), FAHRER[id], line, i));
+    const foes = p.opp.map((id, i) => new Gegner(mk({ ...buildMatch(p.ci, x) }, i), FAHRER[id], line, i, 1, p.ci));
     const me = new Gegner(mk({ ...buildMatch(p.ci, x) }, 3), { spur: 0.1, schlenker: 0.3, block: 0, druck: 0.2, drift: 0.2, koennen: 1 }, line, 0);
     me.prof = speedProfile(line, 9.81 * Math.min(me.car.st.muF, me.car.st.muR) * PG, 6.5); me.me = true; me.react = 0.3;
     const all = [me, ...foes]; let t = 0, lastPos = null, touch = 0;

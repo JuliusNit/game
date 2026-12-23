@@ -66,7 +66,7 @@ function cloneModel(m) {
     wheels: m.wheels.map((w) => ({ ...w, pivot: R(w.pivot), spin: R(w.spin) })) };
   if (m.underglow) {
     const lights = m.underglow.lights.map(R);
-    out.underglow = { plane: R(m.underglow.plane), lights, light: { set intensity(v) { for (const l of lights) l.intensity = v / 2; } } };
+    out.underglow = { ...m.underglow, plane: R(m.underglow.plane), lights, light: { set intensity(v) { for (const l of lights) l.intensity = v / 2; } } };
   }
   return out;
 }
@@ -498,7 +498,7 @@ export class Traffic {
       if (!on) { m.beam.visible = false; continue; }
       m.group.position.set(c.x, c.y, c.z);
       m.group.rotation.set(0, c.heading + (c.slip || 0), 0);
-      if (m.underglow) m.underglow.plane.material.opacity = night ? 0.95 : 0.55;
+      if (m.underglow) m.underglow.setGlow(night ? 0.95 : 0.55);
       for (const w of m.wheels) w.spin.rotation.x = c.wheel;
       m.beam.visible = night && !c.dead; // Wrack: Licht aus
       if (m.headlight) m.headlight.visible = false;

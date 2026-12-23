@@ -12,6 +12,7 @@ import { buildLine } from './rennlinie.js';
 import { Rennbarriere } from './rennbarriere.js';
 import { Gegner, FAHRER, track } from './gegner.js';
 import { POOL, buildRoute, buildTour, lenClass, tourLimit, tourNeed } from './racepool.js';
+import { NEONS } from './tuning.js';
 import { CLASSES, classOfIndex, classBadge, perfIndex, buildMatch } from './klassen.js';
 
 const BET = 1500, PRIZE = 1.6;   // Einsatz (700 m, mal Klasse) und Preisgeld je Meter (mal Klasse)
@@ -210,7 +211,8 @@ export class StreetRaces {
     if (p.riv && Math.abs(p.rivX - x) < 1 && p.rivCar === car) return p.riv;
     if (!p.opp) { const k = Object.keys(FAHRER); p.opp = [0, 1, 2].map((i) => k[(Math.floor(p.len) * 7 + i * 5) % k.length]); }
     p.rivX = x; p.rivCar = car;
-    p.riv = p.opp.map((id, i) => ({ id, name: FAHRER[id].name, art: FAHRER[id], stats: buildMatch(ci, x, { car: i === 0 ? car : null, neon: true }) }));
+    const glow = Math.floor(Math.random() * NEONS.length);   // jeder Gegner eine andere Neonfarbe
+    p.riv = p.opp.map((id, i) => ({ id, name: FAHRER[id].name, art: FAHRER[id], stats: buildMatch(ci, x, { car: i === 0 ? car : null, glow: glow + i }) }));
     return p.riv;
   }
   offerStreet(spot) {
@@ -246,7 +248,7 @@ export class StreetRaces {
         darkGlow(model);
         city.add(model.group);
         car.syncModel(model);
-        return Object.assign(new Gegner(car, o.art, line, i, state.raceForm || 1), { name: o.name, stats, model });
+        return Object.assign(new Gegner(car, o.art, line, i, state.raceForm || 1, spot.ci ?? this.myClass()), { name: o.name, stats, model });
       });
       // Checkpoints: Linie quer über die Fahrbahn (Bordstein bis Bordstein) mit Flagge an jedem Ende, etwa alle 120 m;
       // die letzte ist das Ziel; der Reihe nach durchfahren
@@ -389,7 +391,7 @@ export class StreetRaces {
     if (!state.infinite) state.money += gain;
     if (pos === 1) state.rep = Math.min(100, (state.rep || 0) + 2 + (R.spot.cls === 'lang' ? 1 : 0));
     // die Gegner stellen sich auf dich ein: nach Siegen etwas schneller, nach Niederlagen etwas zahmer
-    state.raceForm = Math.max(0.93, Math.min(1.04, (state.raceForm || 1) + (pos === 1 ? 0.01 : pos === 2 ? -0.004 : -0.012)));
+    state.raceForm = Math.max(0.96, Math.min(1.04, (state.raceForm || 1) + (pos === 1 ? 0.01 : pos === 2 ? -0.004 : -0.012)));
     if (pos === 1) state.raceWins = { ...state.raceWins, [R.spot.id]: (state.raceWins?.[R.spot.id] || 0) + 1 };
     const prev = state.raceBest?.[R.spot.id], rec = R.me.done != null && (!prev || R.me.done < prev);
     if (rec) state.raceBest = { ...state.raceBest, [R.spot.id]: +R.me.done.toFixed(2) };
@@ -646,8 +648,13 @@ export class StreetRaces {
     }
     return out;
   }
-  update(dt) {
+  update(dt, night = true) {
     this.updateMeets(dt);
+    // Unterboden-Licht der Gegner: tags schwächer; in S/S+ pulsiert es, jedes Auto für sich
+    this.glowT = (this.glowT || 0) + dt;
+    const glow = (m, i) => m.underglow?.setGlow((night ? 0.95 : 0.65) * (m.underglow.lvl > 1 ? 0.86 + 0.14 * Math.sin(this.glowT * 4 + i * 2) : 1));
+    if (this.race) this.race.racers.forEach((o, i) => glow(o.model, i));
+    for (const m of this.offerMarks) m.spot?.meet?.models.forEach(glow);
     if (this.race) this.updateStreet(dt);
     if (this.drift) this.updateDrift(dt);
   }
@@ -670,10 +677,9 @@ export class StreetRaces {
 }
 
 function routeLen(r) { let L = 0; for (let i = 1; i < r.length; i++) L += Math.hypot(r[i].x - r[i - 1].x, r[i].z - r[i - 1].z); return L; }
-// Gegner-Autos ohne echte Scheinwerfer-Lichter (Leistung), Neon-Schein größer und höher (bei 3 cm verschwindet er im Gehweg)
+// Gegner-Autos ohne echte Scheinwerfer-Lichter (Leistung)
 function darkGlow(m) {
   m.headlight?.clear();
-  if (m.underglow) { m.underglow.plane.scale.set(2.1, 1.45, 1); m.underglow.plane.position.y = 0.08; }
 }
 function fmtT(s) { const m = Math.floor(s / 60), r = s - m * 60; return (m ? m + ':' + (r < 10 ? '0' : '') : '') + r.toFixed(1).replace('.', ','); }
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
