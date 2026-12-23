@@ -113,8 +113,11 @@ export function buildTrain() {
     const body = loco ? 1 : 4, stripe = loco ? 4 : 1;
     // Drehgestelle: Rahmen + je 2 Achsen mit runden Rädern auf beiden Seiten
     for (const zc of [28, L - 28]) {
-      g.box(4, 2, zc - 18, W - 5, 9, zc + 18, 5);
-      for (const dz of [-11, 11]) for (const x of [2, 3, W - 4, W - 3]) for (let y = 0; y < 14; y++) for (let z = zc + dz - 7; z <= zc + dz + 7; z++) {
+      for (const x of [7, W - 10]) { g.box(x, 5, zc - 18, x + 2, 9, zc + 18, 5); g.box(x, 10, zc - 5, x + 2, 11, zc + 5, 5); }   // Rahmenwangen außen
+      g.box(10, 8, zc - 4, W - 11, 11, zc + 4, 5);                                                                             // Querträger
+      for (const dz of [-11, 11]) g.box(10, 6, zc + dz - 1, W - 11, 7, zc + dz, 9);                                            // Achsen
+      // Räder auf Spurweite der Schienen (±0,72 m)
+      for (const dz of [-11, 11]) for (const x of [11, 12, 13, W - 14, W - 13, W - 12]) for (let y = 0; y < 14; y++) for (let z = zc + dz - 7; z <= zc + dz + 7; z++) {
         const d = Math.hypot(y + 0.5 - 7, z + 0.5 - (zc + dz)); if (d < 7) g.set(x, y, z, d < 2 ? 8 : d > 6 ? 9 : 7);
       }
     }
@@ -152,38 +155,46 @@ export function buildTrain() {
   return { loco: car(true), wagon: car(false) };
 }
 
+const END = 4;            // Abstand zum Streckenende beim Halt
+const RAD_Y = -0.07;      // Räder (Modell 0,35 m hoch) auf den Schienenkopf der neuen Welt (0,28 m)
 export class Train {
   constructor(scene, world) {
     this.world = world; this.path = world.railPath;
     const models = buildTrain();
     this.cars = [];
-    const n = 4;
+    // Neue Welt: Pendelzug mit Lok an beiden Enden, hält an beiden Streckenenden und fährt zurück, ohne zu wenden
+    this.pendel = !!world.neu;
+    const n = this.pendel ? 5 : 4;
     let off = 0;
     for (let i = 0; i < n; i++) {
-      const m = i === 0 ? models.loco : models.wagon;
+      const m = i === 0 || (this.pendel && i === n - 1) ? models.loco : models.wagon;
       const g = geometriesToGroup(m.geo);
+      g.rotation.order = 'YXZ';
       scene.add(g);
       this.cars.push({ g, len: m.len, off });
       off += m.len + 0.8;
     }
     this.total = off;
     this.s = 40; this.dir = 1; this.speed = 0; this.wait = 0; this.maxSpeed = 19;
+    if (this.pendel) this.s = this.total + END;
     this.crossing = world.railCrossing;
     // Bahnübergang: Schranken
     // Schranke über eine ganze Boulevard-Richtungsfahrbahn (9 m)
-    const AL = 144; // 16 Voxel/m: Schrankenbaum rot-weiß, Mast mit Andreaskreuz
+    const armGeo = (AL) => { // 16 Voxel/m: Schrankenbaum rot-weiß, Mast mit Andreaskreuz
     const sb = new VoxGrid(4, 4, AL);
     sb.box(0, 0, 0, 3, 3, AL - 1, 7); for (let z = 0; z < AL; z += 16) sb.box(0, 0, z, 3, 3, z + 7, 8);
     sb.box(1, 0, AL - 1, 2, 3, AL - 1, 3);
+    return sb.mesh(PAL, V16, [-2 * V16, -2 * V16, 0]);
+    };
     const post = new VoxGrid(20, 26, 8);
     cylY(post, 10, 4, 2.2, 0, 1, 3); cylY(post, 10, 4, 1.4, 2, 20, 3);
     for (let i = 0; i < 18; i++) for (const [x, y] of [[1 + i, 7 + i * 0.95], [18 - i, 7 + i * 0.95]]) post.box(x, Math.round(y), 0, x, Math.round(y) + 1, 0, (i >> 2) % 2 ? 7 : 8); // Andreaskreuz
-    const geoArm = sb.mesh(PAL, V16, [-2 * V16, -2 * V16, 0]);
     const geoPost = post.mesh(PAL, V16, [-10 * V16, 0, -4 * V16]);
     this.barriers = [];
+    if (this.pendel) this.uebergaenge(scene, world, armGeo, geoPost);
     const c = this.crossing;
     if (c) {
-      const post = CLS.boulevard.half + 1.2;
+      const geoArm = armGeo(144), post = CLS.boulevard.half + 1.2;
       for (const [side, dz] of [[-1, -5], [1, 5]]) {
         const base = new THREE.Group();
         base.position.set(c.x + side * post, world.topAt(c.x + side * post, c.z + dz, -100), c.z + dz);
@@ -202,6 +213,7 @@ export class Train {
   }
   update(dt, t) {
     const L = this.path.len;
+    if (this.pendel) return this.updatePendel(dt, t);
     if (this.wait > 0) { this.wait -= dt; this.speed = 0; }
     else {
       this.speed += (this.maxSpeed - this.speed) * Math.min(1, dt * 0.3);
@@ -233,15 +245,97 @@ export class Train {
       this.closed = near;
     }
   }
+  // Neue Welt: Bahnübergänge, wo eine Straße das Gleis auf gleicher Höhe kreuzt: je Fahrtrichtung eine Halbschranke rechts
+  uebergaenge(scene, world, armGeo, geoPost) {
+    const P = this.path.pts, X = this.crossings = [];
+    for (const e of world.graph.edges) {
+      const q = e.path.pts;
+      for (let i = 1; i < q.length; i++) for (let j = 1; j < P.length; j++) {
+        const a = q[i - 1], b = q[i], c = P[j - 1], d = P[j];
+        if (Math.abs(c.y - world.G) > 1 || Math.abs(c.x - a.x) + Math.abs(c.z - a.z) > 60) continue;
+        const den = (b.x - a.x) * (d.z - c.z) - (b.z - a.z) * (d.x - c.x); if (Math.abs(den) < 1e-6) continue;
+        const u = ((c.x - a.x) * (d.z - c.z) - (c.z - a.z) * (d.x - c.x)) / den, v = ((c.x - a.x) * (b.z - a.z) - (c.z - a.z) * (b.x - a.x)) / den;
+        if (u < 0 || u > 1 || v < 0 || v > 1) continue;
+        const x = a.x + u * (b.x - a.x), z = a.z + u * (b.z - a.z);
+        if (X.some((o) => Math.hypot(o.x - x, o.z - z) < 8)) continue;
+        X.push({ x, z, y: c.y, s: c.s, half: e.half, tx: c.tx, tz: c.tz, h: Math.atan2(b.x - a.x, b.z - a.z), zu: false });
+      }
+    }
+    for (const c of X) {
+      const post = c.half + 0.7, geoArm = armGeo(Math.round((post - 0.3) * 16)), sn = Math.sin(c.h), cs = Math.cos(c.h);
+      for (const side of [-1, 1]) {
+        const lx = side * post, lz = side * 5, x = c.x + lx * cs + lz * sn, z = c.z - lx * sn + lz * cs;
+        const base = new THREE.Group();
+        base.position.set(x, world.topAt(x, z, c.y + 0.5), z); base.rotation.y = c.h;
+        base.add(geometriesToGroup(geoPost));
+        const pivot = new THREE.Group(); pivot.position.set(0, 1.0, 0); pivot.rotation.y = -side * Math.PI / 2;
+        const hinge = new THREE.Group(); pivot.add(hinge); hinge.add(geometriesToGroup(geoArm)); base.add(pivot);
+        const lamp = new THREE.Mesh(new THREE.BoxGeometry(0.25, 0.25, 0.1), new THREE.MeshBasicMaterial({ color: 0x330000 }));
+        lamp.position.set(0, 1.05, side * 0.3); base.add(lamp);
+        scene.add(base);
+        this.barriers.push({ hinge, lamp, ang: 1.45, c });
+      }
+    }
+  }
+  // Freie Strecke (m) eines Autos bis zur Haltelinie vor einem geschlossenen Bahnübergang
+  haltVor(car) {
+    let best = Infinity;
+    for (const c of this.crossings || []) {
+      if (!c.zu || Math.abs(car.y - c.y) > 3) continue;
+      const rx = c.x - car.x, rz = c.z - car.z;
+      if (Math.abs(rx) > 45 || Math.abs(rz) > 45) continue;
+      const fx = Math.sin(car.heading), fz = Math.cos(car.heading), along = rx * fx + rz * fz;
+      const d = along - 6 - (car.hl ?? 2.3);
+      if (d > -1.5 && Math.abs(rx * fz - rz * fx) < c.half + 1 && Math.abs(fx * c.tx + fz * c.tz) < 0.7) best = Math.min(best, Math.max(0, d));
+    }
+    return best;
+  }
+  // Fußgänger: (x, z) auf dem Gleis eines geschlossenen Übergangs?
+  gleisZu(x, z) {
+    return (this.crossings || []).some((c) => c.zu && Math.hypot(x - c.x, z - c.z) < 14 && Math.abs((x - c.x) * c.tz - (z - c.z) * c.tx) < 3.5);
+  }
+  // Pendelzug: s = Spitze am Streckenende hin, der Zug belegt [s - total, s]; bremst vor den Enden, wartet, fährt zurück
+  updatePendel(dt, t) {
+    const s0 = this.total + END, s1 = this.path.len - END;
+    if (this.wait > 0) { this.wait -= dt; this.speed = 0; if (this.wait <= 0 && this.onHorn) this.onHorn(this.boxes[this.dir > 0 ? 0 : this.boxes.length - 1]); }
+    else {
+      const rest = this.dir > 0 ? s1 - this.s : this.s - s0;
+      this.speed = Math.min(this.speed + 0.9 * dt, this.maxSpeed, Math.sqrt(2 * 0.9 * Math.max(0, rest)) + 0.05);
+      const d = Math.min(rest, this.speed * dt);
+      this.s += this.dir * d;
+      if (rest - d < 0.02) { this.dir = -this.dir; this.wait = 10; this.speed = 0; }
+    }
+    this.boxes = [];
+    for (const c of this.cars) {
+      const sc = this.s - c.off - c.len / 2, dg = c.len / 2 - 28 * V16;   // Drehgestelle liegen auf dem Gleis
+      const a = pathAt(this.path, sc + dg), b = pathAt(this.path, sc - dg);
+      const x = (a.x + b.x) / 2, z = (a.z + b.z) / 2, y = (a.y + b.y) / 2 + RAD_Y;
+      const h = Math.atan2(a.x - b.x, a.z - b.z);
+      c.g.position.set(x, y, z);
+      c.g.rotation.set(-Math.atan2(a.y - b.y, Math.hypot(a.x - b.x, a.z - b.z)), h, 0);
+      this.boxes.push({ x, z, y, h, len: c.len });
+    }
+    // Schranken: zu, sobald der Zug in ~8 s kommt oder darauf steht; beim Halt davor bleiben sie offen
+    for (const c of this.crossings) {
+      const vor = this.wait > 3 ? 0 : 150;
+      c.zu = c.s > this.s - this.total - (this.dir < 0 ? vor : 0) - 6 && c.s < this.s + (this.dir > 0 ? vor : 0) + 6;
+    }
+    for (const br of this.barriers) {
+      br.ang += ((br.c.zu ? 0 : 1.45) - br.ang) * Math.min(1, dt * 2);
+      br.hinge.rotation.x = -br.ang;
+      br.lamp.material.color.setHex(br.c.zu && Math.floor(t * 3) % 2 ? 0xff2a1a : 0x330000);
+    }
+  }
   // Kollision mit Auto (Spieler/Polizei)
   // Der Zug hat praktisch unendliche Masse: er wird nicht gebremst, das Auto bekommt
   // den vollen Stoß am Kontaktpunkt (wird mitgerissen und dreht sich).
   collide(car, onHit) {
     let hit = false;
+    const v = this.pendel ? this.speed * this.dir : this.speed;
     for (const b of this.boxes || []) {
       if (car.y > b.y + 4 || car.y < b.y - 3 || Math.abs(car.x - b.x) > b.len / 2 + 5 || Math.abs(car.z - b.z) > b.len / 2 + 5) continue;
       const T = { x: b.x, z: b.z, h: b.h, hw: 1.5, hl: b.len / 2, m: Infinity, I: Infinity,
-        vx: Math.sin(b.h) * this.speed, vz: Math.cos(b.h) * this.speed, w: 0 };
+        vx: Math.sin(b.h) * v, vz: Math.cos(b.h) * v, w: 0 };
       const A = carBody(car);
       const ct = boxContact(T, A);
       if (!ct) continue;
@@ -381,6 +475,7 @@ export class Pedestrians {
       if (!p.e || Math.hypot(p.g.position.x - player.x, p.g.position.z - player.z) > 100) { this.place(p, player.x, player.z); if (!p.e) continue; }
       const e = p.e;
       p.s += p.dir * p.speed * dt;
+      if (this.zug) { const n = pathAt(e.path, p.s), v = pathAt(e.path, p.s - p.dir * p.speed * dt); if (this.zug.gleisZu(n.x, n.z) && !this.zug.gleisZu(v.x, v.z)) p.dir *= -1; }   // Schranke zu: umdrehen
       p.t += dt;
       let r = this.walk(e, p.side, p.s);
       if (!r || p.s < e.a.clear + 1 || p.s > e.len - e.b.clear - 1) { p.dir *= -1; p.s += p.dir * p.speed * dt * 2; r = this.walk(e, p.side, p.s); if (!r) { p.e = null; p.g.visible = false; continue; } }
