@@ -36,11 +36,27 @@ const VMIN = 0.8, VMAX = 1.1;   // Grenzen der Tempo-Anpassung
 // mehr Kurventempo, der Favorit will weiter vorn sein, wartet weniger, wird am Schluss weniger nervös, macht weniger Fehler
 export const HART = [0.12, 0.24, 0.4, 0.5, 0.62, 0.9];
 
+// Fahrerfeld eines Rennens: die Hauptgegner opp zuerst, dann weitere Fahrer, die zur Klasse passen (FAHRER steht von zahm nach stark)
+export function fahrerfeld(opp, n, ci) {
+  const K = Object.keys(FAHRER), mitte = 1.5 + ci * 3;
+  const rest = K.filter((id) => !opp.includes(id)).sort((a, b) => Math.abs(K.indexOf(a) - mitte) - Math.abs(K.indexOf(b) - mitte));
+  return [...opp, ...rest].slice(0, n);
+}
+// Startplatz k (0 = ganz vorn) von n: Zweierreihen, 9 m Abstand; der letzte steht 5 m nach dem Streckenanfang rechts
+export function startplatz(line, k, n) {
+  const i = Math.min(line.pts.length - 1, 5 + 9 * (Math.ceil(n / 2) - 1 - (k >> 1))), q = line.pts[i];
+  const half = (q.wl + q.wr) / 2, l = (q.wr - q.wl) / 2 + (k % 2 ? 1 : -1) * Math.min(1.5, half);
+  return { i, x: q.x - q.dz * l, z: q.z + q.dx * l, h: Math.atan2(q.dx, q.dz), y: q.y };
+}
+
+// Platz des Spielers in der Aufstellung: zu viert ganz hinten, in großen Feldern mittendrin (12 Autos: Platz 7), sonst kommt er nie nach vorn
+export const spielerPlatz = (n) => (n <= 4 ? n - 1 : n >> 1);
+
 export class Gegner {
-  // rang 0 = Favorit (will vorn sein), 1, 2 dahinter; form = Anpassung an die letzten Ergebnisse des Spielers (0,94–1,05)
-  constructor(car, art, line, rang, form = 1, ci = 0) {
+  // rang 0 = Favorit (will vorn sein), 1, 2 dahinter, ab 3 das Mittelfeld hinter dem Spieler; form = Anpassung an die letzten Ergebnisse des Spielers (0,94–1,05)
+  constructor(car, art, line, rang, form = 1, ci = 0, feld = 4) {   // feld = Teilnehmer: je mehr, desto näher bleibt die Spitze am Spieler
     const h = HART[ci];
-    Object.assign(this, { car, art, line, rang, form, h });
+    Object.assign(this, { car, art, line, rang, form, h, feld });
     const mu = this.mu = Math.min(car.st.muF, car.st.muR);
     this.prof = speedProfile(line, 9.81 * mu * (GRIP + 0.035 * Math.min(h, 0.6)) * art.koennen, 6 + 0.5 * h);
     this.idx = 0; this.s = 0; this.lat = 0; this.off = 0;   // Fortschritt, seitliche Lage
@@ -63,9 +79,10 @@ export class Gegner {
     // jeder hat einen Wunschabstand, der langsam schwankt: mal zieht er vorbei, mal lässt er abreißen
     // im letzten Drittel werden die Vorderen nervös: der Vorsprung schmilzt, der Spieler kommt heran
     const nerv = this.nerv = Math.max(0, Math.min(1, (this.s / total - 0.6) / 0.25));
-    const wish = [7 + 18 * h, 10 * h, -9 + 8 * h][this.rang] - nerv * 16 * (1 - h) + Math.sin(this.t * 0.23 + this.rang * 2) * 9;
+    const wish = (this.rang < 2 ? [7 + 18 * h, 10 * h][this.rang] : -9 + 8 * h - (this.rang - 2) * (7 - 3 * h)) - (this.feld - 4) * 0.9 - nerv * 16 * (1 - h) + Math.sin(this.t * 0.23 + this.rang * 2) * 9;
     let p = 1;
-    if (gap > wish) p = 1 - Math.min(0.2 - 0.1 * h, (gap - wish) * 0.006);         // vorn: früher bremsen, Gas lupfen
+    const mitte = this.rang > 2;   // Mittelfeld: lässt den Spieler deutlicher vorbei, sonst hängt er in großen Feldern fest
+    if (gap > wish) p = 1 - Math.min(mitte ? 0.24 : 0.2 - 0.1 * h + (this.feld - 4) * 0.008, (gap - wish) * (mitte ? 0.009 : 0.006));         // vorn: früher bremsen, Gas lupfen
     else p = 1 + Math.min(0.1, (wish - gap) * 0.003);                    // hinten: mehr riskieren
     // Schluss: der Führende darf sich nicht mehr absetzen, wer hinten liegt, holt nicht mehr künstlich auf
     if (total - this.s < 220) p = Math.min(p, 0.97 + 0.06 * h);
@@ -99,7 +116,7 @@ export class Gegner {
       // hinter mir und nah dran: Tür zumachen – auf die Linie des Spielers, aber nur ein Schwenk alle 2 s
       if (o.me && g < -4.5 && g > -20 && A.block > 0.05) {
         if (this.blockT <= 0) { this.blockT = 1.2 + (1 - A.block) * 2; this.blockLat = o.lat; }
-        want += (this.blockLat - want) * A.block * (1 - (this.nerv || 0) * 0.5) * (kNow > 0.03 ? 0.6 : 0.9);
+        want += (this.blockLat - want) * A.block * (this.rang > 2 ? 0.3 : 1) * (1 - (this.nerv || 0) * 0.5) * (kNow > 0.03 ? 0.6 : 0.9);
       }
       // nebeneinander: Platz lassen; Drängler kommen bis auf wenige Zentimeter heran
       if (Math.abs(g) <= 4.8) {

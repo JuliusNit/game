@@ -86,7 +86,7 @@ function spans(ci) {
 
 // Gegner-Auto, das zum Auto des Spielers passt: gleicher Leistungsindex x (± spread), immer in Klasse ci und mit
 // Teilen, die zur Klasse passen (BAU). car = Wunschmodell (z. B. das des Spielers); glow = Nummer der Neonfarbe (NEONS)
-export function buildMatch(ci, x, { car = null, spread = 1.5, glow = null } = {}) {
+export function buildMatch(ci, x, { car = null, spread = 1.5, glow = null, oft = null } = {}) {
   const lo = CLASSES[ci].lo, hi = hiOf(ci);
   const target = Math.max(lo + 0.5, Math.min(hi - 0.5, x + (Math.random() * 2 - 1) * spread));
   const mix = (a) => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
@@ -94,6 +94,12 @@ export function buildMatch(ci, x, { car = null, spread = 1.5, glow = null } = {}
   // jedes Modell gleich wahrscheinlich, auch wenn es mit mehreren Motoren passt; Wunschmodell zuerst
   const seen = new Set(), pool = [...fits.filter((s) => s.id === car).slice(0, 2), ...fits.filter((s) => s.id !== car && !seen.has(s.id) && seen.add(s.id))];
   if (!pool.length) pool.push(...[...all].sort((a, b) => Math.max(a.lo - target, target - a.hi) - Math.max(b.lo - target, target - b.hi)).slice(0, 3));
+  // großes Feld (oft = { Modell: wie oft schon dabei }): das seltenste Modell, das in der Klasse höchstens 14 Punkte entfernt ist
+  if (oft) {
+    const weg = (s) => Math.max(0, s.lo - target, target - s.hi), frei = mix(all.filter((s) => s.lo < hi && s.hi >= lo && weg(s) <= 14));
+    frei.sort((a, b) => (oft[a.id] || 0) - (oft[b.id] || 0) || weg(a) - weg(b));
+    if (frei.length) pool.splice(0, pool.length, frei[0]);
+  }
   let best = null;
   for (const c of pool.slice(0, 5)) {
     const look = pickLook(ci, glow), jit = PERF.map(() => 0.8 + Math.random() * 0.4);

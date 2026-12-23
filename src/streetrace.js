@@ -10,7 +10,7 @@ import { buildMarkerIcon } from './markericon.js';
 import { COURSES, buildCourse, locate, ConeField, buildGateLine } from './driftcourse.js';
 import { buildLine } from './rennlinie.js';
 import { Rennbarriere } from './rennbarriere.js';
-import { Gegner, FAHRER, track } from './gegner.js';
+import { Gegner, FAHRER, track, fahrerfeld, startplatz, spielerPlatz } from './gegner.js';
 import { POOL, buildRoute, buildTour, lenClass, tourLimit, tourNeed } from './racepool.js';
 import { NEONS } from './tuning.js';
 import { CLASSES, classOfIndex, classBadge, perfIndex, buildMatch } from './klassen.js';
@@ -97,11 +97,14 @@ export class StreetRaces {
   // Geld eines Angebots (für die Karte): höchstens möglicher Gewinn (Sieg bzw. Gold-Medaille)
   money(p) {
     if (p.kind === 'drag') return Math.round(8000 * CLASSES[this.myClass()].k / 50) * 50;   // größte Wette (dragrace.js)
-    if (p.kind === 'street') return this.prize(p) + this.bet(p) * (p.opp?.length || 3);
+    if (p.kind === 'street') return this.prize(p) + this.bet(p) * (this.teilnehmer(p) - 1);
     return Math.floor(p.need[0] / 20) + this.medalPay(p, 0);
   }
-  // Einsatz wächst mit der Streckenlänge (700 m = Grundeinsatz, 0,6- bis 2-fach)
-  bet(p) { return Math.round(BET * CLASSES[p.ci ?? this.myClass()].k * Math.max(0.6, Math.min(2, p.len / 700)) / 50) * 50; }
+  // Teilnehmer samt Spieler: 4 bis 12, immer gerade (neue Welt: TEILNEHMER in klassenrennen.js, sonst nach Länge)
+  teilnehmer(p) { return p.n || Math.max(4, Math.min(12, 2 * Math.round(p.len / 330))); }
+  // Einsatz wächst mit der Streckenlänge (700 m = Grundeinsatz, 0,6- bis 2-fach); bei mehr Teilnehmern zahlt jeder weniger,
+  // der Topf bleibt gleich (wie mit drei Gegnern)
+  bet(p) { return Math.round(BET * CLASSES[p.ci ?? this.myClass()].k * Math.max(0.6, Math.min(2, p.len / 700)) * 3 / (this.teilnehmer(p) - 1) / 10) * 10; }
   prize(p) { return Math.round(p.len * PRIZE * CLASSES[p.ci ?? this.myClass()].k / 50) * 50; }
   // Leistungsindex und -klasse des Spieler-Autos (0 = D … 5 = S+)
   myIndex() { const st = this.c.playerStats(); if (this.piOf !== st) { this.piOf = st; this.pi = perfIndex(st); } return this.pi; }
@@ -157,19 +160,10 @@ export class StreetRaces {
   }
   // Daten für die Info-Karte auf der großen Karte (karteSeite.js); Drag-Rennen: dragrace.js karte()
   karte(p) {
-    const ci = this.myClass(), fremd = this.fremd(p, ci), { state } = this.c;
-    if (p.kind === 'street') {
-      const best = state.raceBest?.[p.id], wins = state.raceWins?.[p.id];
-      const gegner = fremd ? p.opp.map((id) => ({ id, name: FAHRER[id].name, text: FAHRER[id].stil })) : this.rivals(p).map((o) => ({ id: o.id, name: o.name, auto: o.stats.carName, text: o.art.stil }));
-      return { klasse: p.ci ?? ci, meine: ci, einsatz: this.bet(p), gewinn: this.bet(p) * gegner.length + this.prize(p), gegner,
-        zusatz: [wins ? `${wins}× gewonnen` : '', best ? `Bestzeit ${fmtT(best)} s` : ''].filter(Boolean).join(' · ') };
-    }
-    const best = Math.floor(state.driftBest?.[p.name] || 0);
-    return { klasse: null, meine: ci, einsatz: 0, gewinn: this.medalPay(p, 0), gegner: [],
-      zusatz: `Allein gegen die Uhr. ${MEDALS.map((m, i) => `${m[0]} ab ${p.need[i].toLocaleString('de-DE')} Punkten: +${this.c.fmt(this.medalPay(p, i))}`).join('<br>')}<br>Dazu 1 € je 20 Punkte${best ? ` · Bestwert ${best.toLocaleString('de-DE')}` : ''}` };
+    const ci = this.myClass();
+    if (p.kind === 'street') return { meine: ci, einsatz: this.bet(p), gewinn: this.bet(p) * (this.teilnehmer(p) - 1) + this.prize(p), n: this.teilnehmer(p), autos: this.fremd(p, ci) ? '' : autoListe(this.rivals(p)) };
+    return { meine: ci, einsatz: 0, gewinn: this.medalPay(p, 0) };
   }
-  // auf der Karte angenommen und am Start angekommen: ohne zweites Fragen losfahren
-  starte(p) { if (p.kind === 'street') this.startStreet(p); else this.startDrift(p); }
 
   // ---------------------------------------------------------------- Oberfläche
   buildUI() {
@@ -180,7 +174,8 @@ export class StreetRaces {
   }
   show(html) { this.el.innerHTML = html; this.el.classList.remove('hidden'); this.c.setDialog(true); }
   hide() { this.el.classList.add('hidden'); this.c.setDialog(false); }
-  loading(logo, text, color, then) {
+  // schritte: Arbeit, die hinter dem Ladebild Stück für Stück läuft (je ein Schritt pro Bild), then kommt danach
+  loading(logo, text, color, then, schritte = []) {
     this.load.querySelector('#race-logo').innerHTML = logo;
     this.load.querySelector('#race-load-t').textContent = text;
     this.load.style.setProperty('--acc', color);
@@ -190,7 +185,11 @@ export class StreetRaces {
     bar.style.transition = 'none'; bar.style.width = '0%';
     requestAnimationFrame(() => { bar.style.transition = 'width 1.6s linear'; bar.style.width = '100%'; });
     this.c.audio.beep(440, 0.08);
-    setTimeout(() => { then(); this.load.classList.add('hidden'); this.c.setDialog(false); this.c.resetCamera(); }, 1700);
+    const t0 = performance.now(), weiter = () => {
+      if (schritte.length) { schritte.shift()(); setTimeout(weiter, 30); return; }
+      setTimeout(() => { then(); this.load.classList.add('hidden'); this.c.setDialog(false); this.c.resetCamera(); }, Math.max(0, 1700 - (performance.now() - t0)));
+    };
+    setTimeout(weiter, 60);
   }
   offer(m) {
     if (this.active) return;
@@ -204,10 +203,16 @@ export class StreetRaces {
   rivals(p) {
     const x = this.myIndex(), ci = this.myClass(), car = this.c.state.car;
     if (p.riv && Math.abs(p.rivX - x) < 1 && p.rivCar === car) return p.riv;
-    if (!p.opp) { const k = Object.keys(FAHRER); p.opp = [0, 1, 2].map((i) => k[(Math.floor(p.len) * 7 + i * 5) % k.length]); }
+    const n = this.teilnehmer(p) - 1, k = Object.keys(FAHRER);
+    p.feld ||= fahrerfeld(p.opp || [0, 1, 2].map((i) => k[(Math.floor(p.len) * 7 + i * 5) % k.length]), n, ci);
     p.rivX = x; p.rivCar = car;
     const glow = Math.floor(Math.random() * NEONS.length);   // jeder Gegner eine andere Neonfarbe
-    p.riv = p.opp.map((id, i) => ({ id, name: FAHRER[id].name, art: FAHRER[id], stats: buildMatch(ci, x, { car: i === 0 ? car : null, glow: glow + i }) }));
+    const oft = {};   // gemischtes Feld: nicht zehnmal dasselbe Auto
+    p.riv = p.feld.map((id, i) => {
+      const stats = buildMatch(ci, x, { car: i === 0 ? car : null, glow: glow + i, oft: i ? oft : null });
+      oft[stats.carId] = (oft[stats.carId] || 0) + 1;
+      return { id, name: FAHRER[id].name, art: FAHRER[id], stats };
+    });
     return p.riv;
   }
   offerStreet(spot) {
@@ -217,7 +222,7 @@ export class StreetRaces {
     const mine = this.pool.filter((p) => p.kind === 'street' && p.ci === ci), won = mine.filter((p) => wins[p.id]).length;
     this.show(`<div class="drag-box race-green"><div class="drag-title">STRASSENRENNEN</div>
       <div class="drag-sub">${classBadge(ci)} <b>${spot.name}</b> · ${spot.len} m${spot.laps > 1 ? ` · ${spot.laps} Runden` : ''}<br>${spot.desc}</div>
-      ${riv.map((o) => `<div class="race-riv">${this.c.avatar ? `<img class="ava" src="${this.c.avatar(o.id)}" alt="">` : ''}<div><b>${o.name}</b> · ${o.stats.carName}<br><span>${o.art.stil}</span></div></div>`).join('')}
+      <div class="drag-sub"><b>${riv.length + 1} Teilnehmer</b><br>${autoListe(riv)}</div>
       <div class="drag-sub">Alle Autos sind so stark wie deins (${this.c.playerStats().carName}). Durch die Checkpoints ins Ziel: Platz 1 kassiert alles, Platz 2 bekommt den Einsatz zurück.</div>
       <div class="drag-sub">Einsatz <b>${fmt(bet)}</b> · Sieg <b>+${fmt(bet * riv.length + this.prize(spot))}</b>${best ? ` · Bestzeit ${fmtT(best)} s` : ''}${mine.length ? `<br>Klasse ${CLASSES[ci].id}: ${won} von ${mine.length} Rennen gewonnen${wins[spot.id] ? ' (dieses schon)' : ''}` : ''}</div>
       <button class="big" id="race-go"${can ? '' : ' disabled'}>${can ? 'Rennen fahren' : 'Zu wenig Geld'}</button><button class="big alt" id="race-no">Lieber nicht</button></div>`);
@@ -226,24 +231,23 @@ export class StreetRaces {
   }
   startStreet(spot) {
     const { world, Car, buildCarModel, city, player, state } = this.c;
-    const riv = this.rivals(spot), bet = this.bet(spot);
-    this.loading('STREET<span>RACE</span>', `${riv.map((o) => o.name).join(', ')} und du · Einsatz ${this.c.fmt(bet)}`, '#2ecc71', () => {
+    const riv = this.rivals(spot), bet = this.bet(spot), modelle = [];
+    // Autos hinter dem Ladebild einzeln bauen; Mittelfeld gröber: schneller fertig, weniger Dreiecke
+    const bauen = riv.map((o, i) => () => { const m = modelle[i] = buildCarModel({ ...o.stats }, { glowLight: false, ...(i > 2 && { res: 1 / 16 }) }); darkGlow(m); });
+    this.loading('STREET<span>RACE</span>', `${riv.length + 1} Autos am Start · Einsatz ${this.c.fmt(bet)}`, '#2ecc71', () => {
       const line = spot.line ||= buildLine(spot.route, world);
-      // Startaufstellung: zwei Reihen (14 m und 5 m nach Streckenanfang), rechts und links nebeneinander; Spieler hinten
-      const slot = (s, sd) => { const q = line.pts[s], half = (q.wl + q.wr) / 2, l = (q.wr - q.wl) / 2 + sd * Math.min(1.5, half);
-        const x = q.x - q.dz * l, z = q.z + q.dx * l; return { x, z, h: Math.atan2(q.dx, q.dz), y: world.topAt(x, z, q.y + 0.5) }; };
-      const slots = [slot(14, -1), slot(14, 1), slot(5, -1)], ps = slot(5, 1);
+      // Startaufstellung in Zweierreihen, der Favorit vorn, der Spieler hinten bzw. in großen Feldern mittendrin
+      const N = riv.length + 1, mein = spielerPlatz(N), slot = (k) => { const q = startplatz(line, k, N); q.y = world.topAt(q.x, q.z, q.y + 0.5); return q; }, ps = slot(mein);
       this.closeMeet(spot); spot.meetTry = 1;   // die Gegner stellen sich zum Start auf (bzw. schauen nicht mehr zu)
       player.reset(ps.x, ps.z, ps.h, ps.y + 0.3);
       const racers = riv.map((o, i) => {
-        const s = slots[i], stats = { ...o.stats };
+        const s = slot(i < mein ? i : i + 1), stats = { ...o.stats };
         const car = new Car(stats, world);
         car.reset(s.x, s.z, s.h, s.y + 0.3);
-        const model = buildCarModel(stats, { glowLight: false });
-        darkGlow(model);
+        const model = modelle[i];
         city.add(model.group);
         car.syncModel(model);
-        return Object.assign(new Gegner(car, o.art, line, i, state.raceForm || 1, spot.ci ?? this.myClass()), { name: o.name, stats, model });
+        return Object.assign(new Gegner(car, o.art, line, i, state.raceForm || 1, spot.ci ?? this.myClass(), N), { name: o.name, stats, model, idx: s.i, s: line.cum[s.i] });
       });
       // Checkpoints: Linie quer über die Fahrbahn (Bordstein bis Bordstein) mit Flagge an jedem Ende, etwa alle 120 m;
       // die letzte ist das Ziel; der Reihe nach durchfahren
@@ -263,13 +267,13 @@ export class StreetRaces {
       // Fußgänger bleiben draußen, Ampeln mitten auf der Strecke verschwinden solange
       world.gesperrt = (x, z, y) => { const i = (this.race?.me.idx || 0) + wall.E; return wall.dist(x, z, i - 80, i + 260, y) < 0.6; };
       this.c.lights?.ausblenden((h) => wall.dist(h.x, h.z, 0, wall.M.length, h.y) < 0.3);
-      this.race = { spot, bet, wall, ci: this.myClass(), line, route, total, racers, flag, cps, cp: 0, phase: 'count', clock: 0, me: { me: true, car: player, idx: 0, s: 0, lat: 0, off: 0, done: null, drift: 0 }, last: -1, near: [], nearT: 0 };
+      this.race = { spot, bet, wall, ci: this.myClass(), line, route, total, racers, flag, cps, cp: 0, phase: 'count', clock: 0, me: { me: true, car: player, idx: ps.i, s: line.cum[ps.i], lat: 0, off: 0, done: null, drift: 0 }, last: -1, near: [], nearT: 0 };
       // abgesperrte Strecke: gar kein Verkehr, Autos in den Seitenstraßen warten vor den Reifen
       this.c.traffic.setClear(route, 'sperre');
       this.showCp();
       this.hud.classList.remove('hidden');
       this.hud.innerHTML = 'Countdown …';
-    });
+    }, bauen);
   }
   // Checkpoint-Tor an Routenpunkt i: Fahrtrichtung aus der Route, Fahrbahnbreite seitlich abtasten
   // (nur Fahrbahn, Mittelstreifen bis 3 m wird überbrückt; Gehweg und Häuser zählen nicht)
@@ -342,8 +346,11 @@ export class StreetRaces {
     if ((R.nearT -= dt) <= 0) { R.nearT = 0.3; R.near = traffic.cars.filter((q) => !q.hidden && R.racers.some((o) => Math.abs(q.x - o.car.x) < 80 && Math.abs(q.z - o.car.z) < 80)); }
     // driftet der Spieler viel, stellen sich auch die Gegner öfter quer
     me.drift += ((player.drifting ? 1 : 0) - me.drift) * dt * 0.05;
-    const field = [me, ...R.racers];
+    const field = [me, ...R.racers.filter((o) => !o.weg)];
     for (const o of R.racers) {
+      if (o.weg) continue;
+      // hinter dem Ziel ist nur Platz für wenige Autos: in großen Feldern fahren die Fertigen weg, sonst versperren sie dem Spieler das Ziel
+      if (o.done != null && el - o.done > 2.5 && R.racers.length > 3) { o.weg = true; o.model.group.visible = false; continue; }
       if (el < o.react) hold(o.car), o.car.update(dt, { throttle: 0, brake: 0, handbrake: false, steer: 0 });
       else {
         o.copy = me.drift * 1.5;
@@ -394,7 +401,7 @@ export class StreetRaces {
     const rows = order.map((o, i) => `<tr${o === R.me ? ' class="me"' : ''}><td>${i + 1}.</td><td>${o === R.me ? 'Du' : o.name}</td><td>${o === R.me ? this.c.playerStats().carName : o.stats.carName}</td><td>${o.done != null ? fmtT(o.done) : 'nicht im Ziel'}</td></tr>`).join('');
     this.hud.classList.add('hidden');
     this.show(`<div class="drag-box race-green"><div class="drag-title ${pos === 1 ? 'win' : 'lose'}">${pos === 1 ? 'SIEG!' : `PLATZ ${pos}`}</div>
-      <table class="drag-tab"><tr><th></th><th>Fahrer</th><th>Auto</th><th>Zeit</th></tr>${rows}</table>
+      <table class="drag-tab${order.length > 6 ? ' viele' : ''}"><tr><th></th><th>Fahrer</th><th>Auto</th><th>Zeit</th></tr>${rows}</table>
       <div class="drag-sub">${gain > 0 ? '+' + fmt(gain) + ` (davon Preisgeld ${fmt(prize)})` : gain < 0 ? '−' + fmt(-gain) : 'Einsatz zurück'}${state.infinite ? ' (Testmodus: Geld bleibt gleich)' : ''} · ${R.spot.name} ${Math.round(R.total)} m${rec && prev ? ' · neue Bestzeit!' : ''}</div>
       <button class="big" id="race-ok">Weiter</button></div>`);
     this.el.querySelector('#race-ok').addEventListener('click', () => {
@@ -654,7 +661,7 @@ export class StreetRaces {
     if (this.race) this.updateStreet(dt);
     if (this.drift) this.updateDrift(dt);
   }
-  cars() { return this.race ? this.race.racers.map((o) => o.car) : []; }
+  cars() { return this.race ? this.race.racers.filter((o) => !o.weg).map((o) => o.car) : []; }
   navTarget() { return this.race ? this.race.flag : null; }
   // Für Minimap/Karte/Straßenpunkte: Rennstrecke ab der Position des Spielers (grün) oder die nächsten Meter der Drift-Strecke (lila)
   mapLine() {
@@ -676,6 +683,11 @@ function routeLen(r) { let L = 0; for (let i = 1; i < r.length; i++) L += Math.h
 // Gegner-Autos ohne echte Scheinwerfer-Lichter (Leistung)
 function darkGlow(m) {
   m.headlight?.clear();
+}
+// „2× Ford F-150, Mazda MX-5“
+function autoListe(riv) {
+  const n = new Map(); for (const o of riv) n.set(o.stats.carName, (n.get(o.stats.carName) || 0) + 1);
+  return [...n].map(([a, k]) => (k > 1 ? k + '× ' : '') + a).join(', ');
 }
 function fmtT(s) { const m = Math.floor(s / 60), r = s - m * 60; return (m ? m + ':' + (r < 10 ? '0' : '') : '') + r.toFixed(1).replace('.', ','); }
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
