@@ -186,18 +186,12 @@ for (const [b, std] of [
 ]) fam('werkstatt', 'buehnen', { ...b, kind: 'buehne', h: b.stufe === 3 || b.stufe === 4 ? 3.3 : 0.2 }, LACK, std || 'blau');
 const wz = (b, farben, std) => fam('werkstatt', 'werkzeug', b, farben, std);
 wz({ id: 'werkbank', name: 'Werkbank', w: 2, h: 1.05, price: 250, um: { 16: 0, 29: 2 } }, HOLZ);
-wz({ id: 'werkbank_l', m: 'werkbank_l', als: 'werkbank', name: 'Werkbank mit Schränken', w: 3, h: 1.15, price: 520 }, LACK);
 wz({ id: 'wagen', name: 'Werkzeugwagen', h: 1, price: 900, um: { 18: 0 } }, LACK);
-wz({ id: 'wagen_l', m: 'wagen_l', als: 'wagen', name: 'Werkzeugwagen XL', w: 2, h: 1.05, price: 1700 }, LACK);
 wz({ id: 'kompressor', name: 'Kompressor', h: 0.7, price: 1100, um: { 18: 0 } }, LACK);
-wz({ id: 'kompressor_l', als: 'kompressor', name: 'Standkompressor', h: 1.8, price: 1900 }, LACK, 'blau');
 wz({ id: 'schweissgeraet', name: 'Schweißgerät', h: 1.4, price: 1600, um: { 57: 0 } }, LACK, 'blau');
-wz({ id: 'presse', name: 'Werkstattpresse', h: 1.75, price: 1400, um: { 57: 0 } }, LACK, 'blau');
 wz({ id: 'reifenmaschine', name: 'Reifenmaschine', h: 1.7, price: 1900, um: { 18: 0 } }, LACK);
-wz({ id: 'getriebeheber', name: 'Getriebeheber', h: 1.3, price: 1500, um: { 18: 0 } }, LACK);
 wz({ id: 'motorkran', name: 'Motorkran', d: 2, h: 1.8, price: 2400, um: { 42: 0 } }, LACK, 'gelb');
 wz({ id: 'reifenstapel', name: 'Reifenstapel', h: 0.85, price: 120 });
-wz({ id: 'reifenregal', name: 'Reifenregal', w: 2, h: 1.7, price: 420 }, LACK, 'blau');
 wz({ id: 'fass', name: 'Ölfass', h: 0.9, price: 80, um: { 43: 0 } }, LACK, 'blau');
 const ww = (b, farben, std) => fam('werkstatt', 'wandwerkzeug', { kind: 'wand', ...b }, farben, std);
 ww({ id: 'lochwand', name: 'Werkzeugwand', w: 4, h: 2, price: 700, um: { 16: 0, 29: 2 } }, [...HOLZ, ...LACK]);
@@ -228,19 +222,19 @@ export const ANPASSEN = [
 // ---------- Was ein Tuningteil braucht: Bühnen-Stufe + Werkzeug in EINER Garage aufgestellt ----------
 // it.tool (1–3 in tuning.js) = wie anspruchsvoll das Teil ist
 const REGEL = {
-  engine: { 2: [1, 'wagen', 'lochwand'], 3: [3, 'wagen', 'presse'] },
+  engine: { 2: [1, 'wagen', 'lochwand'], 3: [3, 'wagen', 'lochwand'] },
   intake: { 2: [0, 'wagen'], 3: [0, 'wagen', 'lochwand'] },
   turbo: { 2: [2, 'wagen'], 3: [3, 'wagen', 'schweissgeraet'] },
-  nitro: { 2: [0, 'kompressor'], 3: [0, 'kompressor', 'schweissgeraet'] },
+  nitro: { 2: [0, 'wagen'], 3: [0, 'wagen', 'schweissgeraet'] },
   exhaust: { 2: [2, 'schweissgeraet'], 3: [3, 'schweissgeraet'] },
-  gearbox: { 2: [3, 'getriebeheber'], 3: [5, 'getriebeheber'] },
-  suspension: { 2: [2, 'presse'], 3: [3, 'presse'] },
-  arms: { 2: [3, 'presse'], 3: [4, 'presse'] },
+  gearbox: { 2: [3, 'wagen'], 3: [5, 'wagen'] },
+  suspension: { 2: [2, 'wagen'], 3: [3, 'wagen'] },
+  arms: { 2: [3, 'wagen'], 3: [4, 'wagen'] },
   tires: { 2: [1, 'reifenmaschine'], 3: [1, 'reifenmaschine'] },
   rims: { 2: [1, 'reifenmaschine'], 3: [1, 'reifenmaschine'] },
-  brakes: { 2: [1, 'wagen'], 3: [2, 'wagen', 'kompressor'] },
+  brakes: { 2: [1, 'wagen'], 3: [2, 'wagen', 'lochwand'] },
 };
-const SONST = { 2: [0, 'kompressor'], 3: [0, 'kompressor', 'lochwand'] };
+const SONST = { 2: [0, 'wagen'], 3: [0, 'wagen', 'lochwand'] };
 export function bedarf(k, it) {
   const t = it?.tool || 1; if (t < 2) return { stufe: 0, werkzeug: [] };
   if (it.swap) return { stufe: 4, werkzeug: ['motorkran', 'wagen'] };
@@ -260,6 +254,10 @@ export function fehltIn(g, k, it) {
 }
 export function bedarfText(k, it) { const b = bedarf(k, it); return [b.stufe ? 'Bühne Stufe ' + b.stufe : '', ...b.werkzeug.map((id) => itemById(id).name)].filter(Boolean).join(', '); }
 
+// Gestrichenes Werkzeug (Julius, 2026-12-23: weniger Werkzeug, es nahm zu viel Platz weg): [Ersatz, Geld zurück]
+const GESTRICHEN = { werkbank_l: ['werkbank', 270], wagen_l: ['wagen', 800], kompressor_l: ['kompressor', 800], presse: [null, 1400], getriebeheber: [null, 1500], reifenregal: [null, 420] };
+export const gestrichen = (id) => { const k = Object.keys(GESTRICHEN).find((q) => id === q || id.startsWith(q + '_')); return k ? GESTRICHEN[k] : null; };
+
 // Alte Einrichtung (Stufen je Kategorie) → Objekte. Der Raum ist beim Laden noch nicht bekannt: g.neu = beim nächsten Betreten
 // automatisch aufstellen, was nicht passt, kommt ins Lager (state.lager)
 export function altZuNeu(decor = {}, owned = {}, buehne = true) {
@@ -267,7 +265,7 @@ export function altZuNeu(decor = {}, owned = {}, buehne = true) {
   const t = top('tool');
   if (t >= 1) neu.push('lochwand', 'wagen');
   if (t >= 1) lager.push('reifenmaschine', 'schweissgeraet');
-  if (t >= 2) { neu.push('kompressor', 'reifenstapel', 'fass'); lager.push('presse', 'getriebeheber', 'motorkran', 'buehne5'); }
+  if (t >= 2) { neu.push('kompressor', 'reifenstapel', 'fass'); lager.push('motorkran', 'buehne5'); }
   if (decor.poster >= 1) neu.push('poster1');
   if (decor.poster >= 2) neu.push('poster2', 'poster3', 'poster4'); else if (top('poster') >= 2) lager.push('poster2', 'poster3', 'poster4');
   if (decor.sofa === 1) neu.push('couch_alt'); else if (top('sofa') >= 1) lager.push('couch_alt');
