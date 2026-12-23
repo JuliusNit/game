@@ -31,7 +31,9 @@ npm run build:single # eine einzige HTML-Datei nach dist-single/
 | `src/world.js` | Prozedurale Welt (640 × 640 m) auf zwei Ebenen (Boden + Highway-Deck): Gelände, Fluss, Brücken, Wüste, Bahn-Viadukt |
 | `src/dragstrip.js` | Drag-Strecke (Leitwände, Tribünen, Start-/Zielbrücke, Drag-Club-Halle) und Baumarkt |
 | `src/streetrace.js` | Straßenrennen (grüne Kreise, 3–4 Autos, Route durch die Stadt) und Drift-Strecken (lila Kreise) |
-| `src/neuwelt/strecken.js` | Strecken-Pool der neuen Welt: 36 Rennen/Drift-Strecken (Highway mit Rampen, Tunnel, Galerie, Brücken, Containergassen-Parcours, 6 Kreisel) |
+| `src/neuwelt/strecken.js` | Strecken-Pool der neuen Welt: Klassenrennen, 7 Drag- und 16 Drift-Strecken (Highway mit Rampen, Tunnel, Galerie, Containergassen-Parcours, 6 Kreisel) |
+| `src/neuwelt/klassenrennen.js` | 36 Straßenrennen, sechs je Leistungsklasse, durch Häuserblocks und Tunnel |
+| `src/gegner.js`, `src/rennlinie.js` | Gegner im Straßenrennen (18 Fahrer mit Stil, blocken, drängeln, driften, passen sich an) und die Strecke dazu (Breite, Ideallinie, Kurven) |
 | `src/racepool.js` | Strecken-Pool: 30 feste Straßenrennen/Drift-Strecken als Wegpunkte (Highway-Stücke und Rampen exakt), immer 3 auf der Karte |
 | `src/driftcourse.js` | Drift-Strecken: Pylonen-Parcours (Driftplatz), Kreisel-Runden (Sternplatz), Voxel-Pylonen, Tore |
 | `src/markericon.js` | Schwebende Pixel-Symbole über Marker-Kreisen (16 Voxel/m) |
@@ -80,6 +82,7 @@ Doku: [Kernidee](docs/kernidee.md) · [Sessions](docs/sessions/)
 
 ## Änderungen
 
+- 2026-12-23 – **Rennen je Klasse, kurvige Strecken, neue Gegner:** 36 neue Straßenrennen, sechs für jede Klasse (D bis S+), im Zickzack durch Häuserblocks, Gassen, Tunnel und Galerie statt geradeaus. Kein Locker/Ernst/Profi mehr: Die Gegner fahren Autos, die so stark sind wie deins, der Favorit sogar dasselbe Modell. 18 Fahrer mit eigenem Stil (Blocker, Drängler, Drifter …), nicht mehr alle auf der Ideallinie: Sie machen die Tür zu, scheren aus, driften durch enge Ecken, warten vorn auf dich und machen unter Druck Fehler. Siege und Bestzeiten werden gespeichert. Drag-Gegner sind ebenfalls so stark wie dein Auto. Behoben: Szene-Autos in Verfolgungsjagden waren unsichtbar.
 - 2026-12-21 – **Garage: Kamera immer drinnen, alle Wände da:** Die Kamera-Ansichten stammten noch aus der alten 12 × 10 m-Garage und standen in den echten (kleineren) Garagen draußen; der Puppenhaus-Schnitt hat dann Wände weggenommen. Jetzt bleibt die Kamera in jeder Garage im Raum: Startansicht aus der Ecke vor dem Auto, sonst rückt die Kamera an der Wand näher und nimmt dafür mehr Weitwinkel (50–78°); ist auf einer Seite zu wenig Platz, schaut sie von der anderen Seite (nicht durch geparkte Autos). Kein Wegschneiden von Wänden mehr. Geprüft in Startgarage, Haus mit Garage, Hof-Garage, Großer Garage und Alter Lagerhalle.
 - 2026-12-21 – **Startbildschirm: Polizei hält nicht mehr an:** Die beiden Streifenwagen fahren in einem Zug durchs Bild (gleichmäßig schnell, driftend, einer mit Dreher) und kommen genau, wenn der getunte Wagen nach 2 s Pose losfährt; Abstand zwischen den Autos im ganzen Ablauf nachgemessen (mind. 3,6 m). Schleife 10 s.
 - 2026-12-21 – **Speicher fürs Handy gesenkt:** Welt-Kacheln und Auto-Formen kompakt gespeichert (19 statt 40 Byte je Ecke, Kacheln geben ihre Hauptspeicher-Kopie nach dem Hochladen frei), Verkehrsautos teilen sich die Formen (119 → 9 MB), Szene-Autos in Welt-Feinheit (16/m), feine Verkehrsauto-Formen werden in der Ferne freigegeben, Handy nutzt nur einen Welt-Worker. Geometrie in der Stadt: 251 → 47 MB.

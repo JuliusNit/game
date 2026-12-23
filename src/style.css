@@ -458,3 +458,4 @@ body.titel #garage-ui, body.titel #gv, body.titel #hud { display: none !importan
 #garage-ui.st #g-bottom { display: none; }
 @media (max-height: 520px) { #title { gap: 8px; } #title .t-logo { font-size: min(5vw, 9vh); } #t-menu, #t-confirm { gap: 6px; min-width: 220px; } #t-menu .big, #t-confirm .big { padding: 9px 14px; font-size: 13px; } #t-confirm .t-q { font-size: 14px; } }
 @media (max-height: 520px) { #garage-ui.st #panel { max-height: 60vh; } #garage-ui.st #tab-body .item .ds { display: none; } #garage-ui.st #tab-body .note { font-size: 11px; } #garage-ui.st #tab-body .item { padding: 4px 6px; } #garage-ui.st #tab-body .item button { padding: 5px; } }
+.race-riv { padding: 6px 10px; background: #231d30; border: 3px solid #0b0c0e; color: #eee; line-height: 1.4; } .race-riv span { font-size: 13px; opacity: 0.75; }

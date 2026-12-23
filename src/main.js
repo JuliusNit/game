@@ -2966,6 +2966,16 @@ function updateCity(dt, t) {
       if (on && Math.random() < 0.6) emitSmoke(wx, o.y + 0.25, wz, Math.sin(o.heading) * o.speed, Math.cos(o.heading) * o.speed);
     }
   }
+  // Gegner im Rennen (echte Fahrphysik): Spuren und Rauch, wenn sie driften oder durchdrehen
+  if (races) for (const [k, o] of races.cars().entries()) {
+    const near = Math.abs(o.x - focus.x) < 90 && Math.abs(o.z - focus.z) < 90, s = Math.sin(o.heading), c = Math.cos(o.heading);
+    const on = near && !o.airborne && (o.drifting || (o.wheelspin && o.spinAmt > 0.5)), v = on && worldVel(o);
+    for (const side of [-1, 1]) {
+      const wx = o.x - s * 1.3 + c * side * 0.86, wz = o.z - c * 1.3 - s * side * 0.86;
+      skids.track('r' + k + side, wx, o.y, wz, on);
+      if (on && Math.random() < 0.3) emitSmoke(wx, o.y + 0.25, wz, v.x, v.z);   // dünner als beim Spieler, damit man noch etwas sieht
+    }
+  }
   if (rideT && game.onTruck === rideT && !game.foot) {
     // auf dem Autotransporter: der LKW nimmt das Auto mit (Verschiebung + Drehung um seine Mitte)
     const dh = wrapAngle(rideT.heading - ride0.h), rx = player.x - ride0.x, rz = player.z - ride0.z;
