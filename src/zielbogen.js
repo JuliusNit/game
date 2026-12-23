@@ -8,7 +8,7 @@ import { masten } from './rennbarriere.js';
 const V = 24, DICK = 1, TIEF = 1, KARO = 0.5;   // Voxel/m, Dicke und Tiefe des Bogens, Kantenlänge der Karos
 const BEIN = 2.4, UNTER = 0.5;                  // gerades Stück der Füße, Stück im Boden (Bordstein, Gefälle)
 const WEIT = 8, MAX = 11.5;                     // ab dieser Breite je Seite vermutlich Kreuzung; größte Breite je Seite
-const LINIE = 1.5;                              // Tiefe der Ziellinie
+const LINIE = 2;                                // Tiefe der Ziellinie
 const WEISS = new THREE.MeshLambertMaterial({ vertexColors: true, emissive: 0xffffff, emissiveIntensity: 0.22 });   // auch nachts gut zu sehen
 const PAL = [, { color: 0xf4f4f4, group: 'weiss', jitter: 0.02 }, { color: 0x141416, jitter: 0.02 }];
 

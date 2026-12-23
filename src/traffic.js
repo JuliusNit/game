@@ -459,6 +459,7 @@ export class Traffic {
         const ds = c.stop.u - c.u;
         if (ds > -0.5 && st !== 'g' && !(st === 'y' && ds < 5)) target = Math.min(target, Math.max(0, ds * 0.9));
       }
+      if (this.zug) target = Math.min(target, this.zug.haltVor(c) * 0.9);   // Bahnübergang geschlossen
       if (c.onEdge && this.gesperrt(c.node)) target = Math.min(target, Math.max(0, (c.P.len - 7 - c.u) * 0.9));
       this.honkCheck(c, player, target);
       if (c.gapP < Infinity) target = Math.min(target, Math.max(0, (c.gapP - 5.5) * 1.2));

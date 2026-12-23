@@ -776,9 +776,11 @@ function init() {
   traffic.onHonk = (c) => audio.otherHorn(0.12 * Math.max(0, 1 - Math.hypot(c.x - player.x, c.z - player.z) / 40));
   nav = new Nav(world);
   if (NEUWELT) {
-    // Teile, die fest an die alte Karte gebunden sind (Dragstrip, Bahn, Wüste, ), gibt es in der neuen Welt noch nicht; Rennen/Drift-Strecken siehe unten
+    // Teile, die fest an die alte Karte gebunden sind (Dragstrip, Wüste), gibt es in der neuen Welt noch nicht; Rennen/Drift-Strecken siehe unten
     props = { update() {} };
-    train = { boxes: [], update() {}, collide() { return false; } };
+    train = new Train(city, world);
+    train.onHorn = (b) => audio.trainHorn(0.3 * Math.max(0, 1 - Math.hypot(b.x - player.x, b.z - player.z) / 260));
+    traffic.zug = train;
     // Drag-Rennen auf geraden Straßen aus dem Strecken-Pool (kind 'drag', oranges Ampel-Symbol)
     drag = new DragRace({ city, world, traffic, get player() { return player; }, Car, buildCarModel, buildPerson, animatePerson, computeStats, defaultState, PARTS, PAINTS, audio, toast, fmt, state, saveState,
       setDialog: (v) => { game.dialog = v; }, playerStats: () => stats, wanted: () => game.wanted, resetCamera: () => { camState.init = false; }, melde: (n) => begleiter?.melde(n),
@@ -810,6 +812,7 @@ function init() {
     avatar: (id) => avatarURL(renderer, id), pool: NEUWELT ? NEU_POOL : undefined });
   races.initOffers();
   peds = new Pedestrians(city, world, NEUWELT ? 40 : 26);
+  if (NEUWELT) peds.zug = train;
   // Spawnpunkte für Polizei überall im Straßennetz
   spawnPool = [...world.roadPoints];
   for (const e of world.graph.edges) for (let s = 15; s < e.len - 15; s += 30) { const q = e.path.pts[Math.min(e.path.pts.length - 1, Math.round(s * 2))]; if (world.isRoad(q.x, q.z, q.y) && !world.isWater(q.x, q.z)) spawnPool.push({ x: q.x, z: q.z, y: world.topAt(q.x, q.z, q.y + 0.5) }); }
@@ -3549,4 +3552,4 @@ $('t-yes').addEventListener('click', () => {
 $('t-opt').addEventListener('click', () => { audio.start(); setPaused(true); });
 
 // Debug-Zugriff für Tests
-window.__game = { charEd, gv, gvBack, gotoGarage: (gid) => { const p = world.places.find((q) => q.type === 'garage' && (q.gid || 'start') === gid); if (p) teleportGarage(p); }, renderer, audio, city, garage, get clouds() { return clouds; }, get sky() { return sky; }, get player() { return player; }, get state() { return state; }, get mode() { return mode; }, leaveGarage, enterGarage, setNight, skipDayNight, skipSeason, clock, get tod() { return tod; }, get season() { return seasonSt; }, openShop, closeShop, rebuildPlayerModel, switchCar, get playerModel() { return playerModel; }, camera, world: () => world, game, police, setWanted, officers, damageUnit, fireRay, get heli() { return heli; }, get traffic() { return traffic; }, get races() { return races; }, get drag() { return drag; }, controls, fx, funk, get intro() { return intro; }, get begleiter() { return begleiter; }, get lief() { return lief; }, get schlaf() { return schlaf; }, exitCar, enterCar, get interior() { return interior; }, step: (n = 1, dt = 1 / 60) => { for (let i = 0; i < n; i++) { t += dt; updateCity(dt, t); } } };
+window.__game = { charEd, gv, gvBack, gotoGarage: (gid) => { const p = world.places.find((q) => q.type === 'garage' && (q.gid || 'start') === gid); if (p) teleportGarage(p); }, renderer, audio, city, garage, get clouds() { return clouds; }, get sky() { return sky; }, get player() { return player; }, get state() { return state; }, get mode() { return mode; }, leaveGarage, enterGarage, setNight, skipDayNight, skipSeason, clock, get tod() { return tod; }, get season() { return seasonSt; }, openShop, closeShop, rebuildPlayerModel, switchCar, get playerModel() { return playerModel; }, camera, world: () => world, game, police, setWanted, officers, damageUnit, fireRay, get heli() { return heli; }, get traffic() { return traffic; }, get races() { return races; }, get drag() { return drag; }, get train() { return train; }, controls, fx, funk, get intro() { return intro; }, get begleiter() { return begleiter; }, get lief() { return lief; }, get schlaf() { return schlaf; }, exitCar, enterCar, get interior() { return interior; }, step: (n = 1, dt = 1 / 60) => { for (let i = 0; i < n; i++) { t += dt; updateCity(dt, t); } } };

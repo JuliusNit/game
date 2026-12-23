@@ -91,6 +91,7 @@ Doku: [Kernidee](docs/kernidee.md) · [Sessions](docs/sessions/)
 ## Änderungen
 
 - 2026-12-23 – **Ziellinie mit Bogen:** Am Ziel steht ein schwarz-weiß karierter Bogen über der Straße, darunter eine karierte Ziellinie von Bordstein zu Bordstein. Bei allen Straßenrennen, Straßen-Drifts und Drag-Rennen, nur während des Rennens. Die Füße stehen neben der Fahrbahn; wer dagegen fährt, prallt ab.
+- 2026-12-23 – **Zug fährt in der Stadt:** Zwischen Hafen und Ostrand pendelt jetzt ein Zug über das Viadukt (Lok an beiden Enden, drei Wagen). An den drei Bahnübergängen gehen Schranken mit Blinklicht zu, Autos warten, Fußgänger drehen um. Die Räder sitzen auf den Schienen.
 - 2026-12-23 – **Nur eigene Autos in der Garage:** Der Testmodus „Unendlich Geld“ verschenkt keine Autos mehr. In der Garage stehen nur das Startauto und Autos, die man selbst im Autohaus holt (dort weiter kostenlos). Aus alten Spielständen verschwinden einmalig die geschenkten Autos, die nie gefahren wurden.
 - 2026-12-23 – **Lieferungen vertont:** Alle 45 Sätze rund um die Lieferungen und die Müdigkeit sind gesprochen (Voss, du und der Kontakt mit eigener Stimme). Sätze bleiben beim ersten Abspielen nicht mehr stumm: Der Funk wartet, bis die Aufnahme geladen ist.
 - 2026-12-23 – **Absperrung nur noch in Kurven:** Rot-weiße Banden, Leuchtpfeile und Reifen stehen bei Straßenrennen nur noch in den Kurven, kurz davor und danach. Geraden sind an den Seiten offen, dort kann man auch von der Strecke fahren.
