@@ -6,6 +6,7 @@
 // Möbel, Werkzeug und Hebebühne stehen im Raster (garagenRaster.js), wo der Spieler sie hinstellt (Julius, 2026-12-23).
 // Das Auto fährt vom Tor auf die Bühne, egal wo und wie herum sie steht; Tuning-Ansichten drehen sich mit (carSlot).
 import * as THREE from 'three';
+import { laufSchritt } from './garagenLauf.js';
 import { VoxGrid, geometriesToGroup, hash3 } from './voxel.js';
 import { NEONS } from './tuning.js';
 import { buildLift, buildStage } from './lift.js';
@@ -388,7 +389,7 @@ export class Garage {
     for (const m of this.objekte.children) {
       const p = m.userData.p, it = itemById(p.id); if (it.kind === 'teppich') continue;
       const [a, b] = this.box(p), drin = (q, r) => q.x > a.x - r && q.x < b.x + r && q.z > a.z - r && q.z < b.z + r && q.y < b.y + r && q.y > a.y - r;
-      let weg = drin(c, 0.25);
+      let weg = drin(c, this.frei ? 0.1 : 0.25);
       if (zu && !weg && it.kind !== 'wand') for (let t = 0.1; t < 0.75 && !weg; t += 0.08) weg = drin({ x: c.x + (L.x - c.x) * t, y: c.y + (L.y - c.y) * t, z: c.z + (L.z - c.z) * t }, 0.05);
       m.visible = !weg;
     }
@@ -403,6 +404,7 @@ export class Garage {
       g.rotation.set(0, s.rot, 0); model.body.rotation.set(0, 0, 0);
       g.position.set(s.x - Math.sin(s.rot) * c, this.bodenY, s.z - Math.cos(s.rot) * c);
       if (model.hood) model.hood.set(0);
+      g.userData.stand = { x: s.x, z: s.z, rot: s.rot, W: model.dims.W, L: model.dims.L };   // Umriss für die Lauf-Kamera
       this.parked.add(g);
     }
   }
@@ -489,7 +491,7 @@ export class Garage {
 
   // Kamera-Ansichten relativ zum Auto
   // focus: Kamera zielt auf das echte Teil im gebauten Auto ('wheel', 'nitro', 'exhaust'), sonst feste Ansicht
-  setView(name, focus = null) { if (name !== this.view || focus !== this.focus) { this.uYawT = 0; this.uPitchT = 0; this.uZoomT = 1; } this.view = name; this.focus = focus; }
+  setView(name, focus = null) { this.freiEnde(); if (name !== this.view || focus !== this.focus) { this.uYawT = 0; this.uPitchT = 0; this.uZoomT = 1; } this.view = name; this.focus = focus; }
   focusPose() {
     const m = this.model; if (!m || !this.focus) return null;
     this.carSlot.updateMatrixWorld(true);
@@ -520,8 +522,43 @@ export class Garage {
     }
     return null;
   }
+  // ---------- Frei umsehen und laufen (WASD, links wischen = laufen, rechts wischen = umschauen) ----------
+  // this.frei = { yaw, pitch, … } solange man läuft; jede neue Ansicht (setView, Ein-/Ausfahrt) beendet es
+  freiStart() {
+    if (this.frei || this.anim) return this.frei;
+    const d = this.camLook.clone().sub(this.camPos).normalize(), yaw = Math.atan2(d.x, d.z), pitch = Math.asin(d.y);
+    this.uYaw = this.uYawT = this.uPitch = this.uPitchT = 0; this.uZoom = this.uZoomT = 1; this.cv = null;
+    return (this.frei = { yaw, pitch, yawT: yaw, pitchT: pitch, vx: 0, vz: 0, fov: 62 });
+  }
+  freiEnde() { this.frei = null; this.lauf = null; }
+  schauen(dx, dy) { const f = this.freiStart(); if (!f) return; f.yawT -= dx; f.pitchT = Math.max(-1.25, Math.min(1.25, f.pitchT - dy)); }
+  // Hindernisse als gedrehte Rechtecke { x, z, rot, hx, hz }: Auto, Hebebühne, geparkte Autos, Möbel, Pfeiler
+  hindernisse() {
+    const out = [], s = this.stand, m = this.model, rot = s.r * Math.PI / 2, W = m ? m.dims.W : 1.8;
+    const quader = (x0, z0, x1, z1) => out.push({ x: (x0 + x1) / 2, z: (z0 + z1) / 2, rot: 0, hx: (x1 - x0) / 2, hz: (z1 - z0) / 2 });
+    if (m) out.push({ x: s.x, z: s.z, rot, hx: W / 2, hz: m.dims.L / 2 });
+    for (const [x, z, hx, hz] of this.lift?.fest || []) out.push({ x: s.x + Math.cos(rot) * x + Math.sin(rot) * z, z: s.z - Math.sin(rot) * x + Math.cos(rot) * z, rot, hx, hz });
+    for (const g of this.parked.children) { const q = g.userData.stand; if (q) out.push({ x: q.x, z: q.z, rot: q.rot, hx: q.W / 2, hz: q.L / 2 }); }
+    for (const p of this.raster.items) { if (itemById(p.id).kind !== 'boden') continue; const [a, b] = this.box(p); quader(a.x, a.z, b.x, b.z); }
+    for (const o of this.R.obst) quader(...o);
+    return out;
+  }
+  updateFrei(dt) {
+    const f = this.frei, R = this.R, l = this.lauf || { x: 0, y: 0 }, W = 0.35;   // W: Abstand zur Wand (davor hängen Poster und Regale)
+    const e = 1 - Math.exp(-dt * 20); f.yaw += (f.yawT - f.yaw) * e; f.pitch += (f.pitchT - f.pitch) * e;
+    // Stick vor/zurück und seitlich in Blickrichtung, weich anlaufen und abbremsen
+    const n = Math.max(1, Math.hypot(l.x, l.y)), v = 2.8 / n, si = Math.sin(f.yaw), co = Math.cos(f.yaw), b = 1 - Math.exp(-dt * 10);
+    f.vx += ((si * l.y - co * l.x) * v - f.vx) * b; f.vz += ((co * l.y + si * l.x) * v - f.vz) * b;
+    const c = this.camPos, geht = Math.hypot(f.vx, f.vz) > 0.02;
+    if (geht) {
+      const q = laufSchritt(c.x, c.z, f.vx * dt, f.vz * dt, [R.X0 + W, R.Z0 + 0.6, R.X1 - W, R.Z1 - W], this.hindernisse());
+      c.x = q[0]; c.z = q[1];
+      c.y += (Math.min(1.65, R.H - 0.3) - c.y) * (1 - Math.exp(-dt * 3));   // von der Übersicht auf Augenhöhe
+    }
+    this.camLook.set(c.x + si * Math.cos(f.pitch) * 3, c.y + Math.sin(f.pitch) * 3, c.z + co * Math.cos(f.pitch) * 3);
+  }
   orbitBy(dx, dy) { this.uYawT -= dx * 0.008; this.uPitchT = Math.max(-0.5, Math.min(0.9, this.uPitchT + dy * 0.005)); }
-  zoomBy(f) { this.uZoomT = Math.max(0.45, Math.min(1.8, this.uZoomT * f)); }
+  zoomBy(f) { if (this.frei) { this.frei.fov = Math.max(30, Math.min(75, this.frei.fov * f)); return; } this.uZoomT = Math.max(0.45, Math.min(1.8, this.uZoomT * f)); }
   viewPose(name) {
     if (name === 'deko') return this.dekoPose();
     const p = this.slotPose(name);   // relativ zum Auto → Raum
@@ -646,6 +683,8 @@ export class Garage {
     if (this.gate) this.gate.scale.y = Math.max(0.02, 1 - this.gateE * 0.98);
     this.place();
     // Kamera gleitet weich zur gewünschten Ansicht, nie Sprünge
+    if (this.anim) this.freiEnde();
+    else if (this.lauf && (this.lauf.x || this.lauf.y)) this.freiStart();
     const p = this.viewPose(this.view);
     this.uYaw += (this.uYawT - this.uYaw) * k * 2; this.uPitch += (this.uPitchT - this.uPitch) * k * 2; this.uZoom += (this.uZoomT - this.uZoom) * k * 2;
     if (Math.abs(this.uYaw) > 1e-4 || Math.abs(this.uPitch) > 1e-4 || Math.abs(this.uZoom - 1) > 1e-4) {
@@ -665,11 +704,11 @@ export class Garage {
       const blocked = this.parked.children.some((g) => g.position.x + 1.1 > lo && g.position.x - 1.1 < hi && Math.abs(g.position.z - p.look.z) < 3);
       if (arm2 > arm * 1.15 && !blocked) { p.pos.copy(alt); arm = arm2; }
     }
-    this.glide(p, dt);
+    if (this.frei) this.updateFrei(dt); else this.glide(p, dt);
     const B = this.innerBox();
     this.camPos.set(Math.max(B[0], Math.min(B[3], this.camPos.x)), Math.max(B[1], Math.min(B[4], this.camPos.y)), Math.max(B[2], Math.min(B[5], this.camPos.z)));
     this.camera.position.copy(this.camPos); this.camera.lookAt(this.camLook);
-    const fovT = Math.max(50, Math.min(78, 2 * Math.atan(Math.tan(25 * Math.PI / 180) * want / Math.max(0.5, arm)) * 180 / Math.PI));
+    const fovT = this.frei ? this.frei.fov : Math.max(50, Math.min(78, 2 * Math.atan(Math.tan(25 * Math.PI / 180) * want / Math.max(0.5, arm)) * 180 / Math.PI));
     if (Math.abs(this.camera.fov - fovT) > 0.05) { this.camera.fov += (fovT - this.camera.fov) * Math.min(1, k * 2); this.camera.updateProjectionMatrix(); }
     // Bild nach rechts versetzen, damit das Auto links steht und rechts Platz fürs Hologramm ist
     this.shiftE += (this.shiftT - this.shiftE) * k;

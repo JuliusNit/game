@@ -44,7 +44,7 @@ export function buildLift(W, { padZ = 1.0, height = 3.3 } = {}) {
     }
   }
   const api = {
-    group, W,
+    group, W, fest: [-1, 1].map((q) => [q * (half * V + 0.19), 0, 0.19, 0.3]),   // Standfläche der Säulen [x, z, halbe Breite, halbe Tiefe]
     setHeight(h) { carriage.position.y = h; },
     setSwing(s) { for (const a of arms) a.pivot.rotation.y = a.outYaw + (a.inYaw - a.outYaw) * s; },
   };
@@ -82,7 +82,7 @@ export function buildStage(it, W, H = 4) {
     const wh = teil([[-0.16, 0.04, -0.35, 0.16, 0.14, 0.35, 1], [-0.2, 0, -0.33, -0.12, 0.08, -0.25, 5], [0.12, 0, -0.33, 0.2, 0.08, -0.25, 5], [-0.2, 0, 0.25, -0.12, 0.08, 0.33, 5], [0.12, 0, 0.25, 0.2, 0.08, 0.33, 5], [-0.08, 0.14, -0.33, 0.08, 0.18, -0.17, 5], [-0.03, 0.14, 0.27, 0.03, 0.95, 0.33, 2], [-0.12, 0.93, 0.27, 0.12, 0.99, 0.33, 5]]);
     wh.position.set(-(W / 2 + 0.3), 0, 1.9); group.add(wh);
     let s0 = 1, h0 = 0.1; const lage = () => { for (const b of boecke) { b.fuss.position.x = b.x + b.sx * (1 - s0) * 0.42; b.st.position.y = Math.max(0.1, h0); b.kegel.visible = h0 > 0.24; } };
-    api = { setHeight(h) { h0 = h; lage(); }, setSwing(s) { s0 = s; lage(); } };
+    api = { fest: [[-(W / 2 + 0.3), 1.9, 0.2, 0.35]], setHeight(h) { h0 = h; lage(); }, setSwing(s) { s0 = s; lage(); } };
   } else if (it.stufe === 2) {
     // Scherenbühne: zwei Plattformen unter den Schwellern, je zwei gekreuzte Scherenarme
     const L = 1.7, arme = [];
@@ -105,7 +105,7 @@ export function buildStage(it, W, H = 4) {
       auf.add(at(teil([[-0.22, -0.09, -2.95, 0.22, -0.03, -2.7, 3], [-0.22, -0.12, -3, 0.22, -0.08, -2.85, 3]]), sx * sp, 0, 0));
     }
     group.add(auf);
-    api = { wheels: true, setHeight(h) { auf.position.y = Math.max(0.13, h); }, setSwing() {} };
+    api = { wheels: true, fest: [[-px, -pz], [px, -pz], [-px, pz], [px, pz]].map(([x, z]) => [x, z, 0.15, 0.15]), setHeight(h) { auf.position.y = Math.max(0.13, h); }, setSwing() {} };
   } else {
     // Unterflur: zwei verchromte Stempel aus dem Boden, oben ein Träger mit vier Armen
     group.add(teil([[-1.05, 0, -0.35, 1.05, 0.03, 0.35, 3]]));

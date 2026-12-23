@@ -96,6 +96,7 @@ Doku: [Kernidee](docs/kernidee.md) · [Sessions](docs/sessions/)
 
 ## Änderungen
 
+- 2026-12-23 – **In der Garage frei bewegen:** WASD oder Pfeiltasten laufen, Maus ziehen schaut um. Am Handy links wischen = laufen, rechts wischen = umschauen, beides gleichzeitig möglich. Die Kamera geht auf Augenhöhe und läuft nicht durch Autos, Möbel, Säulen und Wände. Beim Tuning dreht Wischen weiter um das Auto (`src/garagenLauf.js`, `src/garage.js`, `src/main.js`).
 - 2026-12-23 – **Mittelhohe Häuser ohne Lücken um Kurven:** An Kurven, Kreiseln und schrägen Ecken stehen die mittelhohen Häuser jetzt Wand an Wand, als Trapeze, die der Straße folgen. Offen bleiben nur Garageneinfahrten, Wohngassen und Stellen an Bahn und Tunnel. Hochhäuser und Bank sind unverändert. Neues Prüfskript `tools/hauscheck.mjs`.
 - 2026-12-23 – **Treppen begehbar:** Die beiden großen Treppen an der Flusspromenade führen zu Fuß bis auf die Brücken, auch Autos kommen hoch. An allen Lagerhallen kann man über die kleine Treppe auf die Laderampe laufen. Geländer, Kisten und Arbeiter sind im Weg, Polizisten kommen hinterher.
 - 2026-12-23 – **Stimmen auf dem Testlink:** Aufnahmen (Stimmen, Motor, Werkstatt) werden in der Einzeldatei selbst entpackt statt über `fetch`, das strenge Seitenregeln sperren können. Vorher liefen dann nur die Untertitel.

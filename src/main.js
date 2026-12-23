@@ -3405,6 +3405,7 @@ $('game').addEventListener('click', (e) => {
   if (id) audio.beep(990, 0.04, 0.06, 'triangle');
 });
 window.addEventListener('orientationchange', () => setTimeout(resize, 300));
+let garageLauf = () => {};   // WASD/Stick → garage.lauf (jedes Bild)
 // Tuning-Shop: Auto auf der Hebebühne mit Finger/Maus in alle Richtungen drehen, zwei Finger/Mausrad = Zoom
 {
   const cv = $('game'), pts = new Map();
@@ -3413,16 +3414,30 @@ window.addEventListener('orientationchange', () => setTimeout(resize, 300));
   const tgt = () => (mode === 'interior' && interior && interior.orbit) ? interior : (mode === 'garage' && (gv.state === 'idle' || gv.state === 'tune' || gv.state === 'gar')) ? garage : null;
   const gar = () => mode === 'garage' && gv.state === 'gar';
   const on = () => !!tgt();
-  cv.addEventListener('pointerdown', (e) => { if (!on()) return; if (gar() && !pts.size && anpassen.runter(e)) { try { cv.setPointerCapture(e.pointerId); } catch (_) {} return; } pts.set(e.pointerId, [e.clientX, e.clientY]); try { cv.setPointerCapture(e.pointerId); } catch (_) {} if (pts.size === 2) { const [a, b] = [...pts.values()]; pinch = Math.hypot(a[0] - b[0], a[1] - b[1]); } });
+  // Garage: frei umsehen. Finger links = laufen (Stick entsteht, wo man aufsetzt), rechts = umschauen; Maus ziehen = umschauen, WASD = laufen
+  const frei = () => mode === 'garage' && gv.state === 'idle', stick = { id: null, x: 0, y: 0 };
+  garageLauf = () => {
+    const k = controls.keys, an = (...c) => (c.some((q) => k[q]) ? 1 : 0);
+    if (!frei()) { stick.id = null; stick.x = stick.y = 0; garage.lauf = null; return; }
+    garage.lauf = { x: an('KeyD', 'ArrowRight') - an('KeyA', 'ArrowLeft') + stick.x, y: an('KeyW', 'ArrowUp') - an('KeyS', 'ArrowDown') + stick.y };
+  };
+  cv.addEventListener('pointerdown', (e) => { if (!on()) return; if (gar() && !pts.size && anpassen.runter(e)) { try { cv.setPointerCapture(e.pointerId); } catch (_) {} return; } pts.set(e.pointerId, [e.clientX, e.clientY]); try { cv.setPointerCapture(e.pointerId); } catch (_) {} if (frei()) { if (e.pointerType !== 'mouse' && stick.id == null && e.clientX < window.innerWidth / 2) Object.assign(stick, { id: e.pointerId, x0: e.clientX, y0: e.clientY, x: 0, y: 0 }); return; } if (pts.size === 2) { const [a, b] = [...pts.values()]; pinch = Math.hypot(a[0] - b[0], a[1] - b[1]); } });
   cv.addEventListener('pointermove', (e) => {
     if (gar() && anpassen.bewegt(e)) return;
     if (!on() || !pts.has(e.pointerId)) return;
     const prev = pts.get(e.pointerId), cur = [e.clientX, e.clientY];
     pts.set(e.pointerId, cur);
+    if (frei()) {
+      if (e.pointerId === stick.id) {
+        const r = Math.max(40, Math.min(window.innerWidth, window.innerHeight) * 0.16), dx = (cur[0] - stick.x0) / r, dy = (stick.y0 - cur[1]) / r, d = Math.hypot(dx, dy), g = d < 0.12 ? 0 : 1 / Math.max(1, d);
+        stick.x = dx * g; stick.y = dy * g;
+      } else { const sens = 5.5 / Math.max(window.innerWidth, 400); garage.schauen((cur[0] - prev[0]) * sens, (cur[1] - prev[1]) * sens); }
+      return;
+    }
     if (pts.size === 1) tgt().orbitBy(cur[0] - prev[0], cur[1] - prev[1]);
     else if (pts.size === 2) { const [a, b] = [...pts.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]); if (pinch > 0) tgt().zoomBy(pinch / d); pinch = d; }
   });
-  const up = (e) => { if (gar() && (anpassen.zug || pts.size === 1) && e.type === 'pointerup') anpassen.hoch(e); anpassen.zug = null; pts.delete(e.pointerId); if (pts.size < 2) pinch = 0; };
+  const up = (e) => { if (e.pointerId === stick.id) { stick.id = null; stick.x = stick.y = 0; } if (gar() && (anpassen.zug || pts.size === 1) && e.type === 'pointerup') anpassen.hoch(e); anpassen.zug = null; pts.delete(e.pointerId); if (pts.size < 2) pinch = 0; };
   cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
   cv.addEventListener('wheel', (e) => { if (!on()) return; e.preventDefault(); tgt().zoomBy(e.deltaY > 0 ? 1.1 : 0.9); }, { passive: false });
 }
@@ -3471,7 +3486,7 @@ function frame(now) {
     audio.update(player, { garage: true, muted });
     if (NEUWELT && world.places.length) { const gp = curGarage(); world.preload(gp.x, gp.z); }
   } else if (mode === 'garage') {
-    garage.update(dt); anpassen.update();
+    garageLauf(); garage.update(dt); anpassen.update();
     player.rpm += ((900 + Math.max(0, Math.sin(t * 0.7)) * 0) - player.rpm) * dt * 3;
     player.throttle = 0; player.boost = 0;
     audio.update(player, { garage: true, muted });
