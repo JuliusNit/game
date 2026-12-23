@@ -9,7 +9,7 @@ import { buildHouses } from '../src/neuwelt/haeuser.js';
 // HAUS_CACHE=datei: fertiges Gelände zwischenspeichern (nur solange welt.js/layout.js gleich bleiben)
 const T0 = performance.now(), CF = process.env.HAUS_CACHE; let W;
 if (CF && existsSync(CF)) W = Object.assign(Object.create(NeuWelt.prototype), deserialize(readFileSync(CF)));
-if (process.argv[2]) {
+else {
   W = new NeuWelt();
   if (CF) { const o = {}; for (const [k, v] of Object.entries(W)) try { serialize(v); o[k] = v; } catch { /* Funktionen, Meshes */ } writeFileSync(CF, serialize(o)); }
 }

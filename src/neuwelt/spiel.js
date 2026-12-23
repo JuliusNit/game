@@ -9,6 +9,8 @@ import * as THREE from 'three';
 import { NeuWelt } from './welt.js';
 import { buildHouses } from './haeuser.js';
 import * as L from './layout.js';
+import { riverwalkStep, riverwalkTops } from './promenade.js';
+import { hallStep } from './lagerhalle.js';
 import { buildGraph } from '../citygen.js';
 import { finishPath, pathAt, slicePath, CLS as OLDCLS } from '../geo.js';
 import { hash3 } from '../voxel.js';
@@ -163,6 +165,17 @@ export class SpielWelt {
     };
     const rail = this.rail = new Uint16Array(4 * NN), railOwn = new Uint16Array(4 * NN);   // Brüstung: Deckhöhe·10 + 1 je 0,5-m-Zelle
     raster(0); raster(1); raster(2);
+    // Treppen der Flusspromenade: oben ist die Brückenbrüstung offen (wie im Bild)
+    for (const s of riverwalkTops(W)) for (let j = Math.ceil(s.z0 * 2); j < s.z1 * 2 - 1; j++) for (let i = Math.floor((s.x - 1.5) * 2); i < (s.x + 1.5) * 2; i++) rail[i + 2 * N * j] = 0;
+    // Laderampen der Lagerhallen: Zelle → Halle (für fussAt)
+    this.docks = new Map();
+    for (const T of this.hs.towers) if (T.t === 'hall') {
+      const [x0, z0, x1, z1] = T.bb;
+      for (let z = Math.floor(z0); z <= z1; z++) for (let x = Math.floor(x0); x <= x1; x++) {
+        let hit = false; for (const [a, b] of [[0, 0], [1, 0], [0, 1], [1, 1], [0.5, 0.5]]) if (hallStep(T, x + a, z + b) !== null) hit = true;
+        if (hit) this.docks.set(x + N * z, T);
+      }
+    }
     // Pfeiler unter Decks
     for (const p of W.piers || []) {
       const R = p.R, k = p.k, top = R.y[k] - 1, r = (p.w || 2) / 2;
@@ -209,10 +222,18 @@ export class SpielWelt {
     }
     return w > 0.05 ? s / w : y0;
   }
+  // Fläche für Figuren: wie topAt, dazu die Laderampen samt Treppe (für Autos bleiben sie eine Wand)
+  fussAt(x, z, y) {
+    const T = this.docks.get(Math.floor(x) + N * Math.floor(z));
+    if (T) { const h = hallStep(T, x, z); if (h !== null) return isNaN(h) ? this.groundAt(x, z) : h; }
+    return this.topAt(x, z, y);
+  }
   // Fläche unter einem Auto in Höhe y; ohne y die oberste, mit sehr kleinem y die unterste
   topAt(x, z, y) {
     const xi = Math.floor(x), zi = Math.floor(z);
     if (xi < 0 || zi < 0 || xi >= N || zi >= N) return 999;
+    const st = riverwalkStep(this.W, x, z);   // Promenaden-Treppe (massiv; das kurze Stück auf der Brücke nur von oben)
+    if (st && (st.u >= 0 || y === undefined || st.y - UNDER <= y)) return st.y + (st.rail ? RAIL_H : 0);
     const c = xi + N * zi, g = this.groundAt(x, z), gs = this.fine[Math.floor(x * 2) + 2 * N * Math.floor(z * 2)] ? g + 30 : Math.max(g, this.obst[c]);
     const o = c * K;
     // offener Einschnitt in dieser Zelle: dort gibt es kein Gelände darüber
