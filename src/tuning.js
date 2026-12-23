@@ -340,7 +340,7 @@ export function defaultState() {
   for (const k of Object.keys(PARTS)) { owned[k] = [0]; installed[k] = 0; }
   const start = newGarage();
   const decor = start.decor, decorOwned = start.decorOwned;
-  return { garages: { start }, curGar: 'start', carGar: {}, money: 2000, bank: 0, rep: 0, owned, installed, paint: 0, paintsOwned: [0], neon: 0, decor, decorOwned, night: false, quality: 'auto', car: 'mx5', cars: [], setups: {}, starterPending: true, v: 4, char: null, kleidung: {}, weapons: ['pistole'], weapon: 'pistole', mag: {}, ammo: {},
+  return { autosSelbst: true, garages: { start }, curGar: 'start', carGar: {}, money: 2000, bank: 0, rep: 0, owned, installed, paint: 0, paintsOwned: [0], neon: 0, decor, decorOwned, night: false, quality: 'auto', car: 'mx5', cars: [], setups: {}, starterPending: true, v: 4, char: null, kleidung: {}, weapons: ['pistole'], weapon: 'pistole', mag: {}, ammo: {},
     tune: { ...TUNE_DEFAULT }, finish: 0, finishesOwned: [0], livery: 0, liveriesOwned: [0], accent: 1, rimColor: 0, caliperColor: 0, tireColor: 0 };
 }
 
@@ -397,6 +397,13 @@ export function loadState() {
     conv(s.installed);
     for (const su of Object.values(s.setups || {})) conv(su.installed);
     s.v = 4;
+  }
+  // Früher schenkte der Testmodus alle Autos: einmalig die wieder herausnehmen, die nie gefahren wurden
+  // (gekaufte Autos fährt man sofort, sie haben also Einstellungen in setups oder sind das aktuelle Auto)
+  if (!s.autosSelbst) {
+    s.autosSelbst = true;
+    if (Array.isArray(s.cars)) s.cars = s.cars.filter((id) => id === s.car || s.setups?.[id]);
+    for (const id of Object.keys(s.carGar || {})) if (!s.cars?.includes(id)) delete s.carGar[id];
   }
   const oldGar = !s.garages;
   for (const k of Object.keys(d)) if (s[k] === undefined) s[k] = d[k];
@@ -473,14 +480,14 @@ export function unlockGarages(s, list) {
   }
   for (const id of s.cars) if (!s.carGar[id] || !s.garages[s.carGar[id]]) parkCar(s, id);
 }
-// Testmodus „Unendlich Geld“: alle Autos, Teile, Lacke, Lackarten, Folien und Garagen-Deko besitzen
+// Testmodus „Unendlich Geld“: alle Teile, Lacke, Lackarten, Folien und Garagen-Deko besitzen.
+// Autos nicht: in der Garage stehen nur das Startauto und selbst geholte (Autohaus, dort kostenlos)
 export function unlockAll(s) {
   const all = (n) => Array.from({ length: n }, (_, i) => i);
   for (const k of Object.keys(PARTS)) s.owned[k] = all(PARTS[k].items.length);
   s.paintsOwned = all(PAINTS.length); s.finishesOwned = all(FINISHES.length); s.liveriesOwned = all(LIVERIES.length);
   for (const k of Object.keys(DECOR)) s.decorOwned[k] = all(DECOR[k].items.length);
   s.homes = IMMO.map((m) => m.id);                    // alle Immobilien
-  if (!s.starterPending) for (const c of CARS) if (!s.cars.includes(c.id)) s.cars.push(c.id); // alle Autos (erst nach der Startauto-Wahl)
 }
 
 // Welcher Motor steckt drin (Serie oder Swap)
