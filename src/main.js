@@ -3195,6 +3195,10 @@ function updateCity(dt, t) {
   const ear = game.foot || player;
   const tunnel = world.tunnelAt ? world.tunnelAt(ear.x, ear.z, ear.y, player.heading) : 0;
   audio.update(player, { siren: Math.max(game.wanted > 0 ? 1 : 0, traffic.sirenNear(ear)), muted, tunnel });
+  if (train.klang) {
+    const z = train.klang(ear), r = z.near ? Math.atan2(z.near.x - ear.x, z.near.z - ear.z) - Math.atan2(ear.x - camera.position.x, ear.z - camera.position.z) : 0;
+    audio.zug({ ...z, pan: -Math.sin(r) * 0.6 * (1 - z.vol) });
+  }
 
   // HUD
   tacho.update({

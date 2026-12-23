@@ -37,6 +37,10 @@ export function coastX(z) {   // x der Wasserlinie bei z
 // Hafenbecken (Industriebecken mit Betonkaimauern), nach Westen offen zum Meer
 export const BASIN = { x0: 118, x1: 215, z0: 405, z1: 530 };
 export const HARBOR = [[100, 365], [200, 285], [252, 285], [252, 614], [100, 614]];   // Kaiflächen (Julius' grüne Linien), Süden bis an die Küstenstraße
+// Kaimauer zum Meer (Julius, 2026-12-23): Hafenboden eben bis zur geraden Mauer an der Wasserlinie, keine Böschung.
+// Je Stück: Mauer bei x0 von z0 bis z1; am Nord- und Südende Stirnmauern zum Strand
+export const KAI = [{ x0: 125, z0: 345, z1: 405 }, { x0: 114, z0: 530, z1: 616 }];
+export const inKai = (x, z) => KAI.some((K) => x >= K.x0 && x < 150 && z >= K.z0 && z < K.z1);
 export function inHarbor(x, z) {
   let inside = false;
   for (let i = 0, j = HARBOR.length - 1; i < HARBOR.length; j = i++) {
@@ -226,7 +230,7 @@ export const ROADS = [
   S('34', 'Landstraße 34', 'country', [[1110, 1040], [1300, 1290]]),
 
   // Bahn (lila): vom Hafen hoch, erhöht durch die Stadt, ab Straße 22 ebenerdig nach Osten
-  S('B', 'Bahn', 'rail', [[150, 392], [205, 392], [205, 255], [620, 255], [620, 740], [680, 805], [1300, 805]], { r: 40, style: 'rail' }),
+  S('B', 'Bahn', 'rail', [[128, 392], [205, 392], [205, 255], [620, 255], [620, 740], [680, 805], [1300, 805]], { r: 40, style: 'rail' }),
 ];
 
 // Kreisverkehre (Mittelpunkt, Radius der Fahrbahnmitte)
