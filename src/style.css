@@ -505,6 +505,22 @@ body.story:not(.kino) #st-skip { top: calc(min(22vh, 150px) + 18px); }
 @media (max-height: 480px) { #funk .fk-text { font-size: 15px; } body.kino #funk .fk-text { font-size: 17px; } #st-tipp { padding: 8px 14px; top: 34%; } #st-tipp b { font-size: 14px; } #st-tipp span { font-size: 15px; } }
 @media (prefers-reduced-motion: reduce) { #st-black.flacker::after { animation-duration: 16s; } .st-puls { animation: none; outline: 5px solid #ffb627; } }
 .race-riv { padding: 6px 10px; background: #231d30; border: 3px solid #0b0c0e; color: #eee; line-height: 1.4; } .race-riv span { font-size: 13px; opacity: 0.75; }
+/* Lieferungen für Voss: Verdacht-Balken unter den Sternen, Überspringen in den Szenen */
+#verdacht { position: fixed; left: 50%; top: calc(118px + env(safe-area-inset-top)); transform: translateX(-50%); z-index: 20; display: none; align-items: center; gap: 10px; padding: 7px 10px; background: #1c1f24; border: 3px solid #0b0c0e; font-family: 'Press Start 2P', monospace; font-size: 10px; color: #7db4ff; pointer-events: none; }
+#verdacht.an { display: flex; } #verdacht b { font-weight: 400; animation: wantedLost 0.9s steps(2) infinite; }
+#verdacht i { width: 110px; height: 10px; background: #0b0c0e; } #verdacht u { display: block; height: 100%; width: 0; background: linear-gradient(90deg, #3b7bff, #e74c3c); background-size: 110px 100%; }
+body.kino #verdacht { display: none; }
+#lf-skip { position: fixed; right: calc(12px + env(safe-area-inset-right)); top: calc(10px + env(safe-area-inset-top)); z-index: 39; display: none; padding: 9px 12px; background: rgba(10,11,16,0.7); border: 3px solid #0b0c0e; color: #fff; font-family: 'Pixelify Sans', system-ui, sans-serif; font-size: 15px; cursor: pointer; }
+#lf-skip.an { display: block; }
+/* Schlafen: müde Augen beim Fahren, Zzz in der Garage */
+#muede { position: fixed; inset: 0; z-index: 9; pointer-events: none; display: none; background: radial-gradient(ellipse 75% 70% at 50% 50%, transparent 55%, rgba(0,0,0,0.8) 100%); }
+#muede.an { display: block; animation: lider 6s ease-in-out infinite; }
+@keyframes lider { 0%, 62%, 100% { transform: scaleY(1.25); } 76% { transform: scaleY(0.95); } 82% { transform: scaleY(1.2); } 90% { transform: scaleY(0.9); } }
+#zzz { position: fixed; inset: 0; z-index: 40; display: none; flex-wrap: wrap; align-content: center; justify-content: center; gap: 14px; pointer-events: none; font-family: 'Press Start 2P', monospace; color: #7fe3ff; }
+#zzz.an { display: flex; } #zzz b { font-weight: 400; font-size: 34px; animation: zzz 1.5s ease-in-out infinite; } #zzz b:nth-child(2) { font-size: 26px; animation-delay: 0.2s; } #zzz b:nth-child(3) { font-size: 18px; animation-delay: 0.4s; }
+#zzz span { flex-basis: 100%; text-align: center; font-size: 12px; line-height: 1.6; color: #c9ccd2; }
+@keyframes zzz { 0%, 100% { transform: translateY(0); opacity: 0.5; } 50% { transform: translateY(-10px); opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { #muede.an, #zzz b, #verdacht b { animation: none; } }
 
 /* ---------- Charakter-Editor (src/charakterEditor.js) ---------- */
 #ce { position: fixed; inset: 0; z-index: 25; font-family: 'Press Start 2P', 'Pixelify Sans', monospace; color: #fff; user-select: none; -webkit-user-select: none; }

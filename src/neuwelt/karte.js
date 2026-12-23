@@ -8,6 +8,8 @@ import { towerVox } from './hochhaus.js';
 import { bankhausVox } from './bankhaus.js';
 
 export const PX = 2;
+// Dünne Dachplatten sind bei 2 Voxeln/m oft 0 Voxel dick; ohne Mindestdicke sähe man streifenweise ins Haus
+class DachCols extends Cols { add(k, y0, y1, mat) { super.add(k, y0, Math.max(y1, y0 + 1), mat); } }
 const CH = 32;
 const F = { wasser: 0x2f78ab, gehweg: 0xd2cec2, hof: 0xdcc48c, haus: 0x857a6d };
 const S = { strasse: '#4b4f57', rand: '#2c2f35', bruecke: '#e6e2d6', highway: '#f2992e', hwRand: '#5a3408', hwMitte: '#8a4f0c', rampe: '#ffc861', bahn: '#23252a', bahnHell: '#d9d6cc', tunnel: '#3d424b' };
@@ -73,7 +75,7 @@ export class Karte {
   }
   // oberste Farbe je halbem Meter einer Kachel aus den Bauplänen der 3D-Häuser
   dach(ci, cj) {
-    const list = this.W.tw?.get(ci + this.NC * cj), C = new Cols(ci * CH, cj * CH, CH * PX, PX);
+    const list = this.W.tw?.get(ci + this.NC * cj), C = new DachCols(ci * CH, cj * CH, CH * PX, PX);
     towerVox(C, list); bankhausVox(C);
     if (!C.ne) return;
     for (let j = 0; j < C.n; j++) for (let i = 0; i < C.n; i++) {

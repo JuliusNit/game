@@ -933,8 +933,9 @@ export function buildCarModel(st, opts = {}) {
   const bottles = kit && st.nitroBottles ? st.nitroBottles : null;
   let nitroAt = null;   // Mitte der Nitro-Flaschen (Karosserie-Koordinaten, vor zc)
   let trunkTr = null;   // Kofferraum-Bereich (für den aufklappbaren Deckel)
-  if (bottles && (b.bed || showcase)) {
-    const [lb, cnt] = bottles[0];
+  let trunkAt = null;   // Ladeboden-Mitte (x, y, z), Seite (-1 = hinten, 1 = vorn), Ladefläche? – für Lieferungen (story/lieferung.js)
+  if ((bottles && (b.bed || showcase)) || (opts.kofferraum && kit)) {
+    const [lb, cnt] = bottles ? bottles[0] : [0, 0];
     const D = lb <= 5 ? 0.133 : 0.178, LB = lb <= 5 ? 0.42 : lb <= 10 ? 0.53 : 0.68;
     let zc0, floorT;
     if (b.bed) { zc0 = b.bed[1] - 0.32; floorT = 0.5; }
@@ -946,9 +947,10 @@ export function buildCarModel(st, opts = {}) {
         for (let iy = 0; iy < GY; iy++) { const y = Y(iy); if (y <= floorT) continue; for (let ix = 0; ix < GX; ix++) if (reg[I(ix, iy, iz)] === 1 && Math.abs(X(ix)) < hwz && !(lidSkin(Math.abs(X(ix)), y, z) && !inLid(Math.abs(X(ix)), z, trunkKind))) reg[I(ix, iy, iz)] = 0; } }
       for (let iz = 0; iz < GZ; iz++) { const z = Zp(iz); if (z < tr[0] || z > tr[1]) continue; for (let ix = 0; ix < GX; ix++) { if (Math.abs(X(ix)) >= planHW(b, z) - 0.09) continue; for (let iy = GY - 1; iy >= 0; iy--) if (Y(iy) <= floorT && reg[I(ix, iy, iz)]) { reg[I(ix, iy, iz)] = 100 + C.TRIM; break; } } } // Teppich: oberste verbliebene Lage
     }
+    trunkAt = [0, floorT, zc0, !b.bed && bayKind !== 'front' ? 1 : -1, !!b.bed];
     // Flaschen aus derselben Bau-Funktion wie im Hologramm (partsModel.nitroBottleMesh), stehen auf dem Boden
     for (let k = 0; k < cnt; k++) partMeshes.push([nitroBottleMesh(lb, st.nitroHeater), 0, floorT, zc0 + (cnt === 2 ? (k - 0.5) * (D + 0.06) : 0)]);
-    nitroAt = [0, floorT + D * 0.6, zc0];   // Blickpunkt für die Garagen-Kamera
+    if (bottles) nitroAt = [0, floorT + D * 0.6, zc0];   // Blickpunkt für die Garagen-Kamera
   }
   // G) Federn/Federbeine in den Radhäusern (Farbe je Fahrwerk), Luftbälge beim Luftfahrwerk
   if (kit && fine) {
@@ -1443,7 +1445,7 @@ export function buildCarModel(st, opts = {}) {
   // Aufklappbarer Kofferraumdeckel (Garage, Nitro eingebaut): Außenhaut des geschlossenen Autos über dem Kofferraum
   // samt Flügel/Spoiler darauf wird ein eigenes Teil mit Scharnier an der Kabinenseite
   let trunk = null;
-  if (hinge && trunkTr) {
+  if ((hinge || opts.kofferraum) && trunkTr) {
     const cl = buildCarModel({ ...st, nitroBottles: null }, { res: r, _grid: true, _noPoke: true });
     const tg = new VoxGrid(GX, GY, GZ);
     let n = 0;
@@ -1791,7 +1793,7 @@ export function buildCarModel(st, opts = {}) {
   beam.visible = false;
   group.add(beam);
 
-  return { group, body, hood, trunk, wheels, steerVis, headlight, underglow, lightbar, beam, tailMat: beam.userData.tailMat, tailLight: headlight.userData?.tail, exOut: exOut.map(([x, y, z, ...d]) => [x, y + rideH, z - zc, ...d]), nitroAt: nitroAt && [nitroAt[0], nitroAt[1], nitroAt[2] - zc], dims: { L: b.L, W: b.W, rear: -zc, front: b.L - zc } };
+  return { group, body, hood, trunk, wheels, steerVis, headlight, underglow, lightbar, beam, tailMat: beam.userData.tailMat, tailLight: headlight.userData?.tail, exOut: exOut.map(([x, y, z, ...d]) => [x, y + rideH, z - zc, ...d]), nitroAt: nitroAt && [nitroAt[0], nitroAt[1], nitroAt[2] - zc], trunkAt: trunkAt && [trunkAt[0], trunkAt[1], trunkAt[2] - zc, trunkAt[3], trunkAt[4]], dims: { L: b.L, W: b.W, rear: -zc, front: b.L - zc } };
 }
 
 // Lichtschein am Boden, aus den Röhren gerechnet: Helligkeit fällt mit dem Abstand zur nächsten Röhre ab (Röhre 14 cm

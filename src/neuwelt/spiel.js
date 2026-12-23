@@ -99,6 +99,7 @@ export class SpielWelt {
         return;
       }
     };
+    const dw = this.deckWeg = new Uint8Array(NN);   // Decks/Tunnel: Bit 1 Gehweg, Bit 2 Fahrbahn
     const raster = (pass) => {
       for (const R of W.roads) {
         if (R.cls.rail || !R.type) continue;
@@ -112,6 +113,7 @@ export class SpielWelt {
               const x = Math.floor(R.x[i] + nx * off), z = Math.floor(R.z[i] + nz * off);
               if (x < 0 || z < 0 || x >= N || z >= N) continue;
               put(x + N * z, y, t === -1 ? (R.cov[i] ? 4 : 3) : 1);
+              dw[x + N * z] |= Math.abs(off) > R.half ? 1 : 2;
               if (t === -1 && R.spec.open) this.halfOpen[x + N * z] = 1;
             }
           } else if (pass === 1) {
@@ -252,6 +254,13 @@ export class SpielWelt {
     const c = xi + N * zi, Lr = this.layerAt(c, x, z, y);
     if (Lr >= 0) return this.dk[c * K + Lr] !== 2;
     return this.W.gcnt[c] > 0;
+  }
+  // Gehweg auf Brücke, Rampe oder im Tunnel (zählt für isRoad mit zur Straße)
+  deckGehweg(x, z, y) {
+    const xi = Math.floor(x), zi = Math.floor(z);
+    if (xi < 0 || zi < 0 || xi >= N || zi >= N) return false;
+    const c = xi + N * zi;
+    return this.deckWeg[c] === 1 && this.layerAt(c, x, z, y) >= 0;
   }
   deckAt(x, z) {
     const xi = Math.floor(x), zi = Math.floor(z);

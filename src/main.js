@@ -36,6 +36,8 @@ import { TitleScene } from './titel.js';
 import { Funk } from './story/funk.js';
 import { Intro } from './story/intro.js';
 import { Begleiter } from './story/begleiter.js';
+import { Lieferung } from './story/lieferung.js';
+import { Schlaf } from './schlaf.js';
 import { PARTS, RIM_COLORS, CALIPER_COLORS, TIRE_COLORS, FINISHES, LIVERIES, tuneRanges, PAINTS, NEONS, DECOR, CARS, ENGINES, carById, switchCar, loadState, saveState, computeStats, toolLevel, repTitle, defaultState, partPrice, carPrice, carRating, engineOf, grantKit, withPart, unlockAll } from './tuning.js';
 import { switchGarage, carsIn, freeSlots, parkCar, unlockGarages, newGarage } from './tuning.js';
 import { GAR_TYPES, slotPrice, SLOT_LEVELS } from './garagenTypen.js';
@@ -95,7 +97,7 @@ const mess = new Messung(renderer, () => audio.ctx);
 initAbsturzSpur(renderer.domElement);
 const music = new Music(audio); // 2000er-Rennspiel-Musik (src/music.js)
 const funk = new Funk(audio, music); // Funkstimmen mit Untertitel (src/story/funk.js)
-let intro = null, begleiter = null, storyCar = null;
+let intro = null, begleiter = null, lief = null, schlaf = null, storyCar = null, kofferraum = false;
 const controls = new Controls();
 let muted = false;
 
@@ -707,7 +709,7 @@ city.add(flame);
 // ---------- Marker (Läden, Jobs) ----------
 const markers = [];
 const floatIcons = {};
-const FLOAT_ICON = { street: 1, drift: 1, drag: 1, finish: 1, checkpoint: 1 };
+const FLOAT_ICON = { voss: 1, street: 1, drift: 1, drag: 1, finish: 1, checkpoint: 1 };
 function makeBeacon(color, kind) {
   const g = new THREE.Group();
   const beam = new THREE.Mesh(new THREE.CylinderGeometry(2.6, 2.6, 40, 8, 1, true), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.18, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
@@ -813,8 +815,11 @@ function init() {
   }
   // Straßenrennen und Drift-Strecken: alle Strecken aus dem Pool der jeweiligen Welt stehen auf der Karte
   // (alte Welt racepool.js, neue Welt neuwelt/strecken.js)
-  races = new StreetRaces({ city, world, nav, traffic, get player() { return player; }, Car, buildCarModel, computeStats, defaultState, PARTS, PAINTS, audio, toast, fmt, state, saveState,
-    setDialog: (v) => { game.dialog = v; }, playerStats: () => stats, wanted: () => game.wanted, resetCamera: () => { camState.init = false; }, addMarker, removeMarker, setWanted: (n) => setWanted(n), melde: (n) => begleiter?.melde(n), get flagArt() { return ICON_ART.street; },
+  races = new StreetRaces({ city, world, nav, traffic, lights, get player() { return player; }, Car, buildCarModel, computeStats, defaultState, PARTS, PAINTS, audio, toast, fmt, state, saveState,
+    setDialog: (v) => { game.dialog = v; }, playerStats: () => stats, wanted: () => game.wanted, resetCamera: () => { camState.init = false; }, addMarker, removeMarker, setWanted: (n) => setWanted(n), melde: (n) => begleiter?.melde(n),
+    // Stoß an die Streckenbande: wackeln, rumpeln, bei hartem Einschlag Schaden (wie an jeder Wand)
+    stoss: (v) => { if (v > 4) { camState.shake = Math.max(camState.shake, Math.min(1, v * 0.07)); audio.burst(0.3, 150, Math.min(0.5, v * 0.03)); } if (v > 12) hurt(Math.round((v - 12) * 2.5), 'Unfall'); if (v > 3 && game.driftActive) endDrift(true); },
+    get flagArt() { return ICON_ART.street; },
     avatar: (id) => avatarURL(renderer, id), pool: NEUWELT ? NEU_POOL : undefined });
   races.initOffers();
   peds = new Pedestrians(city, world, NEUWELT ? 40 : 26);
@@ -914,7 +919,7 @@ function rebuildPlayerModel() {
   stats = computeStats(storyCar || state); // im Intro fährt man den Benz, ohne ihn zu besitzen
   player.setStats(stats);
   if (playerModel) playerModel.group.parent?.remove(playerModel.group);
-  playerModel = buildCarModel(stats, { hinge: mode === 'garage', showcase: mode === 'garage' });
+  playerModel = buildCarModel(stats, { hinge: mode === 'garage', showcase: mode === 'garage', kofferraum: kofferraum && mode === 'city' });
   if (mode === 'garage') for (const w of playerModel.wheels) if (w.front) w.pivot.rotation.y = Math.min(0.35, playerModel.steerVis ?? 0.35);
   playerModel.headlight.visible = night;
   playerModel.beam.visible = night && mode === 'city';
@@ -938,6 +943,7 @@ let uiTab = 'car';
 let uiContext = 'garage'; // 'garage' | 'tuning' | 'moebel' | 'bank'
 
 function enterGarage(first = false) {
+  lief?.abbruch(true); // läuft eine Lieferung noch: verloren
   mode = 'garage';
   audio.horn(false);
   uiContext = 'garage';
@@ -959,7 +965,7 @@ function enterGarage(first = false) {
   garage.parkNow(); // immer gerade auf dem Stand, auch ohne Einfahr-Animation
   if (state.starterPending) { $('garage-ui').classList.remove('hidden'); setGv('off'); renderUI(); }
   else if (first) { $('garage-ui').classList.add('hidden'); setGv('idle'); }
-  else { $('garage-ui').classList.add('hidden'); setGv('anim'); garage.playEnter(() => { if (mode === 'garage') setGv('idle'); }); }
+  else { $('garage-ui').classList.add('hidden'); setGv('anim'); garage.playEnter(() => { if (mode === 'garage') { setGv('idle'); if (schlaf?.muede) schlaf.schlafen(); } }); }
   resize();
 }
 
@@ -1008,7 +1014,7 @@ function holoModel(k, i, st2) {
 }
 $('gv-back').innerHTML = icon('back');
 $('gv-lock').style.background = `url(${iconURL('lock')}) center / contain no-repeat`;
-$('gv-btns').innerHTML = [['tune', 'tune', 'Tuning'], ['look', 'kleidung', 'Kleidung'], ['deco', 'garage', 'Garage'], ['stats', 'stats', 'Werte']].map(([a, ic, n]) => `<button class="pxbtn" data-gv="${a}">${icon(ic)}${n}</button>`).join('');
+$('gv-btns').innerHTML = [['bett', 'bett', 'Schlafen'], ['tune', 'tune', 'Tuning'], ['look', 'kleidung', 'Kleidung'], ['deco', 'garage', 'Garage'], ['stats', 'stats', 'Werte']].map(([a, ic, n]) => `<button class="pxbtn" data-gv="${a}">${icon(ic)}${n}</button>`).join('');
 
 function setGv(st) {
   gv.state = st;
@@ -1159,7 +1165,7 @@ function gvBack() {
   if (gv.state === 'shop') { if (gv.sub) gvShopOpen(null); else closeShop(); return; }
   if (gv.state === 'anim') { garage.skipAnim(); return; }
   if (gv.state === 'panel') { if (gv.setupFromTune) { gv.setupFromTune = false; setGv('tune'); garage.setView('over'); } else setGv('idle'); return; }
-  if (gv.state === 'idle') { audio.start(); setGv('anim'); $('gv-load').classList.add('hidden'); garage.playLeave(() => leaveGarage()); return; }
+  if (gv.state === 'idle') { if (schlaf.aktiv) return; if (schlaf.muede) { schlaf.schlafen(); return; } audio.start(); setGv('anim'); $('gv-load').classList.add('hidden'); garage.playLeave(() => leaveGarage()); return; }
   if (gv.state !== 'tune') return;
   if (gv.sub) { gv.sub = null; gv.sel = null; garage.hoodT = 0; garage.trunkT = 0; garage.setView('over'); garage.shiftT = 0; gvShowCar(); holo.set(null); renderGv(); return; }
   if (gv.cat) { gv.cat = null; renderGv(); return; }
@@ -1170,6 +1176,7 @@ $('gv-load').addEventListener('click', () => garage.skipAnim());
 $('gv-btns').addEventListener('click', (e) => {
   const b = e.target.closest('[data-gv]'); if (!b) return;
   audio.start();
+  if (b.dataset.gv === 'bett') { schlaf.schlafen(); return; }
   if (b.dataset.gv === 'tune') { setGv('tune'); garage.setView('over'); return; }
   if (b.dataset.gv === 'look') { umziehen(); return; }
   uiTab = b.dataset.gv === 'deco' ? (ownsGar(curGarage()) ? 'decor' : 'kauf') : 'stats';
@@ -1316,6 +1323,7 @@ $('b-enter').addEventListener('click', () => {
   audio.start();
   if (act.type === 'car') { enterCar(); return; }
   if (act.type === 'exit') { exitCar(); return; }
+  if (lief.faehrt) { toast('Erst die Lieferung abgeben!', '#ffb627'); return; }
   if (game.wanted > 0) {
     const toGarage = act.type === 'marker' ? act.marker.kind === 'garage' : act.place?.type === 'garage';
     if (!toGarage) { toast('Erst die Polizei abhängen!', '#e74c3c'); return; }
@@ -1977,12 +1985,12 @@ function searchTarget(p) {
   }
   return p.search;
 }
-function spawnUnit(kind) {
+function spawnUnit(kind, ort = null) { // ort: genau dort einsetzen (Streife, die zum Verfolger wird)
   const U = UNITS[kind];
-  const p = spawnPoint(kind === 'tank' ? 60 : 45, kind === 'tank' ? 130 : 110);
+  const p = ort || spawnPoint(kind === 'tank' ? 60 : 45, kind === 'tank' ? 130 : 110);
   const car = new Car(U.stats, world);
   if (U.hl) { car.hl = U.hl; car.hw = U.hw; }
-  car.reset(p.x, p.z, Math.atan2(player.x - p.x, player.z - p.z), p.y);
+  car.reset(p.x, p.z, ort ? ort.heading : Math.atan2(player.x - p.x, player.z - p.z), p.y); if (ort) car.vx = ort.speed;
   let model;
   if (kind === 'tank') model = buildTankModel();
   else if (kind === 'army') model = buildArmyTruckModel();
@@ -1996,6 +2004,7 @@ function spawnUnit(kind) {
     model.body.add(unit.gunner);
   }
   police.push(unit);
+  return unit;
 }
 function removeUnit(p) {
   city.remove(p.model.group);
@@ -2266,10 +2275,14 @@ function driveUnit(p, dt, T) {
   if (!p.leaving && !T.ty && dist < 9 + c.speed * c.speed / 12 && Math.abs(T.speed || 0) < 5) inp = halt(c); // einkesseln: anhalten statt rammen
   if (!p.leaving && p.kind === 'tank' && dist < 28) inp = halt(c); // Panzer hält Abstand und schießt
   if (c.speed > p.U.vmax || (p.route && Math.abs(diff) > 0.5 && c.speed > 14)) inp.throttle = 0;
+  // Verdacht (Lieferung): nur langsam mit Abstand hinterherfahren, nicht jagen
+  if (p.folgt) { const soll = dist < 13 ? 0 : Math.min(38, Math.abs(T.speed || 0) + (dist - 20) * 0.3, Math.abs(diff) > 0.6 ? 6 : 99); inp.handbrake = false;
+    p.wegT = (p.wegT || 0) + dt; if (p.wegT > 1.5) { p.wegT = 0; if (soll > 4 && p.wegP && p.rev <= 0 && Math.hypot(p.wegP[0] - c.x, p.wegP[1] - c.z) < 2) p.rev = 1.2; p.wegP = [c.x, c.z]; } // hängt fest
+    if (c.speed > soll) { inp.throttle = 0; if (c.speed > soll + 2) inp.brake = 0.6; } if (dist < 13 && c.speed < 1) inp = halt(c); }
   if (p.out || p.crew.length) inp = halt(c);   // Besatzung draußen: Fahrzeug steht
   // feststecken -> zurücksetzen
   else {
-    if (c.speed < 1.5 && p.rev <= 0) p.stuck += dt; else p.stuck = 0;
+    if (c.speed < 1.5 && p.rev <= 0 && !(p.folgt && dist < 20)) p.stuck += dt; else p.stuck = 0;
     if (p.stuck > 1.2) { p.rev = 1.2; p.stuck = 0; }
     if (p.rev > 0) { p.rev -= dt; inp = { throttle: 0, brake: 1, handbrake: false, steer: clamp(diff * 2, -1, 1) }; }
   }
@@ -2290,7 +2303,7 @@ function updatePolice(dt, t) {
       c.reset(r.x, r.z, Math.atan2(G.x - r.x, G.z - r.z), r.y);
     }
     c.syncModel(p.model);
-    if (p.model.lightbar) { const on = Math.floor(t * 6) % 2 === 0; p.model.lightbar.blue.visible = on; p.model.lightbar.red.visible = !on; }
+    if (p.model.lightbar) { const on = Math.floor(t * 6) % 2 === 0, ruhig = p.folgt || game.wanted === 0; p.model.lightbar.blue.visible = on || ruhig; p.model.lightbar.red.visible = !on || ruhig; }
     if (p.leaving) continue;
     // Einkesseln -> aussteigen (ab 2 Sternen; bei 1 Stern wird festgenommen)
     if (p.U.crew && game.wanted >= 2 && !p.out && game.seen) {
@@ -2338,7 +2351,7 @@ function updatePolice(dt, t) {
     const L = game.lastSeen;
     const out = !game.seen && L && Math.hypot(T.x - L.x, T.z - L.z) > searchR();
     if (out || (!game.seen && game.lostT > loseT())) {
-      clearPolice(); begleiter.melde('entkommen'); toast(out ? 'Entkommen! Aus dem Suchgebiet raus' : 'Abgehängt! Die Polizei gibt die Suche auf', '#2ecc71');
+      clearPolice(); begleiter.melde('entkommen'); lief.entkommen(); toast(out ? 'Entkommen! Aus dem Suchgebiet raus' : 'Abgehängt! Die Polizei gibt die Suche auf', '#2ecc71');
       state.rep = clamp(state.rep - 2, -100, 100); saveState(state); return;
     }
     if (game.wanted === 1) {
@@ -2357,7 +2370,7 @@ function busted() {
   clearPolice();
   game.bustT = 0;
   saveState(state);
-  begleiter.melde('verhaftet');
+  begleiter.melde('verhaftet'); lief.geschnappt();
   toast(`Festgenommen! Strafe ${fmt(fine)}`, '#e74c3c');
   audio.burst(0.6, 200, 0.4);
 }
@@ -2701,9 +2714,9 @@ routeDots.frustumCulled = false; routeDots.count = 0;
 city.add(routeDots);
 function updateRoute(dt, force = false) {
   const ml = races && races.mapLine();
-  const tgt = game.waypoint || (game.job && game.job.marker);
+  const tgt = lief?.ziel || game.waypoint || (game.job && game.job.marker);
   if (!tgt && !ml) { game.route = null; routeDots.count = 0; return; }
-  game.routeColor = ml ? ml.color : game.waypoint ? '#b06bff' : game.job.crime ? '#ff4d4d' : '#2ecc71';
+  game.routeColor = ml ? ml.color : lief?.ziel ? '#ffb627' : game.waypoint ? '#b06bff' : game.job.crime ? '#ff4d4d' : '#2ecc71';
   game.routeT = (game.routeT || 0) - dt;
   if (ml) {
     // Rennen: feste Strecke (grün) bzw. Rand der Drift-Zone (lila); keine Punkte auf der Straße bei der Zone
@@ -2752,6 +2765,8 @@ const ICON_ART = {
   // Tuning: Schraubenschlüssel und Schraubendreher gekreuzt (Julius 2026-12-20: einzelner Schlüssel war unklar)
   tuning: ['..##............', '....#.........#.', '#...#........#..', '#...#.......#...', '.#####.....#....', '.....##...#.....', '......##.#......', '......###.......', '.......###......', '......##.##.....', '.....##...##....', '....##.....##...', '...##.......##..', '..##.........##.', '..............#.', '................'],
   moebel: ['................', '................', '................', '..############..', '.#............#.', '.#............#.', '.#............#.', '###..........###', '#.############.#', '#..............#', '#..............#', '################', '.##..........##.', '................', '................', '................'],
+  // Lieferung für Voss: Paket mit Klebeband
+  voss: ['................', '................', '..############..', '..#...####...#..', '.#....####....#.', '.##############.', '.#....####....#.', '.#....####....#.', '.#.....##.....#.', '.#............#.', '.#............#.', '.#.......####.#.', '.#............#.', '.##############.', '................', '................'],
   legal: ['................', '.....######.....', '.....#....#.....', '################', '#..............#', '#..............#', '#......##......#', '################', '#......##......#', '#..............#', '#..............#', '#..............#', '################', '................', '................', '................'],
   crime: ['................', '................', '....########....', '..############..', '.##############.', '.##############.', '.###...##...###.', '.###...##...###.', '.##############.', '.##############.', '..############..', '....###..###....', '.....######.....', '................', '................', '................'],
   target: ['................', '.#..............', '.##########.....', '.###########....', '.############...', '.###########....', '.##########.....', '.#..............', '.#..............', '.#..............', '.#..............', '.#..............', '.#..............', '.#..............', '###.............', '................'],
@@ -2952,6 +2967,7 @@ function nimmAn(v) {
 function startAngenommen() {
   const { m, i } = game.angenommen, p = m.spot;
   if (races.active || (drag && drag.active)) return false;
+  if (lief.faehrt || lief.szene || schlaf.muede) { nimmAn(null); return false; }   // Hinweis kommt vom Kreis selbst
   // Lage hat sich geändert: der normale Dialog im Kreis klärt es
   const K = m.kind === 'drag' ? drag.karte(p) : races.karte(p), geld = m.kind === 'drag' ? K.gegner[i].einsatz : K.einsatz;
   if (game.wanted > 0 || m.fremd || (!state.infinite && state.money < geld)) {
@@ -3021,7 +3037,7 @@ function mapTap(px, py) {
 function updateCity(dt, t) {
   controls.update(dt, player);
   // beim Aus-/Einsteigen steht das Auto mit angezogener Handbremse (kein Rückwärtsrollen mehr)
-  const inp0 = game.walk || game.foot ? { throttle: 0, brake: 0, handbrake: true, steer: 0 } : controls.input();
+  const inp0 = game.walk || game.foot || lief.szene ? { throttle: 0, brake: 0, handbrake: true, steer: 0 } : controls.input();
   if (intro.lenkt) Object.assign(inp0, { throttle: 0, brake: 0, handbrake: false, steer: 0 });
   let inp = drag && !game.foot ? drag.input(inp0) : inp0; // Drag-Rennen: vor Grün steht das Auto
   if (races && !game.foot) inp = races.input(inp);          // Straßenrennen/Drift: Countdown
@@ -3039,6 +3055,7 @@ function updateCity(dt, t) {
   if (intro.phase === 'halt') { player.vx = player.vy = player.w = 0; }
   updateRide(dt);
   if (player.impact > 6) { camState.shake = Math.min(1, player.impact * 0.07); audio.burst(0.3, 150, Math.min(0.5, player.impact * 0.03)); }
+  if (player.impact > 6) lief.krach(player.impact);
   if (player.impact > 12 && !game.foot && !intro.active) hurt(Math.round((player.impact - 12) * 2.5), 'Unfall');
   updateHealth(dt);
   weaponHud();
@@ -3059,7 +3076,7 @@ function updateCity(dt, t) {
   if (train.collide(player, (imp) => { camState.shake = 1; audio.burst(0.5, 120, 0.6); })) endDrift(true);
   for (const p of police) train.collide(p.car);
   peds.update(dt, player, NEUWELT || player.x > CMIN - 20 && player.x < CMAX + 20 && player.z > CMIN - 20 && player.z < CMAX + 20);
-  intro.leute(peds.peds);
+  intro.leute(peds.peds); lief.passanten(peds.peds);
   updateRoute(dt);
   const rideT = game.onTruck, ride0 = rideT && { x: rideT.x, z: rideT.z, y: rideT.y, h: rideT.heading };
   traffic.update(dt, focus, night);
@@ -3091,7 +3108,7 @@ function updateCity(dt, t) {
     player.y += rideT.y - ride0.y; player.heading += dh;
   }
   traffic.collide(player, (imp) => {
-    endDrift(true);
+    endDrift(true); lief.krach(imp);
     if (imp > 3) { audio.burst(0.3, 160, Math.min(0.5, imp * 0.04)); camState.shake = Math.min(1, imp * 0.07); }
   }, stats.tough);
   for (const p of police) traffic.collide(p.car);
@@ -3185,6 +3202,8 @@ function updateCity(dt, t) {
       if (game.ignoreMarker === m) continue;
       if (player.speed > 9) continue;
       if (SHOPS[m.kind]) continue; // Knopf „Aussteigen“
+      if (m.kind === 'voss') continue; // Lieferung (story/lieferung.js)
+      if (m.kind !== 'target' && (lief.faehrt || lief.szene || schlaf.muede)) { game.ignoreMarker = m; toast(schlaf.muede ? 'Zu müde! Erst in der Garage schlafen' : 'Erst die Lieferung abgeben!', '#ffb627'); continue; }
       if ((m.kind === 'legal' || m.kind === 'crime') && !game.job) { startJob(m); continue; }
       if (m.kind === 'drag' && drag && !drag.active && !races.active) { game.ignoreMarker = m; drag.offer(m.spot); continue; }
       if ((m.kind === 'street' || m.kind === 'drift') && !races.active && !(drag && drag.active)) { game.ignoreMarker = m; races.offer(m); continue; }
@@ -3207,6 +3226,7 @@ function updateCity(dt, t) {
     game.stillT = player.speed < 0.6 ? (game.stillT || 0) + dt : 0;
     if (game.stillT > 1) act = { type: 'exit', text: '🚶 Aussteigen' };
   }
+  if (lief.szene) act = null;
   game.enterAction = act;
   $('b-enter').classList.toggle('hidden', !act);
   if (act && $('b-enter').textContent !== act.text) $('b-enter').textContent = act.text;
@@ -3227,8 +3247,12 @@ function updateCity(dt, t) {
     arrowHolder.rotation.y = Math.atan2(j.target.x - player.x, j.target.z - player.z);
     arrow.material.color.set(j.crime ? 0xe74c3c : 0x2ecc71);
   } else {
-    $('job').classList.add('hidden');
-    arrowHolder.visible = false;
+    const lt = lief.text();
+    $('job').classList.toggle('hidden', !lt); if (lief.platzFuer !== (funk.cur || lt && 1)) { lief.platzFuer = funk.cur || lt && 1; lief.platz($('job'), funk.cur && lt ? funk.el : null); } arrowHolder.visible = !!lt && !lief.szene;
+    if (lt) {
+      $('job').classList.remove('crime'); $('job').textContent = lt; const z = lief.ziel;
+      arrowHolder.position.set(player.x, player.y + 3.2, player.z); arrowHolder.rotation.y = Math.atan2(z.x - player.x, z.z - player.z); arrow.material.color.set(0xffb627);
+    }
   }
 
   if (intro.shot) { setCarHidden(false); intro.kamera(dt); camState.init = false; sunSky(); } else if (game.foot) updateFootCamera(dt); else updateCamera(dt);
@@ -3308,6 +3332,7 @@ function renderPause() {
   $('p-cam').textContent = CAR_VIEWS[state.carView ?? 0].n;
   $('p-touch').textContent = document.body.classList.contains('desktop') ? 'Tastatur' : 'Touch';
   $('p-touch-row').classList.toggle('hidden', isTouch);
+  $('p-test').classList.toggle('hidden', !state.infinite || mode !== 'city');
 }
 function setPaused(p) {
   game.paused = p;
@@ -3338,12 +3363,14 @@ $('p-cam').addEventListener('click', () => { nextCarView(); renderPause(); });
 $('b-cam').addEventListener('click', (e) => { e.preventDefault(); if (mode === 'city' && !game.foot) nextCarView(); });
 $('p-touch').addEventListener('click', () => { document.body.classList.toggle('desktop'); renderPause(); });
 $('p-next').addEventListener('click', () => { audio.start(); if (music.on) music.next(); });
-$('p-reset').addEventListener('click', () => { setPaused(false); if (game.foot) return; resetCar(); });
+$('p-lief').addEventListener('click', () => { setPaused(false); if (mode !== 'city' || !lief) return; if (lief.aktiv) toast('Es läuft schon eine Lieferung', '#f39c12'); else lief.anruf(); });
+$('p-muede').addEventListener('click', () => { setPaused(false); if (schlaf) state.schlaf = clock.minutes - 1440; });
+$('p-reset').addEventListener('click', () => { setPaused(false); if (game.foot || lief?.szene) return; resetCar(); });
 window.addEventListener('pointerdown', () => audio.start(), { once: false, passive: true });
 window.addEventListener('keydown', (e) => {
   audio.start();
   if (e.code === 'Escape' && mode === 'city') { if (!$('bigmap-wrap').classList.contains('hidden')) closeBigMap(); else if (game.scope) closeScope(); else setPaused(!game.paused); return; }
-  if (game.paused || intro?.lenkt) return;
+  if (game.paused || intro?.lenkt || lief?.szene || schlaf?.aktiv) return;
   if (intro?.active && e.code === 'KeyE') return;
   if (e.code === 'KeyM' && music.on) music.next();
   if (e.code === 'KeyV' && mode === 'city' && !game.foot && !e.repeat) nextCarView();
@@ -3418,7 +3445,7 @@ let last = performance.now(), t = 0;
 function nebenbei() {
   const karteOffen = !$('bigmap-wrap').classList.contains('hidden'), ruhig = titleScene || mode !== 'city';
   if (intro.active) return;
-  const neu = (karteOffen || ruhig) && world.karte?.schritt(karteOffen ? 16 : 8);
+  const neu = (karteOffen || ruhig) && world.karte?.schritt(karteOffen ? 30 : 8);
   const mehr = races.schritt(karteOffen ? 14 : 1);
   if (karteOffen && (neu || mehr)) { if (mehr) seite.zeige(); else drawBigMap(); }
 }
@@ -3438,6 +3465,7 @@ function frame(now) {
   if ((game.paused || game.dialog) && mode === 'city') { renderer.render(city, camera); mess.end(); return; }
   intro.update(realDt); funk.update(realDt);
   if (mode === 'city') begleiter.update(realDt);
+  lief.update(realDt); schlaf.update(realDt);
   // Spieluhr läuft immer (auch in Garage und Läden)
   tod = clock.update(realDt);
   seasonSt = seasonState(tod, clock.daysPerSeason);
@@ -3447,8 +3475,8 @@ function frame(now) {
   SEASON.uSeasonOn.value = mode === 'city' ? 1 : 0;
   if (mode === 'city') { applySeasonUniforms(seasonSt); applyDaylight(tod, seasonSt); }
   // Musik: Garage/Läden ruhig, Fahren je nach Tempo, Polizeijagd hart
-  music.update(mode !== 'city' ? 'garage' : game.wanted > 0 ? 'chase' : 'drive',
-    mode !== 'city' ? 0.1 : game.wanted > 0 ? 1 : game.foot ? 0.2 : clamp(player.speed / 30, 0, 1) * 0.85 + (player.driftMode ? 0.15 : 0));
+  music.update(mode !== 'city' ? 'garage' : game.wanted > 0 ? 'chase' : lief.faehrt || lief.szene ? 'liefer' : 'drive',
+    mode !== 'city' ? 0.1 : game.wanted > 0 ? 1 : lief.faehrt ? lief.spannung : lief.szene ? 0.3 : game.foot ? 0.2 : clamp(player.speed / 30, 0, 1) * 0.85 + (player.driftMode ? 0.15 : 0));
   if (mode === 'garage' && charEd.active) {
     charEd.update(dt); charEd.render(renderer);
     audio.update(player, { garage: true, muted });
@@ -3516,14 +3544,28 @@ function initStory() {
     enter: (p) => { leaveGarage(true); player.reset(p.x, p.z, p.h); for (const m of markers) m.mesh.visible = false; },
     warm: () => { streamWarm = false; }, camNeu: () => { camState.init = false; },
     smoke: (x, y, z) => emitSmoke(x, y, z, 0, 0),
-    fertig: () => { for (const m of markers) m.mesh.visible = !m.mapOnly; game.hp = 100; flame.visible = false; if (state.cars.length === 0) state.starterPending = true; enterGarage(true); if (state.starterPending) neuerCharakter(); } });
+    fertig: () => { for (const m of markers) m.mesh.visible = !m.mapOnly; game.hp = 100; flame.visible = false; if (state.cars.length === 0) state.starterPending = true; state.story.start = clock.minutes; schlaf.neu(); enterGarage(true); if (state.starterPending) neuerCharakter(); } });
   // Spielstand von vor der Story: Voss begrüßt niemanden als Neuling, die Stufe zählt ab dem jetzigen Ruf
   const altStand = !state.starterPending && !state.story.funk;
   begleiter = new Begleiter({ funk, state, save: () => saveState(state), races, fmt,
-    ort: () => game.foot || player, arbeit: () => !!game.job, hatWegpunkt: () => !!game.waypoint, wegpunkt: setWaypoint,
-    frei: () => mode === 'city' && !titleScene && !intro.active && !game.walk && !races.active && !(drag && drag.active) && !game.dialog,
+    ort: () => game.foot || player, arbeit: () => !!game.job || lief.aktiv || schlaf.muede, hatWegpunkt: () => !!game.waypoint, wegpunkt: setWaypoint,
+    frei: () => mode === 'city' && !titleScene && !intro.active && !game.walk && !races.active && !(drag && drag.active) && !game.dialog && !lief.faehrt && !lief.szene && lief.phase !== 'anruf' && !schlaf.aktiv,
     lage: () => ({ wanted: game.wanted, foot: !!game.foot, nacht: night, wetter: seasonSt.precip > 0.3 ? (seasonSt.precipType === 'snow' ? 'schnee' : 'regen') : null }) });
   if (altStand) Object.assign(state.story, { funk: true, stufe: begleiter.stufe });
+  // Lieferungen und Schlafen (Julius, 2026-12-23). Alte Spielstände: gewonnene Rennen zählen mit, gestartet vor höchstens 3 Tagen
+  state.story.rennen ??= Object.values(state.raceWins || {}).reduce((a, b) => a + b, 0);
+  state.story.start ??= state.story.rennen ? Math.max(0, clock.minutes - 3 * 1440) : clock.minutes;
+  const ruhig = () => mode === 'city' && !titleScene && !intro.active && !game.walk && !races.active && !(drag && drag.active) && !game.dialog && !schlaf.aktiv;
+  schlaf = new Schlaf({ state, clock, save: () => saveState(state), toast, funk, regie: intro, stadt: () => mode === 'city' && !titleScene, heil: () => { game.hp = 100; },
+    frei: () => ruhig() && !lief.faehrt && !lief.szene && lief.phase !== 'anruf' && game.wanted === 0, garage: () => enterGarage(true),
+    wegpunkt: () => { if (!lief.ziel) { const g = curGarage(); setWaypoint(g.x, g.z); } } });
+  lief = new Lieferung({ city, world, nav, traffic, funk, audio, clock, state, races, fmt, toast, camera, game, regie: intro, buildCarModel, computeStats, defaultState, buildPerson, animatePerson, addMarker, removeMarker,
+    save: () => saveState(state), player: () => player, playerModel: () => playerModel, stats: () => stats, stadt: () => mode === 'city' && !titleScene,
+    bereit: (egalMuede) => ruhig() && !game.foot && !game.job && (egalMuede || (state.story.funk && game.wanted === 0 && !schlaf.muede)),
+    figur: footWalker, waffe: (an) => { if (footGun) footGun.visible = an; }, sicht: sightLine, einheit: spawnUnit, setWanted: (n) => setWanted(n),
+    setCar: (s, ohneModell) => { storyCar = s; if (!ohneModell) rebuildPlayerModel(); }, modell: (offen) => { kofferraum = offen; rebuildPlayerModel(); player.syncModel(playerModel); return playerModel; },
+    camNeu: () => { camState.init = false; }, stopp: () => { endDrift(true); player.vx = player.vy = player.w = 0; },
+    wegpunktWeg: () => { nimmAn(null); if (game.waypoint) { removeMarker(game.waypoint); game.waypoint = null; } game.route = null; } });
 }
 
 // ---------- Startbildschirm (titel.js): Fortsetzen, Neues Spiel, Optionen; Musik ab dem ersten Tippen ----------
@@ -3574,4 +3616,4 @@ $('t-yes').addEventListener('click', () => {
 $('t-opt').addEventListener('click', () => { audio.start(); setPaused(true); });
 
 // Debug-Zugriff für Tests
-window.__game = { charEd, gotoGarage: (gid) => { const p = world.places.find((q) => q.type === 'garage' && (q.gid || 'start') === gid); if (p) teleportGarage(p); }, renderer, audio, city, garage, get clouds() { return clouds; }, get sky() { return sky; }, get player() { return player; }, get state() { return state; }, get mode() { return mode; }, leaveGarage, enterGarage, setNight, skipDayNight, skipSeason, clock, get tod() { return tod; }, get season() { return seasonSt; }, openShop, closeShop, rebuildPlayerModel, switchCar, get playerModel() { return playerModel; }, camera, world: () => world, game, police, setWanted, officers, damageUnit, fireRay, get heli() { return heli; }, get traffic() { return traffic; }, get races() { return races; }, get drag() { return drag; }, controls, fx, funk, get intro() { return intro; }, get begleiter() { return begleiter; }, exitCar, enterCar, get interior() { return interior; }, step: (n = 1, dt = 1 / 60) => { for (let i = 0; i < n; i++) { t += dt; updateCity(dt, t); } } };
+window.__game = { charEd, gotoGarage: (gid) => { const p = world.places.find((q) => q.type === 'garage' && (q.gid || 'start') === gid); if (p) teleportGarage(p); }, renderer, audio, city, garage, get clouds() { return clouds; }, get sky() { return sky; }, get player() { return player; }, get state() { return state; }, get mode() { return mode; }, leaveGarage, enterGarage, setNight, skipDayNight, skipSeason, clock, get tod() { return tod; }, get season() { return seasonSt; }, openShop, closeShop, rebuildPlayerModel, switchCar, get playerModel() { return playerModel; }, camera, world: () => world, game, police, setWanted, officers, damageUnit, fireRay, get heli() { return heli; }, get traffic() { return traffic; }, get races() { return races; }, get drag() { return drag; }, controls, fx, funk, get intro() { return intro; }, get begleiter() { return begleiter; }, get lief() { return lief; }, get schlaf() { return schlaf; }, exitCar, enterCar, get interior() { return interior; }, step: (n = 1, dt = 1 / 60) => { for (let i = 0; i < n; i++) { t += dt; updateCity(dt, t); } } };

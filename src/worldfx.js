@@ -266,9 +266,8 @@ export function lightState(node, phase, t) {
   if (phase === 0) return p < 6 ? 'g' : p < 8 ? 'y' : 'r';
   return p >= 9 && p < 15 ? 'g' : p >= 15 && p < 17 ? 'y' : 'r';
 }
-export class TrafficLights {
-  constructor(scene, world) {
-    this.world = world;
+// Plätze der Ampelmasten auf dem Gehweg (auch für die Absperrung der Rennen, rennbarriere.js)
+export function ampelPlaetze(world) {
     const heads = [];
     for (const n of world.graph.nodes) {
       if (!n.lights) continue;
@@ -284,8 +283,13 @@ export class TrafficLights {
         heads.push({ node: n, phase: arm.phase || 0, x: px, z: pz, y: world.topAt(px, pz, -100), rot: Math.atan2(-p.tx * dir, -p.tz * dir) });
       }
     }
-    this.heads = heads;
-    instanced(scene, lightPoleModel(), heads.length).forEach((m) => { heads.forEach((h, i) => m.setMatrixAt(i, mtx(h.x, h.y, h.z, h.rot))); m.instanceMatrix.needsUpdate = true; });
+    return heads;
+}
+export class TrafficLights {
+  constructor(scene, world) {
+    this.world = world;
+    const heads = this.heads = ampelPlaetze(world);
+    this.poles = instanced(scene, lightPoleModel(), heads.length); this.poles.forEach((m) => { heads.forEach((h, i) => m.setMatrixAt(i, mtx(h.x, h.y, h.z, h.rot))); m.instanceMatrix.needsUpdate = true; });
     this.lamps = new THREE.InstancedMesh(new THREE.BoxGeometry(0.28, 0.28, 0.08), new THREE.MeshBasicMaterial(), Math.max(1, heads.length * 3));
     this.lamps.frustumCulled = false;
     const col = new THREE.Color();
@@ -299,6 +303,15 @@ export class TrafficLights {
     });
     scene.add(this.lamps);
     this.t = 0;
+  }
+  // Masten ausblenden, für die weg(Mast) gilt (Rennen: steht einer mitten auf der Strecke); ohne weg alle zeigen
+  ausblenden(weg = null) {
+    this.heads.forEach((h, i) => {
+      const w = !!weg && weg(h); if (w === !!h.weg) return; h.weg = w;
+      const setz = (m, k) => { const e = m.instanceMatrix.array, o = k * 16; if (w) { (h.alt ||= new Map()).set(m.uuid + k, e.slice(o, o + 16)); e.fill(0, o, o + 16); } else e.set(h.alt.get(m.uuid + k), o); m.instanceMatrix.needsUpdate = true; };
+      for (const m of this.poles) setz(m, i);
+      for (let k = 0; k < 3; k++) setz(this.lamps, i * 3 + k);
+    });
   }
   state(node, phase) { return lightState(node, phase, this.t); }
   update(dt) {
@@ -359,6 +372,7 @@ export class Pedestrians {
     if (this.world.isRoad(x, z, GROUND) || this.world.isWater(x, z)) return null;
     const y = this.world.topAt(x, z, -100);
     if (y > GROUND + 1.2 || y < GROUND - 0.5) return null;
+    if (this.world.gesperrt && this.world.gesperrt(x, z, y)) return null;   // abgesperrte Rennstrecke
     return { x, z, y, h: Math.atan2(q.tx, q.tz) };
   }
   update(dt, player, inCity) {

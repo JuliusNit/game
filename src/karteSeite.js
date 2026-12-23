@@ -15,10 +15,10 @@ export const GRUPPEN = [
   ['jobs', 'Aufträge', 'legal', (m) => m.kind === 'legal' || m.kind === 'crime'],
 ];
 const ORTE = {
-  tuning: 'Teile, Lack und Felgen für dein Auto.', autohaus: 'Neue Autos ansehen und kaufen.', makler: 'Häuser und Garagen kaufen.',
+  tuning: 'Teile, Lack und Felgen für dein Auto.', autohaus: 'Neue Autos ansehen und kaufen.', makler: 'Häuser und Garagen kaufen.', voss: 'Hier geht deine Lieferung für Voss weiter.',
   legal: 'Eine Lieferung abholen und zum Ziel bringen.', crime: 'Heiße Ware für die Mafia: mehr Geld, aber illegal.',
 };
-const NAMEN = { tuning: 'Tuning-Shop', autohaus: 'Autohaus', makler: 'Immobilienmakler', legal: 'Lieferauftrag', crime: 'Mafia-Auftrag', garage: 'Garage', drag: 'Drag Club', bank: 'Bank', moebel: 'Möbelhaus', waffen: 'Waffenladen' };
+const NAMEN = { tuning: 'Tuning-Shop', autohaus: 'Autohaus', makler: 'Immobilienmakler', legal: 'Lieferauftrag', crime: 'Mafia-Auftrag', garage: 'Garage', voss: 'Lieferung für Voss', drag: 'Drag Club', bank: 'Bank', moebel: 'Möbelhaus', waffen: 'Waffenladen' };
 const ART = { street: 'Straßenrennen', drag: 'Drag-Rennen', drift: 'Drift-Strecke' };
 
 export class KartenSeite {

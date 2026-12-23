@@ -16,7 +16,7 @@ npm run build:single # eine einzige HTML-Datei nach dist-single/
 
 - **Handy:** links GAS und BREMSE, beide stufenlos (Finger weiter oben = stärker). Ganz oben auf der Bremse (gelb-orange Streifen) blockieren die Hinterräder: ein Tipp dort + lenken = Drift. Im Stand fährt die Bremse rückwärts. Rechts das Lenkrad: Daumen im Kreis bewegen, um es zu drehen. Loslassen = Lenkrad dreht von selbst zurück (im Drift Richtung Gegenlenken).
 - **Hupe:** Mitte des Lenkrads antippen (PC: H).
-- **Navi:** Minikarte antippen, dann auf der großen Karte ein Ziel antippen. Eine Pixel-Linie zeigt die kürzeste Route. Durch den Kreis fahren = angekommen bzw. Auftrag erledigt.
+- **Navi:** Minikarte antippen, dann auf der großen Karte eine Straße antippen = Ziel setzen. Ein Symbol antippen = Infos rechts (Rennen: Startgeld, Gewinn, Gegner) mit „Annehmen“ oder „Nur hinfahren“. Rechts lassen sich Symbole ein- und ausblenden. Durch den Kreis fahren = angekommen bzw. Auftrag erledigt.
 - **PC:** W/S Gas/Bremse, A/D lenken, Leertaste = Bremse ganz oben (Drift), H Hupe, R zurücksetzen, N zum Abend/Morgen vorspulen, J nächste Jahreszeit, M nächstes Musikstück, Enter losfahren.
 - **Musik:** 🎵-Knopf schaltet die Musik an/aus (wird gespeichert).
 - **Uhr:** oben links (Uhrzeit, Jahreszeit, Wetter). Antippen = nächste Jahreszeit (zum Testen).
@@ -34,7 +34,8 @@ npm run build:single # eine einzige HTML-Datei nach dist-single/
 | `src/neuwelt/strecken.js` | Strecken-Pool der neuen Welt: Klassenrennen, 7 Drag- und 16 Drift-Strecken (Highway mit Rampen, Tunnel, Galerie, Containergassen-Parcours, 6 Kreisel) |
 | `src/neuwelt/klassenrennen.js` | 36 Straßenrennen, sechs je Leistungsklasse, durch Häuserblocks und Tunnel |
 | `src/gegner.js`, `src/rennlinie.js` | Gegner im Straßenrennen (18 Fahrer mit Stil, blocken, drängeln, driften, passen sich an) und die Strecke dazu (Breite, Ideallinie, Kurven) |
-| `src/racepool.js` | Strecken-Pool: 30 feste Straßenrennen/Drift-Strecken als Wegpunkte (Highway-Stücke und Rampen exakt), immer 3 auf der Karte |
+| `src/rennbarriere.js` | Absperrung der Straßenrennen: Banden, Leuchtpfeile, Reifenstapel und ihre Kollision, nur während des Rennens |
+| `src/racepool.js` | Strecken-Pool: 30 feste Straßenrennen/Drift-Strecken als Wegpunkte (Highway-Stücke und Rampen exakt), alle auf der Karte |
 | `src/driftcourse.js` | Drift-Strecken: Pylonen-Parcours (Driftplatz), Kreisel-Runden (Sternplatz), Voxel-Pylonen, Tore |
 | `src/markericon.js` | Schwebende Pixel-Symbole über Marker-Kreisen (16 Voxel/m) |
 | `src/dragrace.js` | Drag-Rennen: Tuner-Treff, Rennangebot mit Wette, Ladebildschirm, Startampel, Gegner, Auswertung |
@@ -71,8 +72,11 @@ npm run build:single # eine einzige HTML-Datei nach dist-single/
 | `src/audio.js` | Sounds: Motor und Turbo-Pfeifen aus echten Aufnahmen (`src/sounds/`), eigener Klang je Motor, Auspuff und Turbo (`ENGINE_SOUND`, `EXHAUSTS`, `TURBO_SOUND`); Knaller, Turbo-Flattern, Nitro-Rauschen, Schalten, Hupe, Zug, Reifen, Sirene synthetisch |
 | `src/music.js` | Prozedurale Musik im Stil der 2000er-Rennspiele ohne Gesang (Liquid DnB, Rollers, DnB, Nu-Metal, Big Beat), Szene und Tempo steuern Stück und Intensität |
 | `src/main.js` | Spielablauf, HUD, Jobs, Polizei, Minikarte |
+| `src/karteSeite.js`, `src/avatar.js` | Große Karte: Info-Karten und Ein-/Ausblenden; Porträts der Rennfahrer |
+| `src/neuwelt/karte.js` | Kartenbild der neuen Welt: Straßen als Linien nach Rang, Häuser mit echten Dachfarben |
 | `src/partsModel.js` | Motoren und Tuningteile als Voxel-Modelle (Turbos, Kompressoren, Luftfilter, Nitro-Flaschen, Auspuffe, Fahrwerk) |
-| `src/story/` | Intro (`intro.js`, `schiene.js`), Funkstimmen mit Untertitel (`funk.js`, Texte `zeilen.json`, Aufnahmen `stimmen/`), Radio-Begleiter (`begleiter.js`) |
+| `src/story/` | Intro (`intro.js`, `schiene.js`), Funkstimmen mit Untertitel (`funk.js`, Texte `zeilen.json`, Aufnahmen `stimmen/`), Radio-Begleiter (`begleiter.js`), Lieferungen für Voss (`lieferung.js`) |
+| `src/schlaf.js` | Müde nach 24 Spielstunden, Schlafen in der Garage |
 | `src/neuwelt/layout.js`, `src/neuwelt/welt.js` | Neue Welt: Layout (Wasser, Straßen, Kreisel, Rampen, Sprungpunkte) und Generator mit Kachel-Streaming |
 | `src/neuwelt/spiel.js` | Neue Welt im Spiel: Kollision (Boden, Decks, Tunnel, Brüstungen, Häuser), Straßennetz für Verkehr/Navi/Polizei, Orte, Minikarte |
 | `src/neuwelt/spiel.js` | Neue Welt im Spiel: Kollision (Boden, Decks, Tunnel, Brüstungen, Häuser), Straßennetz für Verkehr/Navi/Polizei, Orte, Minikarte |
@@ -85,6 +89,11 @@ Doku: [Kernidee](docs/kernidee.md) · [Sessions](docs/sessions/)
 
 ## Änderungen
 
+- 2026-12-23 – **Karte klar lesbar, alle Rennen drauf:** Highway orange, Auf- und Abfahrten gelb, Gewerbehöfe sandfarben, Tunnel gestrichelt, Häuser in der echten Farbe ihrer Dächer statt grün (Minikarte und Makler-Karte ebenso). Alle 59 Rennen und Drift-Strecken stehen auf der Karte, Rennen anderer Klassen blass. Symbol antippen zeigt Startgeld, Gewinn, Strecke und Gegner mit Porträt; „Annehmen“ setzt die Route, am Start geht es direkt los (beim Drag den Gegner vorher aussuchen). Symbole lassen sich rechts ein- und ausblenden. Kein Teleport mehr beim bloßen Antippen: Garagen haben bei „Unendlich Geld“ den Knopf „Hinteleportieren“, sonst nur „Hinfahren“.
+- 2026-12-23 – **Lieferungen für Voss:** Nach ein paar Tagen (2 Tage, 3 Rennen und ein Umbau, spätestens nach 4 Tagen) ruft Voss beim Fahren an und will auch etwas haben: „Eine Hand wäscht die andere.“ Danach alle 2 bis 3 Tage. Punkt auf der Karte (Einfamilienhaus oder Lagerhalle, viele verschiedene), Szene mit Übergabe, Paket in den Kofferraum oder fremdes Auto übernehmen, auf Zeit zum Ziel, zweite Szene, mehr Geld als für ein Rennen. Bei Autos steht das eigene danach am Ziel bereit. Eigene Musik („Heiße Ware“, „Kalter Schweiß“), Herzklopfen und nervöse Sprüche. Neue Zeilen vorerst nur als Untertitel.
+- 2026-12-23 – **Polizeistreifen:** Drei Streifenwagen fahren immer durch die Stadt. Mit Ware an Bord werden sie misstrauisch, wenn man in ihrer Sicht über 150 km/h fährt oder irgendwo reinkracht (Balken „Verdacht“): erst folgt eine langsam, bei zu viel Mist gibt es einen Stern. Abliefern geht erst, wenn sie abgeschüttelt ist.
+- 2026-12-23 – **Schlafen:** Nach 24 Spielstunden ist man müde und muss in die Garage (Knopf „Schlafen“ oder von selbst beim Reinfahren), 8 Stunden vergehen. Müde gibt es keine Rennen und Aufträge, nach 28 Stunden schläft man am Steuer ein. Im Pause-Menü (nur bei unendlich Geld): „Test: Lieferung“ und „Test: Müde“.
+- 2026-12-23 – **Rennstrecken abgesperrt:** Während eines Straßenrennens steht an beiden Rändern der Strecke eine rot-weiße Bande, auch quer vor jeder Seitenstraße. Am äußeren Rand der Kurven leuchten große orange Pfeile (nur die zwei vorderen Striche) in Fahrtrichtung, dahinter blockieren Reifenstapel die Straße. An der Bande rutscht man entlang, durchfahren geht nicht, auch nicht für die Gegner. Auf der Strecke fährt kein Verkehr mehr, Autos warten vor den Reifen, Fußgänger bleiben draußen. Nach dem Rennen ist alles wieder weg. Gegner halten an Innenecken mehr Abstand.
 - 2026-12-23 – **Renngegner: neues Unterboden-Licht, Aussehen je Klasse, schwerer:** Der Neonschein kommt sichtbar aus den Röhren, jeder Gegner hat eine eigene Farbe. D fährt fast Serie, A sportlich, erst S+ wild (Bodykit-Sets, Blower, Zoomies). Gegner fahren je Klasse härter, S und S+ auch mit Motortausch. Klassengrenzen jetzt 50/66/84/105/135, S+ ist deutlich schwerer zu erreichen.
 - 2026-12-23 – **Kleidung kostet mehr:** T-Shirt 1.000 €, andere Oberteile bis 15.000 €, Kopfbedeckungen 2.000 bis 10.000 €, Schuhe ab 5.000 € steigend bis 25.000 €, Hosen 1.500 bis 8.000 €, Brillen 2.000 bis 6.000 €.
 - 2026-12-23 – **Eigener Charakter:** Nach dem Intro und vor der Autowahl baut man seine Figur (24 Voxel/m): drehbar, Pfeile für Kopf, Oberkörper, Beine und Schuhe, Bereich antippen = heranfahren. Haut, Augen, Haare und Bart frei wählbar. Am Anfang 3 Jacken, 3 Hosen, 3 Schuhe, weißer Rennhelm oder keiner; umziehen und weitere Kleidung kaufen in der Garage → Kleidung (insgesamt 10 Oberteile, 8 Hosen, 8 Schuhe, 7 Kopfbedeckungen, 4 Brillen). Die Figur sieht zu Fuß und in den Läden genauso aus.

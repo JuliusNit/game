@@ -2,6 +2,8 @@
 // eine Ideallinie (möglichst wenig Krümmung, Kurven werden außen–innen–außen gefahren).
 // Alle Listen sind gleich lang; Index i = etwa Meter i. Die Gegner (gegner.js) fahren relativ zur Ideallinie:
 // lat = Meter rechts davon, erlaubt sind −wl[i] … wr[i] (Bordstein bis Bordstein, Autobreite schon abgezogen).
+import { trackLimits } from './rennbarriere.js';
+
 const MARGIN = 1.35;   // halbe Autobreite + etwas Luft zum Bordstein
 const WAND = 2.5;      // an Leitwänden, Geländern und Häusern mehr Luft (das Auto steht in der Kurve schräg)
 
@@ -34,6 +36,9 @@ export function buildLine(route, world) {
   for (const m of mid) { wl.push(Math.max(0, reach(m, -1))); wr.push(Math.max(0, reach(m, 1))); }
   // Einmündungen machen die Fahrbahn kurz breiter: nur nutzen, was auch ein Stück davor/danach frei ist
   const wL = minWin(wl, 5), wR = minWin(wr, 5);
+  // Absperrung (rennbarriere.js): die Ideallinie bleibt mit Luft innerhalb der Bande
+  const { bl, br, al, ar } = trackLimits(mid, world);
+  for (let i = 0; i < n; i++) { wL[i] = Math.min(wL[i], bl[i] - MARGIN); wR[i] = Math.min(wR[i], br[i] - MARGIN); }
   // 3. Ideallinie: Versatz o[i] so wählen, dass die Krümmung klein wird (Gradientenabstieg auf der zweiten Differenz)
   const o = new Float64Array(n), X = new Float64Array(n), Z = new Float64Array(n);
   for (const K of [12, 6]) {
@@ -60,7 +65,7 @@ export function buildLine(route, world) {
     const a = pts[Math.max(0, i - 4)], b = pts[Math.min(n - 1, i + 4)];
     k[i] = Math.atan2(a.dz * -b.dx + a.dx * b.dz, a.dx * b.dx + a.dz * b.dz) / Math.max(1, cum[Math.min(n - 1, i + 4)] - cum[Math.max(0, i - 4)]);
   }
-  return { mid, pts, cum, k, total: cum[n - 1], turns: findTurns(k, cum) };
+  return { mid, al, ar, pts, cum, k, total: cum[n - 1], turns: findTurns(k, cum) };
 }
 
 // Kurven: zusammenhängende Stücke mit Radius unter 45 m; ang = Richtungsänderung (+ rechts), R = kleinster Radius

@@ -22,6 +22,7 @@ export class Begleiter {
   // Ereignis melden (von main.js, streetrace.js, dragrace.js)
   melde(name) {
     const E = EREIGNIS[name]; if (!E || this.c.state.starterPending) return;
+    if (['sieg', 'niederlage', 'medaille'].includes(name)) this.c.state.story.rennen = (this.c.state.story.rennen || 0) + 1; // zählt für die Lieferungen
     if ((this.sperre[name] || 0) > 0) return;
     if (this.wart.some((w) => w.name === name)) return;
     this.sperre[name] = E[2];
