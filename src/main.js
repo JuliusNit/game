@@ -1515,7 +1515,7 @@ function renderUI() {
     h += `<div class="stat"><span>Grip vorne / hinten</span><b>${stats.muF.toFixed(2)} / ${stats.muR.toFixed(2)}</b></div><div class="stat"><span>Schaltzeit</span><b>${Math.round(stats.shiftTime * 1000)} ms</b></div><div class="stat"><span>Höchstdrehzahl</span><b>${stats.maxRpm} U/min</b></div>`;
     h += `<div class="cat">Eingebaut</div>`;
     for (const [k, cat] of Object.entries(PARTS)) h += `<div class="stat"><span>${cat.name}</span><span>${cat.items[state.installed[k]].name}</span></div>`;
-    h += `<div class="cat">Testmodus</div><div class="item ${state.infinite ? 'inst' : ''}"><div class="nm">Unendlich Geld<div class="ds">Alles kaufen ohne zu bezahlen, alle Autos und Teile freigeschaltet. Zum Testen.</div></div><button class="own" data-act="inf">${state.infinite ? 'An' : 'Aus'}</button></div>`;
+    h += `<div class="cat">Testmodus</div><div class="item ${state.infinite ? 'inst' : ''}"><div class="nm">Unendlich Geld<div class="ds">Alles kaufen ohne zu bezahlen, alle Teile freigeschaltet, Autos kostenlos im Autohaus. Zum Testen.</div></div><button class="own" data-act="inf">${state.infinite ? 'An' : 'Aus'}</button></div>`;
     h += `<div class="cat">Spielstand</div><div class="item"><div class="nm">Neues Spiel<div class="ds">Löscht Geld, Teile und Garage.</div></div><button class="lock" data-act="reset" style="background:#c0392b;color:#fff">Zurücksetzen</button></div>`;
   } else if (uiTab === 'waffen') {
     const selId = preview && preview.k === 'gun' ? preview.i : null;
@@ -1599,7 +1599,7 @@ $('tab-body').addEventListener('click', (e) => {
     for (const k of Object.keys(state.installed)) state.installed[k] = 0;
     state.paint = carById(id).paint; if (!state.paintsOwned.includes(state.paint)) state.paintsOwned.push(state.paint);
     state.carGar = { [id]: 'start' };
-    if (state.infinite) { unlockAll(state); syncGarages(); } // Testmodus: danach alle Autos in den Garagen
+    if (state.infinite) { unlockAll(state); syncGarages(); } // Testmodus: Teile, Deko und Garagen frei
     saveState(state); rebuildPlayerModel(); uiTab = 'car'; audio.cash();
     toast(`${carById(id).name} ist jetzt dein Auto!`, '#f39c12'); funk.say('v11'); renderUI(); $('g-bottom').classList.remove('hidden'); setGv('idle'); return;
   }
