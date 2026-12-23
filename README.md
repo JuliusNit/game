@@ -66,6 +66,10 @@ npm run build:single # eine einzige HTML-Datei nach dist-single/
 | `src/tuning.js` | Autos (Autohaus), Teile, Felgen, Lacke, Garagen-Einrichtung, Spielstand (localStorage) |
 | `src/charakter.js`, `src/charakterEditor.js` | Eigene Spielfigur (Aussehen, Kleidung, Accessoires) in 24 Voxel/m und der Editor dazu |
 | `src/garage.js` | Garage mit fester Kamera (Innenausbau je Immobilie) |
+| `src/anpassen.js` | Garage einrichten: Leiste, Ziehen, Drehen, Platzieren, Lager |
+| `src/garagenKatalog.js` | Alle Garagen-Objekte, Preise, Werkzeug-Bedarf der Tuningteile |
+| `src/garagenRaster.js` | Raster, Belegung, Torzone, Fahrweg des Autos auf die Bühne |
+| `src/garagenModelle.js` | Voxel-Modelle der Garagen-Objekte |
 | `src/immobilien.js` | Immobilien (Preis, Ort, Beschreibung), Innenausbau je Immobilie, Modell für den Makler |
 | `src/makler.js` | Immobilienmakler innen (24 Voxel/m) mit Modelltisch |
 | `src/controls.js` | Touch-Lenkrad und Tasten |
@@ -89,6 +93,7 @@ Doku: [Kernidee](docs/kernidee.md) · [Sessions](docs/sessions/)
 
 ## Änderungen
 
+- 2026-12-23 – **Garage selbst einrichten:** In der Garage gibt es unter „Garage“ jetzt Autos, Anpassen und Stellplätze. Anpassen hat Boden, Wand, Beleuchtung, Interieur und Werkstatt mit 65 Objekten (Sofateile, Tische, Teppiche, Stehlampen, Poster, Werkzeug). Objekte rasten auf einem gepunkteten 1-m-Raster ein (Wand 0,5 m): ziehen, drehen (R), Haken = platzieren, X = ins Lager. Fünf Hebebühnen (Wagenheber bis Unterflur) stehen, wo man will; das Auto fährt immer darauf. Vor dem Tor darf nur die Bühne stehen. Bessere Teile brauchen eine Bühnenstufe und Werkzeug, das in der Garage steht. Alte Einrichtung wird übernommen. Epoxid-Boden ist jetzt dunkelgrau statt schwarz.
 - 2026-12-23 – **Zug fährt in der Stadt:** Zwischen Hafen und Ostrand pendelt jetzt ein Zug über das Viadukt (Lok an beiden Enden, drei Wagen). An den drei Bahnübergängen gehen Schranken mit Blinklicht zu, Autos warten, Fußgänger drehen um. Die Räder sitzen auf den Schienen.
 - 2026-12-23 – **Nur eigene Autos in der Garage:** Der Testmodus „Unendlich Geld“ verschenkt keine Autos mehr. In der Garage stehen nur das Startauto und Autos, die man selbst im Autohaus holt (dort weiter kostenlos). Aus alten Spielständen verschwinden einmalig die geschenkten Autos, die nie gefahren wurden.
 - 2026-12-23 – **Lieferungen vertont:** Alle 45 Sätze rund um die Lieferungen und die Müdigkeit sind gesprochen (Voss, du und der Kontakt mit eigener Stimme). Sätze bleiben beim ersten Abspielen nicht mehr stumm: Der Funk wartet, bis die Aufnahme geladen ist.

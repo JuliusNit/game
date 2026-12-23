@@ -406,7 +406,7 @@ export function loadState() {
     const n = newGarage();
     // Raster-Garage (2026-12-23): alte Einrichtungs-Stufen werden zu Objekten (aufgestellt beim nächsten Betreten, Rest ins Lager)
     if (!Array.isArray(g.items)) {
-      const u = altZuNeu(g.decor, s.infinite ? {} : g.decorOwned, !gid.startsWith('haus'));
+      const u = altZuNeu(s.infinite ? { ...g.decor, tool: gid === 'start' ? 2 : g.decor?.tool } : g.decor, s.infinite ? {} : g.decorOwned, !gid.startsWith('haus'));
       g.items = []; g.neu = u.neu; for (const id of u.lager) lagerPlus(s, id);
       for (const o of [g.decor || {}, g.decorOwned || {}]) for (const k of Object.keys(o)) if (!DECOR[k]) delete o[k];
     }
@@ -441,9 +441,9 @@ export function switchCar(s, id) {
 export function saveState(s) {
   try { localStorage.setItem(SAVE_KEY, JSON.stringify(s)); } catch { memoryStore = JSON.parse(JSON.stringify(s)); }
 }
-// Was fehlt, um das Teil einzubauen? gid = in dieser Garage, ohne gid = in der am besten ausgestatteten eigenen. Testmodus: nichts
+// Was fehlt, um das Teil einzubauen? gid = in dieser Garage, ohne gid = in der am besten ausgestatteten eigenen. Gilt auch im Testmodus (dort kostet alles nichts)
 export function fehlt(s, k, it, gid) {
-  if (s.infinite || !it || (it.tool || 1) < 2) return [];
+  if (!it || (it.tool || 1) < 2) return [];
   if (gid && s.garages[gid]) return fehltIn(s.garages[gid], k, it);
   return Object.values(s.garages).map((g) => fehltIn(g, k, it)).sort((a, b) => a.length - b.length)[0] || [];
 }
@@ -476,7 +476,7 @@ export function unlockGarages(s, list) {
     const g = s.garages[G.gid];
     for (const k of Object.keys(DECOR)) g.decorOwned[k] = Array.from({ length: DECOR[k].items.length }, (_, i) => i);
     let lifts = G.hebebuehnen - (G.hebebuehnen > 0 ? 1 : 0);
-    for (let i = 1; i < G.plaetze; i++) { const top = lifts > 0 && G.wide?.[i]; if (top) lifts--; g.slots[i] = Math.max(g.slots[i] ?? 0, top ? 2 : 1); }
+    if (!g.selbst) for (let i = 1; i < G.plaetze; i++) { const top = lifts > 0 && G.wide?.[i]; if (top) lifts--; g.slots[i] = Math.max(g.slots[i] ?? 0, top ? 2 : 1); }
   }
   for (const id of s.cars) if (!s.carGar[id] || !s.garages[s.carGar[id]]) parkCar(s, id);
 }

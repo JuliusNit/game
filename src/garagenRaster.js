@@ -16,7 +16,7 @@ export const hit = (a, b) => a[0] < b[2] - E && a[2] > b[0] + E && a[1] < b[3] -
 export const wandHoehe = (R) => Math.floor(Math.min(R.H, 4.5) / WAND + 0.05) * WAND;
 export const masse = (it, r) => (r & 1 ? [it.d, it.w] : [it.w, it.d]);
 export function rechteck(p) { const [w, d] = masse(itemById(p.id), p.r); return [p.x - w / 2, p.z - d / 2, p.x + w / 2, p.z + d / 2]; }
-const slotRect = (s, m = 0.3) => { const q = Math.abs(Math.sin(s.rot)) > 0.5, hl = 2.7 + m, hw = 1.05 + m; return q ? [s.x - hl, s.z - hw, s.x + hl, s.z + hw] : [s.x - hw, s.z - hl, s.x + hw, s.z + hl]; };
+const slotRect = (s, m = 0.15) => { const q = Math.abs(Math.sin(s.rot)) > 0.5, hl = 2.7 + m, hw = 1.2 + m; return q ? [s.x - hl, s.z - hw, s.x + hl, s.z + hw] : [s.x - hw, s.z - hl, s.x + hw, s.z + hl]; };
 
 // Linien des Rasters: linke Hälfte ab der einen Wand, rechte ab der anderen, damit Möbel an jeder Wand bündig stehen
 export function linien(lo, hi, st = 1) {
@@ -100,12 +100,12 @@ export class Raster {
       if (boden.some((q) => itemById(q.id).kind !== 'buehne' && hit(rechteck(q), r))) return 'Da steht schon etwas';
       const im = boden.find((q) => itemById(q.id).kind !== 'buehne' && !this.wegFrei(rechteck(q), p));
       if (im) return `${itemById(im.id).name} steht im Fahrweg`;
-      return ohne.some((q) => itemById(q.id)?.kind === 'wand' && this.wandTrifft(q, r, it.h)) ? 'Da hängt etwas an der Wand' : null;
+      return null;
     }
     if (boden.some((q) => hit(rechteck(q), r))) return 'Da steht schon etwas';
     if (this.torzonen().some((s) => hit(s, r))) return 'Vor dem Tor nur Hebebühne';
     const st = this.stand(ohne);
-    if (!boden.some((q) => itemById(q.id).kind === 'buehne') && hit([st.x - 1.5, st.z - 3, st.x + 1.5, st.z + 3], r)) return 'Da steht das Auto';
+    if (!boden.some((q) => itemById(q.id).kind === 'buehne') && hit([st.x - 1.5, st.z - 2.9, st.x + 1.5, st.z + 2.85], r)) return 'Da steht das Auto';
     if (!this.wegFrei(r, st)) return 'Da fährt das Auto lang';
     if (ohne.some((q) => itemById(q.id)?.kind === 'wand' && this.wandTrifft(q, r, it.h))) return 'Da hängt etwas an der Wand';
     return null;
@@ -125,7 +125,7 @@ export class Raster {
     for (const q of ohne) {
       const o = itemById(q.id); if (!o) continue;
       if (o.kind === 'wand') { const ow = o.w * WAND / 2, oh = o.h * WAND; if (q.wall === p.wall && a1 > q.a - ow + E && a0 < q.a + ow - E && y1 > q.y + E && p.y < q.y + oh - E) return 'Da hängt schon etwas'; }
-      else if (o.kind !== 'teppich' && this.wandTrifft(p, rechteck(q), o.h)) return `${o.name} steht davor`;
+      else if (o.kind === 'boden' && this.wandTrifft(p, rechteck(q), o.h)) return `${o.name} steht davor`;
     }
     return null;
   }
@@ -135,7 +135,7 @@ export class Raster {
     const it = itemById(id), R = this.R, [w, d] = masse(it, r);
     let x0 = rast(x - w / 2, w, R.X0, R.X1), z0 = rast(z - d / 2, d, R.Z0, R.Z1);
     if (it.kind === 'buehne' && !(r & 1)) {   // gerade vor dem Tor: mittig zum Tor
-      if (Math.abs(x) < 0.55) { x0 = -w / 2; if (Math.abs(z - CAR_Z) < 0.55) z0 = CAR_Z - d / 2; }
+      if (Math.abs(x) < 0.55) { x0 = -w / 2; if (Math.abs(z - CAR_Z) < 0.75) { z0 = R.Z1 - d - Math.round(R.Z1 - d / 2 - CAR_Z); if (z0 < R.Z0 + 0.35) z0 = Math.min(CAR_Z - d / 2, R.Z1 - d); } }
     }
     if (it.sofa) for (const q of ohne) {      // Sofateile kleben aneinander, auch über die Naht in der Raummitte
       if (!itemById(q.id)?.sofa) continue;
@@ -168,7 +168,7 @@ export class Raster {
     for (let r = 0; r < 4; r++) for (let x = R.X0; x <= R.X1; x += 1) for (let z = R.Z0; z <= R.Z1; z += 1) {
       const p = this.raste(id, x, z, r, ohne), q = rechteck(p);
       const an = [q[1] <= R.Z0 + E, q[0] <= R.X0 + E, q[3] >= R.Z1 - E, q[2] >= R.X1 - E][r];
-      nimm(p, Math.hypot(p.x - c[0], p.z - c[1]) + (an || it.kind === 'teppich' ? 0 : 6) + r * 0.01);
+      nimm(p, Math.hypot(p.x - c[0], p.z - c[1]) + (an || it.kind === 'teppich' ? 0 : 6) + r * 0.01 - (it.sofa && ohne.some((o) => itemById(o.id)?.sofa && o.r === r && Math.hypot(o.x - p.x, o.z - p.z) < 1.05) ? 1.5 : 0));
     }
     return best?.p || null;
   }

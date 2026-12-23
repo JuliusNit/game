@@ -17,7 +17,7 @@ export function makePalette(neon) {
   set(6, 0x7b7d7f, { jitter: 0.1 });  // Beton
   set(7, 0x55575a, { jitter: 0.08 }); // Riss / Flecken
   set(8, 0xd5d5d0, { jitter: 0.04 }); set(9, 0xa9aaa6, { jitter: 0.04 }); // Fliesen
-  set(10, 0x2c2f33, { jitter: 0.02 }); set(11, 0xf1c40f, { jitter: 0.02 }); // Epoxid + Linie
+  set(10, 0x6a7078, { jitter: 0.02 }); set(11, 0xf1c40f, { jitter: 0.02 }); // Epoxid + Linie
   set(12, 0x111111, { jitter: 0.02 }); set(13, 0xf5f5f5, { jitter: 0.02 }); // Schachbrett
   set(14, 0xfff3c4, { group: 'glow', jitter: 0 }); // Lampe
   set(15, neon, { group: 'glow', jitter: 0 });     // RGB-Streifen
@@ -197,7 +197,7 @@ const M = {
   }),
   uhr: frei([-0.25, 0, 0, 0.25, 0.5, 0.1], ({ g, I, OX, OY }) => {
     const cx = I(0, OX) - 0.5, cy = I(0.25, OY) - 0.5;
-    for (let i = 0; i < 16; i++) for (let j = 0; j < 14; j++) { const r = Math.hypot(i - cx, j - cy); if (r < 5.6) { g.set(i, j, 1, 12); if (r > 4.4) g.set(i, j, 2, 18); else g.set(i, j, 2, 13); } }
+    for (let i = 0; i < 16; i++) for (let j = 0; j < 14; j++) { const r = Math.hypot(i - cx, j - cy); if (r < 5.35) { g.set(i, j, 1, 12); if (r > 4.3) g.set(i, j, 2, 18); else g.set(i, j, 2, 13); } }
     for (let k = 0; k < 4; k++) g.set(Math.round(cx), Math.round(cy) + k, 2, 12); for (let k = 0; k < 3; k++) g.set(Math.round(cx) + k, Math.round(cy), 2, 12);
   }),
   felgenwand: frei([-0.5, 0, 0, 0.5, 1, 0.25], ({ g, I, OX, OY }) => {

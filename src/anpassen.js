@@ -153,6 +153,7 @@ export class Anpassen {
     const h = this.hand; if (!h) return false;
     const [x, y] = this.norm(e); this.garage.ziehe(this.garage.zeiger(x, y, h.it.kind === 'wand'), this.zug.dx, this.zug.dy);
     const t = this.titel(); if ($('gv-title').textContent !== t) $('gv-title').textContent = t;
+    $('gv').classList.toggle('stop', !!h.grund);
     return true;
   }
   hoch(e) {

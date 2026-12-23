@@ -18,8 +18,8 @@ add('boden', 'teppiche', [
 ].map((x) => ({ ...x, kind: 'teppich', h: 0.04 })));
 
 add('wand', 'poster', [
-  { id: 'poster1', name: 'Poster Rot', w: 2, h: 3, price: 60 }, { id: 'poster2', name: 'Poster Nacht', w: 2, h: 3, price: 60 },
-  { id: 'poster3', name: 'Poster Grün', w: 2, h: 3, price: 60 }, { id: 'poster4', name: 'Poster Retro', w: 2, h: 3, price: 60 },
+  { id: 'poster1', name: 'Poster Lila', w: 2, h: 3, price: 60 }, { id: 'poster2', name: 'Poster Rot', w: 2, h: 3, price: 60 },
+  { id: 'poster3', name: 'Poster Orange', w: 2, h: 3, price: 60 }, { id: 'poster4', name: 'Poster Grün', w: 2, h: 3, price: 60 },
   { id: 'flagge', name: 'Zielflagge', w: 3, h: 2, price: 120 },
 ].map((x) => ({ ...x, kind: 'wand' })));
 add('wand', 'wanddeko', [

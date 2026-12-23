@@ -42,7 +42,7 @@ export class Garage {
     this.parked = new THREE.Group();
     this.scene.add(this.parked);
     this.time = 0;
-    this.clip = [];
+    this.clip = []; this.bodenY = 0;
     this.raster = new Raster(FALLBACK, []);
     this.stand = { x: 0, z: CAR_Z, r: 0 };   // Platz des Autos (Bühne oder hinter dem Tor)
     this.objekte = new THREE.Group(); this.scene.add(this.objekte);
@@ -63,6 +63,7 @@ export class Garage {
   // Garage wechseln: Raum aus der Welt holen (Kacheln in 24 Voxel/m, dieselben Gebäude wie draußen)
   // W: NeuWelt (welt.js) mit buildChunk; room: aus haeuser.js (garagenTypen.js)
   setPlace(key, room, W) {
+    this.deko = null;
     if (this.placeKey === key && (this.worldG || !room)) return false;
     this.placeKey = key;
     if (this.worldG) { this.scene.remove(this.worldG); this.worldG = null; }
@@ -164,7 +165,7 @@ export class Garage {
       const ax = c * hw + sn * hl, az = sn * hw + c * hl; return [s.x - ax, s.z - az, s.x + ax, s.z + az];
     };
     const WALLS = Object.fromEntries(Object.entries(WAENDE).map(([k, w]) => [k, { n: w.n, at: (a) => w.at(R, a) }]));
-    this.bodenY = d.floor >= 1 ? F : 0; this.wandVor = d.walls >= 1 ? F * 1.05 : 0.004;   // Belag: eine Voxel-Lage
+    this.bodenY = d.floor >= 1 ? F : 0; this.wandHell = d.walls >= 1; this.wandVor = d.walls >= 1 ? F * 1.05 : 0.004;   // Belag: eine Voxel-Lage
     this.stand = this.raster.stand(); this.setObjekte();
 
     // --- Boden (Stufe 0 = Boden des Gebäudes): eine Lage über dem Rohboden, 24 px/m ---
@@ -215,7 +216,7 @@ export class Garage {
         for (const sx of [-0.75, 0.45]) { vb.mb(sx, 0, 2.15, sx + 0.3, 0.1, 2.3, 21); vb.mb(sx + 0.04, 0.06, 2.15, sx + 0.12, 0.1, 2.3, 42); vb.mb(sx + 0.18, 0.06, 2.15, sx + 0.26, 0.1, 2.3, 42); } // Radstopper 30 cm
         const grp = vb.mesh(pal); grp.rotation.y = s.rot; grp.position.set(s.x, 0, s.z); root.add(grp);
       }
-      if (lv >= 2) { const L = buildLift(1.85); L.group.rotation.y = s.rot; L.group.position.set(s.x, 0, s.z); L.setHeight(0.1); L.setSwing(1); root.add(L.group); this.slotLifts[i] = L; }
+      if (lv >= 2) { const L = buildLift(1.85); L.group.rotation.y = s.rot; L.group.position.set(s.x, this.bodenY, s.z); L.setHeight(0.1); L.setSwing(1); root.add(L.group); this.slotLifts[i] = L; }
     });
 
     // --- Licht: Leuchten über dem Raum verteilt (in hohen Hallen an langen Seilen), Punktlichter am Arbeitsplatz ---
@@ -267,7 +268,7 @@ export class Garage {
     else { m.position.set(p.x, this.bodenY, p.z); m.rotation.y = p.r * Math.PI / 2; }
   }
   setObjekte() {
-    this.objekte.clear();
+    this.objekte.clear(); this.stand = this.raster.stand();
     for (const p of this.raster.items) {
       if (itemById(p.id).kind === 'buehne') continue;
       const m = itemModell(p.id); m.userData.p = p; this.setLage(m, p); this.objekte.add(m);
@@ -290,12 +291,13 @@ export class Garage {
     group.add(e.mesh);
     e.feld = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ color: 0x39d353, transparent: true, opacity: 0.45, depthWrite: false, side: THREE.DoubleSide })); e.feld.renderOrder = 3; group.add(e.feld);
     this.edit = e; this.scene.add(group); this.zeigeRaster(it); this.bewege(p);
-    if (it.kind === 'buehne' && this.lift) this.lift.group.visible = false;
+    if (it.kind === 'buehne') { this.fahrt = 1; if (this.lift) this.lift.group.visible = false; }
     return e;
   }
   bewege(p) {
     const e = this.edit; if (!e) return;
     e.p = p; e.grund = this.raster.pruefe(p); this.setLage(e.mesh, p);
+    if (e.it.kind === 'buehne') { this.stand = { x: p.x, z: p.z, r: p.r }; this.setLift(); }   // das Auto steht beim Verschieben mit darauf
     if (e.it.kind !== 'wand') e.mesh.position.y += e.it.kind === 'teppich' ? 0.02 : 0;
     const f = e.feld, b = this.box(p); f.material.color.setHex(e.grund ? 0xe74c3c : 0x39d353);
     if (e.it.kind === 'wand') { const w = WAENDE[p.wall], q = w.at(this.R, p.a); f.scale.set(e.it.w * WAND, e.it.h * WAND, 1); f.rotation.set(0, Math.atan2(w.n[0], w.n[1]), 0); f.position.set(q[0] + w.n[0] * 0.06, p.y + e.it.h * WAND / 2, q[1] + w.n[1] * 0.06); if (this.rasterWand !== p.wall) this.zeigeRaster(e.it, p.wall); }
@@ -331,7 +333,7 @@ export class Garage {
       if (it.kind !== 'teppich') { for (const r of this.raster.stellplaetze()) flaeche(r, 0xe74c3c); if (it.kind !== 'buehne') for (const r of this.raster.torzonen()) flaeche(r, 0xf1c40f); }
     }
     geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-    g.add(new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.DoubleSide, transparent: true, opacity: 0.85, depthWrite: false })));
+    g.add(new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: it.kind === 'wand' && this.wandHell ? 0x30343a : 0xffffff, side: THREE.DoubleSide, transparent: true, opacity: 0.85, depthWrite: false })));
   }
   strahl(nx, ny) { this.camera.updateMatrixWorld(); this.ray ||= new THREE.Raycaster(); this.ray.setFromCamera({ x: nx, y: ny }, this.camera); return this.ray.ray; }
   // Objekt unter dem Finger (nx, ny: Bild −1…1): das in der Hand oder ein aufgestelltes
@@ -399,7 +401,7 @@ export class Garage {
       const s = this.R.slots[slot]; if (!s) continue;
       const g = model.group, c = (model.dims.front + model.dims.rear) / 2;
       g.rotation.set(0, s.rot, 0); model.body.rotation.set(0, 0, 0);
-      g.position.set(s.x - Math.sin(s.rot) * c, this.slotLifts[slot] ? 0.02 : 0, s.z - Math.cos(s.rot) * c);
+      g.position.set(s.x - Math.sin(s.rot) * c, this.bodenY, s.z - Math.cos(s.rot) * c);
       if (model.hood) model.hood.set(0);
       this.parked.add(g);
     }
@@ -466,12 +468,13 @@ export class Garage {
     const m = this.model; if (!m) return;
     const L = this.lift, rideH = m.body.position.y, low = !L ? 0 : L.wheels ? 0.13 : Math.min(0.12, rideH - 0.02), h = L ? low + (L.max - low) * this.liftE : 0;
     if (L) { L.setHeight(h); L.setSwing(this.swingE); }
-    const mid = (m.dims.front + m.dims.rear) / 2;
-    let y = !L ? 0 : L.wheels ? h : Math.max(0, h - rideH);
+    const mid = (m.dims.front + m.dims.rear) / 2, by = this.bodenY;   // by: Dicke des Bodenbelags
+    if (L) L.group.position.y = by;
+    let y = by + (!L ? 0 : L.wheels ? h : Math.max(0, h - rideH));
     if (this.fahrt >= 1) { m.group.position.set(0, y, CAR_Z - mid); m.group.rotation.set(0, 0, 0); }
     else {
       const q = this.wegStelle(this.fahrt), p = this.toSlot(new THREE.Vector3(q.x, 0, q.z)), a = q.h - this.stand.r * Math.PI / 2;
-      if (L && L.wheels) { const u = Math.max(0, Math.min(1, 1 - (this.weglaenge() * (1 - this.fahrt) - 0.4) / 2.6)); y = h * u; }
+      if (L && L.wheels) { const u = Math.max(0, Math.min(1, 1 - (this.weglaenge() * (1 - this.fahrt) - 0.4) / 2.6)); y = by + h * u; }
       m.group.position.set(p.x - Math.sin(a) * mid, y, p.z - Math.cos(a) * mid); m.group.rotation.set(0, a, 0);
     }
     m.body.rotation.set(0, 0, 0); // immer gerade (keine Neigung aus der Stadt)
@@ -581,7 +584,7 @@ export class Garage {
   // Innenraum mit Abstand zu Wänden, Boden und Decke: [x0, y0, z0, x1, y1, z1]
   innerBox() {
     const R = this.R, m = 0.3;
-    return [R.X0 + m, 0.25, R.Z0 + m, R.X1 - m, Math.max(0.6, R.H - 0.3), R.Z1 - m];
+    return [R.X0 + m, 0.25, R.Z0 + 0.6, R.X1 - m, Math.max(0.6, R.H - 0.3), R.Z1 - m];
   }
   // Kamera auf der Linie Blickpunkt → Kamera so weit heranholen, dass sie im Raum bleibt; liefert die neue Armlänge
   keepInside(look, pos) {
