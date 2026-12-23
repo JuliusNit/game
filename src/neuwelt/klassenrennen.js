@@ -34,7 +34,7 @@ export const KLASSENRENNEN = [
   race(0, 'd5', 'Westkarree', 'Küstengasse, Boulevard 6 und die Höfe rund um die Allee 9', ['emre', 'nina'],
     [[228, 740], [228, 790], [142, 790], [133, 850], [228, 850], [360, 850], [360, 875], [422, 875], [422, 810], [390, 810], [390, 760], [344, 760], [344, 670]]),
   race(0, 'd6', 'Oststadt-Gassen', 'Gassen und kurze Ecken im Osten', ['mira', 'lars', 'ben'],
-    [[1000, 345], [1000, 440], [1060, 450], [1060, 395], [1115, 395], [1115, 330], [1060, 330], [1060, 240], [1170, 240], [1170, 320]]),
+    [[1000, 345], [1000, 440], [1060, 450], [1060, 395], [1115, 395], [1115, 300], [1115, 246], [1158, 252], [1170, 320]]),
 
   // ---------------- C
   race(1, 'c1', 'Tunnelblitz', 'Um den Block, rein in den Tunnel der Allee 16, am anderen Ende über den Fluss und durch die Gasse', ['kaya', 'yuki', 'jonas'],
@@ -58,7 +58,7 @@ export const KLASSENRENNEN = [
   race(2, 'b3', 'Blockrunde Süd', 'Zwei Runden um die großen Blocks zwischen Straße 25 und 21', ['rico', 'ilka', 'emre'],
     [[480, 655], [560, 655], [560, 875], [422, 875], [422, 810], [390, 810], [390, 655], [475, 655]], { laps: 2 }),
   race(2, 'b4', 'Nordost-Zacken', 'Straße 23 und die Gassen im Nordosten bis zum Fluss', ['zoe', 'rico'],
-    [[960, 25], [1060, 110], [1060, 240], [1170, 240], [1170, 330], [1060, 330], [1060, 395], [1170, 395], [1170, 450], [1000, 452], [1000, 330], [893, 330], [893, 400]]),
+    [[960, 25], [1060, 110], [1060, 240], [1115, 240], [1158, 252], [1170, 330], [1060, 330], [1060, 395], [1170, 395], [1170, 450], [1000, 452], [1000, 330], [893, 330], [893, 400]]),
   race(2, 'b5', 'Fluss-Acht', 'Zweimal über den Fluss, um den Seitenarm und durch die Gassen', ['kaya', 'ilka', 'jonas'],
     [[720, 430], [720, 540], [831, 540], [831, 610], [560, 610], [560, 440], [680, 440], [680, 400], [560, 400], [560, 260]]),
   race(2, 'b6', 'Küste und Höfe', 'Küstenstraße, Gasse 12, Boulevard 6 und durchs Wohnviertel', ['tarek', 'rico', 'zoe'],
@@ -98,7 +98,7 @@ export const KLASSENRENNEN = [
   race(5, 'p2', 'Zwei Schleifen', 'Wohnviertel, Trompete 6 hoch, Highway, Kleeblatt 8 runter, über den Fluss und durch die Ostblocks', ['kenji', 'suki', 'jade'],
     [[560, 760], [484, 760], [484, 810], [422, 810], [422, 875], [360, 875], [360, 895], RAMP(10), HWY(R(10), R(4)), RAMP(4), [831, 700], [831, 540], [831, 452], [893, 452], [893, 330], [1000, 330], [1000, 440]]),
   race(5, 'p3', 'Ostwand', 'Fachwerkbrücke, Ostblocks, über den Fluss und die Straße 23 hoch', ['nyx', 'kenji', 'vik'],
-    [[480, 1000], [480, 875], [745, 875], [890, 875], [890, 700], [831, 700], [831, 540], [1060, 540], [1060, 620], [1170, 620], [1170, 395], [1060, 395], [1060, 330], [1170, 330], [1170, 240], [1060, 240], [1060, 110], [935, 10]]),
+    [[480, 1000], [480, 875], [745, 875], [890, 875], [890, 700], [831, 700], [831, 540], [1060, 540], [1060, 620], [1170, 620], [1170, 395], [1060, 395], [1060, 330], [1170, 330], [1158, 252], [1115, 240], [1060, 240], [1060, 110], [935, 10]]),
   race(5, 'p4', 'Kleeblatt-Jagd', 'Highway nach Norden, Boulevard 7, im Zickzack durch die Nordstadt, Tunnel und über den Fluss', ['dante', 'nyx', 'kenji'],
     [[1060, 600], [1060, 620], [1115, 620], [1115, 700], RAMP(5), HWY(R(5), R(1)), RAMP(1), [720, 139], [720, 275], [720, 330], [560, 330], [560, 170], [602, 170], [831, 423], [831, 540], [1000, 540]]),
   race(5, 'p5', 'Innenstadt-Grand-Prix', 'Zwei große Runden: Plateau, beide Flussbrücken, Südstadt und Gassen', ['kenji', 'nyx', 'dante'],

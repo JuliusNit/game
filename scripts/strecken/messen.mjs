@@ -10,7 +10,7 @@ const w = new SpielWelt(); const nav = new Nav(w);
 const only = process.argv[2];
 const out = {};
 for (const p of POOL) {
-  if (only && p.id !== only) continue;
+  if ((only && p.id !== only) || p.kind === 'drag') continue;   // Drag-Strecken prüft StreetRaces.prepDrag
   let pts, kind;
   if (p.wp) { const r = buildRoute(nav, p.wp, w); if (!r) { console.log(p.id, 'GEHT NICHT'); continue; } pts = buildTour(r, w).route; kind = 'route'; }
   else if (p.ring) { const rb = w.rounds.find((r) => r.name === p.ring); pts = buildCourse({ ring: rb, x: rb.x + 40, z: rb.z }, w).route; kind = 'ring'; }

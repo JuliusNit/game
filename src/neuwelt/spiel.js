@@ -57,7 +57,7 @@ export class SpielWelt {
       water[c] = W.wat[c];
       if (W.gcnt[c]) { gnd[c] = W.gy[c]; road[c] = 1; continue; }
       const p = W.paveAt(c, x + 0.5, z + 0.5);
-      gnd[c] = !isNaN(p) ? p : W.yardH(x + 0.5, z + 0.5, W.th[c]) + (W.foot[c] && !W.wat[c] ? 0.15 : 0);   // Gehweg: Bordstein 15 cm
+      gnd[c] = !isNaN(p) ? p : W.yardH(x + 0.5, z + 0.5, W.th[c]) + ((W.foot[c] || W.pave?.wide[c]) && !W.wat[c] ? 0.15 : 0);   // Gehweg: Bordstein 15 cm
       if (!isNaN(p)) road[c] = 1;
     }
     // Häuser als Wände: Grundrisse auf einem 0,5-m-Raster (Mittelpunkt-Test), dazu das Bankhaus

@@ -954,12 +954,14 @@ export class NeuWelt {
     const F = this.fields(ci, cj), F1 = this.fields(ci, cj, 1);
     const T = this.terrainGrid(ci, cj, F);
     const C = new Cols(ci * CH - 1 / V, cj * CH - 1 / V, CH * V + 2, V);
+    T.strip = this.stripGrid(ci, cj, F, T);
     this.terrainVox(C, wbuf, ci, cj, T, F);
     this.structures(C, ci, cj);
     bankhausVox(C);
     if (this.tw) towerVox(C, this.tw.get(ci + NC * cj));
     C.mesh(buf, nbuf, lbuf, tbuf, gbuf);
     if (F) this.surface(sbuf, ci, cj, F, T);
+    if (T.strip) this.strip(sbuf, ci, cj, F, T.strip);
     if (F1) this.surface(sbuf, ci, cj, F1, T);
     this.ribbons(buf, ci, cj, mbuf);
     const lamps = (this.lb.get(ci + NC * cj) || []).map((l) => ({ x: l.x, y: l.y, z: l.z, rot: l.rot, k: l.k || 0 }));
@@ -1053,6 +1055,34 @@ export class NeuWelt {
     };
     return { h, hole, keep, ceil, P, x0, z0, at };
   }
+  // Breiter Gehweg (Julius, 2026-12-23): der Streifen zwischen Gehwegkante und eingerückten Häusern (haeuser.js pv.wide) ist
+  // dieselbe glatte Fläche wie der Gehweg. Höhe je 1-m-Punkt: an der Gehwegkante Straßenhöhe, 1,5 m weiter Geländehöhe.
+  stripGrid(ci, cj, F, T) {
+    const wd = this.pave && this.pave.wide; if (!wd) return null;
+    const GW = CH + 3, x0 = ci * CH - 1, z0 = cj * CH - 1;
+    let any = false;
+    for (let z = Math.max(0, z0); z < Math.min(N, z0 + GW) && !any; z++) for (let x = Math.max(0, x0); x < Math.min(N, x0 + GW); x++) if (wd[x + N * z]) { any = true; break; }
+    if (!any) return null;
+    const Y = new Float32Array(GW * GW);
+    for (let j = 0; j < GW; j++) for (let i = 0; i < GW; i++) {
+      const k = i + GW * j, px = x0 + i, pz = z0 + j, t = this.yardH(px, pz, T.at(Math.min(px, x0 + T.P - 0.001), Math.min(pz, z0 + T.P - 0.001)));
+      let y = t;
+      if (F && !isNaN(F.Hh[k]) && Math.abs(F.Hh[k] - t) < 1.2) y += (F.Hh[k] - t) * (1 - Math.max(0, Math.min(1, F.Wf[k] / 1.5)));
+      Y[k] = y + 0.15;
+    }
+    return Y;
+  }
+  strip(buf, ci, cj, F, Y) {
+    const wd = this.pave.wide, GW = CH + 3, x0 = ci * CH - 1, z0 = cj * CH - 1, UP = [0, 1, 0];
+    for (let gz = 1; gz <= CH; gz++) for (let gx = 1; gx <= CH; gx++) {
+      const X = x0 + gx, Z = z0 + gz; if (X < 0 || Z < 0 || X >= N || Z >= N || !wd[X + N * Z] || !isNaN(this.pave.full[X + N * Z]) || this.pave.part.has(X + N * Z)) continue;
+      const k = gx + GW * gz, w = (q) => (F ? Math.min(F.Wf[q], 9) : 9);
+      let P = [[X, Z, w(k), Y[k]], [X + 1, Z, w(k + 1), Y[k + 1]], [X + 1, Z + 1, w(k + 1 + GW), Y[k + 1 + GW]], [X, Z + 1, w(k + GW), Y[k + GW]]];
+      if (P.every((p) => p[2] <= 0)) continue;
+      if (P.some((p) => p[2] < 0)) P = clipF(P, 2, -1).out;   // bis genau an die Gehwegkante
+      if (P.length >= 3) buf.poly(P.map((p) => [p[0], p[3], p[1]]), UP, B.SIDEWALK);
+    }
+  }
   // Gelände als 24er-Voxelsäulen; Wasser als Fläche
   // Rand zur Straße je Voxelsäule aus dem Feld (nicht nur an den 1-m-Ecken): unter Gehweg/Fahrbahn bleibt das
   // Gelände darunter, daneben knapp unter der Bordsteinoberkante. So ist die Kante so glatt wie die Straßenfläche.
@@ -1083,6 +1113,10 @@ export class NeuWelt {
       const lift = this.walk && this.walk[c] ? 0.12 : 0;   // Häuserblock: Boden auf Gehweghöhe
       const ay = this.paveAt(c, px, pz);                   // Asphalt der Gewerbehöfe/Gassen (haeuser.js pave): eben auf Hofhöhe
       C.top[k] = Math.max(1, Math.min(Math.round((isNaN(ay) ? this.yardH(px, pz, T.at(px, pz)) + lift : ay) * V), Math.floor(edgeCap(px, pz) * V)) - (edge ? Math.round(0.5 * V) : 0));
+      if (T.strip && this.pave.wide[c] && isNaN(ay) && !this.pave.part.has(c)) {   // unter dem breiten Gehweg: Gelände knapp darunter
+        const fx = px - T.x0, fz = pz - T.z0, gx = Math.floor(fx), gz = Math.floor(fz), u = fx - gx, w = fz - gz, q = gx + GW * gz, S = T.strip;
+        C.top[k] = Math.max(1, Math.min(C.top[k], Math.floor(((S[q] * (1 - u) + S[q + 1] * u) * (1 - w) + (S[q + GW] * (1 - u) + S[q + GW + 1] * u) * w - 0.04) * V)));
+      }
       C.surf[k] = this.quay[c] ? B.QUAY : isNaN(ay) ? this.surf[c] : this.paveLine(c, px, pz) ? B.LINE_W : B.ASPHALT;
     }
     const cx = ci * CH, cz = cj * CH;
