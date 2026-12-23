@@ -99,6 +99,28 @@ function xfade(lo, hi) {
   return [Math.log(a), Math.log(b)];
 }
 
+// Impulsantwort einer Betonröhre: harte Echos zwischen Wänden, Decke und Boden (Flattern), danach ein
+// langer Nachhall (~3 s), der nach hinten dumpfer wird
+function tunnelIR(ctx) {
+  const sr = ctx.sampleRate, len = Math.floor(sr * 2.8), ir = ctx.createBuffer(2, len, sr);
+  let seed = 16; const rnd = () => (seed = (seed * 48271) % 2147483647) / 2147483647;   // fest, damit der Tunnel immer gleich klingt
+  for (let ch = 0; ch < 2; ch++) {
+    const d = ir.getChannelData(ch); let lp = 0;
+    for (let i = 0; i < len; i++) {
+      const s = i / sr, k = 0.75 * Math.exp(-s * 1.6) + 0.06;   // Tiefpass schließt sich mit der Zeit
+      lp += ((rnd() * 2 - 1) - lp) * k;
+      d[i] = lp / Math.sqrt(k / (2 - k)) * 0.3 * Math.exp(-s * 2.3) * Math.min(1, s / 0.03) * Math.min(1, (len - i) / (sr * 0.2));
+    }
+    for (let n = 1; n <= 9; n++) {
+      const at = Math.floor(sr * (0.021 * n + (ch ? 0.004 : 0) + 0.0016 * (n % 3))), a = 3.2 * 0.74 ** n * (n % 2 ? 1 : -1);
+      for (let i = 0; i < 40; i++) d[at + i] += a * (1 - i / 40) * (i % 2 ? 0.5 : 1);
+    }
+  }
+  return ir;
+}
+// Lautstärke des Tunnelhalls (1 = ganz im Tunnel) und wie viel lauter der Direktschall von den Wänden zurückkommt
+const HALL_WET = 0.6, HALL_DRY = 0.4;
+
 export class Audio {
   constructor() { this.ctx = null; this.enabled = true; this.hornOn = false; this.vol = { all: 1, motor: 1, fx: 1 }; this.paused = false; }
 
@@ -112,8 +134,17 @@ export class Audio {
     const comp = ctx.createDynamicsCompressor(); comp.threshold.value = -14; comp.ratio.value = 4;
     this.master.connect(comp); comp.connect(ctx.destination);
     // getrennte Lautstärke: Motor (Motor, Reifen, Turbo) und Effekte (alles andere)
-    this.eng = ctx.createGain(); this.eng.connect(this.master);
-    this.fx = ctx.createGain(); this.fx.connect(this.master);
+    // (beide über carBus, von dort zusätzlich in den Tunnelhall); ui = Pieptöne der Oberfläche, nie mit Hall
+    this.carBus = ctx.createGain(); this.carBus.connect(this.master);
+    this.eng = ctx.createGain(); this.eng.connect(this.carBus);
+    this.fx = ctx.createGain(); this.fx.connect(this.carBus);
+    this.ui = ctx.createGain(); this.ui.connect(this.master);
+    // Tunnelhall: Zuleitung wird aufgedreht, der Nachhall klingt nach der Ausfahrt von selbst aus
+    this.hallSend = ctx.createGain(); this.hallSend.gain.value = 0;
+    const hallConv = ctx.createConvolver(); hallConv.buffer = tunnelIR(ctx);
+    const hallHp = ctx.createBiquadFilter(); hallHp.type = 'highpass'; hallHp.frequency.value = 55;
+    const hallBoom = ctx.createBiquadFilter(); hallBoom.type = 'peaking'; hallBoom.frequency.value = 170; hallBoom.Q.value = 0.8; hallBoom.gain.value = 5;
+    this.carBus.connect(this.hallSend); this.hallSend.connect(hallHp); hallHp.connect(hallBoom); hallBoom.connect(hallConv); hallConv.connect(this.master);
     this.setVolume(this.vol);
 
     // Rauschpuffer
@@ -234,12 +265,14 @@ export class Audio {
     this.loadWorkshop();
   }
 
-  update(car, { siren = 0, muted = false, garage = false } = {}) {
+  update(car, { siren = 0, muted = false, garage = false, tunnel = 0 } = {}) {
     if (!this.ctx) return;
     const t = this.ctx.currentTime;
     const st = car.st;
     const vol = muted ? 0 : 1;
     this.master.gain.setTargetAtTime(muted ? 0 : 0.6 * this.vol.all, t, 0.05);
+    this.hallSend.gain.setTargetAtTime(garage ? 0 : tunnel * HALL_WET, t, 0.08);
+    this.carBus.gain.setTargetAtTime(garage ? 1 : 1 + tunnel * HALL_DRY, t, 0.08);
     const cyl = st.cyl || 4;
     const f = (car.rpm / 60) * (cyl / 2);
     const load = car.throttle;
@@ -344,6 +377,7 @@ export class Audio {
     const t = this.ctx.currentTime;
     this.eng.gain.setTargetAtTime(this.paused ? 0 : this.vol.motor, t, 0.05);
     this.fx.gain.setTargetAtTime(this.paused ? 0 : this.vol.fx, t, 0.05);
+    this.ui.gain.setTargetAtTime(this.paused ? 0 : this.vol.fx, t, 0.05);
     this.master.gain.setTargetAtTime(0.6 * this.vol.all, t, 0.05);
   }
   setPaused(p) { this.paused = p; this.setVolume({}); }
@@ -514,7 +548,7 @@ export class Audio {
     const ctx = this.ctx, t = ctx.currentTime;
     const o = ctx.createOscillator(); o.type = type; o.frequency.value = freq;
     const g = ctx.createGain(); g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
-    o.connect(g); g.connect(this.fx); o.start(t); o.stop(t + dur + 0.02);
+    o.connect(g); g.connect(this.ui); o.start(t); o.stop(t + dur + 0.02);
   }
   // Mechaniker: Schlagschrauber „brrrt-brrrt“, dann metallisches Klacken (Teil sitzt)
   wrench() {
