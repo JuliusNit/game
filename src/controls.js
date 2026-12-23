@@ -11,7 +11,7 @@ export class Controls {
     this.wheelHeld = false;
     this.keys = {};
     this.touchUsed = false;
-    this.btn = { gas: false, hb: false, brake: false, fire: false };
+    this.btn = { gas: false, hb: false, brake: false, fire: false, nos: false };
 
     window.addEventListener('keydown', (e) => { this.keys[e.code] = true; if (e.code === 'Space') e.preventDefault(); });
     window.addEventListener('keyup', (e) => { this.keys[e.code] = false; });
@@ -26,6 +26,10 @@ export class Controls {
     };
     bindBtn('btn-fire', 'fire');
     bindBtn('btn-jump', 'jump');
+    bindBtn('btn-nos', 'nos');
+    this.nosEl = document.getElementById('btn-nos');
+    this.nosCv = document.getElementById('nos-px');
+    this.nosDrawn = null;
     drawJumpIcon(document.getElementById('jump-px'));
     drawFireButton(document.getElementById('fire-px'));
     drawReloadIcon(document.getElementById('reload-px'));
@@ -199,6 +203,15 @@ export class Controls {
     this.wheelEl.style.transform = `rotate(${this.wheelDeg}deg)`;
   }
 
+  // NOS-Pedal: nur mit eingebautem Nitro; blauer Füllstand = Rest in der Flasche (0..1)
+  setNos(on, fill) {
+    this.nosEl.classList.toggle('hidden', !on);
+    if (!on) { this.btn.nos = false; return; }
+    const rows = Math.round(Math.max(0, Math.min(1, fill)) * NOS_ROWS);
+    if (rows !== this.nosDrawn) { this.nosDrawn = rows; drawPixelNos(this.nosCv, rows); }
+    this.nosEl.style.transform = this.btn.nos ? 'perspective(400px) rotateX(22deg)' : '';
+  }
+
   get steer() { return this.wheelDeg / MAX_WHEEL; }
   input() { return { throttle: this.throttle, brake: this.brake, handbrake: this.handbrake, steer: this.steer }; }
 }
@@ -234,6 +247,32 @@ function drawPixelGas(cv, rows) {
   for (let y = PH; y < 40; y++) for (let x = 6; x < 18; x++) {
     const edge = x === 6 || x === 17 || y === PH || y === 39;
     px(x, y, edge ? '#0b0c0e' : (x % 3 === 0 ? '#6e747d' : '#a9b0b9'));
+  }
+}
+
+// NOS-Pedal als Pixel-Art (24x24): Platte wie beim Gas, blau gefüllt = Nitro-Rest
+const NOS_ROWS = 18; // Zeilen der Gummifläche (y 3..20)
+function drawPixelNos(cv, rows) {
+  const ctx = cv?.getContext?.('2d');
+  if (!ctx) return;
+  const S = 24;
+  ctx.clearRect(0, 0, S, S);
+  for (let y = 0; y < S; y++) {
+    const inset = y < 3 ? 3 - y : y > S - 4 ? y - (S - 4) : 0; // abgeschrägte Ecken
+    for (let x = inset; x < S - inset; x++) {
+      const dl = x - inset, dr = S - 1 - inset - x, dt = y, db = S - 1 - y;
+      const d = Math.min(dl, dr, dt, db);
+      let col;
+      if (d === 0) col = '#0b0c0e';
+      else if (d === 1) col = (dl === 1 || dt === 1) && dr > 1 && db > 1 ? '#c3c9d1' : '#5b6069';
+      else if (d === 2) col = '#2a2d33';
+      else {
+        const r = S - 3 - y, rib = (y % 3) === 0; // Zeile von unten (1..18)
+        if (r <= rows) col = r === rows ? '#d3e6ff' : rib ? '#6fa8ff' : '#1d4fb8';
+        else col = rib ? '#3d424a' : '#1a1c20';
+      }
+      ctx.fillStyle = col; ctx.fillRect(x, y, 1, 1);
+    }
   }
 }
 
@@ -344,16 +383,25 @@ function drawFireButton(cv) {
     else px(x, y, dx + dy < -6 ? 'rgba(214,74,52,0.8)' : 'rgba(160,40,26,0.75)');
   }
 }
-// Springen: Pixel-Pfeil nach oben (16x16)
+// Springen: runder Pixel-Knopf (22x22) mit Metallring wie der Lauf-Kreis, Pfeil nach oben
 function drawJumpIcon(cv) {
   const ctx = cv?.getContext?.('2d');
   if (!ctx) return;
-  ctx.fillStyle = '#0b0c0e';
-  for (let y = 1; y < 9; y++) ctx.fillRect(8 - y, y, y * 2, 1);
-  ctx.fillRect(5, 8, 6, 7);
-  ctx.fillStyle = '#ffffff';
-  for (let y = 2; y < 8; y++) ctx.fillRect(9 - y, y, y * 2 - 2, 1);
-  ctx.fillRect(6, 8, 4, 6);
+  const S = 22, c = S / 2;
+  const px = (x, y, col) => { ctx.fillStyle = col; ctx.fillRect(x, y, 1, 1); };
+  for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
+    const dx = x + 0.5 - c, dy = y + 0.5 - c, r = Math.hypot(dx, dy), l = (-dx - dy) / r;
+    if (r >= 11) continue;
+    if (r >= 10) px(x, y, '#0b0c0e');
+    else if (r >= 8.6) px(x, y, l > 0.5 ? '#c3c9d1' : l > -0.3 ? '#7d848e' : '#4f555e');
+    else px(x, y, dx + dy < -5 ? '#4a505a' : dx + dy < 4 ? '#3a3f47' : '#2a2d33');
+  }
+  // Pfeil: erst Schatten (1 Pixel versetzt), dann weiß
+  for (const [o, col] of [[1, '#0b0c0e'], [0, '#ffffff']]) {
+    ctx.fillStyle = col;
+    for (let i = 0; i < 5; i++) ctx.fillRect(10 - i + o, 5 + i + o, 2 + i * 2, 1);
+    ctx.fillRect(9 + o, 10 + o, 4, 6);
+  }
 }
 // Nachladen: Pixel-Pfeil im Kreis (16x16)
 function drawReloadIcon(cv) {

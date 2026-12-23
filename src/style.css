@@ -154,6 +154,9 @@ html, body, button { font-family: 'Pixelify Sans', 'Courier New', monospace; }
 .tbtn.pedal span { position: relative; z-index: 1; }
 .tbtn.gas.pedal span { margin-bottom: 12%; }
 .tbtn.brake.pedal { align-items: flex-end; }
+/* NOS-Pedal über dem Gas: gleich breit, gleiche Pixelgröße (24 Pixel breit); steckt im #left-pad,
+   ist also nur da, wo auch Gas und Bremse sind */
+.tbtn.nos { left: 0; bottom: calc(max(30vh, 120px) + 10px); width: 18vh; height: 18vh; min-width: 80px; min-height: 80px; font-size: 15px; font-family: 'Press Start 2P', 'Pixelify Sans', monospace; }
 .tbtn.brake.pedal span { margin-bottom: 14%; }
 #wheel { image-rendering: pixelated; opacity: 0.92; filter: drop-shadow(4px 4px 0 rgba(0,0,0,0.45)); }
 #wheel-hint { font-size: 13px; text-shadow: 1px 1px 0 #000; }
@@ -323,9 +326,7 @@ body:not(.onfoot) #hpbar.hurt { display: block; bottom: calc(14px + 118px); }
 #ammo-fill.empty { background: #ff6b5a; }
 #ammo-seg { position: absolute; inset: 0; }
 body.onfoot #ammo { display: block; }
-#btn-jump { display: none; left: calc(24px + env(safe-area-inset-left) + max(30vh, 110px) + 8px); bottom: calc(6vh + 24px + max(9vh, 40px) + 12px); width: 11vh; height: 11vh; min-width: 48px; min-height: 48px; font-size: 0; background: #3a3f47cc; }
-#btn-jump canvas { width: 70%; height: 70%; image-rendering: pixelated; pointer-events: none; }
-#btn-jump.down { background: #5a616bdd; }
+#btn-jump { display: none; left: calc(24px + env(safe-area-inset-left) + max(30vh, 110px) + 8px); bottom: calc(6vh + 24px + max(9vh, 40px) + 12px); width: 11vh; height: 11vh; min-width: 48px; min-height: 48px; font-size: 0; }
 body.onfoot #btn-jump { display: flex; }
 #btn-reload { left: calc(24px + env(safe-area-inset-left) + max(30vh, 110px) + 8px); bottom: calc(6vh + 24px); width: 9vh; height: 9vh; min-width: 40px; min-height: 40px; font-size: 0; }
 #btn-scope { left: calc(24px + env(safe-area-inset-left) + max(30vh, 110px) / 2 - max(11vh, 48px) / 2); bottom: calc(6vh + 24px + max(30vh, 110px) + 10px); width: 11vh; height: 11vh; min-width: 48px; min-height: 48px; }

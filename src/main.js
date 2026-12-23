@@ -1674,40 +1674,8 @@ $('tab-body').addEventListener('change', (e) => {
   state.tune[el.dataset.tune] = +el.value; saveState(state); audio.partSwap('suspension'); rebuildPlayerModel();
   if (mode === 'garage') for (const w of playerModel.wheels) if (w.front) w.pivot.rotation.y = Math.min(0.35, playerModel.steerVis ?? 0.35);
 });
-// Nitro: Balken unter dem Ladedruck + runder NOS-Knopf (Touch), Taste N
+// Nitro: Balken unter dem Ladedruck + NOS-Pedal über dem Gas (Touch, controls.js), Taste N
 const nosHud = (() => { const wrap = document.createElement('div'); wrap.className = 'bar'; wrap.style.cssText = 'display:none'; const fill = document.createElement('div'); fill.style.cssText = 'height:100%;width:100%;background:linear-gradient(90deg,#2b6cff,#8fd0ff)'; wrap.appendChild(fill); $('speedo').appendChild(wrap); return { wrap, fill }; })();
-const nosBtn = (() => {
-  // Pixel-Art-Knopf (24x24, hochskaliert) links über dem Gaspedal
-  const el = document.createElement('div'); el.title = 'Nitro (N)';
-  el.style.cssText = 'display:none;position:fixed;left:calc(22px + env(safe-area-inset-left));bottom:calc(max(30vh, 120px) + 46px);width:96px;height:96px;user-select:none;touch-action:none;z-index:20;filter:drop-shadow(0 4px 0 rgba(0,0,0,0.45))';
-  const cv = document.createElement('canvas'); cv.width = cv.height = 24;
-  cv.style.cssText = 'width:100%;height:100%;image-rendering:pixelated;pointer-events:none;display:block';
-  el.appendChild(cv);
-  const ctx = cv.getContext('2d');
-  if (ctx) {
-    const px = (x, y, col) => { ctx.fillStyle = col; ctx.fillRect(x, y, 1, 1); };
-    for (let y = 0; y < 24; y++) for (let x = 0; x < 24; x++) {
-      const dx = x + 0.5 - 12, dy = y + 0.5 - 12, r = Math.hypot(dx, dy);
-      if (r >= 12) continue;
-      if (r >= 11) px(x, y, '#0b0c0e');                          // Rand
-      else if (r >= 10) px(x, y, dy > 0 ? '#0b2a6a' : '#3a7bff'); // Ring: unten Schatten, oben Licht
-      else if (dx + dy < -9) px(x, y, '#8fc0ff');                // Glanz oben links
-      else if (dx + dy < 2) px(x, y, '#2f6ae0');
-      else px(x, y, '#1d4fb8');
-    }
-    const glyph = { N: ['1001', '1101', '1011', '1001', '1001'], O: ['0110', '1001', '1001', '1001', '0110'], S: ['0111', '1000', '0110', '0001', '1110'] };
-    for (const [off, col] of [[1, '#0b0c0e'], [0, '#ffffff']]) // erst Schatten, dann Schrift
-      [...'NOS'].forEach((ch, i) => glyph[ch].forEach((row, gy) => [...row].forEach((b, gx) => {
-        if (b === '1') px(5 + i * 5 + gx + off, 10 + gy + off, col);
-      })));
-  }
-  const o = { el, held: false };
-  const set = (v) => (ev) => { ev.preventDefault(); o.held = v; el.style.transform = v ? 'translateY(3px)' : ''; cv.style.filter = v ? 'brightness(1.35)' : ''; };
-  el.addEventListener('pointerdown', (ev) => { el.setPointerCapture?.(ev.pointerId); set(true)(ev); });
-  for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) el.addEventListener(t, set(false));
-  document.body.appendChild(el);
-  return o;
-})();
 
 // Vorschau-Auto im Laden (Tuning: dein Auto mit dem angetippten Teil, Autohaus: das Modell)
 let preview = null;
@@ -3041,7 +3009,7 @@ function updateCity(dt, t) {
   if (intro.lenkt) Object.assign(inp0, { throttle: 0, brake: 0, handbrake: false, steer: 0 });
   let inp = drag && !game.foot ? drag.input(inp0) : inp0; // Drag-Rennen: vor Grün steht das Auto
   if (races && !game.foot) inp = races.input(inp);          // Straßenrennen/Drift: Countdown
-  inp.nitro = !!(controls.keys.KeyN || nosBtn.held) && !game.walk && !game.foot;
+  inp.nitro = !!(controls.keys.KeyN || controls.btn.nos) && !game.walk && !game.foot;
   if (game.walk) updateWalk(dt, t);
   if (game.foot) updateFoot(dt, t);
   // Garage in der Nähe (< 70 m): ihren Innenraum schon Kachel für Kachel vorbauen, damit Reinfahren nicht ruckelt
@@ -3267,9 +3235,8 @@ function updateCity(dt, t) {
   $('boostbar').style.display = stats.boost > 0 || stats.cBoost > 0 ? '' : 'none';
   $('boost').style.width = ((player.boost + (player.cboostNow || 0)) / Math.max(0.01, stats.boost + (stats.cBoost || 0)) * 100).toFixed(0) + '%';
   nosHud.wrap.style.display = stats.nitroCap > 0 ? '' : 'none';
-  nosBtn.el.style.display = stats.nitroCap > 0 && mode === 'city' && !game.foot && !game.walk ? 'flex' : 'none';
+  controls.setNos(stats.nitroCap > 0 && !game.walk, player.nitroLeft / Math.max(0.01, stats.nitroCap));
   nosHud.fill.style.width = (player.nitroLeft / Math.max(0.01, stats.nitroCap) * 100).toFixed(0) + '%';
-  nosBtn.el.style.opacity = player.nitroLeft > 0.2 ? '1' : '0.45';
   updateFlashHud(dt);
   $('wanted').textContent = '★'.repeat(game.wanted);
   $('wanted').classList.toggle('lost', game.wanted > 0 && !game.seen); // blinkt: Polizei sucht dich, sieht dich aber nicht
