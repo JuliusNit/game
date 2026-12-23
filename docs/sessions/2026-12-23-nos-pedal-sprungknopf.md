@@ -1,0 +1,13 @@
+# 2026-12-23 – NOS-Pedal und Sprungknopf
+
+**Gewünscht:** NOS-Knopf soll in Garage und Karte verschwinden und so sein wie die Pedale; Sprungknopf pixelig.
+
+**Ursache:** Der NOS-Knopf hing direkt am `body` (z-index 20) statt in der Fahranzeige und wurde nur im Stadt-Update ein- und ausgeblendet. In der Garage läuft dieses Update nicht, also blieb er stehen.
+
+**Umgesetzt:**
+- `index.html`: `#btn-nos` steckt jetzt im `#left-pad` bei Gas und Bremse und ist damit nur da, wo auch die Pedale sind (nicht in Garage, Karte, zu Fuß, Zwischenszenen; am PC wie die Pedale ausgeblendet, dort Taste N).
+- `src/controls.js`: `drawPixelNos` (24×24, Platte wie das Gaspedal, blauer Füllstand = Rest in der Flasche), `setNos(an, füllstand)`, kippt beim Drücken wie die Pedale.
+- `drawJumpIcon`: runder Pixel-Knopf 22×22 mit Metallring, Pfeil mit Schatten; der glatte graue CSS-Kreis dahinter ist weg.
+- Geprüft bei 844×390: Fahren, Karte, zu Fuß, Garage; Nitro zündet und wird leer.
+
+**Offen:** Auf echtem Handy ansehen.
