@@ -55,8 +55,8 @@ export const BRANCH = [[770, 490, 14], [776, 560, 14], [772, 650, 14], [766, 760
 export const BANK = 10;
 // Flusspromenade (Julius, 2026-12-11) zwischen Brücke 11 und Brücke 5 am Nordufer: ebene Fußgängerzone auf
 // Galerie-Höhe vom Galerie-Rand bis zu einer geraden Kaimauer (zq), am Ende je eine Treppe hoch auf die Brücke
-export const RIVERWALK = { x0: 306, x1: 470, z0: 435, zq: 452,
-  stairs: [{ road: '11', xTop: 306, dir: 1 }, { road: '5', xTop: 469.5, dir: -1 }], sz0: 435.3 };   // sz0: Nordrand der Treppen (ganze Breite)
+export const RIVERWALK = { x0: 309, x1: 470, z0: 435, zq: 452,
+  stairs: [{ road: '11', xTop: 309, dir: 1 }, { road: '5', xTop: 469.5, dir: -1 }], sz0: 435.3 };   // sz0: Nordrand der Treppen (ganze Breite)
 export const inRiverwalk = (x, z) => x >= RIVERWALK.x0 && x < RIVERWALK.x1 && z >= RIVERWALK.z0 && z < RIVERWALK.zq;           // Böschungsbreite neben dem Wasser
 
 // Erhöhte Stadt zwischen 14 und 31 (Galerie 31 läuft darunter am Fluss entlang): flache Oberseite,
@@ -135,7 +135,7 @@ export const ROADS = [
 
   // Galerie 31: 3 Spuren unter der erhöhten Stadt, zum Fluss hin offen
   S('31', 'Galerie 31', 'gallery', [[228, 428], [300, 428], [484, 428], [515, 437]], { fixedY: G, open: 1 }),
-  S('31d', 'Dach 31', 'street', [[298, 423], [484, 423]]),            // Straße auf dem Galeriedach
+  S('31d', 'Dach 31', 'avenue', [[298, 420], [484, 420]]),            // Straße auf dem Galeriedach, Südkante wie vorher bei z 430,5
   S('NB', 'Uferstraße Nord', 'street', bankLine(515, 1170, -1, 22)),
   S('SB', 'Uferstraße Süd', 'avenue', bankLine(228, 1170, 1, 25)),   // breit statt Häuserzeile zwischen Straße und Fluss (Julius, 2026-12-12): Stadtseite bleibt bei 35,5 m
   S('32', 'Straße 32', 'street', [[560, 425], [560, 535]]),        // gerade (quer) über den Fluss
@@ -151,10 +151,11 @@ export const ROADS = [
   // auf der Stadtseite Platz für Café-Tische vor den Häusern; ab Straße 14 normale Straße zum Kai Nord
   S('PR', 'Strandpromenade', 'promenade', [[164, 0], [161, 268]]),
   S('18', 'Straße 18', 'street', [[161, 268], [161, 370]]),
-  S('11', 'Straße 11', 'street', [[298, 0], [298, 810]], { deck: PLAT + 1, span: 18 }),
+  S('11', 'Straße 11', 'avenue', [[298, 0], [298, 700]], { deck: PLAT + 1, span: 18 }),   // vierspurig bis Boulevard 12, ebenso 14, Dach 31 und N330 (Julius, 2026-12-23)
+  S('11s', 'Straße 11', 'street', [[298, 700], [298, 810]]),
   S('N390', 'Plateaustraße', 'street', [[390, 75], [390, 423]]),
   S('N390n', '', 'street', [[390, 0], [390, 75]]),
-  S('14', 'Straße 14', 'street', [[161, 268], [484, 268]]),
+  S('14', 'Straße 14', 'avenue', [[161, 268], [484, 268]]),
   S('N75', '', 'street', [[163.2, 75], [390, 75]]),
   S('N75b', '', 'street', [[390, 75], [484, 75]]),
   S('D2', 'Diagonale', 'street', [[161.5, 220], [484, 100]]),
@@ -166,7 +167,7 @@ export const ROADS = [
   S('N640', '', 'street', [[640, 64], [640, 240]]),   // bis an N240 verlängert (Julius, 2026-12-11; vorher Stummel bis z 200)
   S('13', 'Straße 13', 'street', [[720, 64], [720, 700]]),
   S('N240', '', 'street', [[568, 240], [720, 240]]),
-  S('N330', '', 'street', [[560, 330], [1170, 330]]),
+  S('N330', '', 'avenue', [[560, 330], [1170, 330]]),
   S('23', 'Straße 23', 'street', [[930, 0], [1060, 110], [1060, 240], [1170, 240], [1170, 700]], { r: 40 }),
   S('N1060', '', 'street', [[1060, 240], [1060, 456]]),
 

@@ -47,7 +47,7 @@ const st = hs.stats; console.log('Häuser', st.houses, 'hoch', st.high, 'mittel'
 if (process.env.HOCH) writeFileSync(process.env.HOCH, houses.filter(([, v]) => v === 3).map(([q]) => q.flat().map((v) => v.toFixed(2)).join()).sort().join('\n') + '\nBANK ' + JSON.stringify(hs.bankLoops));
 // Blöcke nach Nummer (blocknummern.js)
 const per = {}; for (const g of list) (per[g.b] ||= []).push(g); 
-const nper = {}; for (const id of nb) { const k = (per[id] || []).length; nper[k] = (nper[k] || 0) + 1; } console.log('Lücken je Block', JSON.stringify(nper)); console.log('Einfahrten (Haus weggelassen)', hs.stats.einfahrten, '| genutzte Höfe:', yards.filter((y) => y.used).map((y) => `${y.cx | 0},${y.cz | 0}`).join(' '), '| Garagen', hs.orte.filter((o) => o.type === 'garage').map((o) => `${o.size}@${o.x | 0},${o.z | 0}`).join(' '));
+const nper = {}; for (const id of nb) { const k = (per[id] || []).length; nper[k] = (nper[k] || 0) + 1; } console.log('Lücken je Block', JSON.stringify(nper)); console.log('Einfahrten (Haus weggelassen)', hs.stats.einfahrten, '| genutzte Höfe:', yards.filter((y) => y.used).map((y) => `${y.cx | 0},${y.cz | 0}`).join(' '), '| Orte', hs.orte.map((o) => `${o.size || o.type}@${o.x | 0},${o.z | 0}`).join(' '));
 for (const [b, g] of Object.entries(per)) console.log(b, blocks[b].zone, blocks[b].n + 'm²', yards.find((y) => y.id === +b)?.used ? 'Hof genutzt' : '', g.map((q) => `${q.len}@${q.x},${q.z}`).join(' '));
 if (process.argv[2]) {
   const f = process.argv[2], mit = process.argv[3]?.startsWith('mitten=') ? process.argv[3].slice(7).split(';').map((v) => v.split(',').map(Number)) : null;

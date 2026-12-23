@@ -11,8 +11,8 @@
 - `openYard` (Einfahrt durch Weglassen eines Hauses) nimmt bevorzugt gerade Häuser, damit in Kurven keine neue Lücke entsteht.
 
 ## Geprüft
-- `tools/hauscheck.mjs` (neu) misst Lücken und zeichnet eine Karte von oben: vor dem Umbau 56 Lücken in 44 Blöcken. Auf dem Endstand 25 Öffnungen in 53 Blöcken, davon rund 20 Garageneinfahrten und Wohngassen.
-- Hochhaus-Grundrisse und Bank sind gleich wie vorher.
+- `tools/hauscheck.mjs` (neu) misst Lücken und zeichnet eine Karte von oben: vorher 77 Lücken in 53 Blöcken, jetzt 25 Öffnungen, davon rund 20 gewollte Garageneinfahrten und Wohngassen.
+- Hochhaus-Grundrisse und Bank sind gleich wie vorher, Läden, Garagen und Treffen an ihren Plätzen (zwei Läden 4 bis 15 m verschoben).
 - 3D-Bilder von Kreiseln und Kurven aus mehreren Winkeln.
 
 ![Kurven und Kreisel](bilder/2026-12-23-haus-ecken.jpg)
