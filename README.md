@@ -77,6 +77,7 @@ npm run build:single # eine einzige HTML-Datei nach dist-single/
 | `src/partsModel.js` | Motoren und Tuningteile als Voxel-Modelle (Turbos, Kompressoren, Luftfilter, Nitro-Flaschen, Auspuffe, Fahrwerk) |
 | `src/story/` | Intro (`intro.js`, `schiene.js`), Funkstimmen mit Untertitel (`funk.js`, Texte `zeilen.json`, Aufnahmen `stimmen/`), Radio-Begleiter (`begleiter.js`), Lieferungen für Voss (`lieferung.js`) |
 | `src/schlaf.js` | Müde nach 24 Spielstunden, Schlafen in der Garage |
+| `src/neuwelt/blocknummern.js` | Feste Nummern der Baublöcke, damit neue Straßen die übrige Stadt nicht verändern |
 | `src/neuwelt/layout.js`, `src/neuwelt/welt.js` | Neue Welt: Layout (Wasser, Straßen, Kreisel, Rampen, Sprungpunkte) und Generator mit Kachel-Streaming |
 | `src/neuwelt/spiel.js` | Neue Welt im Spiel: Kollision (Boden, Decks, Tunnel, Brüstungen, Häuser), Straßennetz für Verkehr/Navi/Polizei, Orte, Minikarte |
 | `src/neuwelt/spiel.js` | Neue Welt im Spiel: Kollision (Boden, Decks, Tunnel, Brüstungen, Häuser), Straßennetz für Verkehr/Navi/Polizei, Orte, Minikarte |
@@ -89,6 +90,7 @@ Doku: [Kernidee](docs/kernidee.md) · [Sessions](docs/sessions/)
 
 ## Änderungen
 
+- 2026-12-23 – **Neues Viertel im Südosten:** Die Felder zwischen Straße 21, Kreisel 8/23 und Landstraße 33 sind jetzt Stadt: sechs vierspurige Alleen, geschlossene Zeilen mittelhoher Häuser, Wohngassen in den großen Blöcken und ein weiterer Bahnübergang. Läden und Häuser im Rest der Stadt bleiben, wo sie waren (feste Blocknummern).
 - 2026-12-23 – **Hafen mit Kaimauer, Zug mit Fahrgeräusch:** Der Hafen fällt zum Meer nicht mehr schräg ab, sondern endet an einer senkrechten Kaimauer mit Pollern und Fendern. Das Gleis geht 22 m weiter bis vorn an die Kante. Der Zug ist drei Wagen lang (Lok, Wagen, Lok), rollt hörbar, macht „ta-tack“ und quietscht beim Bremsen.
 - 2026-12-23 – **Zug fährt in der Stadt:** Zwischen Hafen und Ostrand pendelt jetzt ein Zug über das Viadukt (Lok an beiden Enden, drei Wagen). An den drei Bahnübergängen gehen Schranken mit Blinklicht zu, Autos warten, Fußgänger drehen um. Die Räder sitzen auf den Schienen.
 - 2026-12-23 – **Nur eigene Autos in der Garage:** Der Testmodus „Unendlich Geld“ verschenkt keine Autos mehr. In der Garage stehen nur das Startauto und Autos, die man selbst im Autohaus holt (dort weiter kostenlos). Aus alten Spielständen verschwinden einmalig die geschenkten Autos, die nie gefahren wurden.
