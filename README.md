@@ -89,6 +89,7 @@ npm run build:single # eine einzige HTML-Datei nach dist-single/
 | `src/neuwelt/spiel.js` | Neue Welt im Spiel: Kollision (Boden, Decks, Tunnel, Brüstungen, Häuser), Straßennetz für Verkehr/Navi/Polizei, Orte, Minikarte |
 | `tools/neuwelt.html` | Flug-Ansicht der neuen Welt (Einzeldatei: `npx vite build -c vite.neuwelt.config.js`) |
 | `tools/karteneditor.html` | Karten-Editor für die neue, 4× größere Karte (Straßen, Zug, Wasser zeichnen; speichert `docs/karte/layout.json`) |
+| `tools/hauscheck.mjs` | Misst Lücken in den mittelhohen Häuserzeilen, zeichnet eine Karte von oben: `node tools/hauscheck.mjs bild.png 150 160 820 940 1.7` |
 | `tools/kitcheck.mjs` | Misst die Übergänge aller Bodykit-Teile (Stufen, Lücken): `node tools/kitcheck.mjs supra` |
 | `tools/carview.html` | Prüfansicht: Auto mit Teilen aus 6 Winkeln rendern (`setCar(car, teile, kofferraumOffen, zoom)` in der Konsole) |
 
@@ -97,6 +98,7 @@ Doku: [Kernidee](docs/kernidee.md) · [Sessions](docs/sessions/)
 ## Änderungen
 
 - 2026-12-23 – **Garage: viel mehr Farben, Designs und Größen:** 172 Objekte in zusammen über 2000 Varianten. Sofas in drei Designs (Modern, Lounge, Chesterfield) als Einzelteile oder fertig, je 20 Farben. 26 Tische, dazu Sessel, Stühle, Teppiche, Poster, Flaggen, Neonschilder, Lampen, Spiele und Werkzeug in mehreren Größen und Farben. Farbe wählen: Objekt in die Hand nehmen, unten auf ein Farbfeld tippen (auch bei aufgestellten Objekten). 8 neue Böden und 9 neue Wände.
+- 2026-12-23 – **Mittelhohe Häuser ohne Lücken um Kurven:** An Kurven, Kreiseln und schrägen Ecken stehen die mittelhohen Häuser jetzt Wand an Wand, als Trapeze, die der Straße folgen. Offen bleiben nur Garageneinfahrten, Wohngassen und Stellen an Bahn und Tunnel. Hochhäuser und Bank sind unverändert. Neues Prüfskript `tools/hauscheck.mjs`.
 - 2026-12-23 – **Treppen begehbar:** Die beiden großen Treppen an der Flusspromenade führen zu Fuß bis auf die Brücken, auch Autos kommen hoch. An allen Lagerhallen kann man über die kleine Treppe auf die Laderampe laufen. Geländer, Kisten und Arbeiter sind im Weg, Polizisten kommen hinterher.
 - 2026-12-23 – **Stimmen auf dem Testlink:** Aufnahmen (Stimmen, Motor, Werkstatt) werden in der Einzeldatei selbst entpackt statt über `fetch`, das strenge Seitenregeln sperren können. Vorher liefen dann nur die Untertitel.
 - 2026-12-23 – **Vier Straßen vierspurig:** Straße 11 (vom Nordrand über die Flussbrücke bis Boulevard 12), Straße 14 (Strandpromenade bis Kreisel 7/5), die Straße auf dem Galeriedach (Dach 31) und die lange Querstraße im Nordosten (N330) haben jetzt zwei Spuren je Richtung mit doppelter Mittellinie, breitere Gehwege und Laternen auf beiden Seiten. Häuser rücken zurück, Läden und Garagen bleiben an ihrem Platz.
