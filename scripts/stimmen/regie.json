@@ -1,0 +1,42 @@
+{
+  "figuren": {
+    "voss": {
+      "stimme": "A German woman in her mid thirties, native German speaker without accent. Warm, slightly husky, low alto voice, clearly female. Late-night radio host, intimate close microphone, natural conversational delivery, clean studio recording.",
+      "stimmungen": {
+        "ruhig": ["Es ist kurz nach Mitternacht, und du bist immer noch unterwegs. Das gefällt mir. Bleib dran, ich hab noch was für dich.", "Calm, confident, a little mysterious and amused, relaxed pace with natural pauses."],
+        "wach": ["Achtung, da vorne kommt eine enge Kurve! Runter vom Gas, einlenken, und jetzt wieder voll drauf. Ja, genau so!", "Energetic, urgent and encouraging, like a co-driver talking fast during a race."],
+        "sanft": ["Ganz ruhig. Du bist in Sicherheit. Ich weiß, das tut weh, aber du musst da jetzt nicht alleine durch.", "Soft, quiet, compassionate and serious, slow, almost whispering but still voiced."]
+      }
+    },
+    "du": {
+      "stimme": "A young German man, about 21 years old, native German speaker without accent. Clear, natural, youthful male voice, medium pitch, casual everyday speech like talking to a friend, clean recording.",
+      "stimmungen": {
+        "locker": ["Ja, keine Ahnung, ich fahr halt einfach gern nachts durch die Stadt. Wieso, was hast du denn heute noch so vor?", "Relaxed, curious, a bit cheeky, natural spontaneous conversation."],
+        "verwirrt": ["Hä, warte mal, was war das denn jetzt? Hat da gerade wirklich jemand meinen Namen gesagt?", "Surprised, puzzled and slightly nervous, natural spontaneous reaction."],
+        "panik": ["Nein, nein, nein! Hallo? Hörst du mich? Bitte, sag doch was! Komm schon!", "Panicking, shouting desperately, voice cracking with fear."],
+        "matt": ["Mein Kopf... was ist passiert? Ich kann mich an gar nichts mehr erinnern.", "Weak, dazed, just woke up injured, quiet and breathy, slow."],
+        "wut": ["Das werden die bereuen. Ich schwöre dir, ich finde jeden Einzelnen von denen.", "Quietly furious, bitter, determined, tense jaw, grieving."]
+      }
+    },
+    "milo": {
+      "stimme": "A grown German man, about 24 years old, native German speaker without accent. Clearly male, medium-low chest voice, slightly raspy, lively and quick casual street delivery, clean recording.",
+      "stimmungen": {
+        "froh": ["Alter, das ist ja der Wahnsinn! Komm, wir fahren noch eine Runde, das wird richtig gut!", "Excited, grinning and friendly, talking to a buddy, not shouting, voice stays low."],
+        "panik": ["Ey, pass auf! Was soll das? Hör auf damit, bist du verrückt? Nein!", "Alarmed and scared, raised male voice, still low in pitch, not screaming."]
+      }
+    },
+    "krähe": {
+      "stimme": "A German man, about 45 years old, native German speaker without accent. Very deep, rough, gravelly male voice, clean recording.",
+      "stimmungen": {
+        "drohend": ["Du hast hier nichts verloren. Das war deine letzte Warnung, Kleiner.", "Cold, threatening, slow and menacing, quiet."]
+      }
+    }
+  },
+  "zeilen": {
+    "p01": "verwirrt", "p07": "verwirrt", "p08": "matt", "p09": "wut", "p10": "matt", "p11": "wut",
+    "m05": "panik", "m06": "panik",
+    "t_gas": "wach", "t_brems": "wach", "t_drift": "wach", "t_frei": "wach", "v05": "wach", "sieg1": "wach",
+    "polizei1": "wach", "polizei2": "wach", "drift1": "wach", "auf1": "wach",
+    "v07": "sanft", "v08": "sanft", "v09": "sanft", "plausch1": "sanft"
+  }
+}

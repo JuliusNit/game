@@ -1,8 +1,8 @@
 # WAV-Dateien aus sprechen.py mit Windows-Bordmitteln in MP3 (48 kbit/s, mono) nach src/story/stimmen umwandeln
-param([Parameter(Mandatory)][string]$Wav)
+param([Parameter(Mandatory)][string]$Wav, [string]$Ziel)
 $ErrorActionPreference = 'Stop'
 $root = Resolve-Path "$PSScriptRoot\..\.."
-$out = "$root\src\story\stimmen"
+$out = if ($Ziel) { (Resolve-Path $Ziel).Path } else { "$root\src\story\stimmen" }
 Add-Type -AssemblyName System.Runtime.WindowsRuntime
 [Windows.Media.SpeechSynthesis.SpeechSynthesizer, Windows.Media.SpeechSynthesis, ContentType = WindowsRuntime] | Out-Null
 [Windows.Media.Transcoding.MediaTranscoder, Windows.Media.Transcoding, ContentType = WindowsRuntime] | Out-Null

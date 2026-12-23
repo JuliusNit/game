@@ -84,6 +84,7 @@ Doku: [Kernidee](docs/kernidee.md) · [Sessions](docs/sessions/)
 
 ## Änderungen
 
+- 2026-12-23 – **Natürliche Stimmen, Voss ist eine Frau:** Alle 72 Sätze neu gesprochen (Qwen3-TTS statt Piper), mit Stimmung je Satz (ruhig, aufgeregt, sanft, wütend, panisch …). Voss ist jetzt eine Frau mit warmer, tiefer Radiostimme, du hast eine junge Männerstimme, Milo und die Krähe sind ebenfalls neu. Radio- und Funkklang verzerren die Stimmen viel weniger.
 - 2026-12-23 – **Spurplatten und Fahrhöhe bewegen nur noch die Räder:** Spurplatten machen die Karosserie nicht mehr breiter, Federn und Motor bleiben bei Spurplatten und Fahrhöhe an ihrem Platz. Spurplatten gehen jetzt bis 100 mm je Seite (vorher 30 mm), der Grip-Bonus bleibt bei höchstens 30 mm stehen. Steht der Reifen bei tiefem Auto in der Außenhaut, wird nur der Radlauf um den Reifen freigeschnitten, damit nichts durchstößt.
 - 2026-12-23 – **Bodykits überall bündig:** Front, Schweller, Heck und Kotflügel laufen am Radlauf in dieselbe Kante und passen in jeder Mischung (auch mit Serienteilen) ohne Lücken, Stufen und Löcher. Stoßstangen und Schweller reichen bis ans Rad, Verbreiterungen bis zum Boden, Splitter folgen der Stoßstange, Einlässe und Radhäuser sind innen sauber dunkel. Prüfskript: `node tools/kitcheck.mjs [auto]`.
 - 2026-12-23 – **Driftreifen abgerundet, Farben für Semislicks:** Driftreifen haben jetzt dieselbe runde Schulter wie die anderen Reifen. Die Flankenschrift der Semislicks gibt es in 12 Farben (Garage → Tuning → Fahrwerk → Reifenfarbe, kostenlos, je Auto gespeichert).

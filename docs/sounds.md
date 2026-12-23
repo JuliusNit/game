@@ -85,6 +85,7 @@ Stücken; daraus folgt die Drehzahl der Aufnahme. Im Spiel wird jede Schleife mi
   Audi-A5-Aufnahmen; keine gleichmäßigen Stücke bzw. ein 500-Hz-Piepen darin).
 
 ## Story-Stimmen (src/story/stimmen/)
-- 72 Sprachaufnahmen, erzeugt mit [Piper](https://github.com/OHF-Voice/piper1-gpl) (läuft lokal): `scripts/stimmen/sprechen.py` (WAV), dann `scripts/stimmen/mp3.ps1`. Texte, Stimme, Tonhöhe und Gefühl je Figur/Zeile in `src/story/zeilen.json`.
-- Stimmen (huggingface.co/rhasspy/piper-voices, de_DE): Voss = `karlsson` (low; Daten: M-AILABS, © 2017–2019 by the original creators @ M-AILABS, freie Nutzung auch kommerziell), Du = `thorsten` (high, CC0), Milo und Krähe = `thorsten_emotional` (medium, CC0; Milo „amused“, Krähe „angry“).
-- Radio- und Funkklang (Bandpass, Verzerrung, Rauschen, Knacken) entstehen erst im Spiel (`src/story/funk.js`), die Aufnahmen selbst sind trocken. Eigene Stimme ohne Filter.
+- 72 Sprachaufnahmen, erzeugt mit [Qwen3-TTS](https://github.com/QwenLM/Qwen3-TTS) 1.7B (Apache 2.0, läuft lokal auf der Grafikkarte). Ablauf steht oben in `scripts/stimmen/sprechen.py`; Python-Umgebung auf Julius' PC: `C:\Users\juliu\.cache\stimmen\venv`.
+- Texte: `src/story/zeilen.json`. Beschreibung der Stimmen und Stimmung je Satz: `scripts/stimmen/regie.json`. Die Stimmen sind frei erfunden (keine echte Person nachgemacht): Voss = Frau um 35, Du = junger Mann um 21, Milo = junger Mann um 20, Krähe = tiefer Mann um 45.
+- Neue Sätze klingen wie die alten, weil `scripts/stimmen/vorlagen/` je Figur und Stimmung eine feste Vorlage enthält.
+- Radio- und Funkklang entstehen erst im Spiel (`src/story/funk.js`), die Aufnahmen selbst sind trocken. Eigene Stimme ohne Filter.

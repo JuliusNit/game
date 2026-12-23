@@ -1,13 +1,13 @@
 {
   "figuren": {
-    "voss":  { "name": "VOSS · NACHTFUNK 101,1", "farbe": "#ffb627", "klang": "radio", "stimme": "karlsson", "faktor": 0.95, "tempo": 1.0 },
-    "du":    { "name": "DU", "farbe": "#7fe3ff", "klang": "direkt", "stimme": "thorsten", "faktor": 1.0, "tempo": 1.05 },
-    "milo":  { "name": "MILO", "farbe": "#7dff9a", "klang": "funk", "stimme": "thorsten_emotional", "art": "amused", "faktor": 1.12, "tempo": 1.08 },
-    "krähe": { "name": "KRÄHE", "farbe": "#ff5a4a", "klang": "funk", "stimme": "thorsten_emotional", "art": "angry", "faktor": 0.8, "tempo": 0.92 }
+    "voss":  { "name": "VOSS · NACHTFUNK 101,1", "farbe": "#ffb627", "klang": "radio" },
+    "du":    { "name": "DU", "farbe": "#7fe3ff", "klang": "direkt" },
+    "milo":  { "name": "MILO", "farbe": "#7dff9a", "klang": "funk" },
+    "krähe": { "name": "KRÄHE", "farbe": "#ff5a4a", "klang": "funk" }
   },
   "zeilen": {
     "v01": ["voss", "Test, test. Hier ist der Nachtfunk. Und du da, im grauen Benz. Ja, genau du."],
-    "p01": ["du", "Äh, redet mein Radio gerade mit mir?", "surprised"],
+    "p01": ["du", "Äh, redet mein Radio gerade mit mir?"],
     "v02": ["voss", "Nicht das Radio. Ich. Nenn mich Voss. Ich sehe alles, was in dieser Stadt schnell fährt."],
     "p02": ["du", "Und was willst du von mir?"],
     "v03": ["voss", "Heute ist dein erstes Rennen. Ich bring dich da durch. Hör einfach auf meine Stimme."],
@@ -28,22 +28,22 @@
     "t_frei": ["voss", "Mehr musst du nicht wissen. Jetzt fahr!"],
     "m04": ["milo", "Wuhu! Siehst du das? Wir hängen die total ab!"],
     "v05": ["voss", "Vorsicht. Die Krähen kommen von hinten. Und die bremsen nicht."],
-    "m05": ["milo", "Ey, was macht der da? Der drängt mich ab!", "surprised"],
+    "m05": ["milo", "Ey, was macht der da? Der drängt mich ab!"],
     "k01": ["krähe", "Diese Stadt gehört den Krähen."],
-    "m06": ["milo", "Nein! Nein!", "surprised"],
-    "p07": ["du", "Milo? Milo! Antworte!", "surprised"],
+    "m06": ["milo", "Nein! Nein!"],
+    "p07": ["du", "Milo? Milo! Antworte!"],
     "k02": ["krähe", "Und jetzt du."],
 
     "v07": ["voss", "Hey. Hörst du mich? Bleib ruhig liegen."],
     "p08": ["du", "Wo bin ich? Was ist mit Milo?"],
     "v08": ["voss", "Milo hat es nicht geschafft. Es tut mir leid."],
-    "p09": ["du", "Die Krähen. Die haben ihn umgebracht.", "angry"],
+    "p09": ["du", "Die Krähen. Die haben ihn umgebracht."],
     "v09": ["voss", "Ich weiß. Ich habe dich aus dem Wrack geholt und aufgenommen. Diese Garage kennt keiner."],
     "p10": ["du", "Warum hilfst du mir? Wer bist du überhaupt?"],
     "v10": ["voss", "Sehen wirst du mich nie. Nur hören. Dein Benz ist Schrott, aber hier stehen zwei Autos von mir. Eins davon gehört jetzt dir."],
     "v11": ["voss", "Gute Wahl. Fahr raus, wenn du so weit bist. Ich bleibe auf deiner Frequenz."],
     "v12": ["voss", "Da bist du ja wieder auf der Straße. Wir fangen klein an. Ich habe dir ein leichtes Rennen markiert."],
-    "p11": ["du", "Und danach holen wir uns die Krähen.", "angry"],
+    "p11": ["du", "Und danach holen wir uns die Krähen."],
     "v13": ["voss", "Eins nach dem anderen. Erst musst du schneller werden als sie."],
 
     "s0a": ["voss", "Ich habe was für dich. Ein kleines Rennen, genau richtig zum Üben. Folge der Route."],
