@@ -3,7 +3,7 @@
 ## Gewünscht
 - Stimmen sollen echt klingen. Voss = Frau. Du = relativ junge Männerstimme.
 - Nach Hörproben: weniger „KI“; Voss wärmer, tiefer, nicht corny, am Anfang nicht gelangweilt; ab und zu leichte Radioverzerrung, aber kein Rauschen. Gewählt: Probe 3.
-- Du: höher als im zweiten Versuch, neugieriger und aufgebrachter statt genervt, dabei realistisch; am Ende minimal tiefer (knapp ein Halbton).
+- Du: höher als im zweiten Versuch, neugieriger und aufgebrachter statt genervt, dabei realistisch; am Ende in zwei Schritten tiefer (zusammen gut anderthalb Halbtöne).
 
 ## Umgesetzt
 - Alle 72 Sätze von Intro und Begleiter neu mit Qwen3-TTS 1.7B (lokal), Texte in lockerer Alltagssprache. Milo und die Krähe ebenfalls neu.

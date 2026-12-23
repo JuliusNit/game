@@ -86,6 +86,6 @@ Stücken; daraus folgt die Drehzahl der Aufnahme. Im Spiel wird jede Schleife mi
 
 ## Story-Stimmen (src/story/stimmen/)
 - 72 Sprachaufnahmen, erzeugt mit [Qwen3-TTS](https://github.com/QwenLM/Qwen3-TTS) 1.7B (Apache 2.0, läuft lokal auf der Grafikkarte). Ablauf steht oben in `scripts/stimmen/sprechen.py`; Python-Umgebung auf Julius' PC: `C:\Users\juliu\.cache\stimmen\venv`.
-- Texte: `src/story/zeilen.json`. Beschreibung der Stimmen und Stimmung je Satz: `scripts/stimmen/regie.json`. Die Stimmen sind frei erfunden (keine echte Person nachgemacht): Voss = Frau um 40, Du = junger Mann um 20 (knapp einen Halbton tiefer gestellt, `hoehe`), Milo = junger Mann Anfang 20, Krähe = tiefer Mann um 45.
+- Texte: `src/story/zeilen.json`. Beschreibung der Stimmen und Stimmung je Satz: `scripts/stimmen/regie.json`. Die Stimmen sind frei erfunden (keine echte Person nachgemacht): Voss = Frau um 40, Du = junger Mann um 20 (gut anderthalb Halbtöne tiefer gestellt, `hoehe`), Milo = junger Mann Anfang 20, Krähe = tiefer Mann um 45.
 - Neue Sätze klingen wie die alten, weil `scripts/stimmen/vorlagen/` je Figur und Stimmung eine feste Vorlage enthält.
 - Radio- und Funkklang entstehen erst im Spiel (`src/story/funk.js`), die Aufnahmen selbst sind trocken. Eigene Stimme ohne Filter.
