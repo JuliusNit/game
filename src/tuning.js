@@ -108,8 +108,8 @@ export const PARTS = {
     name: 'Reifen', group: 'fahrwerk', items: [
       { name: 'Serienreifen', price: 0, tool: 1, front: 0.95, rear: 0.95, look: 'serie', desc: 'Ausgewogen. Grobes Profil, grauer Ring an der Flanke.' },
       { name: 'Sportreifen', price: 800, tool: 1, front: 1.12, rear: 1.12, look: 'sport', desc: 'Mehr Grip überall. Feines Pfeilprofil, weiße Flankenschrift.' },
-      { name: 'Drift-Reifen', price: 900, tool: 1, front: 1.12, rear: 0.86, look: 'drift', desc: 'Vorne Grip, hinten rutschig. Komplett schwarz, glatt.' },
-      { name: 'Semislicks', price: 4000, tool: 3, front: 1.3, rear: 1.28, look: 'semi', desc: 'Kleben am Asphalt. Fast glatt, zwei Rillen, gelbe Flankenschrift.' },
+      { name: 'Drift-Reifen', price: 900, tool: 1, front: 1.12, rear: 0.86, look: 'drift', desc: 'Vorne Grip, hinten rutschig. Komplett schwarz, glatt, abgerundete Schultern.' },
+      { name: 'Semislicks', price: 4000, tool: 3, front: 1.3, rear: 1.28, look: 'semi', desc: 'Kleben am Asphalt. Fast glatt, zwei Rillen, farbige Flankenschrift. Farbe wählbar unter „Reifenfarbe“.' },
     ],
   },
   brakes: {
@@ -279,6 +279,12 @@ export const CALIPER_COLORS = [
   { name: 'Blau', color: 0x2e6fd8 }, { name: 'Grün', color: 0x2fae4a }, { name: 'Neongrün', color: 0x7cff3a }, { name: 'Pink', color: 0xff4fb0 },
   { name: 'Lila', color: 0x8e44ad }, { name: 'Gold', color: 0xd4af37 }, { name: 'Silber', color: 0xc2c7cf }, { name: 'Weiß', color: 0xeeeeee }, { name: 'Schwarz', color: 0x1e1f22 },
 ];
+// Farbe der Flankenschrift auf Semislicks (0 = gelb ab Werk)
+export const TIRE_COLORS = [
+  { name: 'Gelb (ab Werk)', color: 0xf2c014 }, { name: 'Weiß', color: 0xeeeeee }, { name: 'Rot', color: 0xe0281f }, { name: 'Orange', color: 0xff6a13 },
+  { name: 'Blau', color: 0x2e7bff }, { name: 'Türkis', color: 0x19d3d0 }, { name: 'Grün', color: 0x2fae4a }, { name: 'Neongrün', color: 0x7cff3a },
+  { name: 'Pink', color: 0xff4fb0 }, { name: 'Lila', color: 0x9b4fd0 }, { name: 'Bronze', color: 0xa8743a }, { name: 'Silber', color: 0xa9b0ba },
+];
 export const TUNE_DEFAULT = { height: null, stiff: 0.5, camberF: 0, camberR: 0, track: 0, wb: 0 };
 
 export const PAINTS = [
@@ -335,7 +341,7 @@ export function defaultState() {
   const start = newGarage();
   const decor = start.decor, decorOwned = start.decorOwned;
   return { garages: { start }, curGar: 'start', carGar: {}, money: 2000, bank: 0, rep: 0, owned, installed, paint: 0, paintsOwned: [0], neon: 0, decor, decorOwned, night: false, quality: 'auto', car: 'mx5', cars: [], setups: {}, starterPending: true, v: 4, weapons: ['pistole'], weapon: 'pistole', mag: {}, ammo: {},
-    tune: { ...TUNE_DEFAULT }, finish: 0, finishesOwned: [0], livery: 0, liveriesOwned: [0], accent: 1, rimColor: 0, caliperColor: 0 };
+    tune: { ...TUNE_DEFAULT }, finish: 0, finishesOwned: [0], livery: 0, liveriesOwned: [0], accent: 1, rimColor: 0, caliperColor: 0, tireColor: 0 };
 }
 
 // Teile-Stand v2 → v3: Indizes umrechnen, altes Bodykit auf die neuen Einzelteile verteilen
@@ -417,7 +423,7 @@ export function loadState() {
   return s;
 }
 // Auto wechseln: Einbau, Lack, Folie und Regler des aktuellen Autos merken, die des neuen laden
-const PER_CAR = ['paint', 'neon', 'finish', 'livery', 'accent', 'rimColor', 'caliperColor'];
+const PER_CAR = ['paint', 'neon', 'finish', 'livery', 'accent', 'rimColor', 'caliperColor', 'tireColor'];
 export function switchCar(s, id) {
   if (s.cars.includes(s.car)) s.setups[s.car] = { installed: { ...s.installed }, tune: { ...s.tune }, ...Object.fromEntries(PER_CAR.map((k) => [k, s[k]])) };
   const su = s.setups[id];
@@ -425,7 +431,7 @@ export function switchCar(s, id) {
   if (su) { s.installed = { ...su.installed }; s.tune = { ...TUNE_DEFAULT, ...(su.tune || {}) }; for (const k of PER_CAR) if (su[k] !== undefined) s[k] = su[k]; }
   else {
     for (const k of Object.keys(s.installed)) s.installed[k] = 0;
-    s.tune = { ...TUNE_DEFAULT }; s.finish = 0; s.livery = 0; s.rimColor = 0; s.caliperColor = 0;
+    s.tune = { ...TUNE_DEFAULT }; s.finish = 0; s.livery = 0; s.rimColor = 0; s.caliperColor = 0; s.tireColor = 0;
     s.paint = carById(id).paint ?? 0;
     if (!s.paintsOwned.includes(s.paint)) s.paintsOwned.push(s.paint);
   }
@@ -547,7 +553,7 @@ export function computeStats(s) {
   const base = susGrip * aero * car.grip * trackGrip;
   return {
     mass, body: car.body, carName: car.name, carId: car.id, engineId: e.swap || car.engine, engineStage: e.stage || 0, stockEngine: car.engine, swapIds: PARTS.engine.items.filter((x) => x.swap).map((x) => x.swap),
-    rim: rm.rim, rimColor: (RIM_COLORS[s.rimColor || 0] || RIM_COLORS[0]).color ?? rm.color, rimChrome: !!(RIM_COLORS[s.rimColor || 0] || {}).chrome, caliper: (CALIPER_COLORS[s.caliperColor || 0] || CALIPER_COLORS[0]).color ?? bk.color, brakeKind: bk.kind || 0, brakeF: bk.brake || 1, tireLook: ti.look || 'serie',
+    rim: rm.rim, rimColor: (RIM_COLORS[s.rimColor || 0] || RIM_COLORS[0]).color ?? rm.color, rimChrome: !!(RIM_COLORS[s.rimColor || 0] || {}).chrome, caliper: (CALIPER_COLORS[s.caliperColor || 0] || CALIPER_COLORS[0]).color ?? bk.color, brakeKind: bk.kind || 0, brakeF: bk.brake || 1, tireLook: ti.look || 'serie', tireColor: (TIRE_COLORS[s.tireColor || 0] || TIRE_COLORS[0]).color,
     torque: Math.round(nm), maxRpm, cyl: eng.cyl, layout: eng.layout,
     ratios, final: finalStock * g.final, shiftTime: g.shift, eff: cal.eff, lsd: g.lsd || 0,
     boost: t.boost, lag: t.lag, turbo: t.boost > 0 || eng.turbos > 0, turboKind: t.turbo || null, stockTurbos: eng.turbos,
