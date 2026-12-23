@@ -21,15 +21,15 @@ export const BAERTE = ['Kein Bart', 'Dreitagebart', 'Schnurrbart', 'Kinnbart', '
 
 // ---------- Kleidung: die ersten drei (START) gibt es von Anfang an ----------
 export const KLEIDUNG = {
-  hat: [{ name: 'Ohne Helm', price: 0 }, { name: 'Weißer Rennhelm', price: 0 }, { name: 'Rote Cappy', price: 60 }, { name: 'Cappy verkehrt herum', price: 60 },
-    { name: 'Beanie', price: 50 }, { name: 'Fischerhut', price: 70 }, { name: 'Kopfhörer', price: 180 }, { name: 'Schwarzer Rennhelm', price: 650 }],
-  glasses: [{ name: 'Keine Brille', price: 0 }, { name: 'Sonnenbrille', price: 120 }, { name: 'Pilotenbrille', price: 220 }, { name: 'Brille', price: 90 }, { name: 'Neon-Rennbrille', price: 260 }],
-  top: [{ name: 'Trainingsjacke', price: 0 }, { name: 'Kapuzenpulli', price: 0 }, { name: 'Jeansjacke', price: 0 }, { name: 'Lederjacke', price: 480 }, { name: 'Bomberjacke', price: 320 },
-    { name: 'Rennjacke', price: 550 }, { name: 'Sakko mit Krawatte', price: 900 }, { name: 'Hawaiihemd', price: 140 }, { name: 'Daunenjacke', price: 380 }, { name: 'T-Shirt', price: 40 }],
-  legs: [{ name: 'Blaue Jeans', price: 0 }, { name: 'Cargohose', price: 0 }, { name: 'Jogginghose', price: 0 }, { name: 'Anzughose', price: 420 }, { name: 'Zerrissene Jeans', price: 160 },
-    { name: 'Kurze Hose', price: 80 }, { name: 'Rennhose', price: 460 }, { name: 'Beige Chino', price: 130 }],
-  shoes: [{ name: 'Weiße Sneaker', price: 0 }, { name: 'Rote High-Tops', price: 0 }, { name: 'Laufschuhe', price: 0 }, { name: 'Skaterschuhe', price: 110 }, { name: 'Anzugschuhe', price: 350 },
-    { name: 'Stiefel', price: 210 }, { name: 'Rennschuhe', price: 390 }, { name: 'Goldene Sneaker', price: 1500 }],
+  hat: [{ name: 'Ohne Helm', price: 0 }, { name: 'Weißer Rennhelm', price: 0 }, { name: 'Rote Cappy', price: 2000 }, { name: 'Cappy verkehrt herum', price: 2500 },
+    { name: 'Beanie', price: 3000 }, { name: 'Fischerhut', price: 4000 }, { name: 'Kopfhörer', price: 7000 }, { name: 'Schwarzer Rennhelm', price: 10000 }],
+  glasses: [{ name: 'Keine Brille', price: 0 }, { name: 'Sonnenbrille', price: 3000 }, { name: 'Pilotenbrille', price: 5000 }, { name: 'Brille', price: 2000 }, { name: 'Neon-Rennbrille', price: 6000 }],
+  top: [{ name: 'Trainingsjacke', price: 0 }, { name: 'Kapuzenpulli', price: 0 }, { name: 'Jeansjacke', price: 0 }, { name: 'Lederjacke', price: 8000 }, { name: 'Bomberjacke', price: 5000 },
+    { name: 'Rennjacke', price: 10000 }, { name: 'Sakko mit Krawatte', price: 15000 }, { name: 'Hawaiihemd', price: 2000 }, { name: 'Daunenjacke', price: 6500 }, { name: 'T-Shirt', price: 1000 }],
+  legs: [{ name: 'Blaue Jeans', price: 0 }, { name: 'Cargohose', price: 0 }, { name: 'Jogginghose', price: 0 }, { name: 'Anzughose', price: 6000 }, { name: 'Zerrissene Jeans', price: 3000 },
+    { name: 'Kurze Hose', price: 1500 }, { name: 'Rennhose', price: 8000 }, { name: 'Beige Chino', price: 2500 }],
+  shoes: [{ name: 'Weiße Sneaker', price: 0 }, { name: 'Rote High-Tops', price: 0 }, { name: 'Laufschuhe', price: 0 }, { name: 'Skaterschuhe', price: 5000 }, { name: 'Anzugschuhe', price: 6500 },
+    { name: 'Stiefel', price: 8000 }, { name: 'Rennschuhe', price: 12000 }, { name: 'Goldene Sneaker', price: 25000 }],
 };
 export const START = { hat: [0, 1], glasses: [0], top: [0, 1, 2], legs: [0, 1, 2], shoes: [0, 1, 2] };
 export const defaultLook = () => ({ skin: HAUT[2], eyes: AUGEN[3], hairColor: HAARFARBEN[1], hair: 0, beard: 0, hat: 0, glasses: 0, top: 0, legs: 0, shoes: 0 });
