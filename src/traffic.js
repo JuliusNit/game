@@ -565,7 +565,8 @@ export class Traffic {
   // Während eines Straßenrennens fährt auf der Route kein Verkehr in Fahrtrichtung des Rennens;
   // Gegenverkehr bleibt. Autos biegen nicht mehr in Rennrichtung auf die Route ein, wer schon drauf
   // ist, wird abseits (> 80 m vom Spieler) neu eingesetzt.
-  setClear(route) {
+  // beide = true: auch kein Gegen- und Querverkehr (Intro)
+  setClear(route, beide = false) {
     if (!route) { this.clear = null; return; }
     const G = 16, cells = new Map();
     for (let i = 1; i < route.length; i++) {
@@ -578,7 +579,7 @@ export class Traffic {
           const k = gx * 4096 + gz; if (!cells.has(k)) cells.set(k, []); cells.get(k).push(sg);
         }
     }
-    this.clear = { G, cells };
+    this.clear = { G, cells, beide };
     const pl = this.player || { x: route[0].x, z: route[0].z };
     for (const c of this.cars) if (!c.dead && !c.hidden && this.onRoute(c.x, c.z, c.y, c.heading)) this.relocate(c, pl);
   }
@@ -591,7 +592,7 @@ export class Traffic {
       if (y != null && sg.y != null && Math.abs(y - sg.y) > 4) continue; // Brücke/Highway darüber zählt nicht
       const t = Math.max(0, Math.min(sg.L, (x - sg.ax) * sg.tx + (z - sg.az) * sg.tz));
       const dx = x - (sg.ax + sg.tx * t), dz = z - (sg.az + sg.tz * t);
-      if (dx * dx + dz * dz < 81 && fx * sg.tx + fz * sg.tz > 0.3) return true;
+      if (dx * dx + dz * dz < 81 && (C.beide || fx * sg.tx + fz * sg.tz > 0.3)) return true;
     }
     return false;
   }

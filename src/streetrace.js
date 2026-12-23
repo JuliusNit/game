@@ -156,6 +156,14 @@ export class StreetRaces {
         label: [p.name, `${{ street: 'Rennen', drag: 'Drag' }[p.kind] || 'Drift'} · ${km} · bis ${this.c.fmt(this.money(p))}`], preview: p.route ? p.route.filter((_, i) => i % 3 === 0) : null });
     });
   }
+  // Strecke p unter die drei Angebote nehmen (Vorschlag von Voss, story/begleiter.js): ersetzt eins derselben Art
+  anbieten(p) {
+    const { state, saveState } = this.c, ids = [...(state.raceOffers || [])];
+    if (ids.includes(p.id)) return;
+    const i = ids.findIndex((id) => this.pool.find((q) => q.id === id)?.kind === p.kind);
+    ids[i < 0 ? ids.length - 1 : i] = p.id;
+    state.raceOffers = ids; saveState(state); this.setMarkers(ids);
+  }
   // nach einer zu Ende gefahrenen Strecke: drei neue Angebote
   reroll(done) {
     const { state, saveState } = this.c;
@@ -414,6 +422,7 @@ export class StreetRaces {
       if (this.c.wanted() < 2) { this.c.setWanted(2); this.c.toast('Die Polizei hat das Rennen bemerkt! ★★', '#e74c3c'); }
     });
     if (pos === 1) { audio.cash?.(); audio.beep(880, 0.12); setTimeout(() => audio.beep(1320, 0.2), 140); } else audio.beep(220, 0.3, 0.12, 'square');
+    this.c.melde?.(pos === 1 ? 'sieg' : 'niederlage');
     const spot = R.spot, arrived = R.me.done != null;
     this.cleanupStreet();
     if (arrived) this.reroll(spot);   // Strecke geschafft: drei neue Angebote
@@ -574,6 +583,7 @@ export class StreetRaces {
       <button class="big" id="race-ok">Weiter</button></div>`);
     this.el.querySelector('#race-ok').addEventListener('click', () => this.hide());
     if (medal) { audio.cash?.(); audio.beep(880, 0.12); } else audio.beep(220, 0.3, 0.12, 'square');
+    if (medal) this.c.melde?.('medaille');
     this.last = { score: sc, bonus, pen: { ...P }, total: Math.floor(D.total), time: t, done: !!done, why };
     this.cleanupDrift();
     if (done) this.reroll(sp);   // Strecke geschafft: drei neue Angebote

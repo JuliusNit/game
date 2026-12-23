@@ -342,11 +342,12 @@ export class Audio {
     Object.assign(this.vol, v);
     if (!this.ctx) return;
     const t = this.ctx.currentTime;
-    this.eng.gain.setTargetAtTime(this.paused ? 0 : this.vol.motor, t, 0.05);
+    this.eng.gain.setTargetAtTime(this.paused ? 0 : this.vol.motor * (this.duckK ?? 1), t, 0.12);
     this.fx.gain.setTargetAtTime(this.paused ? 0 : this.vol.fx, t, 0.05);
     this.master.gain.setTargetAtTime(0.6 * this.vol.all, t, 0.05);
   }
   setPaused(p) { this.paused = p; this.setVolume({}); }
+  duck(k) { this.duckK = k; this.setVolume({}); } // Motor leiser, solange jemand funkt
 
   horn(on) {
     if (!this.ctx || on === this.hornOn) return;

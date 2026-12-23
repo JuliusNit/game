@@ -109,7 +109,7 @@ export class Music {
   init(ctx = this.audio.ctx, dest = this.audio.master) {
     if (this.ctx || !ctx) return;
     this.ctx = ctx;
-    this.out = ctx.createGain(); this.out.gain.value = this.on ? 0.42 * this.vol : 0;
+    this.out = ctx.createGain(); this.out.gain.value = this.on ? 0.42 * this.vol * (this.duckK ?? 1) : 0;
     this.tone = ctx.createBiquadFilter(); this.tone.type = 'lowpass'; this.tone.frequency.value = 18000; this.tone.Q.value = 0.5;
     const comp = ctx.createDynamicsCompressor(); comp.threshold.value = -16; comp.ratio.value = 3; comp.attack.value = 0.01; comp.release.value = 0.2;
     this.bus = ctx.createGain();
@@ -151,7 +151,7 @@ export class Music {
     this.lastPump = 0;
     this.on = on;
     if (!this.ctx) return;
-    this.out.gain.setTargetAtTime(on ? 0.42 * this.vol : 0, this.ctx.currentTime, 0.3);
+    this.out.gain.setTargetAtTime(on ? 0.42 * this.vol * (this.duckK ?? 1) : 0, this.ctx.currentTime, 0.3);
     if (!on && this.timer) { clearInterval(this.timer); this.timer = null; }
     if (on) { this.nextT = this.ctx.currentTime + 0.1; this.step = 0; this.song = null; }
   }
@@ -160,9 +160,11 @@ export class Music {
     this.vol = v;
     if (v <= 0) { if (this.on) this.setOn(false); return; }
     if (!this.on) this.setOn(true);
-    else if (this.ctx) this.out.gain.setTargetAtTime(0.42 * v, this.ctx.currentTime, 0.1);
+    else if (this.ctx) this.out.gain.setTargetAtTime(0.42 * v * (this.duckK ?? 1), this.ctx.currentTime, 0.1);
   }
   next() { this.forceNext = true; }
+  // Musik leiser, solange jemand funkt (0..1)
+  duck(k) { this.duckK = k; if (this.ctx && this.on) this.out.gain.setTargetAtTime(0.42 * this.vol * k, this.ctx.currentTime, 0.15); }
 
   // Plant alle Noten bis kurz in die Zukunft
   pump(horizon = 0.15) {

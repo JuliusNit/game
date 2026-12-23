@@ -353,6 +353,7 @@ export class DragRace {
     const win = !R.jump && R.my != null && (R.their == null || R.my < R.their);
     const bet = R.T.bet;
     if (!state.infinite) state.money += win ? bet : -bet;
+    this.c.melde?.(win ? 'sieg' : 'niederlage');
     if (win) state.rep = Math.min(100, (state.rep || 0) + 1 + R.t.tier);
     saveState(state);
     const f = (x) => (x == null ? '–' : x.toFixed(3).replace('.', ',') + ' s');
