@@ -320,7 +320,8 @@ export class NeuWelt {
         // Hafenbecken mit Kaimauern
         const inB = px >= Bs.x0 && px < Bs.x1 && pz >= Bs.z0 && pz < Bs.z1;
         if (inB) { h = 2; water = true; surf = B.GRAVEL; }
-        else if (!water && L.inHarbor(px, pz)) surf = B.CONCRETE;   // Hafen: Betonboden
+        else if (L.inKai(px, pz)) { h = G; water = false; surf = B.CONCRETE; }             // Hafen am Meer: eben bis zur Kaimauer
+        else if (!water && dc >= 20 && L.inHarbor(px, pz)) surf = B.CONCRETE;   // Hafen: Betonboden (Strandstreifen daneben bleibt Sand)
         // Fluss und Seitenarm (Kanal-V)
         const city = !L.inFarm(px, pz);   // in der Stadt Böschung, Uferstreifen und Grund grau (Julius, 2026-12-12), draußen Gras/Erde
         if (!inB && pz > 380 && pz < 600 && px > 190) {
@@ -336,12 +337,17 @@ export class NeuWelt {
         // Flusspromenade: eben auf Stadtniveau bis zur geraden Kaimauer, davor Wasser statt Böschung
         if (L.inRiverwalk(px, pz)) { h = G; water = false; surf = B.PLAZA; }
         else if (px >= L.RIVERWALK.x0 && px < L.RIVERWALK.x1 && pz >= L.RIVERWALK.zq && pz < L.RIVERWALK.zq + 12 && h > WATER_Y - 2) { h = WATER_Y - 2; water = true; surf = B.GRAVEL; }
-        this.base[c] = h; this.land[c] = dc < 20 ? Math.min(land, h) : land; this.wat[c] = water ? 1 : 0; this.surf[c] = surf;
+        this.base[c] = h; this.land[c] = dc < 20 && !L.inKai(px, pz) ? Math.min(land, h) : land; this.wat[c] = water ? 1 : 0; this.surf[c] = surf;
       }
     }
     // Promenade: Kaikante und Stirnwände ganz aus Kaistein
     { const R = L.RIVERWALK;
       for (let z = R.z0; z < R.zq; z++) for (let x = R.x0; x < R.x1; x++) if (z === R.zq - 1 || x === R.x0 || x === R.x1 - 1) this.quay[x + N * z] = 1; }
+    // Kaimauer zum Meer samt Stirnmauern: Randzellen ganz aus Kaistein
+    for (const K of L.KAI) for (let z = K.z0; z < K.z1; z++) for (let x = K.x0; x < 150; x++) {
+      const c = x + N * z;
+      if ([c - 1, c + 1, c - N, c + N].some((d) => this.base[d] < G - 0.1)) this.quay[c] = 1;
+    }
     // Kaimauern: Land direkt am Becken ganz aus Beton
     for (let z = Bs.z0 - 1; z <= Bs.z1; z++) for (let x = Bs.x0; x <= Bs.x1; x++) {
       const c = x + N * z;
@@ -683,7 +689,7 @@ export class NeuWelt {
     this.did = new Uint16Array(NN); this.dcnt = new Uint8Array(NN); this.foot = new Uint8Array(NN);
     this.dyLo = new Float32Array(NN).fill(1e9); this.dyLoId = new Uint16Array(NN); this.dyD = new Float32Array(NN);   // tiefstes Brückendeck je Zelle
     const done = new Uint8Array(NN);
-    this.rwc = new Uint8Array(NN);   // angehobene Rampe / aufgefüllte Lücke: Kante ohne Geländeglättung (Mauer statt Schräge)
+    this.rwc = new Uint8Array(NN); for (const K of L.KAI) for (let z = K.z0; z < K.z1; z++) this.rwc.fill(1, K.x0 + N * z, 150 + N * z);   // angehobene Rampe / aufgefüllte Lücke: Kante ohne Geländeglättung (Mauer statt Schräge)
     for (const R of this.roads) {
       const id = R.idx + 1, W = R.half + R.walk, isRamp = R.spec.cls === 'ramp';
       R.rw = isRamp ? new Float32Array(R.n) : null;
