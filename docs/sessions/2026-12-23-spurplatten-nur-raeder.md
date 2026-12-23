@@ -9,9 +9,9 @@ Julius: Spurplatten sollen nur die Reifen verschieben, nicht die Karosserie. Bei
 - `src/tuning.js`: Regler 0 bis 100 mm, Grip-Bonus endet bei 30 mm.
 
 ## Geprüft
-- 11 Autos, 4 Verbreiterungen, 4 Höhen, 5 Spurweiten (880 Kombinationen): Federn und Karosseriebreite immer gleich. Durchstöße nur beim Supra, danach behoben.
-- Nach der Korrektur: Supra 112 Kombinationen, die anderen Autos 30 Stichproben mit 100 mm: kein Durchstoß, Lenkeinschlag sichtbar.
-- Bilder von S14 und Supra aus sechs Winkeln.
+- `node tools/spurcheck.mjs [auto]` (neu): 11 Autos × 4 Verbreiterungen × 4 Höhen × 5 Spurweiten = 880 Kombinationen, nach dem Zusammenführen mit den neuen Bodykits. Federn und Karosseriebreite immer gleich, kein Reifen stößt durch.
+- `tools/kitcheck.mjs`: 6 von 770 gemeldet (S14, 964, R34); dieselben Zahlen wie auf `main` ohne diese Änderung.
+- Bilder von S14 und Supra: `bilder/2026-12-23-spurplatten.jpg`
 
 ## Offen
 - Sturz und Radstand verschieben die Federbeine weiterhin.
