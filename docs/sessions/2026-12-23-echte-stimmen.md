@@ -16,4 +16,4 @@
 - 8-GB-Karte: höchstens 6 Sätze auf einmal.
 
 ## Offen
-- Liefer-Zeilen (`l…`, `b_…`) sind noch nicht vertont, das macht die Session „VOS Liefermissionen“. Die Figur `bote` braucht noch eine Stimme in `regie.json`.
+- Liefer-Zeilen: erledigt, siehe `2026-12-23-lieferungen.md`.

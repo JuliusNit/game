@@ -89,6 +89,7 @@ Doku: [Kernidee](docs/kernidee.md) · [Sessions](docs/sessions/)
 
 ## Änderungen
 
+- 2026-12-23 – **Lieferungen vertont:** Alle 45 Sätze rund um die Lieferungen und die Müdigkeit sind gesprochen (Voss, du und der Kontakt mit eigener Stimme). Sätze bleiben beim ersten Abspielen nicht mehr stumm: Der Funk wartet, bis die Aufnahme geladen ist.
 - 2026-12-23 – **Absperrung nur noch in Kurven:** Rot-weiße Banden, Leuchtpfeile und Reifen stehen bei Straßenrennen nur noch in den Kurven, kurz davor und danach. Geraden sind an den Seiten offen, dort kann man auch von der Strecke fahren.
 - 2026-12-23 – **Eigene Stimme tiefer:** Deine Spielfigur spricht noch einen knappen Halbton tiefer.
 - 2026-12-23 – **Natürliche Stimmen, Voss ist eine Frau:** Die 72 Sätze von Intro und Begleiter neu gesprochen (Qwen3-TTS statt Piper), frei und in Alltagssprache statt vorgelesen; Texte dafür lockerer. Voss ist jetzt eine Frau mit warmer, tiefer Stimme, du hast eine junge Männerstimme, Milo und die Krähe sind ebenfalls neu. Das Radio rauscht nicht mehr und verzerrt nur ab und zu ganz kurz, der Funk von Milo und den Krähen ist klarer.
