@@ -17,6 +17,7 @@ import { PALETTE } from '../blocks.js';
 import WeltWorker from './worker.js?worker&inline';
 
 const N = L.SIZE, G = L.G, K = 4;
+const HALL_PROBE = [[0, 0.6], [-7, 0.1], [7, 0.1], [-14, 0.1], [14, 0.1]];   // [Abstand m, Gewicht] für tunnelAt
 // Klassen der neuen Welt → Klassen des Verkehrs (geo.js CLS: Spuren, Rang)
 const TRAFFIC_CLS = { boulevard: 'boulevard', avenue: 'avenue', gallery: 'avenue', street: 'street', promenade: 'street', lane: 'lane', country: 'country' };
 const RAIL_H = 1.2;      // Geländer/Schutzwand über dem Deck
@@ -83,6 +84,7 @@ export class SpielWelt {
     for (const h of W.hafen || []) if (h.t === 'cont' && h.y0 < G + 1) { const [x0, z0, x1, z1] = h.bb; fill([[x0, z0], [x1, z0], [x1, z1], [x0, z1]]); }
     // Ebenen: Decks, Tunnel, Einschnitte
     const dy = this.dy = new Float32Array(NN * K).fill(NaN), dk = this.dk = new Uint8Array(NN * K);   // dk: 1 Deck, 3 offener Einschnitt, 4 überdeckter Tunnel
+    this.halfOpen = new Uint8Array(NN);   // Galerie: überdeckt, aber eine Seite offen (weniger Hall)
     const put = (c, y, kind) => {
       const o = c * K;
       for (let q = 0; q < K; q++) {
@@ -109,6 +111,7 @@ export class SpielWelt {
               const x = Math.floor(R.x[i] + nx * off), z = Math.floor(R.z[i] + nz * off);
               if (x < 0 || z < 0 || x >= N || z >= N) continue;
               put(x + N * z, y, t === -1 ? (R.cov[i] ? 4 : 3) : 1);
+              if (t === -1 && R.spec.open) this.halfOpen[x + N * z] = 1;
             }
           } else if (pass === 1) {
             if (t !== 1) continue;
@@ -255,6 +258,22 @@ export class SpielWelt {
     const o = (xi + N * zi) * K;
     for (let k = 0; k < K; k++) { const e = this.dy[o + k]; if (isNaN(e)) break; if (this.dk[o + k] === 1) return true; }
     return false;
+  }
+  // Wie sehr steckt man akustisch im Tunnel? 0 = draußen, 1 = ganz drin; Galerie (eine Seite offen) 0,6.
+  // Tastet auch 7 und 14 m vor und hinter dem Auto ab, damit der Hall am Portal weich kommt und geht.
+  tunnelAt(x, z, y, heading) {
+    const s = Math.sin(heading), c = Math.cos(heading);
+    let sum = 0;
+    for (const [d, w] of HALL_PROBE) {
+      const xi = Math.floor(x + s * d), zi = Math.floor(z + c * d);
+      if (xi < 0 || zi < 0 || xi >= N || zi >= N) continue;
+      const cell = xi + N * zi, o = cell * K;
+      for (let k = 0; k < K; k++) {
+        const e = this.dy[o + k]; if (isNaN(e)) break;
+        if (this.dk[o + k] === 4 && y > e - 2 && y < e + 5) { sum += w * (this.halfOpen[cell] ? 0.6 : 1); break; }
+      }
+    }
+    return sum;
   }
   get() { return 0; }
 

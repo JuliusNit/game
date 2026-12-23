@@ -3117,7 +3117,9 @@ function updateCity(dt, t) {
   }
 
   if (game.foot) updateFootCamera(dt); else updateCamera(dt);
-  audio.update(player, { siren: Math.max(game.wanted > 0 ? 1 : 0, traffic.sirenNear(game.foot || player)), muted });
+  const ear = game.foot || player;
+  const tunnel = world.tunnelAt ? world.tunnelAt(ear.x, ear.z, ear.y, player.heading) : 0;
+  audio.update(player, { siren: Math.max(game.wanted > 0 ? 1 : 0, traffic.sirenNear(ear)), muted, tunnel });
 
   // HUD
   $('spd').textContent = Math.round(player.kmh);
