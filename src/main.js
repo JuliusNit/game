@@ -802,10 +802,12 @@ function init() {
   }
   // Straßenrennen und Drift-Strecken: alle Strecken aus dem Pool der jeweiligen Welt stehen auf der Karte
   // (alte Welt racepool.js, neue Welt neuwelt/strecken.js)
+  // Stoß an Streckenbande oder Zielbogen: wackeln, rumpeln, bei hartem Einschlag Schaden (wie an jeder Wand)
+  const stoss = (v) => { if (v > 4) { camState.shake = Math.max(camState.shake, Math.min(1, v * 0.07)); audio.burst(0.3, 150, Math.min(0.5, v * 0.03)); } if (v > 12) hurt(Math.round((v - 12) * 2.5), 'Unfall'); if (v > 3 && game.driftActive) endDrift(true); };
+  drag.c.stoss = stoss;
   races = new StreetRaces({ city, world, nav, traffic, lights, get player() { return player; }, Car, buildCarModel, computeStats, defaultState, PARTS, PAINTS, audio, toast, fmt, state, saveState,
     setDialog: (v) => { game.dialog = v; }, playerStats: () => stats, wanted: () => game.wanted, resetCamera: () => { camState.init = false; }, addMarker, removeMarker, setWanted: (n) => setWanted(n), melde: (n) => begleiter?.melde(n),
-    // Stoß an die Streckenbande: wackeln, rumpeln, bei hartem Einschlag Schaden (wie an jeder Wand)
-    stoss: (v) => { if (v > 4) { camState.shake = Math.max(camState.shake, Math.min(1, v * 0.07)); audio.burst(0.3, 150, Math.min(0.5, v * 0.03)); } if (v > 12) hurt(Math.round((v - 12) * 2.5), 'Unfall'); if (v > 3 && game.driftActive) endDrift(true); },
+    stoss,
     get flagArt() { return ICON_ART.street; },
     avatar: (id) => avatarURL(renderer, id), pool: NEUWELT ? NEU_POOL : undefined });
   races.initOffers();

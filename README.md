@@ -27,6 +27,7 @@ npm run build:single # eine einzige HTML-Datei nach dist-single/
 |---|---|
 | `src/voxel.js` | Voxel-Mesher (Flächen-Culling, Ambient Occlusion, Farbrauschen) und Greedy-Mesher für feine Modelle |
 | `src/geo.js` | Grundmaße (Stadtniveau, Highway-Höhe, Fluss), Straßenklassen, Rauschen, Pfade |
+| `src/zielbogen.js` | Karierter Zielbogen mit Ziellinie (Straßenrennen, Straßen-Drift, Drag) |
 | `src/citygen.js` | Straßennetz (Hierarchie, Ring, Diagonale, Kreisverkehre), Straßengraph, Stelzen-Highway mit Rampen |
 | `src/world.js` | Prozedurale Welt (640 × 640 m) auf zwei Ebenen (Boden + Highway-Deck): Gelände, Fluss, Brücken, Wüste, Bahn-Viadukt |
 | `src/dragstrip.js` | Drag-Strecke (Leitwände, Tribünen, Start-/Zielbrücke, Drag-Club-Halle) und Baumarkt |
@@ -89,6 +90,7 @@ Doku: [Kernidee](docs/kernidee.md) · [Sessions](docs/sessions/)
 
 ## Änderungen
 
+- 2026-12-23 – **Ziellinie mit Bogen:** Am Ziel steht ein schwarz-weiß karierter Bogen über der Straße, darunter eine karierte Ziellinie von Bordstein zu Bordstein. Bei allen Straßenrennen, Straßen-Drifts und Drag-Rennen, nur während des Rennens. Die Füße stehen neben der Fahrbahn; wer dagegen fährt, prallt ab.
 - 2026-12-23 – **Hafen mit Kaimauer, Zug mit Fahrgeräusch:** Der Hafen fällt zum Meer nicht mehr schräg ab, sondern endet an einer senkrechten Kaimauer mit Pollern und Fendern. Das Gleis geht 22 m weiter bis vorn an die Kante. Der Zug ist drei Wagen lang (Lok, Wagen, Lok), rollt hörbar, macht „ta-tack“ und quietscht beim Bremsen.
 - 2026-12-23 – **Zug fährt in der Stadt:** Zwischen Hafen und Ostrand pendelt jetzt ein Zug über das Viadukt (Lok an beiden Enden, drei Wagen). An den drei Bahnübergängen gehen Schranken mit Blinklicht zu, Autos warten, Fußgänger drehen um. Die Räder sitzen auf den Schienen.
 - 2026-12-23 – **Nur eigene Autos in der Garage:** Der Testmodus „Unendlich Geld“ verschenkt keine Autos mehr. In der Garage stehen nur das Startauto und Autos, die man selbst im Autohaus holt (dort weiter kostenlos). Aus alten Spielständen verschwinden einmalig die geschenkten Autos, die nie gefahren wurden.
