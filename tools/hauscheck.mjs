@@ -32,7 +32,7 @@ const D = (c) => { const x = c % N, z = (c / N) | 0; let n = 0; for (let j = 0; 
 let edge = 0;
 for (let c = N; c < N * N - N; c++) {
   const b = lab[c]; if (b < 0 || blocks[b].maxF < 7) continue; const z = blocks[b].zone; if (z !== 'mid') continue;
-  if (F[c] < 1.6 || F[c] >= 2.8 || dA[c] > 3.8) continue; edge++;
+  if (F[c] < 1.6 || F[c] >= 2.8 || dA[c] > 3.8 + blocks[b].ins) continue; edge++;
   if (D(c)) free[c] = 1;
 }
 const seen = new Uint8Array(N * N);
