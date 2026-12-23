@@ -29,6 +29,8 @@ export const FAHRER = {
 };
 
 const GRIP = 0.62;      // Anteil der Reifenhaftung, den ein Fahrer mit koennen 1 in Kurven nutzt
+const INNEN = 0.6, INNEN_QUER = 1.5;   // Abstand (m) zur Bande an der Innenecke
+const OEFFNEN = 0.6;   // wie früh ein Drift vor der Innenbande aufgeht
 const VMIN = 0.8, VMAX = 1.1;   // Grenzen der Tempo-Anpassung
 
 export class Gegner {
@@ -138,7 +140,11 @@ export class Gegner {
 
     const tf = this.fehler && L.turns[this.turn];
     if (tf && L.cum[tf.i0] - this.s < 18) want = tf.sg > 0 ? lo : hi;
-    want = Math.max(lo, Math.min(hi, want));
+    // Bande an der Innenecke: Abstand lassen, quer deutlich mehr (die Nase zeigt nach innen)
+    const tn = L.turns[this.turn];
+    let il = lo, ih = hi;
+    if (tn && L.cum[tn.i0] - this.s < 6 + v * 0.8 && tn.R < 30) { const e = this.driftOn || this.plan ? INNEN_QUER : INNEN; if (tn.sg > 0) ih = Math.max(lo + 0.3, hi - e); else il = Math.min(hi - 0.3, lo + e); }
+    want = Math.max(il, Math.min(ih, want));
     if (this.want === null) this.want = this.lat;
     const rate = (1.2 + v * 0.11) * dt;
     this.want += Math.max(-rate, Math.min(rate, want - this.want));
@@ -175,7 +181,10 @@ export class Gegner {
       hb = this.tap > 0;
       // Fahrtrichtung (nicht Nase) auf die Linie lenken: reinlenken = enger, lösen = weiter
       const e = -diff * D.sg;                            // > 0: Kurve muss enger werden
-      const rel = hb ? 1 : Math.max(left > 5 ? 0.45 : -0.4, Math.min(1, 0.8 + e * 1.2));
+      let rel = hb ? 1 : Math.max(left > 5 ? 0.45 : -0.4, Math.min(1, 0.8 + e * 1.2));
+      // Bande an der Innenecke: Drift öffnen, bevor die Nase hängen bleibt
+      const room = D.sg > 0 ? P[i].wr - this.lat : P[i].wl + this.lat;
+      if (room < 1.6) rel = Math.min(rel, Math.max(-0.5, (room - 0.4) * OEFFNEN));
       if (left > 2 && !(this.tap < -0.5 && !c.driftMode) && this.off < 7) {
         steer = D.sg * rel; brake = 0;
         throttle = v > vt + 2.5 ? 0.35 : 1;
