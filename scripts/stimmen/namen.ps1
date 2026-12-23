@@ -1,6 +1,6 @@
 ﻿# Prüft, wie die Namen ausgesprochen sind: hört jede WAV gegen den bekannten Satz mit mehreren Aussprachen je Name ab.
 #   powershell -ExecutionPolicy Bypass -File scripts/stimmen/namen.ps1 -Wav <Ordner>     (Dateien <id>.wav oder <id>-<n>.wav)
-# Ausgabe je Datei: beste Aussprache und Abstand zur zweitbesten. Richtig sind Miilo, Foss, Krähen.
+# Ausgabe je Datei: beste Aussprache und Abstand zur zweitbesten. Richtig sind Mielo, Woss (Wunsch Julius), Krähen.
 param([Parameter(Mandatory)][string]$Wav)
 Add-Type -AssemblyName System.Speech
 $Z = ([IO.File]::ReadAllText("$PSScriptRoot\..\..\src\story\zeilen.json", [Text.Encoding]::UTF8) | ConvertFrom-Json).zeilen

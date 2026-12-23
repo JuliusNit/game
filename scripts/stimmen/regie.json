@@ -1,8 +1,9 @@
 {
   "aussprache": {
-    "Milos": "Mielos",
-    "Milo": "Mielo",
-    "Voss": "Foss"
+    "Milos": "Mihlos",
+    "Milo": "Mihlo",
+    "Voss": "Woss",
+    "Krähen": "Krehen"
   },
   "figuren": {
     "voss": {
@@ -82,18 +83,18 @@
   },
   "einzeln": {
     "du": {
-      "stimme": "Ein junger deutscher Mann, um die 20, mit klarer, lebendiger Männerstimme in mittlerer Lage. Er spricht spontan und echt wie in einem guten Film, nicht vorgelesen, nie genervt oder gelangweilt. Starke, deutlich hörbare Gefühle mit großer Dynamik, Atem und Bruch in der Stimme, aber glaubwürdig und klar verständlich.",
+      "stimme": "Ein junger deutscher Mann, um die 20, normale, unausgebildete Männerstimme in mittlerer Lage. Echte, spontane Alltagsaufnahme, wie heimlich mitgeschnitten: nicht gespielt, nicht theatralisch, nichts überbetont. Das Gefühl kommt nur leicht durch, normale Sprechlautstärke, klarer sauberer Klang.",
       "zeilen": {
-        "p01": "Erschrickt kurz, dann völlig verdutzt und neugierig, lacht ungläubig, die Stimme springt am Ende nach oben.",
-        "p02": "Sehr neugierig, gespannt, die Aufregung ist deutlich zu hören.",
-        "p03": "Atmet durch und sagt dann begeistert zu, voller Vorfreude auf sein erstes Rennen, hörbares Grinsen.",
-        "p04": "Ruft überglücklich den Namen seines besten Freundes, staunt und lacht laut.",
-        "p05": "Wird plötzlich unruhig, neugierig und nervös, leiser und angespannter.",
-        "p07": "Schreit in Panik nach seinem Freund, immer lauter und verzweifelter, die Stimme überschlägt sich.",
-        "p08": "Kommt zu sich, schwer atmend, benommen, dann schlagartig voller Angst um seinen Freund.",
-        "p09": "Den Tränen nahe, die Stimme zittert, erst tonlos vor Schock, dann bricht die Wut heraus.",
-        "p10": "Aufgewühlt, misstrauisch, fast vorwurfsvoll, die Stimme zittert noch, wird lauter.",
-        "p11": "Wütend und fest entschlossen, durch zusammengebissene Zähne, schwört Rache.",
+        "p01": "Verdutzt und neugierig, halblaut, muss kurz schmunzeln.",
+        "p02": "Neugierig, ehrlich interessiert.",
+        "p03": "Locker, freut sich auf das Rennen.",
+        "p04": "Freut sich ehrlich, seinen Kumpel zu sehen, beeindruckt vom Auto.",
+        "p05": "Neugierig, etwas misstrauisch, leiser.",
+        "p07": "Ruft besorgt nach seinem Freund, bekommt Angst.",
+        "p08": "Benommen, außer Atem, dann besorgt.",
+        "p09": "Leise, geschockt, wütend, kann es nicht glauben.",
+        "p10": "Verwirrt, aufgewühlt, will es wirklich wissen.",
+        "p11": "Ruhig, ernst und wütend.",
         "l02": "Gut gelaunt, ein bisschen stolz, dann neugierig, die Frage geht am Ende hoch.",
         "l04": "Völlig überrascht, lacht kurz ungläubig, dann neugierig.",
         "l06": "Neugierig und etwas misstrauisch, senkt die Stimme.",
@@ -112,37 +113,37 @@
       }
     },
     "milo": {
-      "stimme": "Ein junger deutscher Mann, Anfang zwanzig, mit normaler, leicht rauer Männerstimme. Der lustige beste Freund, redet schnell und locker, spontan und echt wie im wirklichen Leben, nicht vorgelesen, nicht übertrieben.",
+      "stimme": "Ein junger deutscher Mann, Anfang zwanzig, normale, leicht raue Männerstimme, redet schnell und locker. Echte, spontane Alltagsaufnahme, wie heimlich mitgeschnitten: nicht gespielt, nicht theatralisch, nichts überbetont. Das Gefühl kommt nur leicht durch, normale Sprechlautstärke, klarer sauberer Klang.",
       "zeilen": {
-        "m01": "Ruft lachend und voller Freude, ungeduldig, zieht seinen Freund auf.",
-        "m02": "Völlig aufgedreht, platzt fast vor Vorfreude, lacht mitten im Satz.",
-        "m03": "Wird schlagartig ernst und leiser, fast ängstlich, macht dann wieder Mut.",
-        "m04": "Jubelt aus vollem Hals, lacht berauscht vom Tempo.",
-        "m05": "Erschrickt heftig, ruft laut, wird immer panischer.",
-        "m06": "Schreit in Todesangst, die Stimme überschlägt sich."
+        "m01": "Freut sich, gut gelaunt.",
+        "m02": "Aufgeregt vor dem Rennen, gut gelaunt.",
+        "m03": "Kurz ernst, dann wieder locker.",
+        "m04": "Jubelt, hat richtig Spaß.",
+        "m05": "Erschrocken, wird laut.",
+        "m06": "Ruft erschrocken, hat Angst."
       }
     },
     "krähe": {
-      "stimme": "Ein deutscher Mann, Mitte vierzig, mit sehr tiefer, rauer Stimme. Ruhig und kalt, echt und bedrohlich, nicht theatralisch.",
+      "stimme": "Ein deutscher Mann, Mitte vierzig, mit sehr tiefer, rauer Stimme. Echte, spontane Alltagsaufnahme, wie heimlich mitgeschnitten: nicht gespielt, nicht theatralisch, nichts überbetont. Das Gefühl kommt nur leicht durch, normale Sprechlautstärke, klarer sauberer Klang.",
       "zeilen": {
-        "k01": "Langsam, kalt, verächtlich.",
-        "k02": "Leise, fast genüsslich, drohend."
+        "k01": "Ruhig und kalt, fast beiläufig.",
+        "k02": "Leise und kalt, beiläufig."
       }
     },
     "voss": {
-      "stimme": "Eine deutsche Frau um die vierzig mit tiefer, warmer, voller Altstimme, viel Brustresonanz, ganz leicht rau. Sie spricht wach, direkt und ruhig, mit echtem Interesse an ihrem Gegenüber. Schlicht und ehrlich, wie im normalen Gespräch: nicht gespielt, nicht verführerisch, nicht theatralisch, nicht gelangweilt, keine Werbestimme. Flüssiges, natürliches Tempo, der Einstieg ist präsent und aufmerksam. Ihre Gefühle sind klar zu hören, aber echt und nicht übertrieben.",
+      "stimme": "Eine deutsche Frau um die vierzig mit tiefer, warmer Altstimme, ganz leicht rau, spricht ruhig und direkt. Echte, spontane Alltagsaufnahme, wie heimlich mitgeschnitten: nicht gespielt, nicht theatralisch, nichts überbetont. Das Gefühl kommt nur leicht durch, normale Sprechlautstärke, klarer sauberer Klang.",
       "zeilen": {
-        "t_gas": "Feuert ihn laut und mitreißend an.",
-        "v05": "Plötzlich alarmiert, schnell und eindringlich, echte Sorge.",
-        "v07": "Sehr sanft und besorgt, leise, erleichtert, dass er lebt.",
-        "v08": "Traurig, leise, die Stimme stockt, sie hat Mitgefühl.",
-        "v09": "Ernst und warm, tröstend, unterdrückte Wut auf die Täter.",
-        "s3b": "Eindringlich, entschlossen, beim letzten Satz bewegt.",
-        "auf3": "Ehrlich überrascht und stolz, am Ende ernst und warnend.",
-        "sieg1": "Freut sich laut und ehrlich, dann gerührt.",
-        "polizei2": "Angespannt und drängend, sehr schnell.",
-        "drift1": "Begeistert, lacht überrascht auf.",
-        "plausch1": "Wehmütig, leise, in Gedanken."
+        "t_gas": "Wach und auffordernd.",
+        "v05": "Ernst, schnell, warnend.",
+        "v07": "Leise und besorgt.",
+        "v08": "Leise, traurig, schlicht.",
+        "v09": "Ruhig, ernst, mitfühlend.",
+        "s3b": "Ernst, ermutigend.",
+        "auf3": "Überrascht und ein bisschen stolz, dann ernst.",
+        "sieg1": "Freut sich ehrlich.",
+        "polizei2": "Schnell und konzentriert.",
+        "drift1": "Beeindruckt, schmunzelt.",
+        "plausch1": "Nachdenklich, leise."
       }
     }
   }
