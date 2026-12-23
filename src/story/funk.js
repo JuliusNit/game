@@ -33,7 +33,7 @@ export class Funk {
     this.ein = {
       // Radio nur leicht färben (UKW-Sender), damit die Stimme natürlich bleibt
       radio: chain(bq('highpass', 170, 0.7), bq('peaking', 1700, 0.8, 3.5), shape(1.5), bq('lowpass', 6000, 0.7), amp(0.85), this.rein = amp(1)),
-      funk: chain(bq('highpass', 380, 0.8), bq('peaking', 1900, 1.1, 6), shape(3), bq('highpass', 340, 0.7), bq('lowpass', 3600, 0.9), amp(0.66)),
+      funk: chain(bq('highpass', 380, 0.8), bq('peaking', 1900, 1.1, 6), shape(3), bq('highpass', 340, 0.7), bq('lowpass', 3600, 0.9), amp(0.4)),
       direkt: amp(1.05),
     };
     // ab und zu kurz gestörter Empfang: schmal und verzerrt, überblendet mit dem sauberen Weg (stoerung)
@@ -80,9 +80,9 @@ export class Funk {
     if (c.klang !== 'direkt') { if (c.off === 0) this.knack(t, 0.07); this.hiss.gain.setTargetAtTime(c.klang === 'radio' ? 0 : 0.034, t, 0.02); }
     if (c.klang === 'radio') this.stoerung(t, c.dur - c.off);
   }
-  // Empfangsstörungen für die nächsten dauer Sekunden: etwa eine auf 5 s, je 0.12–0.35 s, nicht ganz am Anfang
+  // Empfangsstörungen für die nächsten dauer Sekunden: etwa jeder zweite Satz, je 0.12–0.35 s, nicht ganz am Anfang
   stoerung(t, dauer) {
-    for (let z = 0.8 + Math.random() * 4; z < dauer - 0.4; z += 2.5 + Math.random() * 5) {
+    for (let z = 0.8 + Math.random() * 9; z < dauer - 0.4; z += 4 + Math.random() * 8) {
       const a = t + z, e = a + 0.12 + Math.random() * 0.23;
       this.rein.gain.setTargetAtTime(0.25, a, 0.012); this.rein.gain.setTargetAtTime(1, e, 0.03);
       this.gest.gain.setTargetAtTime(0.5, a, 0.012); this.gest.gain.setTargetAtTime(0, e, 0.03);
