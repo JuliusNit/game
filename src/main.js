@@ -2774,6 +2774,15 @@ function sizeMinimap() {
   const cv = $('minimap'), w = Math.round(cv.clientWidth * (window.devicePixelRatio || 1));
   if (w > 0 && cv.width !== w) { cv.width = w; cv.height = w; }
 }
+// Gegner im laufenden Rennen (Straßenrennen und Drag), für Minikarte und große Karte
+const rennGegner = () => [...(races ? races.cars() : []), ...(drag && drag.race ? [drag.race.npc] : [])];
+// Roter Pfeil in Fahrtrichtung; g = Größe in Pixeln, rot = Drehung im Bild
+function gegnerPfeil(ctx, x, y, rot, g) {
+  ctx.save(); ctx.translate(x, y); ctx.rotate(rot);
+  ctx.fillStyle = '#ff3b3b'; ctx.strokeStyle = '#000'; ctx.lineWidth = Math.max(1.5, g * 0.3); ctx.lineJoin = 'round';
+  ctx.beginPath(); ctx.moveTo(0, -g); ctx.lineTo(g * 0.75, g * 0.85); ctx.lineTo(0, g * 0.45); ctx.lineTo(-g * 0.75, g * 0.85); ctx.closePath(); ctx.stroke(); ctx.fill();
+  ctx.restore();
+}
 function drawMinimap() {
   sizeMinimap();
   const S = $('minimap').width, R = 70; // zeigt 140 m
@@ -2807,6 +2816,14 @@ function drawMinimap() {
     if (sx < 0 || sy < 0 || sx > S || sy > S) continue;
     drawIcon(mm, m.kind, sx, sy, ip);
   }
+  // Renngegner; wer weiter weg ist, klebt kleiner und blasser am Kartenrand
+  for (const c of rennGegner()) {
+    const x = c.x - player.x, z = c.z - player.z, dx = k * (cs * x - sn * z), dy = k * (sn * x + cs * z);
+    const f = Math.min(1, (S / 2 - 6 * u) / Math.max(Math.abs(dx), Math.abs(dy), 1e-6));
+    mm.globalAlpha = f < 1 ? 0.7 : 1;
+    gegnerPfeil(mm, S / 2 + dx * f, S / 2 + dy * f, player.heading - c.heading, (f < 1 ? 4 : 5.5) * u);
+  }
+  mm.globalAlpha = 1;
   // Spielerpfeil
   mm.fillStyle = '#fff'; mm.strokeStyle = '#000'; mm.lineWidth = Math.max(1, u);
   mm.beginPath(); mm.moveTo(S / 2, S / 2 - 7 * u); mm.lineTo(S / 2 + 5 * u, S / 2 + 6 * u); mm.lineTo(S / 2, S / 2 + 3 * u); mm.lineTo(S / 2 - 5 * u, S / 2 + 6 * u); mm.closePath(); mm.stroke(); mm.fill();
@@ -2883,6 +2900,7 @@ function drawBigMap() {
     }
   }
   // nur Symbole, keine Beschriftung (Julius 2026-12-18); Name/Länge/Geld stehen im Angebots-Dialog
+  for (const c of rennGegner()) gegnerPfeil(ctx, ...toScreen(c.x, c.z), Math.PI - c.heading, 9 * dpr);
   // Spieler-Pfeil
   const [ppx, ppy] = toScreen(player.x, player.z);
   ctx.save(); ctx.translate(ppx, ppy); ctx.rotate(-player.heading + Math.PI);
