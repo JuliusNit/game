@@ -154,6 +154,9 @@ html, body, button { font-family: 'Pixelify Sans', 'Courier New', monospace; }
 .tbtn.pedal span { position: relative; z-index: 1; }
 .tbtn.gas.pedal span { margin-bottom: 12%; }
 .tbtn.brake.pedal { align-items: flex-end; }
+/* NOS-Pedal über dem Gas: gleich breit, gleiche Pixelgröße (24 Pixel breit); steckt im #left-pad,
+   ist also nur da, wo auch Gas und Bremse sind */
+.tbtn.nos { left: 0; bottom: calc(max(30vh, 120px) + 10px); width: 18vh; height: 18vh; min-width: 80px; min-height: 80px; font-size: 15px; font-family: 'Press Start 2P', 'Pixelify Sans', monospace; }
 .tbtn.brake.pedal span { margin-bottom: 14%; }
 #wheel { image-rendering: pixelated; opacity: 0.92; filter: drop-shadow(4px 4px 0 rgba(0,0,0,0.45)); }
 #wheel-hint { font-size: 13px; text-shadow: 1px 1px 0 #000; }
@@ -323,9 +326,7 @@ body:not(.onfoot) #hpbar.hurt { display: block; bottom: calc(14px + 118px); }
 #ammo-fill.empty { background: #ff6b5a; }
 #ammo-seg { position: absolute; inset: 0; }
 body.onfoot #ammo { display: block; }
-#btn-jump { display: none; left: calc(24px + env(safe-area-inset-left) + max(30vh, 110px) + 8px); bottom: calc(6vh + 24px + max(9vh, 40px) + 12px); width: 11vh; height: 11vh; min-width: 48px; min-height: 48px; font-size: 0; background: #3a3f47cc; }
-#btn-jump canvas { width: 70%; height: 70%; image-rendering: pixelated; pointer-events: none; }
-#btn-jump.down { background: #5a616bdd; }
+#btn-jump { display: none; left: calc(24px + env(safe-area-inset-left) + max(30vh, 110px) + 8px); bottom: calc(6vh + 24px + max(9vh, 40px) + 12px); width: 11vh; height: 11vh; min-width: 48px; min-height: 48px; font-size: 0; }
 body.onfoot #btn-jump { display: flex; }
 #btn-reload { left: calc(24px + env(safe-area-inset-left) + max(30vh, 110px) + 8px); bottom: calc(6vh + 24px); width: 9vh; height: 9vh; min-width: 40px; min-height: 40px; font-size: 0; }
 #btn-scope { left: calc(24px + env(safe-area-inset-left) + max(30vh, 110px) / 2 - max(11vh, 48px) / 2); bottom: calc(6vh + 24px + max(30vh, 110px) + 10px); width: 11vh; height: 11vh; min-width: 48px; min-height: 48px; }
@@ -550,7 +551,7 @@ body.kino #verdacht { display: none; }
 /* Große Karte: Seitenleiste mit Info-Karte und Schaltern (karteSeite.js) */
 #bigmap { height: min(94vh, 94vw, calc(100vw - 330px)); width: min(94vh, 94vw, calc(100vw - 330px)); flex: none; }
 #map-seite { width: 290px; max-height: 94vh; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; flex: none; color: #eee; font-size: 14px; line-height: 1.35; scrollbar-width: thin; scrollbar-color: #3a3f47 transparent; }
-#map-seite button { font: inherit; color: inherit; cursor: pointer; border-radius: 0; }
+#map-seite button, #map-box button { font: inherit; color: inherit; cursor: pointer; border-radius: 0; }
 #map-seite .mk-zu { padding: 9px; background: #2a2e35; border: 3px solid #0b0c0e; font-weight: 800; }
 #map-seite .mk-tipp { padding: 8px 10px; background: #14161a; border: 3px solid #0b0c0e; opacity: 0.85; }
 .mk-karte { background: #14161a; border: 3px solid #0b0c0e; box-shadow: 0 0 0 3px #3a3f47; margin: 3px; padding: 10px; display: flex; flex-direction: column; gap: 8px; }
@@ -565,11 +566,19 @@ body.kino #verdacht { display: none; }
 .ava { width: 48px; height: 48px; flex: none; background: #4a5566; border: 2px solid #0b0c0e; image-rendering: auto; }
 .mk-eins, .mk-filter button { display: flex; align-items: center; gap: 8px; min-height: 36px; padding: 4px 8px; background: #22262d; border: 2px solid #0b0c0e; text-align: left; } .mk-eins span:not(.kl), .mk-filter span { flex: 1; }
 .mk-filter { display: flex; flex-direction: column; gap: 4px; } .mk-filter i { font-style: normal; opacity: 0.7; } .mk-filter .aus { opacity: 0.4; } .mk-filter .aus span { text-decoration: line-through; }
-#map-seite .big { width: 100%; padding: 10px; font-size: 15px; margin: 0; }
-#map-seite .big:disabled { opacity: 0.5; }
+#map-box .big { width: 100%; padding: 10px; font-size: 15px; margin: 0; }
+#map-box .big:disabled { opacity: 0.5; }
 .race-riv { display: flex; align-items: center; gap: 10px; }
 .drag-opp .ava { float: left; margin-right: 10px; }
 @media (max-aspect-ratio: 1/1) {
   #bigmap { height: min(94vw, 55vh); width: min(94vw, 55vh); }
   #map-seite { width: min(94vw, 460px); max-height: 38vh; flex: 0 1 auto; min-height: 0; }
 }
+/* Kasten neben dem angetippten Symbol: breit und flach, damit er auch am Handy ganz draufpasst */
+#map-box { position: absolute; z-index: 2; width: max-content; max-width: min(540px, calc(100vw - 16px)); max-height: calc(100vh - 16px); overflow-y: auto; color: #eee; font-size: 14px; line-height: 1.3; scrollbar-width: thin; scrollbar-color: #3a3f47 transparent; filter: drop-shadow(0 6px 14px rgba(0, 0, 0, 0.7)); }
+#map-box.hidden { display: none; }
+#map-box .mk-karte { min-width: 250px; }
+.mk-spalten { display: flex; gap: 10px; } .mk-spalten > div { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; gap: 6px; } .mk-spalten > div:only-child { max-width: 330px; }
+.mk-klasse { white-space: nowrap; display: flex; align-items: center; gap: 6px; font-size: 13px; background: #22262d; padding: 6px 8px; } .mk-klasse .r { margin-left: auto; } .mk-klasse.falsch { background: #5a1f1a; }
+.mk-knoepfe { display: flex; gap: 12px; padding: 0 4px 4px 0; }
+@media (max-height: 480px) { #map-box .mk-karte { padding: 7px; gap: 5px; } #map-box .ava { width: 40px; height: 40px; } #map-box .big { padding: 7px; font-size: 13px; } #map-box .mk-text, #map-box .mk-geg small { font-size: 11px; line-height: 1.2; } #map-box .mk-geg { padding: 3px 5px; gap: 6px; } #map-box .mk-klasse { font-size: 11px; gap: 4px; padding: 4px 6px; } #map-box .mk-geld b { font-size: 14px; } }
