@@ -91,6 +91,7 @@ Doku: [Kernidee](docs/kernidee.md) · [Sessions](docs/sessions/)
 
 ## Änderungen
 
+- 2026-12-23 – **Breitere Gehwege, kleinere Innenhöfe:** In der Stadt stehen die Häuserzeilen bis zu 3 m weiter innen im Block, der Gehweg ist entsprechend breiter und die Straßen wirken weniger eng. Mindestens 8 m Hof bleiben. Wo eine Garage oder ein Treffen im zugebauten Hof steht, fehlt jetzt ein Haus, durch die Lücke fährt man hinein.
 - 2026-12-23 – **Neues Viertel im Südosten:** Die Felder zwischen Straße 21, Kreisel 8/23 und Landstraße 33 sind jetzt Stadt: sechs vierspurige Alleen, geschlossene Zeilen mittelhoher Häuser, Wohngassen in den großen Blöcken und ein weiterer Bahnübergang. Läden und Häuser im Rest der Stadt bleiben, wo sie waren (feste Blocknummern).
 - 2026-12-23 – **Renngegner auf der Minimap:** In Straßenrennen und Drag-Rennen ist jeder Gegner ein roter Pfeil in Fahrtrichtung, auf der Minimap und auf der großen Karte. Wer weiter weg ist, klebt kleiner und blasser am Kartenrand.
 - 2026-12-23 – **Ziellinie mit Bogen:** Am Ziel steht ein schwarz-weiß karierter Bogen über der Straße, darunter eine karierte Ziellinie von Bordstein zu Bordstein. Bei allen Straßenrennen, Straßen-Drifts und Drag-Rennen, nur während des Rennens. Die Füße stehen neben der Fahrbahn; wer dagegen fährt, prallt ab.
