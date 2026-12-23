@@ -130,6 +130,25 @@ export function planHall(o, t, n, L, D, yP, yLow, hid, ds) {
   return T;
 }
 
+// Laderampe zu Fuß (Julius, 2026-12-23): Höhe der Fläche an (x, z) – Treppe, Rampe, Geländer, Kisten und Leute darauf.
+// null = nicht auf der Rampe, NaN = freier Boden dicht davor (das grobe Wandraster ragt dort bis 0,5 m heraus)
+export function hallStep(T, x, z) {
+  const dx = x - T.o[0], dz = z - T.o[1], u = dx * T.tv[0] + dz * T.tv[1], b = dx * T.nv[0] + dz * T.nv[1], w = T.ds ? T.D - b : b;
+  if (w >= DD || u < -0.5 || u > T.L + 0.5 || w < -0.5) return null;
+  if (w < 0 || u < 0 || u > T.L) return NaN;
+  const stair = u < SL && w < 1.4, top = T.y + (stair ? HD * (Math.floor(u / (SL / 4)) + 1) / 5 : HD);
+  if ((w < 0.25 && u < SL + 1.6) || (u > T.L - 0.25 && w < DD - 0.15)) return top + 1.2;   // Geländer
+  for (const p of T.props) {
+    if (p.y < T.y + HD - 0.1) continue;
+    const ex = x - p.x, ez = z - p.z;
+    if (p.ux !== undefined && p.t !== 'man' && p.t !== 'can') {
+      const A = p.A ?? 0.6, O = p.O ?? 0.4;
+      if (Math.abs(ex * p.ux + ez * p.uz) < A && Math.abs(ex * p.uz - ez * p.ux) < O) return top + 1.2;
+    } else if (Math.hypot(ex, ez) < (p.t === 'can' ? 0.15 : p.t === 'man' ? 0.25 : 0.33)) return top + 1.2;
+  }
+  return top;
+}
+
 // Zaun entlang eines geschlossenen Vielecks Y (Hofrand), um inset nach innen versetzt; gap(x, z) = Lücke (Zufahrt)
 export function planFence(Y, yP, inset, insideY, gap) {
   const m = Y.length, out = [], step = 0.25;

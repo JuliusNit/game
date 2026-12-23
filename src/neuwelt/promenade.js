@@ -54,6 +54,19 @@ const lineAt = (S, u, z) => {
   return S.Yb + (S.YtAt(z) - S.Yb) * f;
 };
 
+// Begehbare Oberfläche der Treppen (Julius, 2026-12-23): Stufenhöhe in Metern an (x, z), sonst null.
+// rail = im Streifen des Geländers (Wasser- und Promenadenseite)
+export function riverwalkStep(W, x, z) {
+  if (z < RW.sz0 || z >= RW.zq || x < RW.x0 - 1 || x > RW.x1 + 1) return null;
+  for (const s of plan(W)) {
+    const u = (x - s.xTop) * s.dir;
+    if (u < -CUT || u >= s.len) continue;
+    return { y: topAt(s, u, z) / 24, u, rail: u >= 0 && (z < RW.sz0 + 0.25 || z > RW.zq - 0.45) };
+  }
+  return null;
+}
+export const riverwalkTops = (W) => plan(W).map((s) => ({ x: s.xTop, dir: s.dir, len: s.len, z0: RW.sz0, z1: RW.zq }));
+
 export function riverwalkVox(C, W, U) {
   const V = C.V, x0 = C.x0, z0 = C.z0, x1 = x0 + C.n / V, z1 = z0 + C.n / V;
   if (x1 < RW.x0 - 1 || x0 > RW.x1 + 1 || z1 < RW.z0 || z0 > RW.zq + 1) return;

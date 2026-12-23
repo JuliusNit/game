@@ -3,6 +3,7 @@
 // und „direkt“ (du selbst: ungefiltert, nur ein Hauch Innenraum). Die Zeit läuft über update(dt), nicht über den Ton:
 // ohne Ton (stumm, noch nicht geladen) bleiben die Untertitel trotzdem passend lange stehen.
 import DATEN from './zeilen.json';
+import { tonLaden } from '../tonladen.js';
 const URLS = import.meta.glob('./stimmen/*.mp3', { eager: true, query: '?url', import: 'default' });
 export const ZEILEN = DATEN.zeilen, FIGUREN = DATEN.figuren;
 
@@ -55,7 +56,7 @@ export class Funk {
     if (this.bufs[id] !== undefined) return Promise.resolve(this.bufs[id]);
     const ctx = this.audio.ctx, url = URLS[`./stimmen/${id}.mp3`];
     if (!ctx || !url) return Promise.resolve(null);
-    return this.lad[id] ??= fetch(url).then((r) => r.arrayBuffer()).then((ab) => ctx.decodeAudioData(ab)).then((b) => { b.ende = ende(b); return (this.bufs[id] = b); })
+    return this.lad[id] ??= tonLaden(url).then((ab) => ctx.decodeAudioData(ab)).then((b) => { b.ende = ende(b); return (this.bufs[id] = b); })
       .catch((e) => { console.warn('Stimme nicht geladen:', id, e); return (this.bufs[id] = null); });
   }
   // Zeile sprechen; Promise ist fertig, wenn sie zu Ende ist. info = Zusatzzeile unter dem Untertitel (z. B. Rennen)
