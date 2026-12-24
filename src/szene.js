@@ -16,6 +16,7 @@ function build(i) {
   s.car = CARS[(i * 5 + Math.floor(Math.random() * 3)) % CARS.length]; s.cars = [s.car];
   const pick = (key, lo) => { const it = PARTS[key]?.items; if (!it) return 0; return Math.min(it.length - 1, Math.round((it.length - 1) * (lo + Math.random() * (1 - lo)))); };
   for (const k of PERF) s.installed[k] = pick(k, 0.7);
+  s.installed.swap = pick('swap', 0);
   for (const k of LOOK) if (PARTS[k]) s.installed[k] = pick(k, 0.6);
   s.installed.suspension = pick('suspension', 0.7);
   s.installed.lights = PARTS.lights.items.findIndex((l) => l.underglow);   // LED + Unterboden-Neon

@@ -994,7 +994,7 @@ function leaveGarage(first = false) {
 // ---------- Garage-Ansicht: Zurück-Knopf, drei Knöpfe, Tuning mit wischbarer Icon-Leiste ----------
 // Unterkategorie: [Teil-Schlüssel, Name, Icon, Kamera-Ansicht]
 const TUNE = [
-  { id: 'perf', name: 'Leistung', icon: 'perf', subs: [['engine', 'Motor', 'engine', 'engine'], ['intake', 'Luftfilter', 'intake', 'engine'], ['turbo', 'Aufladung', 'boost', 'engine'], ['nitro', 'Nitro', 'nitro', 'trunk'], ['exhaust', 'Auspuff', 'exhaust', 'rear'], ['gearbox', 'Getriebe', 'gearbox', 'under']] },
+  { id: 'perf', name: 'Leistung', icon: 'perf', subs: [['engine', 'Motorteile & Chip', 'chip', 'engine'], ['swap', 'Neuer Motor', 'engine', 'engine'], ['intake', 'Luftfilter', 'intake', 'engine'], ['turbo', 'Aufladung', 'boost', 'engine'], ['nitro', 'Nitro', 'nitro', 'trunk'], ['exhaust', 'Auspuff', 'exhaust', 'rear'], ['gearbox', 'Getriebe', 'gearbox', 'under']] },
   { id: 'chassis', name: 'Fahrwerk', icon: 'chassis', subs: [['suspension', 'Federung', 'suspension', 'side'], ['arms', 'Achse', 'arms', 'wheel'], ['tires', 'Reifen', 'tires', 'wheel'], ['tireColor', 'Reifenfarbe', 'tireColor', 'wheel'], ['rims', 'Felgen', 'rims', 'wheel'], ['rimColor', 'Felgenfarbe', 'rimColor', 'wheel'], ['brakes', 'Bremsen', 'brakes', 'wheel'], ['caliperColor', 'Sattelfarbe', 'caliperColor', 'wheel']] },
   { id: 'look', name: 'Optik', icon: 'look', subs: [['paint', 'Lack', 'paint', 'over'], ['finish', 'Lackart', 'finish', 'over'], ['livery', 'Folie', 'livery', 'over'], ['accent', 'Akzentfarbe', 'accent', 'over'], ['kit', 'Bodykit-Set', 'kit', 'over'], ['front', 'Front', 'front', 'front'], ['side', 'Schweller', 'side', 'side'], ['rear', 'Heck', 'rear', 'rear'], ['fender', 'Kotflügel', 'fender', 'wheel'], ['wing', 'Flügel', 'bodykit', 'rear'], ['hood', 'Motorhaube', 'hood', 'front'], ['lights', 'Licht', 'lights', 'front'], ['neon', 'Neon-Farbe', 'neon', 'under']] },
 ];
@@ -1046,7 +1046,7 @@ function gvItems(k) {
   if (k === 'caliperColor') return CALIPER_COLORS.map((c, i) => ({ i, name: c.name, owned: true, inst: (state.caliperColor || 0) === i, price: 0, swatch: c.color ?? PARTS.brakes.items[state.installed.brakes].color, desc: 'Farbe für die eingebauten Bremssättel. Kostet nichts, wird in der Garage gewechselt.' }));
   if (k === 'accent') return PAINTS.map((p, i) => ({ i, name: p.name, owned: true, inst: state.accent === i, price: 0, swatch: p.color, desc: 'Zweite Farbe für Folien (Streifen, Flammen, zweifarbig, Tarnung).' }));
   if (k === 'finish' || k === 'livery') { const list = k === 'finish' ? FINISHES : LIVERIES, own = state[k === 'finish' ? 'finishesOwned' : 'liveriesOwned']; return list.map((f, i) => ({ i, name: f.name, desc: f.desc, owned: own.includes(i), inst: state[k] === i, price: f.price })); }
-  return PARTS[k].items.map((it, i) => ({ i, it, name: i === 0 && k === 'engine' ? `Serie (${ENGINES[car.engine].name})` : it.name, desc: it.desc, owned: state.owned[k].includes(i), inst: state.installed[k] === i, price: partPrice(state, k, i), braucht: bedarfText(k, it), tool: fehlt(state, k, it, ort).join(' + ') })).sort((a, b) => (a.it.ord ?? a.i) - (b.it.ord ?? b.i)) // ord: Anzeige-Reihenfolge, Index bleibt (Spielstände)
+  return PARTS[k].items.map((it, i) => ({ i, it, name: i === 0 && k === 'swap' ? `Serie (${ENGINES[car.engine].name})` : it.name, desc: it.desc, owned: state.owned[k].includes(i), inst: state.installed[k] === i, price: partPrice(state, k, i), braucht: bedarfText(k, it), tool: fehlt(state, k, it, ort).join(' + ') })).sort((a, b) => (a.it.ord ?? a.i) - (b.it.ord ?? b.i)) // ord: Anzeige-Reihenfolge, Index bleibt (Spielstände)
     .filter((x) => !(x.it.swap && x.it.swap === car.engine));
 }
 function gvPreviewState() {
@@ -1487,15 +1487,15 @@ function renderUI() {
       const s2 = withPart(state, preview.k, preview.i);
       partSheet = `<div class="sheet">${bars(measure(computeStats(s2)), ownMeasure())}</div>`;
     }
-    h += `<div class="note">Teil im Laden antippen = nur diese Teile + Werte-Vergleich, daneben tippen = alle. Gekauft wird hier, <b>eingebaut in deiner Garage</b> (Tuning-Knopf). Preis richtet sich nach dem Leistungsgewinn an <b>deinem</b> Auto. Bessere Teile brauchen bessere Werkzeuge in deiner Garage.</div>`;
+    h += `<div class="note">Teil im Laden antippen = nur diese Teile + Werte-Vergleich, daneben tippen = alle. Gekauft wird hier, <b>eingebaut in deiner Garage</b> (Tuning-Knopf). Motorteile, Lader, Filter und Auspuff kosten nach dem Leistungsgewinn an <b>deinem</b> Auto, neue Motoren haben feste Preise. Bessere Teile brauchen bessere Werkzeuge in deiner Garage.</div>`;
     for (const [k, cat] of Object.entries(PARTS)) {
       if (shopCat && shopCat !== k) continue;
-      h += `<div class="cat">${cat.name}${k === 'engine' ? ' – drin: ' + engineOf(state).name : ''}</div>`;
+      h += `<div class="cat">${cat.name}${k === 'swap' ? ' – drin: ' + engineOf(state).name : ''}</div>`;
       cat.items.forEach((it, i) => {
         const owned = state.owned[k].includes(i), inst = state.installed[k] === i;
         const same = it.swap && it.swap === carById(state.car).engine;
         const locked = same, need = bedarfText(k, it);
-        const nm = i === 0 && k === 'engine' ? `Serienmotor (${ENGINES[carById(state.car).engine].name})` : it.name;
+        const nm = i === 0 && k === 'swap' ? `Serienmotor (${ENGINES[carById(state.car).engine].name})` : it.name;
         h += `<div class="item ${inst ? 'inst' : ''}${sel(k, i)}" data-kind="part" data-k="${k}" data-i="${i}"><div class="nm">${nm}<div class="ds">${it.desc || ''}${need ? `<br>Einbau braucht: ${need}` : ''}</div>${preview && preview.k === k && preview.i === i ? partSheet : ''}</div>${itemButton(owned, inst, partPrice(state, k, i), locked, 'Serie')}</div>`;
       });
     }
@@ -1704,7 +1704,7 @@ const tacho = new Tacho($('speedo'));
 let preview = null;
 // Tuning-Shop: welche Teil-Gruppe gerade angetippt ist (Liste zeigt nur die), null = alles
 let shopCat = null, shopShown = null;
-const SHOP_ICON_ITEM = { paint: 3, neon: 1 };
+const SHOP_ICON_ITEM = { swap: 5, paint: 3, neon: 1 };
 // Ausstellungsstück je Kategorie: das beste Teil (bzw. ein ausgewähltes), passend zu deinem Auto
 function shopMake(k, i) {
   if (k === 'paint' || k === 'neon') return buildHoloPart(k, i ?? SHOP_ICON_ITEM[k], computeStats(state));

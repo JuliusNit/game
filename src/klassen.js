@@ -48,7 +48,7 @@ const BAU = [
     front: [4], side: [2], rear: [2], fender: [3, 4], wing: [3, 4], hood: [2, 4, 7, 8], rims: [3, 4, 7, 8, 10], suspension: [5, 6], brakes: [3], kit: [0.85, [3, 4, 5, 6]], finish: [2, 3, 4, 5], livery: [1, 3, 4, 5, 6, 7], rimColor: [0, 3, 4, 5, 7] },
 ];
 const KIT_KEYS = ['front', 'side', 'rear', 'fender'], LOOK = [...KIT_KEYS, 'wing', 'hood', 'rims', 'suspension', 'brakes'];
-const SWAPS = PARTS.engine.items.map((x, i) => (x.swap ? i : -1)).filter((i) => i >= 0);
+const SWAPS = PARTS.swap.items.map((x, i) => (x.swap ? i : -1)).filter((i) => i >= 0);
 const PERF = Object.keys(BAU[0].perf), ONE = PERF.map(() => 1);
 const pick = (a) => a[Math.floor(Math.random() * a.length)];
 
@@ -64,7 +64,7 @@ function make(ci, car, f, jit, look, swap = null) {
   const s = defaultState();
   s.car = car; s.cars = [car];
   PERF.forEach((k, j) => { const L = BAU[ci].perf[k]; s.installed[k] = L[Math.max(0, Math.min(L.length - 1, Math.round((L.length - 1) * f * jit[j])))]; });
-  if (swap != null) s.installed.engine = swap;
+  if (swap != null) { s.installed.swap = swap; s.installed.engine = Math.max(0, Math.min(4, Math.round(4 * f * jit[0]))); }   // Tauschmotor: Motorteile von Serie bis Stage 4
   if (look) {
     Object.assign(s.installed, look.inst);
     Object.assign(s, { paint: look.paint, accent: look.accent, rimColor: look.rimColor, finish: look.finish, livery: look.livery });

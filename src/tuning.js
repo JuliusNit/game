@@ -11,17 +11,23 @@ export { CARS, carById, ENGINES };
 export const GROUPS = [['motor', 'Motor'], ['fahrwerk', 'Fahrwerk'], ['karosserie', 'Karosserie'], ['licht', 'Licht']];
 export const PARTS = {
   engine: {
-    name: 'Motor', group: 'motor', items: [
-      { name: 'Serienmotor', price: 0, tool: 1, stage: 0, desc: 'Der Originalmotor des Autos.' },
+    name: 'Motorteile & Chip', group: 'motor', items: [
+      { name: 'Serienteile', price: 0, tool: 1, stage: 0, desc: 'Motor ohne Tuning.' },
       { name: 'Stage 1: Chip-Tuning', price: 0, tool: 1, stage: 1, tq: 1.06, rpm: 150, desc: 'Steuergerät neu abgestimmt: mehr Zündung, mehr Drehzahl.' },
       { name: 'Stage 2: Nockenwellen + Fächerkrümmer', price: 0, tool: 2, stage: 2, tq: 1.13, rpm: 450, desc: 'Scharfe Nockenwellen, Edelstahl-Fächerkrümmer, polierte Ventildeckel.' },
       { name: 'Stage 3: Kopf bearbeitet + große Ventile', price: 0, tool: 2, stage: 3, tq: 1.2, rpm: 750, desc: 'Kanäle poliert, größere Ventile, verstärkte Ventilfedern.' },
       { name: 'Stage 4: Schmiedekolben + H-Schaft-Pleuel', price: 0, tool: 3, stage: 4, tq: 1.3, rpm: 1100, desc: 'Komplett geschmiedeter Rennmotor. Dreht sehr hoch, verträgt viel Ladedruck.' },
-      { name: 'Swap: Toyota 2JZ-GTE', price: 0, tool: 3, swap: 'jz2', desc: '3.0 R6 Biturbo aus der Supra. Hält fast alles aus.' },
-      { name: 'Swap: Nissan RB26DETT', price: 0, tool: 3, swap: 'rb26', desc: '2.6 R6 Biturbo aus dem GT-R, rote Ventildeckel.' },
-      { name: 'Swap: GM LS3 V8', price: 0, tool: 3, swap: 'ls3', desc: '6.2 V8 aus der Corvette. Drehmoment-Hammer.' },
-      { name: 'Swap: Audi 5.2 V10', price: 0, tool: 3, swap: 'v10', desc: '5.2 V10-Sauger aus R8 und Gallardo. Kreischt bis 8000.' },
-      { name: 'Swap: BMW S70/2 V12', price: 0, tool: 3, swap: 'v12', desc: '6.1 V12 aus dem McLaren F1, Goldfolie im Motorraum.' },
+    ],
+  },
+  // Neuer Motor (eigener Platz, Julius 2026-12-24): fester Preis ab 100.000 €, Motorteile und Chip (engine) kommen obendrauf
+  swap: {
+    name: 'Neuer Motor', group: 'motor', items: [
+      { name: 'Serienmotor', price: 0, tool: 1, desc: 'Der Originalmotor des Autos.' },
+      { name: 'Toyota 2JZ-GTE', price: 125000, tool: 3, swap: 'jz2', desc: '3.0 R6 Biturbo aus der Supra. Hält fast alles aus.' },
+      { name: 'Nissan RB26DETT', price: 110000, ord: 0.7, tool: 3, swap: 'rb26', desc: '2.6 R6 Biturbo aus dem GT-R, rote Ventildeckel.' },
+      { name: 'GM LS3 V8', price: 100000, ord: 0.5, tool: 3, swap: 'ls3', desc: '6.2 V8 aus der Corvette. Drehmoment-Hammer.' },
+      { name: 'Audi 5.2 V10', price: 220000, tool: 3, swap: 'v10', desc: '5.2 V10-Sauger aus R8 und Gallardo. Kreischt bis 8000.' },
+      { name: 'BMW S70/2 V12', price: 400000, tool: 3, swap: 'v12', desc: '6.1 V12 aus dem McLaren F1, Goldfolie im Motorraum.' },
     ],
   },
   intake: {
@@ -391,6 +397,14 @@ export function loadState() {
     for (const su of Object.values(s.setups || {})) conv(su.installed);
     s.v = 4;
   }
+  // Neuer Motor hat seit 2026-12-24 einen eigenen Platz (swap): Plätze 5–9 der alten Motor-Liste umziehen
+  const motor = (inst) => { if (inst?.engine >= 5) { inst.swap = inst.engine - 4; inst.engine = 0; } };
+  motor(s.installed);
+  for (const su of Object.values(s.setups || {})) motor(su.installed);
+  if (s.owned?.engine?.some((i) => i >= 5)) {
+    s.owned.swap = [...new Set([0, ...(s.owned.swap || []), ...s.owned.engine.filter((i) => i >= 5).map((i) => i - 4)])];
+    s.owned.engine = s.owned.engine.filter((i) => i < 5);
+  }
   // Früher schenkte der Testmodus alle Autos: einmalig die wieder herausnehmen, die nie gefahren wurden
   // (gekaufte Autos fährt man sofort, sie haben also Einstellungen in setups oder sind das aktuelle Auto)
   if (!s.autosSelbst) {
@@ -498,8 +512,8 @@ export function unlockAll(s) {
 
 // Welcher Motor steckt drin (Serie oder Swap)
 export function engineOf(s) {
-  const car = carById(s.car), e = PARTS.engine.items[s.installed.engine] || PARTS.engine.items[0];
-  return ENGINES[e.swap || car.engine];
+  const car = carById(s.car), sw = PARTS.swap.items[s.installed.swap] || PARTS.swap.items[0];
+  return ENGINES[sw.swap || car.engine];
 }
 
 // Getriebe-Übersetzungen: n Gänge, geometrisch gestuft (1. Gang ≈ 3,4, letzter ≈ 0,85)
@@ -528,12 +542,12 @@ const camberGrip = (deg, opt) => clampT(1 + 0.06 * (1 - ((deg - opt) / opt) ** 2
 export function computeStats(s) {
   const I = (k) => PARTS[k].items[s.installed[k]] || PARTS[k].items[0];
   const car = carById(s.car);
-  const e = I('engine'), g = I('gearbox'), t = I('turbo'), ex = I('exhaust'), su = I('suspension'), ti = I('tires'), l = I('lights'), rm = I('rims'), hd = I('hood'), bk = I('brakes');
+  const e = I('engine'), sw = I('swap'), g = I('gearbox'), t = I('turbo'), ex = I('exhaust'), su = I('suspension'), ti = I('tires'), l = I('lights'), rm = I('rims'), hd = I('hood'), bk = I('brakes');
   const ik = I('intake'), nx = I('nitro'), ar = I('arms'), fr = I('front'), sd = I('side'), rr = I('rear'), fe = I('fender'), wg = I('wing');
   const tune = { ...TUNE_DEFAULT, ...(s.tune || {}) }, rng = tuneRanges(s);
   const tv = (k, def) => (rng[k] ? clampT(tune[k] ?? def, rng[k].min, rng[k].max) : def);
   const stock = ENGINES[car.engine];
-  const eng = ENGINES[e.swap || car.engine];
+  const eng = ENGINES[sw.swap || car.engine];
   const cal = { eff: 0.9, cd: 0.42, ...(CAL[car.id] || {}), wr: car.wr };
   const nm = eng.nm * (e.tq || 1) * ex.tq * (ik.tq || 1) * (hd.tq || 1);
   const maxRpm = redline(eng.ps, eng.nm) + (e.rpm || 0) + (ik.rpm || 0) + (car.rpmAdd || 0);
@@ -565,7 +579,7 @@ export function computeStats(s) {
   const trackGrip = 1 + Math.min(track, 0.03) * 1.2; // mehr als 30 mm ist nur Optik
   const base = susGrip * aero * car.grip * trackGrip;
   return {
-    mass, body: car.body, carName: car.name, carId: car.id, engineId: e.swap || car.engine, engineStage: e.stage || 0, stockEngine: car.engine, swapIds: PARTS.engine.items.filter((x) => x.swap).map((x) => x.swap),
+    mass, body: car.body, carName: car.name, carId: car.id, engineId: sw.swap || car.engine, engineStage: e.stage || 0, stockEngine: car.engine, swapIds: PARTS.swap.items.filter((x) => x.swap).map((x) => x.swap),
     rim: rm.rim, rimColor: (RIM_COLORS[s.rimColor || 0] || RIM_COLORS[0]).color ?? rm.color, rimChrome: !!(RIM_COLORS[s.rimColor || 0] || {}).chrome, caliper: (CALIPER_COLORS[s.caliperColor || 0] || CALIPER_COLORS[0]).color ?? bk.color, brakeKind: bk.kind || 0, brakeF: bk.brake || 1, tireLook: ti.look || 'serie', tireColor: (TIRE_COLORS[s.tireColor || 0] || TIRE_COLORS[0]).color,
     torque: Math.round(nm), maxRpm, cyl: eng.cyl, layout: eng.layout,
     ratios, final: finalStock * g.final, shiftTime: g.shift, eff: cal.eff, lsd: g.lsd || 0,
@@ -620,7 +634,7 @@ export function partPrice(s, k, i) {
   if (!['engine', 'turbo', 'exhaust', 'intake'].includes(k)) return it.price;
   const s0 = { ...s, installed: { ...s.installed, [k]: 0 } }, s1 = { ...s, installed: { ...s.installed, [k]: i } };
   const gain = Math.max(0, statPS(computeStats(s1)) - statPS(computeStats(s0)));
-  const base = { engine: it.swap ? 6000 : 400 + (it.stage || 0) * 300, turbo: it.comp ? 1500 : 1200, intake: 150, exhaust: 300 }[k];
+  const base = { engine: 400 + (it.stage || 0) * 300, turbo: it.comp ? 1500 : 1200, intake: 150, exhaust: 300 }[k];
   const per = k === 'exhaust' || k === 'intake' ? 70 : 45;
   return Math.round((base + gain * per + (it.kg ? -it.kg * 40 : 0)) / 50) * 50;
 }

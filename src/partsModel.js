@@ -639,7 +639,8 @@ function gearbox(g, cu, cv, z0, L, o) {
 
 // Einzelteile für den Ausstellungsständer im Laden
 export function buildPartModel(kind, item, st) {
-  if (kind === 'engine') return buildEngineModel(item.swap || st.engineId, { stage: item.stage || 0, intake: st.intake }).group;
+  if (kind === 'swap') return buildEngineModel(item.swap || st.stockEngine || st.engineId, { stage: st.engineStage || 0, intake: st.intake }).group;
+  if (kind === 'engine') return buildEngineModel(st.engineId, { stage: item.stage || 0, intake: st.intake }).group;
   const g = new FG(24, 18, 24);
   // dünne Auspuffrohre (Hochrohre, Zoomies) in 48 Voxel/m wie am Auto: Koordinaten in 1/48 m
   const tg = new VoxGrid(72, 60, 72), tset = (x, y, z, v) => { if (x >= 0 && y >= 0 && z >= 0 && x < 72 && y < 60 && z < 72) tg.set(x, y, z, v); };

@@ -199,6 +199,9 @@ export class Interior {
     { // Podest für die Motorhaube
       const pd = new VoxGrid(22, 4, 16); pd.box(0, 0, 0, 21, 3, 15, 3); pd.box(1, 3, 1, 20, 3, 14, 5);
       add(pd, [0.3, 0, -1.4]);
+      // Palette für den neuen Motor
+      const pl = new VoxGrid(18, 3, 14); for (const z of [0, 6, 12]) pl.box(0, 0, z, 17, 1, z + 1, 4); for (let x = 0; x < 18; x += 3) pl.box(x, 2, 0, x + 1, 2, 13, 4);
+      add(pl, [-3.3, 0, -0.75]);
     }
     const TOP = 14 * V, R = (y) => (y + 1) * V;
     // [Kategorie, Platz, Drehung y, Größe (längste Kante in m), Optionen: wall = hängt an der Lochwand, rx/ry = Teil selbst drehen]
@@ -214,6 +217,8 @@ export class Interior {
       ['tires', [1.1, R(1), -2.95], 0, 0.62, { ry: Math.PI }], ['rims', [1.1, R(12), -2.95], 0, 0.62, { ry: Math.PI }],
       // Podest: Motorhaube schräg ausgestellt
       ['hood', [1.0, 4 * V, -0.9], -0.3, 1.1, { rx: -0.35 }],
+      // Palette vor den Werkbänken: neuer Motor (Tauschmotor)
+      ['swap', [-3.3 + 9 * V, 3 * V, -0.75 + 7 * V], 0.45, 0.95],
     ];
     this.parts = [];
     for (const [k, p, ry, size, o = {}] of SPOTS) {
