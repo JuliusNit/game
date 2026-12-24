@@ -90,10 +90,10 @@ export class Anpassen {
     this.herkunft = null;
     const alt = it.kind === 'buehne' && this.g().items.find((p) => itemById(p.id).kind === 'buehne');
     if (alt) G.raster.items = this.g().items.filter((p) => p !== alt);   // nur eine Bühne je Garage: die alte wird getauscht
-    let p = alt && !G.raster.pruefe({ ...alt, id }) ? { ...alt, id } : G.raster.suche(id);
+    let p = alt && !G.raster.pruefe({ ...alt, id }) ? { ...alt, id } : G.raster.suche(id, null, G.raster.items, (q) => G.imBild(q));
     if (!p) {
-      p = it.kind === 'wand' ? G.raster.rasteWand(id, 'L', (G.R.Z0 + G.R.Z1) / 2, 1.5) : G.raster.raste(id, G.stand.x, G.stand.z, 0);
-      const grund = G.raster.pruefe(p); this.toast(grund === 'Decke zu niedrig' ? 'Decke zu niedrig für diese Bühne' : 'Kein freier Platz: erst etwas wegräumen', '#f39c12');
+      p = G.mitteImBild(id);
+      const grund = G.raster.pruefe(p); this.toast(grund === 'Decke zu niedrig' ? 'Decke zu niedrig für diese Bühne' : G.raster.suche(id) ? 'Hier ist kein Platz frei: verschieben oder Ansicht drehen' : 'Kein freier Platz: erst etwas wegräumen', '#f39c12');
     }
     this.inHand(p);
   }
@@ -104,7 +104,8 @@ export class Anpassen {
     for (const m of this.garage.objekte.children) if (m.userData.p === p) { this.garage.objekte.remove(m); break; }
     this.inHand(p);
   }
-  inHand(p) { this.garage.nimm(p); this.garage.dekoZiel(p); this.garage.setView('deko'); this.audio.partSwap('decor'); this.render(); }
+  // Die Kamera bleibt dabei stehen (Julius, 2026-12-24); drehen und zoomen nur von Hand
+  inHand(p) { this.garage.nimm(p); this.garage.setView('deko'); this.audio.partSwap('decor'); this.render(); }
   // Woher kommt das Objekt in der Hand? Aufgestellt und unverändert = kostet nichts, sonst Lager oder Kauf
   get quelle() { const e = this.hand; return !e ? null : this.herkunft?.id === e.id ? 'raum' : this.state.lager?.[e.id] ? 'lager' : 'kauf'; }
   // Farbfelder: dasselbe Objekt an derselben Stelle in anderer Farbe
@@ -154,7 +155,7 @@ export class Anpassen {
   norm(e) { return [e.clientX / window.innerWidth * 2 - 1, 1 - e.clientY / window.innerHeight * 2]; }
   runter(e) {
     if (!this.offen) return false;
-    const [x, y] = this.norm(e); this.tipp = { x: e.clientX, y: e.clientY };
+    const [x, y] = this.norm(e); this.tipp = { x: e.clientX, y: e.clientY, weit: false };
     const h = this.hand; if (!h || !this.garage.trifft(x, y, true)) return false;
     const wand = h.it.kind === 'wand', z = this.garage.zeiger(x, y, wand), kl = (v) => Math.max(-3, Math.min(3, v));
     // Griff: Abstand Finger → Mitte merken, damit nichts springt
@@ -170,6 +171,11 @@ export class Anpassen {
     const t = this.titel(); if ($('gv-title').textContent !== t) $('gv-title').textContent = t;
     $('gv').classList.toggle('stop', !!h.grund);
     return true;
+  }
+  // Antippen mit leichtem Wackeln: Ansicht noch nicht drehen
+  wackelt(e) {
+    const t = this.tipp; if (!this.offen || !t || t.weit) return false;
+    t.weit = Math.hypot(e.clientX - t.x, e.clientY - t.y) > 8; return !t.weit;
   }
   hoch(e) {
     const war = this.zug; this.zug = null; if (war) return;

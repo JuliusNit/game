@@ -171,11 +171,11 @@ export function supraDetails(K) {
   }
 
   // --- Embleme (Chrom-Oval) vorn auf der Haube und hinten zwischen den Leuchten: ebene, geneigte Plakette auf dem Blech ---
-  const EMB = ['.XXX', 'X.XX', 'X..X', 'X..X', '.XXX'];
+  const EMB = ['.XX', 'X.X', 'X.X', '.XX'];
   for (const [M, cy, s] of [[mapF, 0.4375, 1], [mapB, 0.75, -1]]) {
     const ky = (surf(M, 0.02, cy + 0.06) - surf(M, 0.02, cy - 0.06)) / 0.12, zc = surf(M, 0.02, cy) + s * 0.024;
-    for (let j = 0; j < 5; j++) for (let i = 0; i < 4; i++) if (EMB[j][3 - i] === 'X') {
-      const x = (i + 0.5) * F, y = cy + (2 - j) * F, z = zc + ky * (y - cy);
+    for (let j = 0; j < 4; j++) for (let i = 0; i < 3; i++) if (EMB[j][2 - i] === 'X') {
+      const x = (i + 0.5) * F, y = cy + (1.5 - j) * F, z = zc + ky * (y - cy);
       for (let k = 0; k < 3; k++) { pput(x, y, z - s * k * F, C.CHROME); pput(-x, y, z - s * k * F, C.CHROME); }
     }
   }

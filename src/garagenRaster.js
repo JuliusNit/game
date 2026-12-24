@@ -152,15 +152,16 @@ export class Raster {
   }
 
   // freien Platz suchen: Möbel mit dem Rücken zur Wand, möglichst nah am Auto; Bühne vor dem Tor
-  suche(id, nah = null, ohne = this.items) {
+  // sicht(p): nur Plätze nehmen, die gerade im Bild sind (die Bühne steht immer vor dem Tor)
+  suche(id, nah = null, ohne = this.items, sicht = null) {
     const it = itemById(id), R = this.R, st = this.stand(ohne), c = nah || [st.x - 0.5, st.z + 0.5];
     let best = null;
-    const nimm = (p, k) => { if ((!best || k < best.k) && !this.pruefe(p, ohne)) best = { p, k }; };
+    const nimm = (p, k) => { if ((!best || k < best.k) && (!sicht || it.kind === 'buehne' || sicht(p)) && !this.pruefe(p, ohne)) best = { p, k }; };
     if (it.kind === 'wand') {
       const y = it.stufe ? 1 : Math.min(it.h >= 3 ? 1 : 1.5, wandHoehe(R) - it.h * WAND);
-      for (const wall of ['L', 'G', 'B', 'R']) for (let a = WAENDE[wall].lo(R); a <= WAENDE[wall].hi(R); a += WAND) for (const dy of [0, WAND]) {
+      for (const wall of ['L', 'G', 'B', 'R']) for (let a = WAENDE[wall].lo(R); a <= WAENDE[wall].hi(R); a += WAND) for (const dy of sicht ? [0, WAND, -WAND, 2 * WAND, -2 * WAND, -3 * WAND] : [0, WAND]) {
         const p = this.rasteWand(id, wall, a, y + dy + it.h * WAND / 2), q = WAENDE[wall].at(R, p.a);
-        nimm(p, Math.hypot(q[0] - c[0], q[1] - c[1]) + dy * 3 + (wall === 'R' ? 2 : 0));
+        nimm(p, Math.hypot(q[0] - c[0], q[1] - c[1]) + Math.abs(dy) * 3 + (wall === 'R' ? 2 : 0));
       }
       return best?.p || null;
     }
