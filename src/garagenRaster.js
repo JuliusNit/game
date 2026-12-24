@@ -45,8 +45,8 @@ export class Raster {
     this.R.slots.forEach((s, i) => { if (!i || i >= this.slots.length) return; const r = slotRect(s); out.push(r); if (!s.rot && s.z - 2.7 > this.R.Z0 && this.R.doors.some((d) => !d.lift && s.x > d.x0 && s.x < d.x1)) out.push([r[0], this.R.Z0, r[2], r[1]]); });
     return out;
   }
-  // vor den Toren: nur eine Bühne oder nichts
-  torzonen() { return this.R.doors.map((d) => [d.x0, this.R.Z0, d.x1, this.R.Z0 + (d.lift ? 3 : 1)]); }
+  // vor dem Tor des Arbeitsplatzes: nur eine Bühne oder nichts. Nebentore sperren erst mit gekauftem Stellplatz (Einfahrt in stellplaetze)
+  torzonen() { return this.R.doors.filter((d, i, a) => d.lift || a.length === 1).map((d) => [d.x0, this.R.Z0, d.x1, this.R.Z0 + 3]); }
 
   // Fahrweg vom Tor auf den Stand: Liste von { x, z, h (Blickrichtung), s (Weg), rev }
   weg(st = this.stand()) {
