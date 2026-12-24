@@ -4,6 +4,7 @@
 // Checkpoints zum Ziel (Zielflagge + Navi-Route), Platzierung live.
 // Drift-Strecke: Pylonen-Parcours auf dem Driftplatz bzw. Runden im Sternplatz-Kreisel (siehe driftcourse.js),
 // Tore der Reihe nach, Punkte aus Tempo × Winkel × Kette minus Abzüge, Zeitbonus, Medaille, Bestwert.
+import { geldBlock, geldLauf } from './geldblock.js';
 import * as THREE from 'three';
 import { VoxGrid, geometriesToGroup } from './voxel.js';
 import { buildMarkerIcon } from './markericon.js';
@@ -415,8 +416,10 @@ export class StreetRaces {
     this.hud.classList.add('hidden');
     this.show(`<div class="drag-box race-green"><div class="drag-title ${pos === 1 ? 'win' : 'lose'}">${pos === 1 ? 'SIEG!' : `PLATZ ${pos}`}</div>
       <table class="drag-tab${order.length > 6 ? ' viele' : ''}"><tr><th></th><th>Fahrer</th><th>Auto</th><th>Zeit</th></tr>${rows}</table>
-      <div class="drag-sub">${gain > 0 ? '+' + fmt(gain) + ` (davon Preisgeld ${fmt(prize)})` : gain < 0 ? '−' + fmt(-gain) : 'Einsatz zurück'}${state.infinite ? ' (Testmodus: Geld bleibt gleich)' : ''} · ${R.spot.name} ${Math.round(R.total)} m${rec && prev ? ' · neue Bestzeit!' : ''}</div>
+      ${geldBlock(state, fmt, gain, pos === 1 ? [['Einsätze', bet * n], ['Preisgeld', prize]] : [])}
+      <div class="drag-sub">${R.spot.name} ${Math.round(R.total)} m${rec && prev ? ' · neue Bestzeit!' : ''}</div>
       <button class="big" id="race-ok">Weiter</button></div>`);
+    geldLauf(this.el, fmt);
     this.el.querySelector('#race-ok').addEventListener('click', () => {
       this.hide();
       // Illegales Rennen: die Polizei hat es mitbekommen
@@ -583,9 +586,10 @@ export class StreetRaces {
       <tr><td>Pylonen (${P.cone}) · Tore (${P.gate}) · Ausflüge (${P.off})</td><td>−${(P.cone * PEN.cone + P.gate * PEN.gate + P.off * PEN.off).toLocaleString('de-DE')}</td></tr>
       ${done ? `<tr><td>Zeit ${fmtT(t)} s · Bonus</td><td>+${bonus.toLocaleString('de-DE')}</td></tr>` : ''}
       <tr><td><b>Gesamt</b></td><td><b>${sc.toLocaleString('de-DE')}</b>${rec ? ' (neuer Bestwert!)' : ''}</td></tr>
-      <tr><td>Beste Kette</td><td>${Math.floor(D.best).toLocaleString('de-DE')}</td></tr>
-      <tr><td>Geld</td><td>+${fmt(pay)}${state.infinite ? ' (Testmodus)' : ''}</td></tr></table>
+      <tr><td>Beste Kette</td><td>${Math.floor(D.best).toLocaleString('de-DE')}</td></tr></table>
+      ${geldBlock(state, fmt, pay, [['Punkte', Math.floor(sc / 20)], ['Medaille', medal ? this.medalPay(sp, mi) : 0]])}
       <button class="big" id="race-ok">Weiter</button></div>`);
+    geldLauf(this.el, fmt);
     this.el.querySelector('#race-ok').addEventListener('click', () => this.hide());
     if (medal) { audio.cash?.(); audio.beep(880, 0.12); } else audio.beep(220, 0.3, 0.12, 'square');
     if (medal) this.c.melde?.('medaille');

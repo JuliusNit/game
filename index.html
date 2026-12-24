@@ -37,7 +37,7 @@
   <div id="hud" class="hidden">
     <div id="hud-left">
       <button id="b-cam" title="Kamera wechseln (V)"><canvas id="cam-px" width="12" height="12"></canvas></button>
-      <div class="pill flash" id="money">0 €</div>
+      <div class="flash" id="money"><span class="pill" id="money-k">0 €</span><span id="money-d"></span></div>
       <div class="pill small flash" id="rep"><span id="rep-title">Niemand</span><div class="repbar"><div id="rep-fill"></div></div></div>
       <div id="wanted"></div>
     </div>
@@ -78,6 +78,7 @@
 
   <!-- Pause-Menü -->
   <div id="pause" class="hidden">
+    <div id="p-money"><div class="pill" id="p-cash"></div><div class="pill small" id="p-bank"></div></div>
     <div class="pbox">
       <div class="ptitle">PAUSE</div>
       <div class="prow"><span>Gesamt</span><div class="vol" data-k="all"></div></div>

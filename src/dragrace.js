@@ -6,6 +6,7 @@
 // Straßen-Drag (neue Welt, ctx.street): dieselbe Logik auf einer geraden Straße aus dem Strecken-Pool
 // (neuwelt/strecken.js, kind 'drag'): Ampel-Mast zwischen den Spuren, Gegner je Stufe, Strecke in beiden
 // Richtungen verkehrsfrei, danach 3 neue Angebote (ctx.onDone).
+import { geldBlock, geldLauf } from './geldblock.js';
 import * as THREE from 'three';
 import { DRAG } from './geo.js';
 import { VoxGrid, geometriesToGroup } from './voxel.js';
@@ -382,8 +383,9 @@ export class DragRace {
       <tr><td>Zeit ${Math.round(this.S.len)} m</td><td>${f(R.my)}</td><td>${f(R.their)}</td></tr>
       <tr><td>Reaktion</td><td>${f(R.myReact)}</td><td>${f(R.react)}</td></tr>
       <tr><td>Endtempo</td><td>${R.my != null ? Math.round(R.myTrap) + ' km/h' : '–'}</td><td>${R.their != null ? Math.round(R.theirTrap) + ' km/h' : '–'}</td></tr></table>
-      <div class="drag-sub">${win ? '+' : '−'}${fmt(bet)}${state.infinite ? ' (Testmodus: Geld bleibt gleich)' : ''}</div>
+      ${geldBlock(state, fmt, win ? bet : -bet)}
       <button class="big" id="drag-ok">Weiter</button></div>`);
+    geldLauf(this.el, fmt);
     this.el.querySelector('#drag-ok').addEventListener('click', () => { this.hide(); this.cleanup(true); });
     // Straßen-Drag: ins Ziel gekommen → 3 neue Angebote auf der Karte
     if (this.street && R.my != null && !R.jump && this.c.onDone) this.c.onDone(this.spot);

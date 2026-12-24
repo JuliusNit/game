@@ -3279,8 +3279,13 @@ function updateFlashHud(dt) {
   if (flash.moneyT > 0) {
     const d = flash.money - flash.shown;
     flash.shown = Math.abs(d) < 1 ? flash.money : flash.shown + d * Math.min(1, dt * 4);
-    const txt = (state.infinite ? '∞ €' : fmt(flash.shown)) + (flash.delta ? `<small class="${flash.delta < 0 ? 'neg' : ''}">${flash.delta > 0 ? '+' : '−'}${fmt(Math.abs(flash.delta))}</small>` : '');
-    if ($('money').innerHTML !== txt) $('money').innerHTML = txt;
+    const txt = state.infinite ? '∞ €' : fmt(flash.shown), D = $('money-d');
+    if ($('money-k').textContent !== txt) $('money-k').textContent = txt;
+    const dt2 = flash.delta ? (flash.delta > 0 ? '+' : '−') + fmt(Math.abs(flash.delta)) : '';
+    if (D.textContent !== dt2) { // neuer Betrag: Feld springt neu auf
+      D.textContent = dt2; D.className = flash.delta < 0 ? 'neg' : '';
+      if (dt2) { void D.offsetWidth; D.classList.add('pop'); }
+    }
   } else { flash.delta = 0; flash.shown = flash.money; }
   $('money').classList.toggle('show', flash.moneyT > 0);
   if (flash.repT > 0) { $('rep-title').textContent = repTitle(state.rep); $('rep-fill').style.left = (50 + state.rep / 2) + '%'; }
@@ -3315,6 +3320,8 @@ function applyVolumes() {
 }
 applyVolumes();
 function renderPause() {
+  $('p-cash').textContent = moneyText();
+  $('p-bank').textContent = `Bank ${fmt(state.bank)}`; $('p-bank').classList.toggle('hidden', !state.bank);
   for (const el of document.querySelectorAll('#pause .vol')) {
     const k = el.dataset.k, v = Math.round(state.vol[k] * 10);
     el.innerHTML = '<button data-d="-1">−</button>' + Array.from({ length: 10 }, (_, i) => `<i data-i="${i + 1}" class="${i < v ? 'on' : ''}"></i>`).join('') + '<button data-d="1">+</button>';

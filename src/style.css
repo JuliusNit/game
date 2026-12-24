@@ -109,13 +109,13 @@ button.big.alt { background: #3a3f47; color: #fff; box-shadow: 0 4px 0 #22262b; 
 
 /* ---------- Pixel-Stil ---------- */
 html, body, button { font-family: 'Pixelify Sans', 'Courier New', monospace; }
-.pill#money, #g-money, .logo, #drift, button.big, .tbtn.gas { font-family: 'Press Start 2P', 'Pixelify Sans', monospace; }
+.pill#money-k, #money-d, #p-cash, #g-money, .geld-b, .logo, #drift, button.big, .tbtn.gas { font-family: 'Press Start 2P', 'Pixelify Sans', monospace; }
 .logo { font-size: 6vmin; }
 .pill, .icon, .tbtn, #tabs button, .item, .item button, button.big, #job, .bankbox button, .swatch, #panel {
   border-radius: 0 !important;
 }
 .pill { border: 3px solid #0b0c0e; background: #23262c; box-shadow: inset -3px -3px 0 #15171a, inset 3px 3px 0 #3a3f47; padding: 6px 12px; }
-.pill#money, #g-money { color: #ffd34d; font-size: 15px; text-shadow: 2px 2px 0 #000; }
+.pill#money-k, #p-cash, #g-money { color: #ffd34d; font-size: 15px; text-shadow: 2px 2px 0 #000; }
 .pill.small { font-size: 14px; }
 .repbar { border-radius: 0; height: 8px; border: 2px solid #000; image-rendering: pixelated; background: linear-gradient(90deg, #8e44ad 0 33%, #555 33% 66%, #27ae60 66% 100%); }
 #rep-fill { border-radius: 0; background: #fff; box-shadow: 0 0 0 2px #000; }
@@ -298,10 +298,27 @@ button.big:active { transform: translate(3px, 3px); box-shadow: inset 5px 5px 0 
 #gv.panel #gv-back { z-index: 30; }
 /* ---------- 2026-12-08: schlankes HUD, Pause-Menü, runder Schussknopf, Zielfernrohr ---------- */
 /* Geld und Ruf nur kurz einblenden, wenn sie sich ändern */
-.pill.flash { transition: opacity 0.4s; opacity: 0; pointer-events: none; }
-.pill.flash.show { opacity: 1; }
-#money small { color: #7dff9a; font-size: 11px; margin-left: 6px; }
-#money small.neg { color: #ff6b5a; }
+.flash { transition: opacity 0.4s; opacity: 0; pointer-events: none; }
+.flash.show { opacity: 1; }
+#money { display: flex; align-items: center; gap: 8px; white-space: nowrap; }
+/* Plus/Minus neben dem Kontostand: eigenes farbiges Feld, springt bei jedem neuen Betrag auf */
+#money-d { background: #2ecc40; color: #06210b; font-size: 17px; padding: 8px 11px 6px; border: 3px solid #0b0c0e; box-shadow: inset -3px -3px 0 #1f9a2f, inset 3px 3px 0 #7dff8f; }
+#money-d.neg { background: #e0402f; color: #fff; box-shadow: inset -3px -3px 0 #a02a1d, inset 3px 3px 0 #ff8475; }
+#money-d:empty { display: none; }
+#money-d.pop, .geld-b { animation: geld-pop 0.45s steps(9) both; }
+@keyframes geld-pop { 0% { transform: scale(0.3); opacity: 0; } 55% { transform: scale(1.18); opacity: 1; } 100% { transform: scale(1); } }
+/* Kontostand im Pause-Menü oben links */
+#p-money { position: absolute; z-index: 1; left: calc(8px + env(safe-area-inset-left)); top: 8px; display: flex; flex-direction: column; align-items: flex-start; gap: 6px; white-space: nowrap; }
+@media (max-width: 760px) { #p-money #p-cash { font-size: 11px; padding: 5px 7px; } }
+/* Geld im Ergebnis-Fenster (geldblock.js) */
+.geld { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 12px 8px 10px; background: #0f2415; border: 3px solid #0b0c0e; box-shadow: inset 0 0 0 3px #2ecc40; }
+.geld.minus { background: #2a1210; box-shadow: inset 0 0 0 3px #e0402f; } .geld.null { background: #1c1e24; box-shadow: inset 0 0 0 3px #5a606c; }
+.geld-b { font-size: 28px; color: #4dff6a; text-shadow: 3px 3px 0 #000; white-space: nowrap; }
+.geld.minus .geld-b { color: #ff6b5a; } .geld.null .geld-b { font-size: 16px; color: #ddd; }
+.geld-t { display: flex; flex-wrap: wrap; justify-content: center; gap: 2px 16px; font-size: 14px; color: #a9d8b2; } .geld-t b { color: #fff; }
+.geld-k { font-size: 15px; color: #cfd3da; } .geld-k b { color: #ffd34d; }
+/* niedriger Bildschirm (Handy quer): alles in einer Zeile, damit bei 12 Fahrern der Weiter-Knopf sichtbar bleibt */
+@media (max-height: 480px) { .geld { flex-direction: row; justify-content: center; padding: 6px 10px 5px; gap: 4px 16px; } .geld-t { flex-direction: column; gap: 0; } .geld-b { font-size: 20px; } .geld.null .geld-b { font-size: 13px; } .geld-t, .geld-k { font-size: 12px; } }
 /* Pause-Knopf oben mittig, so groß wie ein alter Symbol-Knopf */
 #b-pause { position: absolute; left: 50%; top: 8px; transform: translateX(-50%); width: 36px; height: 36px; padding: 0; pointer-events: auto;
   border: 3px solid #0b0c0e; background: #2c3038; box-shadow: inset -3px -3px 0 #1a1c20, inset 3px 3px 0 #4a505a; z-index: 6; }

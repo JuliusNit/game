@@ -39,6 +39,7 @@ npm run build:single # eine einzige HTML-Datei nach dist-single/
 | `src/racepool.js` | Strecken-Pool: 30 feste Straßenrennen/Drift-Strecken als Wegpunkte (Highway-Stücke und Rampen exakt), alle auf der Karte |
 | `src/driftcourse.js` | Drift-Strecken: Pylonen-Parcours (Driftplatz), Kreisel-Runden (Sternplatz), Voxel-Pylonen, Tore |
 | `src/markericon.js` | Schwebende Pixel-Symbole über Marker-Kreisen (16 Voxel/m) |
+| `src/geldblock.js` | Gewinn und Kontostand im Ergebnis-Fenster (Straßenrennen, Drag, Drift) |
 | `src/dragrace.js` | Drag-Rennen: Tuner-Treff, Rennangebot mit Wette, Ladebildschirm, Startampel, Gegner, Auswertung |
 | `src/military.js` | Panzer, Militär-LKW, Polizei-Hubschrauber (16 Voxel/m) |
 | `src/dragprops.js` | Feine Deko der Drag-Strecke: Zuschauer, Startampel, Boxen, Flutlicht, Reifen, Paletten |
@@ -97,6 +98,7 @@ Doku: [Kernidee](docs/kernidee.md) · [Sessions](docs/sessions/)
 
 ## Änderungen
 
+- 2026-12-24 – **Geld besser sichtbar:** Im Pause-Menü steht oben links der Kontostand (und das Geld auf der Bank). Nach Rennen, Drag und Drift zeigt das Ergebnis groß den Gewinn oder Verlust, woraus er besteht und wie der Kontostand hochzählt. Auch beim Fahren steht das Plus jetzt in einem eigenen grünen Feld neben dem Kontostand (Minus rot).
 - 2026-12-23 – **Weniger Pflicht-Werkzeug in der Garage:** Zum Einbauen braucht man nur noch 5 statt 8 Geräte: Werkzeugwagen, Werkzeugwand, Schweißgerät, Reifenmaschine und Motorkran. Alle anderen Geräte (Presse, Getriebeheber, Kompressor, Reifenregal, XL-Ausführungen …) bleiben als Deko.
 - 2026-12-23 – **In der Garage frei bewegen:** WASD oder Pfeiltasten laufen, Maus ziehen schaut um. Am Handy links wischen = laufen, rechts wischen = umschauen, beides gleichzeitig möglich. Die Kamera geht auf Augenhöhe und läuft nicht durch Autos, Möbel, Säulen und Wände. Beim Tuning dreht Wischen weiter um das Auto (`src/garagenLauf.js`, `src/garage.js`, `src/main.js`).
 - 2026-12-23 – **Garage: viel mehr Farben, Designs und Größen:** 172 Objekte in zusammen über 2000 Varianten. Sofas in drei Designs (Modern, Lounge, Chesterfield) als Einzelteile oder fertig, je 20 Farben. 26 Tische, dazu Sessel, Stühle, Teppiche, Poster, Flaggen, Neonschilder, Lampen, Spiele und Werkzeug in mehreren Größen und Farben. Farbe wählen: Objekt in die Hand nehmen, unten auf ein Farbfeld tippen (auch bei aufgestellten Objekten). 8 neue Böden und 9 neue Wände.
