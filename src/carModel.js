@@ -8,7 +8,7 @@ import { prepareEngine, nitroBottleMesh, strutMesh, gearboxMesh } from './partsM
 import { ENGINES } from './cars.js';
 import { SUPRA, SUPRA_FORM } from './supraForm.js';
 import { R34, R34_FORM } from './r34Form.js';
-const FORMS = { supra: SUPRA_FORM, r34: R34_FORM }; // Autos mit eigener Form-Datei (b.form)
+import { S14, s14Cabin, s14Details, s14Grooves, s14Wing, s14Mirror } from './s14Form.js';
 
 export const VS = 1 / 24; // Spielerautos: 24 Voxel pro Meter (Karosserie, Bodykit, Spoiler …)
 export const WHEEL_R = 0.4375;
@@ -30,7 +30,7 @@ export const BODY = {
   w201: { name: 'Mercedes 190 E', L: 4.42, W: 1.68, rOH: 1.0, belt: 0.72, deck: 0.76, hoodF: 0.62, cab: [0.95, 1.4, 2.55, 3.12], roof: 1.25, rc: 0.16, lamp: { grid: ['BGGGGGGG', 'BRRRLLRH', 'BRRRLLRH'], xo: 0.06, top: 0.51 }, head: 'rect', tail: 'rect', grille: 'merc', doors: 4, rim: 'holes', tips: 'single', bay: 'front' },
   e24: { name: 'BMW E24', L: 4.75, W: 1.725, rOH: 1.14, belt: 0.7, deck: 0.74, hoodF: 0.7, cab: [1.05, 1.55, 2.6, 3.22], roof: 1.21, rc: 0.18, head: 'round2', tail: 'rect', grille: 'kidney', rim: 'mesh', tips: 'dual1', bay: 'front' },
   mustang: { name: 'Ford Mustang', L: 4.67, W: 1.8, rOH: 1.1, belt: 0.72, deck: 0.74, hoodF: 0.7, cab: [0.42, 1.65, 2.42, 3.06], roof: 1.15, rc: 0.14, head: 'round', tail: 'tri3', grille: 'mustang', rim: 'steel', tips: 'dual', spoiler: 'duck', bay: 'front' },
-  s14: { name: 'Nissan Silvia S14', L: 4.5, W: 1.73, rOH: 1.05, belt: 0.66, deck: 0.7, hoodF: 0.54, cab: [0.85, 1.35, 2.45, 3.1], roof: 1.16, rc: 0.24, lamp: { grid: ['BBGGGG..', '.LLLHRRG', '...HHRRR'], xo: 0.08, top: 0.445 }, head: 'slim', tail: 'rect', grille: 'slot', rim: 'five', tips: 'single', spoiler: 'duck', bay: 'front' },
+  s14: S14, // nach Fotos ausgemessen, eigene Datei
   rx7: { name: 'Mazda RX-7', L: 4.28, W: 1.76, rOH: 0.95, belt: 0.6, deck: 0.66, hoodF: 0.44, cab: [0.75, 1.3, 2.22, 2.95], roof: 1.1, rc: 0.3, head: 'popup', tail: 'round', grille: 'mouth', rim: 'five', tips: 'dual1', spoiler: 'duck', bay: 'front' },
   p964: { name: 'Porsche 964', L: 4.25, W: 1.652, rOH: 1.0, belt: 0.68, deck: 0.7, deckR: 0.5, hoodF: 0.38, crown: -0.1, topProf: [[0, 0.44], [0.05, 0.55], [0.18, 0.6], [0.36, 0.65], [0.72, 0.7], [2.88, 0.68], [3.6, 0.6], [3.9, 0.55], [4.0, 0.48], [4.1, 0.38], [4.18, 0.31], [4.25, 0.26]], cab: [0.72, 1.18, 2.2, 2.88], roof: 1.19, rc: 0.3, lamp: { grid: ['.RR.', 'RLLR', 'RLLR', '.RR.'], xo: 0.115, top: 0.62, pod: 1, dome: 1.2 }, head: 'frog', tail: 'bar', grille: 'none', rim: 'five', tips: 'dual1', bay: 'rear' },
   nsx: { name: 'Honda NSX', L: 4.43, W: 1.81, rOH: 1.12, belt: 0.6, deck: 0.72, hoodF: 0.42, cab: [1.0, 1.6, 2.3, 2.92], roof: 1.05, rc: 0.3, head: 'popup', tail: 'bar', grille: 'none', intakes: 'side', rim: 'mesh', tips: 'dual1', bay: 'mid' },
@@ -47,6 +47,11 @@ export const BODY = {
 //            round 0..1 (eckig..oval), vb/hb = senkrechte/waagrechte Lamellen (jede n-te Spalte/Zeile bleibt stehen)
 // side: Schweller-Querschnitt ('round', 'box', 'step', 'plate'), out = wie weit er raussteht, vent = Lufteinlass vor
 // dem Hinterrad; gills = Kiemen hinter dem Vorderrad; flare/box/bolt = Kotflügel; wing = Flügel, wenn keiner gewählt ist.
+// Autos mit eigener Form-Datei (b.form): Kabinenfarben, Einsätze/Vertiefungen, Fugen, Serienflügel, Spiegel
+const FORMS = {
+  supra: SUPRA_FORM, r34: R34_FORM,
+  s14: { cabin: s14Cabin, details: s14Details, grooves: s14Grooves, wing: s14Wing, mirror: s14Mirror },
+};
 export const KIT_SETS = {
   street: {
     front: { prof: [[0, 0.0], [0.1, 0.05], [0.45, 0.075], [0.8, 0.05], [1, 0]], corner: 'round', rc: 0.36, rb: 0.12,
@@ -300,6 +305,9 @@ export function buildCarModel(st, opts = {}) {
   const lipW = faceX + 0.06, RB_LIP = 0.05;                                            // Kotflügelkante (deckt den Reifen), Rundung unten
   const archEdge = (z, y) => archDS(z, y) - WR - AIRS;                                 // < 0: sichtbare Radlauf-Öffnung
   const inArch = (ax, hwOut, z, y) => ax > 0.5 && (archEdge(z, y) < 0 || (ax < faceX + 0.01 && archD(z, y) < WR + AIR) || cutEdge(z, y) < 0);
+  // Eigene Form: hinter den Scheinwerfern folgt die Motorraumwand der zurücklaufenden Nase, sonst schneidet sie ins Lampengehäuse
+  const lampWall = (ax, y) => { if (!b.form || !b.lamp || y < b.lamp.bot - 0.05 || y > b.lamp.top + 0.05 || ax < b.lamp.x0 - 0.05) return 0;
+    const R0 = b.rcF, c = clamp(ax - (b.W / 2 - R0), 0, R0); return R0 - Math.sqrt(R0 * R0 - c * c) + prof(b.noseIn, y) + 0.1; };
   for (let iz = 0; iz < GZ; iz++) {
     const z = Zp(iz);
     if (z < 0 || z > b.L) continue;
@@ -354,7 +362,7 @@ export function buildCarModel(st, opts = {}) {
           const zl = z > m ? Math.max(m, z + k) : Math.min(m, z - k * (b.form ? 0.45 : 1));
           const rl = zl > z3 || zl < (b.form ? b.roofProf[0][0] : z0) ? -1 : roofAt(b, zl) - (b.roofCrown ?? 0.04) * (ax / 0.75) ** 2;
           const t = (y - top) / Math.max(0.05, b.roof - top);
-          const hwc = b.cabW ? b.cabW(y, top, hw0) : (hw0 - 0.1) * (1 - 0.28 * t) * Math.sqrt(Math.max(0, 1 - t ** 4));
+          const hwc = b.cabW ? b.cabW(y, top, hw0) : b.cabProf ? hw0 * prof(b.cabProf, t) : (hw0 - 0.1) * (1 - 0.28 * t) * Math.sqrt(Math.max(0, 1 - t ** 4));
           if (y <= rl && ax <= hwc) v = 2;
         } else if (roof > 0 && y > topX && y <= roof - (b.roofCrown ?? 0.04) * (ax / 0.75) ** 2) {
           const hwc = hw0 - 0.1 - (y - top) * (b.tumble ?? 0.3) - (z > z2 ? (z - z2) * 0.05 : 0);
@@ -364,7 +372,7 @@ export function buildCarModel(st, opts = {}) {
         if (v === 1 && b.bed && z > b.bed[0] && z < b.bed[1] && y > 0.5 && ax < hw0 - 0.07 && !(ad < WR + AIR + 0.07 && ax > 0.4)) v = 0; // Ladefläche (Radkästen bleiben stehen)
         // Haube ab: Motorraum folgt der Karosserieform (Wand 1-2 Voxel), Radhäuser bleiben geschlossen, Bug/Heck bleiben ganz
         if (v === 1 && bay && z > bay[0] && z < bay[1] && ax < hw - 0.09
-          && (bayKind !== 'front' || z < b.L - inset - 0.17) && (bayKind !== 'rear' || z > inset + 0.17)) {
+          && (bayKind !== 'front' || z < b.L - inset - 0.17 - lampWall(ax, y)) && (bayKind !== 'rear' || z > inset + 0.17)) {
           const zA = bayKind === 'front' ? zF : zR;                          // Achse im Motorraum
           const wellX = hw - 0.4;                                              // Innenkante Radhaus
           const tower = Math.hypot(ax - (hw - 0.34), (z - zA) * 1.1) < 0.12 && y < topX - 0.05 - Math.max(0, Math.hypot(ax - (hw - 0.34), z - zA) - 0.06) * 0.8;
@@ -1321,7 +1329,7 @@ export function buildCarModel(st, opts = {}) {
     } else {
       const roof = roofAt(b, z);
       let hwc = planHW(b, z) - 0.1 - (y - top) * (b.tumble ?? 0.3);
-      if (b.dome) { const t = (y - top) / Math.max(0.05, b.roof - top); hwc = b.cabW ? b.cabW(y, top, planHW(b, z)) + 0.04 : (planHW(b, z) - 0.1) * (1 - 0.28 * t) * Math.sqrt(Math.max(0, 1 - t ** 4)) + 0.04; }
+      if (b.dome) { const t = (y - top) / Math.max(0.05, b.roof - top); hwc = b.cabW ? b.cabW(y, top, planHW(b, z)) + 0.04 : (b.cabProf ? planHW(b, z) * prof(b.cabProf, t) : (planHW(b, z) - 0.1) * (1 - 0.28 * t) * Math.sqrt(Math.max(0, 1 - t ** 4))) + 0.04; }
       const onRoof = y > roof - (b.roofCrown ?? 0.04) * (ax / 0.75) ** 2 - r * 1.2 && z > z1 - 0.02 && z < z2 + 0.02;
       id = C.GLASS;
       const eSw = eS && ax > hwc - 0.14; // echte Seitenfläche (nicht nur Stufe der Wölbung)
@@ -1443,6 +1451,15 @@ export function buildCarModel(st, opts = {}) {
       if (hoodHole.has(ix + ',' + iz)) { g.set(ix, iy, iz, 0); continue; }   // Loch für den Lader
       hg.set(ix, iy, iz, id); g.set(ix, iy, iz, 0); n++;
       if (iy > 0 && cl.reg[I(ix, iy - 1, iz)] && !(reg[I(ix, iy - 1, iz)] && reg[I(ix, iy - 1, iz)] < 100) && !hg.get(ix, iy - 1, iz)) { hg.set(ix, iy - 1, iz, C.PAINT2); g.set(ix, iy - 1, iz, 0); }
+    }
+    if (b.form && n) { // Zellen ohne Verbindung zur Haube (geschwungene Vorderkante) bleiben an der Karosserie
+      const seen = new Uint8Array(GX * GY * GZ), D = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]], parts = [];
+      for (let iz = 0; iz < GZ; iz++) for (let iy = 0; iy < GY; iy++) for (let ix = 0; ix < GX; ix++) { if (!hg.get(ix, iy, iz) || seen[I(ix, iy, iz)]) continue;
+        const q = [[ix, iy, iz]]; seen[I(ix, iy, iz)] = 1;
+        for (let i = 0; i < q.length; i++) for (const [a, c, d] of D) { const x = q[i][0] + a, y = q[i][1] + c, z = q[i][2] + d; if (inG(x, y, z) && hg.get(x, y, z) && !seen[I(x, y, z)]) { seen[I(x, y, z)] = 1; q.push([x, y, z]); } }
+        parts.push(q); }
+      parts.sort((a, c) => c.length - a.length);
+      for (const q of parts.slice(1)) for (const [x, y, z] of q) { g.set(x, y, z, cl.g.get(x, y, z)); hg.set(x, y, z, 0); }
     }
     // Rest der Karosserie wie beim geschlossenen Auto (Scheinwerfer, Kanten bleiben exakt gleich); nur neu freigelegte Zellen (Motorraum-Wände) und Anbauteile aus dem offenen Bau
     const cut = (ix, iy, iz) => inG(ix, iy, iz) && cl.reg[I(ix, iy, iz)] && !(reg[I(ix, iy, iz)] && reg[I(ix, iy, iz)] < 100) && !hg.get(ix, iy, iz);

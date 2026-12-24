@@ -16,6 +16,7 @@ Stand: 2026-12-09 (Spielerautos 24, Motorteile 32, Felgen 48 Voxel/m).
 | Was | Datei | Ist | Soll | Notiz |
 |---|---|---|---|---|
 | Skyline R34: Leuchten, Embleme, Kennzeichen, Ladeluftkühler, Heckflügel, Füllung der Blechfugen | `src/r34Form.js` | **48 Voxel/m** | 24 bzw. 32 | bewusst feiner (2026-12-24), wie bei der Supra; Karosserie bleibt 24 |
+| S14: Leuchten, Grill, Embleme, Kennzeichen, Füllung der Blechfugen | `src/s14Form.js` | **48 Voxel/m** | 24 bzw. 32 | bewusst feiner wie beim Supra (2026-12-24); Karosserie bleibt 24 |
 | Supra: Leuchten, Embleme, Kennzeichen, Ladeluftkühler, Füllung der Blechfugen | `src/supraForm.js` | **48 Voxel/m** | 24 bzw. 32 | bewusst feiner (2026-12-24): nur so sind die Leuchten rund und die Fugen 2 cm schmal; Karosserie bleibt 24 |
 | Kulisse des Startbildschirms (Straße, Laternen, Hochbahn, Skyline) | `src/titel.js` | einfache Quader, Fassaden als Fenster-Textur ca. 0,75 m/px | 24 Voxel/m bzw. 16 px/m | nur Titelbild; Autos und Zug sind die echten Modelle aus dem Spiel. Kulisse liegt meist 25–170 m weg (Detailstufe), Straße/Laternen vorn sind noch grob |
 | Dünne Auspuffrohre (Hochrohre, Straight Pipe; Zoomies bleiben 32) | `src/carModel.js`, `src/partsModel.js` | **48 Voxel/m** | 32 (Teile) | bewusst feiner (2026-12-18): bei 32/m ist ein hohles Rohr mindestens 9 cm dick, Julius wollte sie dünner; 3 × 3 Voxel in 48/m = Ø 6 cm mit Loch |
