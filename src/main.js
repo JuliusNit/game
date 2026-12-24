@@ -1410,14 +1410,16 @@ function slotsUI() {
   return h;
 }
 // Autos, die in anderen Garagen (oder ohne Platz) stehen
+const kannTauschen = (gid) => state.infinite && ownsGar(curGarage()) && state.carGar[state.car] === gid && freeSlots(state, gid) <= 0;
 function awayCars(away, here, gp) {
   let h = '';
   const free = ownsGar(gp) ? freeSlots(state, here) : 0;
+  const tausch = kannTauschen(here); // Testmodus, alles voll: gegen das aktuelle Auto tauschen
   for (const c of away) {
-    const at = state.carGar[c.id] ? garName(state.carGar[c.id]) : 'ohne Stellplatz';
-    h += `<div class="item" data-kind="car" data-id="${c.id}"><div class="nm"><div class="k-hd"><span>${c.name}</span>${perfBadge(ownStats(c.id))}</div><div class="ds">steht in: ${at}</div></div>${free > 0 ? '<button class="own" data-act="fetch">Herholen</button>' : '<button class="lock" disabled>kein Platz frei</button>'}</div>`;
+    const at = state.carGar[c.id] ? 'steht in: ' + garName(state.carGar[c.id]) : 'gehört dir, noch ohne Stellplatz';
+    h += `<div class="item" data-kind="car" data-id="${c.id}"><div class="nm"><div class="k-hd"><span>${c.name}</span>${perfBadge(ownStats(c.id))}</div><div class="ds">${at}</div></div>${free > 0 ? '<button class="own" data-act="fetch">Herholen</button>' : tausch ? '<button class="own" data-act="tausch">Tauschen</button>' : '<button class="lock" disabled>kein Platz frei</button>'}</div>`;
   }
-  return `<div class="cat">In anderen Garagen</div><div class="note">Nehmen kannst du nur Autos, die hier stehen. Herholen braucht einen freien Platz.</div>` + h;
+  return `<div class="cat">Deine anderen Autos</div><div class="note">${free <= 0 && tausch ? 'Hier ist alles voll. Tauschen = dieses Auto kommt auf den Platz von deinem aktuellen.' : 'Nehmen kannst du nur Autos, die hier stehen. Herholen braucht einen freien Platz.'}</div>` + h;
 }
 function ownStats(id) { if (id === state.car) return stats; const s2 = JSON.parse(JSON.stringify(state)); switchCar(s2, id); return computeStats(s2); }
 const stockMeasure = (id) => measure(computeStats({ ...defaultState(), car: id, cars: [id] }));
@@ -1624,6 +1626,12 @@ $('tab-body').addEventListener('click', (e) => {
     if (!ownsGar(curGarage()) || freeSlots(state, gid) <= 0) return;
     state.carGar[id] = gid; saveState(state); audio.partSwap('car'); setParkedCars(); toast(`${carById(id).name} steht jetzt hier`, '#f39c12'); renderUI(); return;
   }
+  if (act === 'tausch') {
+    const gid = gidOf(curGarage()), id = row.dataset.id, alt = state.car, wo = state.carGar[id];
+    if (!kannTauschen(gid) || !state.cars.includes(id)) return;
+    state.carGar[id] = gid; if (wo) state.carGar[alt] = wo; else delete state.carGar[alt];
+    audio.partSwap('car'); switchCar(state, id); saveState(state); rebuildPlayerModel(); setParkedCars(); toast(`${carById(id).name} steht jetzt hier`, '#f39c12'); renderUI(); return;
+  }
   if (act === 'dep' || act === 'wd' || act === 'dep1' || act === 'wd1') {
     if (act === 'dep') { state.bank += state.money; state.money = 0; }
     if (act === 'wd') { state.money += state.bank; state.bank = 0; }
@@ -1747,7 +1755,7 @@ function ahGo(d) {
 }
 function renderAh() {
   const list = ahList(), c = list[ahIdx], eng = ENGINES[c.engine], own = state.cars.includes(c.id);
-  const btn = own ? '<button class="cur" disabled>In deiner Garage</button>' : `<button data-act="buycar" ${!canAfford(carPrice(c.id)) ? 'disabled' : ''}>Kaufen · ${fmt(carPrice(c.id))}</button>`;
+  const btn = own ? '<button class="cur" disabled>Gehört dir schon</button>' : `<button data-act="buycar" ${!canAfford(carPrice(c.id)) ? 'disabled' : ''}>Kaufen · ${fmt(carPrice(c.id))}</button>`;
   $('ah-bar').innerHTML = `<div class="ah-info"><div class="ah-nm">${c.name} <span class="yr">${c.year}</span></div><div class="ah-n">${ahIdx + 1} / ${list.length} · Gesamtwertung <b>${carRating(c.id)}</b>/100 · Klasse ${stockBadge(c.id)}</div><div class="ds">${c.desc}<br>Serienmotor: <b>${eng.name}</b> ${eng.full}</div>${btn}</div><div class="ah-bars">${bars(stockMeasure(c.id), state.cars.length ? ownMeasure() : null, c.starter ? starterExtra(c) : [])}</div>`;
 }
 $('ah-bar').addEventListener('click', (e) => {
