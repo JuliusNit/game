@@ -2,13 +2,15 @@
 // Karosserie-Raster (24 Voxel/m), feine Einsätze, Leuchtentöpfe und Blechfugen in 48 Voxel/m.
 export const CLAMP = (v, a, b) => (v < a ? a : v > b ? b : v);
 export const F = 1 / 48;
+const F48 = F;
 export const DIG = { S: ['111', '100', '111', '001', '111'], U: ['101', '101', '101', '101', '111'], P: ['111', '101', '111', '100', '100'], R: ['110', '101', '110', '101', '101'], A: ['010', '101', '111', '101', '101'], 3: ['111', '001', '011', '001', '111'], 4: ['101', '101', '111', '001', '001'] };
 export const inPoly = (P, z, y) => { let c = false; for (let i = 0, j = P.length - 1; i < P.length; j = i++) { const [a, b] = P[i], [d, e] = P[j]; if ((b > y) !== (e > y) && z < (d - a) * (y - b) / (e - b) + a) c = !c; } return c; };
 export const segD = (P, z, y, closed) => { let m = 9; for (let i = closed ? 0 : 1; i < P.length; i++) { const [a, b] = P[(i + P.length - 1) % P.length], [d, e] = P[i]; const L2 = (d - a) ** 2 + (e - b) ** 2, t = CLAMP(((z - a) * (d - a) + (y - b) * (e - b)) / L2, 0, 1); m = Math.min(m, Math.hypot(z - a - t * (d - a), y - b - t * (e - b))); } return m; };
 
 // K = Werkzeuge aus carModel (Raster reg, Farben C, pput = Feinvoxel 48/m)
 export function formTools(K) {
-  const { reg, I, X, Y, Zp, GX, GY, GZ, r, C, b, pput } = K, F = K.F ?? 1 / 48;
+  const F = K.F ?? F48;   // Kantenlänge der Einsätze (R34: 1/24, Tuningteile bleiben feiner)
+  const { reg, I, X, Y, Zp, GX, GY, GZ, r, C, b, pput } = K;
   const solid = (v) => v === 1 || v >= 100;
   const front = (ix, iy) => { for (let iz = GZ - 1; iz > GZ / 2; iz--) if (solid(reg[I(ix, iy, iz)])) return iz; return -1; };
   const back = (ix, iy) => { for (let iz = 0; iz < GZ / 2; iz++) if (solid(reg[I(ix, iy, iz)])) return iz; return -1; };
@@ -88,7 +90,8 @@ export function formTools(K) {
 // Werkzeuge für echte Rillen: die Karosserie-Voxel auf der Linie werden herausgenommen und in 48 Voxel/m bis auf einen
 // 2 cm schmalen Spalt wieder gefüllt (in der Farbe, die dort lag – auch mit Folie). Läuft nach dem Färben auf dem Raster g.
 export function grooveTools(K) {
-  const { g, reg, I, X, Y, Zp, GX, GY, GZ, PAD, r, C, inLid, pput, bodyIds, lidOpen } = K, F = K.F ?? 1 / 48;   // F = Feinraster (NSX: = Karosserie-Raster)
+  const F = K.F ?? F48;
+  const { g, reg, I, X, Y, Zp, GX, GY, GZ, PAD, r, C, inLid, pput, bodyIds, lidOpen } = K;
   const N = Math.round(r / F), done = new Set();
   // Rille: Zelle (ix,iy,iz), Richtung nach innen d, cut(x, y, z) = Fein-Zelle liegt im Spalt
   const groove = (ix, iy, iz, d, cut, back = C.GAP) => {
@@ -101,7 +104,7 @@ export function grooveTools(K) {
       if (cut(x, y, z)) any = true; else fill.push([x, y, z]);
     }
     if (!any) return;
-    done.add(key); g.set(ix, iy, iz, 0); g.set(jx, jy, jz, back);
+    done.add(key); g.set(ix, iy, iz, 0); if (!K.F || reg[I(jx, jy, jz)] === 1) g.set(jx, jy, jz, back);   // R34: Leuchten hinter der Fuge nicht überfärben
     for (const [x, y, z] of fill) pput(x, y, z, id);
   };
   const outer = (iy, iz, s) => { for (let ix = s > 0 ? GX - 1 : 0; ix !== GX / 2; ix -= s) if (g.get(ix, iy, iz)) return ix; return -1; };

@@ -1,6 +1,6 @@
 // Nissan Silvia S14 (Kouki) nach Fotos (Julius, 2026-12-24): Form in Metern, Höhen ab Unterkante Karosserie, z = 0 Heck … 4,5 Bug.
-// Karosserie 24 Voxel/m; Leuchten, Grill, Kennzeichen, Embleme und Fugenfüllung 48 Voxel/m (Werkzeuge: formTools.js).
-import { F, inPoly, segD, formTools, grooveTools } from './formTools.js';
+// Alles in 24 Voxel/m (Julius, 2026-12-24), auch Leuchten, Grill, Kennzeichen und Fugen; nur Tuningteile sind feiner.
+import { inPoly, segD, formTools } from './formTools.js';
 
 export const S14 = {
   form: 's14', archTight: true, name: 'Nissan Silvia S14', L: 4.5, W: 1.73, rOH: 1.05, belt: 0.72, deck: 0.75, hoodF: 0.5, cab: [0.7, 1.4, 2.42, 3.08], roof: 1.165, rc: 0.4,
@@ -11,7 +11,7 @@ export const S14 = {
   plan: [[0, 0.865], [1.5, 0.865], [1.8, 0.845], [2.7, 0.845], [3.05, 0.865], [4.5, 0.865]],
   sect: [[0, 0], [0.12, 0], [0.16, 0.012], [0.5, 0.012], [0.6, 0.016], [0.625, 0.045], [0.72, 0.06], [0.9, 0.1]],   // Lichtkante auf Höhe des Türgriffs
   noseIn: [[0, 0.02], [0.05, 0], [0.083, 0], [0.09, 0.04], [0.25, 0.03], [0.26, 0], [0.37, 0], [0.38, 0.045], [0.46, 0.075], [0.5, 0.11], [0.56, 0.2]],
-  tailIn: [[0, 0.14], [0.08, 0.085], [0.17, 0.035], [0.25, 0], [0.45, 0], [0.49, 0.02], [0.5, 0.05], [0.66, 0.05], [0.7, 0.075], [0.74, 0.1], [0.9, 0.12]],
+  tailIn: [[0, 0.14], [0.08, 0.085], [0.17, 0.035], [0.25, 0], [0.45, 0], [0.49, 0.02], [0.5, 0.05], [0.665, 0.05], [0.7, 0.075], [0.74, 0.1], [0.9, 0.12]],
   lid: [[0.05, 0.655], [0.68, 0.655], [3.08, 0.7], [3.9, 0.66], [4.15, 0.615], [4.25, 0.57], [4.32, 0.47], [4.36, 0.32], [4.5, 0.29]], hoodNose: 0.06,
   topProf: [[0, 0.715], [0.12, 0.735], [0.5, 0.752], [0.9, 0.76], [1.6, 0.752], [2.6, 0.73], [3.08, 0.715], [3.45, 0.69], [3.8, 0.635], [4.05, 0.58], [4.25, 0.53], [4.4, 0.48], [4.5, 0.43]],
   roofProf: [[0.62, 0.75], [0.8, 0.835], [1.0, 0.925], [1.2, 1.005], [1.4, 1.07], [1.6, 1.12], [1.8, 1.15], [2.0, 1.163], [2.2, 1.155], [2.42, 1.115], [2.6, 1.02], [2.8, 0.895], [3.08, 0.715]],
@@ -35,87 +35,75 @@ export function s14Cabin(C, { ax, y, z, hwc, eT, top, r, roofId, upper }) {
   return eT || y > 1.04 ? roofId : upper;
 }
 
-const FONT = { S: ['111', '100', '111', '001', '111'], I: ['1', '1', '1', '1', '1'], L: ['100', '100', '100', '100', '111'], V: ['101', '101', '101', '101', '010'], A: ['010', '101', '111', '101', '101'], 1: ['01', '11', '01', '01', '01'], 4: ['101', '101', '111', '001', '001'] };
-
 export function s14Details(K) {
-  const { reg, I, X, Y, Zp, GX, GZ, r, C, KF, KR, pput } = K;
-  const { mapF, mapB, surf, sink, inlay, smooth, pot, lampBox } = formTools(K);
-  // Kennzeichenschrift: dir 1 = vorn, -1 = hinten; y0 Unterkante des Schilds, off Tiefe des Schilds, yS Höhe der Bezugsfläche
-  const plateText = (M, txt, y0, dir, off, yS) => { const w = [...txt].reduce((n, c) => n + FONT[c][0].length + 1, -1); let u = 0;
-    for (const c of txt) { FONT[c].forEach((row, q) => [...row].forEach((v, k) => { if (v !== '1') return;
-      const x = dir * (u + k - Math.floor(w / 2) + 0.5) * F, y = y0 + (5.5 - q) * F; pput(x, y, surf(M, 0.02, yS || y) - dir * (off - F / 2), C.PLATETXT); })); u += FONT[c][0].length + 1; } };
-  // Leuchtenschale: die äußerste Karosserie-Schicht (auch um die Ecke) wird durch Feinvoxel ersetzt. fn(ax, z, j) → Farbe
-  const shell = (iy0, iy1, zTest, fn) => { const cells = [];
-    for (let iy = iy0; iy < iy1; iy++) for (let iz = 1; iz < GZ - 1; iz++) { if (!zTest(Zp(iz))) continue; for (let ix = 1; ix < GX - 1; ix++) {
-      if (reg[I(ix, iy, iz)] !== 1) continue; const o = Zp(iz) > 2 ? 1 : -1, sx = X(ix) > 0 ? 1 : -1, eZ = !reg[I(ix, iy, iz + o)], eX = !reg[I(ix + sx, iy, iz)];
-      if ((eZ || eX) && fn(Math.abs(X(ix)), Zp(iz), 1)) cells.push([ix, iy, iz, o, sx]); } }
-    for (const [ix, iy, iz, o, sx] of cells) { reg[I(ix, iy, iz)] = 0;
-      for (const q of [I(ix, iy, iz - o), I(ix - sx, iy, iz)]) if (reg[q] === 1) reg[q] = 100 + C.HOUSING;
-      for (let a = 0; a < 2; a++) for (let c = 0; c < 2; c++) for (let e = 0; e < 2; e++) { const dx = (a - 0.5) * F, dz = (e - 0.5) * F, q = fn(Math.abs(X(ix) + dx), Zp(iz) + dz, (iy - iy0) * 2 + c);
-        if (q) pput(X(ix) + dx, Y(iy) + (c - 0.5) * F, Zp(iz) + dz, q); } } };
+  const { reg, I, X, Zp, GX, GZ, r, C, KF, KR } = K;
+  const { front, back, mapF, mapB, sink, lampBox } = formTools(K);
+  const col = (ix) => Math.floor(Math.abs(X(ix)) / r + 1e-6);              // Spalte ab Fahrzeugmitte, 0 = innen
+  // Spalten/Zeilen durchgehen: fn(c, iy, ix) → [Farbe, Tiefe in Voxeln] füllt von dort bis zur nächsten Wand
+  const fill = (rear, c0, c1, y0, y1, fn) => { const s = rear ? 1 : -1;
+    for (let iy = y0; iy <= y1; iy++) for (let ix = 0; ix < GX; ix++) { const c = col(ix); if (c < c0 || c > c1) continue; const q = fn(c, iy, ix); if (!q) continue;
+      const f = q[2] ?? (rear ? back(ix, iy) : front(ix, iy)); if (f < 0) continue;
+      for (let k = q[1], n = 0; n < 8; k++, n++) { const i = I(ix, iy, f + s * k); if (reg[i] && n) break; reg[i] = 100 + q[0]; } } };
+  // Leuchtenschale: färbt die äußerste Karosserie-Schicht, auch um die Ecke. fn(Spalte, ax, z, Zeile) → Farbe
+  const shell = (y0, y1, zTest, fn) => { const cells = [];
+    for (let iy = y0; iy <= y1; iy++) for (let iz = 1; iz < GZ - 1; iz++) { const z = Zp(iz); if (!zTest(z)) continue; for (let ix = 1; ix < GX - 1; ix++) {
+      if (reg[I(ix, iy, iz)] !== 1 || (reg[I(ix, iy, iz + (z > 2 ? 1 : -1))] && reg[I(ix + (X(ix) > 0 ? 1 : -1), iy, iz)])) continue;
+      const id = fn(col(ix), Math.abs(X(ix)), z, iy); if (id) cells.push([I(ix, iy, iz), id]); } }
+    for (const [i, id] of cells) reg[i] = 100 + id; };
+  // Lage der Außenfläche in der Mitte (Zeile iy), bevor etwas ausgehöhlt wird
+  const noseZ = front(GX / 2, 7), tailZ = back(GX / 2, 8);
 
-  // --- Scheinwerfer: flach, nach außen höher; innen Reflektor mit Riffelglas, Projektorlinse, außen die abgesetzte Eckleuchte ---
-  const lampF = (ax, y) => ax > 0.25 && ax < 0.85 && y > 0.375 && y < Math.min(0.5, 0.45 + (ax - 0.25) * 0.35) - (ax > 0.835 ? 0.03 : 0);
-  const y0 = 0.4375, HP = lampBox(lampF, [[0.34, y0, 0.05], [0.44, y0, 0.05], [0.552, y0, 0.0625], [0.68, y0, 0.05], [0.76, y0, 0.05]], 0.042);
-  // Eckleuchte läuft um die Ecke: ihre Seitenfläche ist Klarglas statt Gehäusewand
+  // --- Scheinwerfer hinter Glas (Zeile 9-11): Reflektor, Projektorlinse, Steg, Eckleuchte ---
+  const lampF = (ax, y) => ax > 0.25 && ax < 0.85 && y > 0.375 && y < Math.min(0.5, 0.462 + Math.max(0, ax - 0.33));
+  lampBox(lampF, [[0.34, 0.4375, 0.05], [0.44, 0.4375, 0.05], [0.552, 0.4375, 0.06], [0.68, 0.4375, 0.05], [0.76, 0.4375, 0.05]], 0.042);
+  fill(false, 6, 20, 9, 11, (c, iy, ix) => { const f = front(ix, iy); if (f < 0 || reg[I(ix, iy, f)] !== 100 + C.LENS) return null;
+    if (c <= 10) return iy === 10 && (c === 8 || c === 9) ? [C.LED, 2] : [c === 10 || iy === 9 ? C.CHROME : C.REVERSE, 2];
+    if (c <= 14) return c === 12 || c === 13 ? [iy === 10 ? C.LED : C.LAMPL, 1] : [iy === 10 ? C.CHROME : C.INTAKE, 1];
+    return c === 15 ? [C.HOUSING, 1] : [c % 2 ? C.LENSG : C.REVERSE, 1]; });
+  // Eckleuchte läuft um die Ecke: Seitenfläche Klarglas statt Gehäusewand
   for (let iy = 9; iy < 12; iy++) for (let iz = 0; iz < GZ; iz++) for (let ix = 0; ix < GX; ix++) { const q = I(ix, iy, iz), sx = X(ix) > 0 ? 1 : -1; if (Zp(iz) > 3.9 && reg[q] === 100 + C.HOUSING && !reg[I(ix + sx, iy, iz)] && Math.abs(X(ix)) > 0.8) reg[q] = 100 + (iz % 2 ? C.LENSG : C.REVERSE); }
-  // Ebene der Einsätze: knapp hinter dem Glas an seiner Oberkante, folgt der Rundung der Nase
-  const top = (ax) => 0.45 + (Math.min(ax, 0.39) - 0.25) * 0.35;
-  const face = (M, x) => smooth(M, x, Math.min(0.49, top(x)));
-  inlay(mapF, 0.255, 0.485, 0.377, 0.5, (x, y) => { if (y > top(x)) return null;
-    const j = Math.round((y - 0.375) / F - 0.5), i = Math.floor(x / F), rim = x < 0.275 || x > 0.468 || j === 0 || y > top(x) - F;
-    return rim ? [C.CHROME, 0.044] : Math.hypot(x - 0.385, y - y0) < 0.03 ? [C.LED, 0.075] : [i % 2 ? C.LENSG : C.REVERSE, 0.065]; }, 0.1, face);
-  pot(mapF, ...HP[2], -0.1, (d) => (d > 0.052 ? [C.CHROME, 0] : d > 0.034 ? [C.INTAKE, F] : d > 0.02 ? [C.LAMPL, F * 0.5] : [C.LED, 0]), 0.06);
-  inlay(mapF, 0.622, 0.645, 0.377, 0.5, () => [C.HOUSING, 0.02], 0.12, face);                      // Steg zur Eckleuchte
-  inlay(mapF, 0.646, 0.84, 0.377, 0.5, (x, y) => { const j = Math.floor((y - 0.375) / F), i = Math.floor(x / F);
-    return j === 0 || j === 5 ? [C.CHROME, 0.044] : [i % 2 ? C.REVERSE : C.LENSG, 0.055]; }, 0.1, face);
 
-  // --- Grill: dunkler Rahmen, dahinter Rautengitter ---
-  sink(mapF, (ax, y) => (ax < 0.25 && y > 0.375 && y < 0.458 ? 2 * r : 0), C.GRILLE, false);
-  inlay(mapF, 0, 0.25, 0.375, 0.458, (x, y) => { const j = Math.floor((y - 0.375) / F + 1e-6), i = Math.floor(x / F);
-    return j === 0 || j === 3 || x > 0.23 ? [C.HUB, 0.004] : (i + j) % 2 ? [C.HUB, 0.03] : null; }, 0.05);
+  // --- Grill: zwei Voxel tief, Gitter dahinter ---
+  { const at = new Map(); for (let iy = 9; iy < 11; iy++) for (let ix = 0; ix < GX; ix++) at.set(ix + ',' + iy, front(ix, iy));
+    sink(mapF, (ax, y) => (ax < 0.25 && y > 0.375 && y < 0.458 ? 2 * r : 0), C.GRILLE, false);
+    fill(false, 0, 5, 9, 10, (c, iy, ix) => ((ix + iy) % 2 || c === 5 ? [C.HUB, 1, at.get(ix + ',' + iy)] : null)); }
+  shell(11, 11, (z) => z > 4.2, (c) => (c === 0 ? C.CHROME : 0));                                     // Wappen auf der Haubenkante
 
   if (!KF) {
-    // --- Stoßstange: tiefer Einlass mit Gitter und Streben, Nebelscheinwerfer und Blinker in eigenen Taschen, Lippe ---
-    sink(mapF, (ax, y) => (y > 0.083 && y < 0.25 && ax < 0.335 ? 0.17 : 0), C.GRILLE, false);
-    inlay(mapF, 0, 0.33, 0.085, 0.25, (x, y) => { const i = Math.floor(x / F), j = Math.floor((y - 0.0835) / F);
-      return x > 0.27 && x < 0.292 ? [C.TRIM, 0.045] : j === 3 ? [C.TRIM, 0.06] : (i + j) % 2 ? [C.HOUSING, 0.125] : null; }, 0.15);
+    // --- Stoßstange: tiefer Einlass mit Gitter und Streben, Nebelscheinwerfer in Taschen, Blinker um die Ecke ---
+    const at = new Map(); for (let iy = 2; iy < 6; iy++) for (let ix = 0; ix < GX; ix++) at.set(ix + ',' + iy, front(ix, iy));
+    const f0 = (ix, iy) => at.get(ix + ',' + iy);
+    shell(4, 5, (z) => z > 4.02, (c, ax, z) => (c < 12 ? 0 : c === 12 || z < 4.06 ? C.HOUSING : C.BLINK));
+    sink(mapF, (ax, y) => (y > 0.083 && y < 0.25 && ax < 0.333 ? 4 * r : 0), C.GRILLE, false);
+    fill(false, 0, 7, 2, 5, (c, iy, ix) => (c === 6 ? [C.TRIM, 1, f0(ix, iy)] : (ix + iy) % 2 ? [C.HOUSING, 3, f0(ix, iy)] : null));
     sink(mapF, (ax, y) => (y > 0.083 && y < 0.25 && ax > 0.375 && ax < 0.5 ? 2 * r : 0), C.INTAKE, false);
-    inlay(mapF, 0.385, 0.49, 0.104, 0.21, (x, y) => { const e = x < 0.396 || x > 0.479 || y < 0.125 || y > 0.1875; return e ? [C.HOUSING, 0.02] : [Math.floor(x / F) % 2 ? C.REVERSE : C.LENSG, 0.035]; }, 0.08);
-    shell(4, 6, (z) => z > 4.02, (ax, z, j) => (ax < 0.5 ? null : j === 0 || ax < 0.52 || z < 4.05 ? C.HOUSING : C.BLINK));
-    // Kennzeichen vorn: Halter und Schild
-    inlay(mapF, 0, 0.187, 0.1042, 0.2915, (x, y) => (x > 0.1667 || y < 0.125 || y > 0.2708 ? [C.TRIM, -0.012] : [C.PLATE, -0.012]), 0.05, (M) => surf(M, 0.02, 0.3));
-    plateText(mapF, 'S14', 0.125, 1, -0.012, 0.3);
+    fill(false, 9, 10, 3, 4, (c, iy, ix) => [c === 9 ? C.LENSG : C.REVERSE, 1, f0(ix, iy)]);
+    fill(false, 0, 5, 3, 5, (c, iy) => [c === 5 ? C.TRIM : iy === 4 && c !== 1 && c !== 4 ? C.PLATETXT : C.PLATE, 0, noseZ]);     // Kennzeichen im Halter
   }
 
-  // --- Rückleuchten: durchgehendes schwarzes Band; je Seite Rückfahrlicht, zweimal Rot, Blinker, um die Ecke Rot ---
-  shell(12, 15, (z) => z < 0.36, (ax, z, j) => {
-    const H = C.HOUSING, rib = j === 2; if (j === 0 || j === 5) return H;                 // Rahmen oben und unten, Querriffel im Glas
-    if (ax > 0.667) return z < 0.2 ? (ax < 0.688 ? H : C.BLINK) : z < 0.222 ? H : z < 0.325 ? C.TAIL2 : H;
-    if (ax > 0.208 && ax < 0.292) return rib ? C.LENSG : C.REVERSE;
-    if (ax > 0.4583 && ax < 0.4792) return C.INTAKE;                                          // Fuge der Heckklappe
-    return ax > 0.3125 && ax < 0.6458 ? (rib ? C.CALIPER : C.TAIL) : H;
+  // --- Rückleuchten (Zeile 12-15): schwarzes Band, Leuchten zwei Voxel hoch, um die Ecke herum ---
+  shell(12, 15, (z) => z < 0.36, (c, ax, z, iy) => {
+    if (iy === 12 || iy === 15) return C.HOUSING;
+    if (ax > 0.667) return z < 0.2 ? C.BLINK : z < 0.24 ? C.HOUSING : z < 0.32 ? C.TAIL2 : C.HOUSING;
+    if (c === 0) return C.CHROME;                                                                     // Emblem
+    if (c === 5 || c === 6) return C.REVERSE;
+    return (c >= 8 && c <= 10) || (c >= 12 && c <= 14) ? C.TAIL : C.HOUSING;
   });
-  // Emblem: Chromring mit Balken
-  { const zc = surf(mapB, 0.02, 0.5) - F * 0.5; for (let i = 0; i < 3; i++) for (let j = -2; j < 2; j++) { const x = (i + 0.5) * F, y = 0.5625 + (j + 0.5) * F, out = i === 2 ? (j === -1 || j === 0) : (j === -2 || j === 1); if (out && !(i === 2 && Math.abs(j + 0.5) > 1)) for (const s of [1, -1]) { for (let k = 0; k < 4; k++) pput(s * x, y, zc + (k + 0.5) * F, C.CHROME); } } }
+  // Blenden zwischen den Leuchten einen Voxel vertieft: die Gläser stehen plastisch davor
+  for (let iy = 13; iy < 15; iy++) for (let ix = 0; ix < GX; ix++) { const c = col(ix); if (!((c >= 1 && c <= 4) || c === 7 || c === 11 || c === 15)) continue;
+    const f = back(ix, iy); if (f < 0 || reg[I(ix, iy, f)] !== 100 + C.HOUSING) continue; reg[I(ix, iy, f)] = 0; reg[I(ix, iy, f + 1)] = 100 + C.INTAKE; }
 
-  // --- Heckstoßstange: schwarze Mulde mit Kennzeichen, Rückstrahlern links und rechts, Unterkante mit Ausschnitt ---
+  // --- Heckstoßstange: schwarze Mulde mit Kennzeichen und Rückstrahlern ---
   if (!KR) {
-    sink(mapB, (ax, y) => ((y > 0.25 && y < 0.375 && ax < 0.46) || (y > 0.125 && y < 0.375 && ax < 0.3) ? r : 0), C.TRIM, false, C.TRIM);
-    inlay(mapB, 0.312, 0.44, 0.27, 0.355, (x, y) => (y < 0.292 || y > 0.333 ? null : [C.TAIL2, 0.012]), 0.05);
+    sink(mapB, (ax, y) => ((y > 0.25 && y < 0.375 && ax < 0.46) || (y > 0.125 && y < 0.375 && ax < 0.29) ? r : 0), C.TRIM, false, C.TRIM);
+    fill(true, 8, 9, 7, 7, () => [C.TAIL2, 0, tailZ]);
     sink(mapB, (ax, y) => (y < 0.083 && ax < 0.7 ? 2 * r : 0), C.TRIM, false, C.TRIM);
-  }
-  const p0 = KR ? 0.292 : 0.1875;
-  inlay(mapB, 0, 0.23, p0, p0 + 7 * F, (x) => (x < 0.229 ? [C.PLATE, KR ? -F : 0.02] : null), 0.045, (M, x, y) => surf(M, 0.02, KR ? y : 0.3));
-  plateText(mapB, 'SILVIA', p0, -1, KR ? -F : 0.02, KR ? 0 : 0.3);
-  // dritte Bremsleuchte in der Kante der Heckklappe
-  sink(mapB, (ax, y) => (y > 0.667 && y < 0.708 && ax < 0.167 ? r : 0), C.HOUSING, false, C.GAP);
-  inlay(mapB, 0, 0.16, 0.667, 0.708, () => [C.TAIL2, 0.008], 0.05);
-  // Silvia-Wappen auf der Haube
-  { const y = 0.479, z = surf(mapF, 0.02, 0.44) + 0.005; for (const [i, j] of [[0, 1], [1, 1], [0, 0], [1, 0], [0, -1]]) for (const s of [1, -1]) for (let k = 0; k < 4; k++) pput(s * (i + 0.5) * F, y + j * F, z - k * F, i ? C.CHROME : C.HUB); }
+    fill(true, 0, 4, 4, 7, (c, iy) => [(iy === 5 || iy === 6) && c !== 1 && c !== 4 ? C.PLATETXT : C.PLATE, 0, tailZ]);
+  } else shell(7, 9, (z) => z < 0.4, (c, ax, z, iy) => (c < 5 ? (iy === 8 && c !== 1 && c !== 4 ? C.PLATETXT : C.PLATE) : 0));
+  sink(mapB, (ax, y) => (y > 0.667 && y < 0.708 && ax < 0.167 ? r : 0), C.TAIL2, false, C.GAP);       // dritte Bremsleuchte
   // Seitenblinker im Kotflügel
-  for (const s of [1, -1]) for (let iz = 0; iz < GZ; iz++) { const z = Zp(iz); if (z < 2.98 || z > 3.07) continue; const iy = Math.floor(0.44 / r);
-    for (let ix = s > 0 ? GX - 1 : 0; ix !== GX / 2; ix -= s) if (reg[I(ix, iy, iz)]) { for (let e = 0; e < 2; e++) pput(X(ix) + s * (r / 2 + F / 2), (iy + 0.5) * r - F / 2, Zp(iz) + (e - 0.5) * F, C.BLINK); break; } }
+  for (const s of [1, -1]) for (let iz = 0; iz < GZ; iz++) { const z = Zp(iz); if (z < 2.98 || z > 3.07) continue;
+    for (let ix = s > 0 ? GX - 1 : 0; ix !== GX / 2; ix -= s) if (reg[I(ix, 10, iz)]) { reg[I(ix, 10, iz)] = 100 + C.BLINK; break; } }
 }
 
 // Serienspoiler: flacher Bogen auf der Heckklappe, in der Mitte mit Luft darunter, außen läuft er auf das Blech aus
@@ -137,26 +125,31 @@ export function s14Mirror({ put, r, upper, C }) {
   for (let x = 0.74; x < 0.88; x += r / 2) for (const z of [2.7, 2.74]) for (const s of [1, -1]) put(s * x, 0.77, z, C.TRIM);
 }
 
-const f0 = (k) => (k + 0.5) * F, zf = (z) => (Math.floor((z + 0.34) / F) + 0.5) * F - 0.34, yf = (y) => f0(Math.floor(y / F));
+// Blechfugen als echte Rillen: ein Voxel breit und tief, dahinter dunkler Lack
 export function s14Grooves(K) {
-  const { g, Zp, GX, GY, GZ, X, PAD, r, C, KF, KR, pput } = K;
-  const { N, outer, groove, sideLines, lidGroove, arm } = grooveTools(K);
-  const dF = zf(2.88), dR = zf(1.66), sill = yf(0.135), bF = yf(0.36), bR = yf(0.43);
-  sideLines([
-    [[dR, 0.8], [dR, sill], [dF, sill], [dF, 0.76]],                             // Tür
-    [[dR, sill], [1.45, sill]], [[dF, sill], [3.2, sill]],                                           // Schwellerkante
-    ...(KR ? [] : [[[0.1, bR], [0.7, bR]]]), ...(KF ? [] : [[[3.95, bF], [4.4, bF]]]),              // Stoßstangenfugen
-  ], [[zf(0.6), yf(0.52)], [zf(0.6), yf(0.66)], [zf(0.78), yf(0.66)], [zf(0.78), yf(0.52)]], 0.8);
-  // Türgriff: Mulde, darüber die Klappe 1 Feinvoxel erhaben, hinten das Schloss
-  for (const s of [1, -1]) { const iy = Math.floor(0.6 / r); for (let iz = 0; iz < GZ; iz++) { const z = Zp(iz); if (z < 1.74 || z > 1.95) continue; const ix = outer(iy, iz, s); if (ix < 0) continue;
-    const id = g.get(ix, iy, iz); groove(ix, iy, iz, [-s, 0, 0], (x, y) => y - iy * r < F);
-    for (let e = 0; e < N; e++) pput(X(ix) + s * (r / 2 + F / 2), iy * r + r - F / 2, iz * r - PAD + (e + 0.5) * F, z < 1.78 ? C.CHROME : id); } }
-  lidGroove();
-  // Heckklappe: Fuge außen und vor der Heckscheibe
-  const lid = (x, z) => Math.abs(x) < 0.655 && z < 0.6;
-  for (let iz = 1; iz < GZ; iz++) for (let ix = 1; ix < GX - 1; ix++) { const x = X(ix), z = Zp(iz); if (z < 0.05 || z > 0.7 || lid(x, z) || !(lid(x + r, z) || lid(x - r, z) || lid(x, z - r))) continue;
-    for (let iy = GY - 1; iy > 1; iy--) if (g.get(ix, iy, iz)) { const cx = (a) => X(Math.floor(a / r + GX / 2 + 1e-6)), cz = (a) => Zp(Math.floor((a + PAD) / r + 1e-6));
-      groove(ix, iy, iz, [0, -1, 0], (xx, yy, zz) => [[F, 0], [-F, 0], [0, -F]].some(([a, c]) => lid(cx(xx + a), cz(zz + c)))); break; } }
-  arm(0.55, 2.98, -0.05, 2.93); arm(-0.1, 3.03, -0.62, 2.9);                                      // Scheibenwischer
-  arm(0, 0.72, -0.34, 0.8);
+  const { g, reg, I, X, Y, Zp, GX, GY, GZ, PAD, r, C, KF, KR, inLid, lidOpen, bodyIds } = K;
+  const zc = (z) => Zp(Math.floor((z + PAD) / r + 1e-6)), yc = (y) => Y(Math.floor(y / r + 1e-6)), done = new Set();
+  const groove = (ix, iy, iz, d, back = C.GAP) => { const k = I(ix, iy, iz); if (done.has(k) || reg[k] !== 1 || !bodyIds.has(g.get(ix, iy, iz))) return;
+    const j = [ix + d[0], iy + d[1], iz + d[2]], b = g.get(...j); if (!b || b === C.GLASS || done.has(I(...j))) return;
+    done.add(k); g.set(ix, iy, iz, 0); g.set(...j, back); };
+  const outer = (iy, iz, s) => { for (let ix = s > 0 ? GX - 1 : 0; ix !== GX / 2; ix -= s) if (g.get(ix, iy, iz)) return ix; return -1; };
+  const topOf = (ix, iz) => { for (let iy = GY - 1; iy > 1; iy--) if (g.get(ix, iy, iz)) return iy; return -1; };
+  const dF = zc(2.88), dR = zc(1.66), sill = yc(0.135), bF = yc(0.355), bR = yc(0.43);
+  const LINES = [[[dR, 0.8], [dR, sill], [dF, sill], [dF, 0.76]], [[dR, sill], [1.45, sill]], [[dF, sill], [3.2, sill]],   // Tür, Schwellerkante
+    ...(KR ? [] : [[[0.1, bR], [0.7, bR]]]), ...(KF ? [] : [[[3.95, bF], [4.35, bF]]])];                                   // Stoßstangenfugen
+  const t0 = zc(0.58), t1 = zc(0.78), u0 = yc(0.52), u1 = yc(0.68), TANK = [[t0, u0], [t0, u1], [t1, u1], [t1, u0]];        // Tankdeckel nur rechts
+  for (const s of [1, -1]) for (let iz = 0; iz < GZ; iz++) for (let iy = 1; Y(iy) < 0.8; iy++) { const y = Y(iy), z = Zp(iz);
+    if (!LINES.some((P) => segD(P, z, y) < r * 0.4) && !(s < 0 && segD(TANK, z, y, true) < r * 0.4)) continue;
+    const ix = outer(iy, iz, s); if (ix >= 0 && Math.abs(X(ix)) > 0.5) groove(ix, iy, iz, [-s, 0, 0]); }
+  // Türgriff: Mulde mit Schloss
+  for (const s of [1, -1]) for (let iz = 0; iz < GZ; iz++) { const z = Zp(iz); if (z < 1.75 || z > 1.95) continue; const ix = outer(14, iz, s); if (ix < 0) continue;
+    if (z < 1.79) g.set(ix, 14, iz, C.CHROME); else groove(ix, 14, iz, [-s, 0, 0], C.TRIM); }
+  // Haube und Heckklappe
+  const rim = (lid, z0, z1) => { for (let iz = 1; iz < GZ - 1; iz++) for (let ix = 1; ix < GX - 1; ix++) { const x = X(ix), z = Zp(iz); if (z < z0 || z > z1 || lid(x, z) || !(lid(x + r, z) || lid(x - r, z) || lid(x, z + r) || lid(x, z - r))) continue;
+    const iy = topOf(ix, iz); if (iy > 0) groove(ix, iy, iz, [0, -1, 0]); } };
+  if (!lidOpen) rim((x, z) => inLid(Math.abs(x), z), 2.9, 4.4);
+  rim((x, z) => Math.abs(x) < 0.655 && z < 0.6, 0.05, 0.7);
+  // Scheibenwischer: dunkle Linie auf der Scheibe
+  const arm = (xa, za, xb, zb) => { for (let i = 0; i <= 40; i++) { const ix = Math.floor((xa + (xb - xa) * i / 40) / r + GX / 2), iz = Math.floor((za + (zb - za) * i / 40 + PAD) / r), iy = topOf(ix, iz); if (iy > 0 && g.get(ix, iy, iz) === C.GLASS) g.set(ix, iy, iz, C.HEATER); } };
+  arm(0.55, 2.98, -0.05, 2.9); arm(-0.1, 2.98, -0.62, 2.84); arm(0, 0.76, -0.34, 0.84);
 }
