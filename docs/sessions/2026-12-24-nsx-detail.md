@@ -10,6 +10,11 @@
 - **Wann:** `Car.syncModel` ruft `fahrt` auf (Spieler und Gegner). Ab 3 km/h auf, nach 2 s Stand zu. Nachts bleiben sie beim Spieler auch im Stand oben, sonst wäre das Licht weg. In der Garage zu, im Menü „Licht“ zum Ansehen auf.
 - Neue Form-Werte: `wellArc` (Kotflügel folgt dem Rad als Bogen), `tipOwn`/`tipZ`/`tipEnd` (eigene Endrohre), `tailDiff` (Heck unten voll mit Diffusor), `seat` (Innenfarbe).
 
+## Nachtrag: alles in 24 Voxel/m
+- Julius: „in 24 voxeln alles außer tuning teile“, die Lampen in den Klappen dürfen 32 haben, weil sie Tuning-Teile sind.
+- `vox24: true` im NSX: `lput` und die Werkzeuge aus `formTools.js` (Parameter `F`) laufen im Karosserie-Raster. Leuchten und Gitter werden mit `paint` direkt ins Raster geschnitten. Lampen: eigenes Netz `pop.lamp` (6 × 4 Voxel, 32/m).
+- Schriftzug „NSX“ am Heck und auf dem Kennzeichen entfallen (bei 24/m nicht lesbar), Endrohre sind eckig.
+
 ## Geprüft
 - `tools/kitcheck.mjs nsx`: 165 Teile-Mischungen, 0 Fehler. Die 10 anderen Autos sind Voxel für Voxel gleich wie vorher auf `main`.
 - Bodenfreiheit: alle Fahrwerke × 3 Bodykits, tiefster Punkt 3,3 cm.
