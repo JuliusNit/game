@@ -51,7 +51,7 @@ export const CARS = [
   { id: 'e24', wb: 2.625, wr: 0.32, ride: 0.14, body: 'e24', name: 'BMW 635 CSi (E24)', year: 1985, engine: 'm30', gears: 5, paint: 2, grip: 1.0, bias: 0.53,
     real: { ps: 218, nm: 310, kg: 1470, t100: 8.0, top: 225 },
     desc: 'Haifischnase und Reihensechser. Elegantes Gran-Turismo-Coupé der 80er.' },
-  { id: 'mustang', wb: 2.74, wr: 0.33, ride: 0.15, body: 'mustang', name: 'Ford Mustang Fastback', year: 1967, engine: 'ford289', gears: 4, paint: 10, grip: 0.95, bias: 0.56,
+  { id: 'mustang', wb: 2.74, wr: 0.33, ride: 0.2, body: 'mustang', name: 'Ford Mustang Fastback', year: 1967, engine: 'ford289', gears: 4, paint: 10, grip: 0.95, bias: 0.56,
     real: { ps: 228, nm: 414, kg: 1350, t100: 7.9, top: 190 },
     desc: 'Original Pony Car mit 289er V8. Blubbert, schiebt, tanzt mit dem Heck.' },
   { id: 's14', wb: 2.525, wr: 0.31, ride: 0.13, body: 's14', name: 'Nissan Silvia S14', year: 1997, engine: 'sr20', gears: 5, paint: 1, grip: 1.04, bias: 0.53,
