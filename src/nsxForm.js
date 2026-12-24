@@ -7,7 +7,7 @@ const PR = (P, z) => { if (z <= P[0][0]) return P[0][1]; for (let i = 1; i < P.l
 const DOME = 0.3;
 
 export const NSX = {
-  form: 'nsx', vox24: true, archTight: true, wellArc: true, name: 'Honda NSX', L: 4.43, W: 1.81, rOH: 0.973, belt: 0.65, deck: 0.7, hoodF: 0.42, cab: [1.0, 1.73, 2.46, 3.25], roof: 1.05, rc: 0.3,
+  form: 'nsx', popup: true, vox24: true, archTight: true, wellArc: true, name: 'Honda NSX', L: 4.43, W: 1.81, rOH: 0.973, belt: 0.65, deck: 0.7, hoodF: 0.42, cab: [1.0, 1.73, 2.46, 3.25], roof: 1.05, rc: 0.3,
   head: 'none', tail: 'none', grille: 'none', lamp: { x0: 0.5, x1: 0.84, top: 0.375, bot: 0.292 }, rim: 'five', tips: 'dual', tipSet: [[[0.54, 0.075]], [1, -1]], tipOwn: true, spoiler: 'form', bay: 'mid', darkLens: true, glass: 0x2a333a, rimColor: 0xc9cdd2,
   archTrim: 0, tumble: 0.5, sill: 0.02, round: 0.09, crown: 0.045, cornerBoost: 0.1, dome: DOME, rcF: 0.62, roofCrown: 0.05, endR: 0.1, endRr: 0.1, hoodNose: 0.13, frontRecess: true,
   plan: [[0, 0.88], [0.3, 0.9], [1.3, 0.905], [1.6, 0.9], [1.9, 0.88], [2.9, 0.87], [3.2, 0.885], [3.5, 0.9], [4.0, 0.9], [4.43, 0.88]],

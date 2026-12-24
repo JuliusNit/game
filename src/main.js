@@ -3471,7 +3471,7 @@ let last = performance.now(), t = 0;
 // offene Karte. Beim Fahren nur die Strecken, je Bild höchstens eine
 function nebenbei() {
   const karteOffen = !$('bigmap-wrap').classList.contains('hidden'), ruhig = titleScene || mode !== 'city';
-  if (intro.active) return;
+  if (intro?.active) return;
   const neu = (karteOffen || ruhig) && world.karte?.schritt(karteOffen ? 30 : 8);
   const mehr = races.schritt(karteOffen ? 14 : 1);
   if (karteOffen && (neu || mehr)) { if (mehr) seite.zeige(); else drawBigMap(); }

@@ -8,6 +8,7 @@ import { prepareEngine, nitroBottleMesh, strutMesh, gearboxMesh } from './partsM
 import { ENGINES } from './cars.js';
 import { SUPRA, SUPRA_FORM } from './supraForm.js';
 import { NSX, NSX_FORM } from './nsxForm.js';
+import { RX7, RX7_FORM } from './rx7Form.js';
 import { R34, R34_FORM } from './r34Form.js';
 import { S14, s14Cabin, s14Details, s14Grooves, s14Wing, s14Mirror } from './s14Form.js';
 
@@ -32,7 +33,7 @@ export const BODY = {
   e24: { name: 'BMW E24', L: 4.75, W: 1.725, rOH: 1.14, belt: 0.7, deck: 0.74, hoodF: 0.7, cab: [1.05, 1.55, 2.6, 3.22], roof: 1.21, rc: 0.18, head: 'round2', tail: 'rect', grille: 'kidney', rim: 'mesh', tips: 'dual1', bay: 'front' },
   mustang: { name: 'Ford Mustang', L: 4.67, W: 1.8, rOH: 1.1, belt: 0.72, deck: 0.74, hoodF: 0.7, cab: [0.42, 1.65, 2.42, 3.06], roof: 1.15, rc: 0.14, head: 'round', tail: 'tri3', grille: 'mustang', rim: 'steel', tips: 'dual', spoiler: 'duck', bay: 'front' },
   s14: S14, // nach Fotos ausgemessen, eigene Datei
-  rx7: { name: 'Mazda RX-7', L: 4.28, W: 1.76, rOH: 0.95, belt: 0.6, deck: 0.66, hoodF: 0.44, cab: [0.75, 1.3, 2.22, 2.95], roof: 1.1, rc: 0.3, head: 'popup', tail: 'round', grille: 'mouth', rim: 'five', tips: 'dual1', spoiler: 'duck', bay: 'front' },
+  rx7: RX7, // nach Fotos ausgemessen, eigene Datei
   p964: { name: 'Porsche 964', L: 4.25, W: 1.652, rOH: 1.0, belt: 0.68, deck: 0.7, deckR: 0.5, hoodF: 0.38, crown: -0.1, topProf: [[0, 0.44], [0.05, 0.55], [0.18, 0.6], [0.36, 0.65], [0.72, 0.7], [2.88, 0.68], [3.6, 0.6], [3.9, 0.55], [4.0, 0.48], [4.1, 0.38], [4.18, 0.31], [4.25, 0.26]], cab: [0.72, 1.18, 2.2, 2.88], roof: 1.19, rc: 0.3, lamp: { grid: ['.RR.', 'RLLR', 'RLLR', '.RR.'], xo: 0.115, top: 0.62, pod: 1, dome: 1.2 }, head: 'frog', tail: 'bar', grille: 'none', rim: 'five', tips: 'dual1', bay: 'rear' },
   nsx: NSX, // nach Fotos ausgemessen, eigene Datei
   r34: R34, // nach Fotos ausgemessen, eigene Datei
@@ -50,7 +51,7 @@ export const BODY = {
 // dem Hinterrad; gills = Kiemen hinter dem Vorderrad; flare/box/bolt = Kotflügel; wing = Flügel, wenn keiner gewählt ist.
 // Autos mit eigener Form-Datei (b.form): Kabinenfarben, Einsätze/Vertiefungen, Fugen, Serienflügel, Spiegel
 const FORMS = {
-  supra: SUPRA_FORM, r34: R34_FORM, nsx: NSX_FORM,
+  supra: SUPRA_FORM, r34: R34_FORM, nsx: NSX_FORM, rx7: RX7_FORM,
   s14: { cabin: s14Cabin, details: s14Details, grooves: s14Grooves, wing: s14Wing, mirror: s14Mirror },
 };
 export const KIT_SETS = {
@@ -109,7 +110,7 @@ export const KIT_SETS = {
 const C = { PAINT: 1, TRIM: 2, GLASS: 3, HEAD: 4, TAIL: 5, GRILLE: 6, CHROME: 7, WHITE: 8, BLUE: 9, RED: 10,
   TIRE: 11, RIM: 12, HUB: 13, PAINT2: 14, BLINK: 15, PLATE: 16, INTERIOR: 17, TAIL2: 18, CARBON: 19, SEAT: 40, DASH: 41, HOUSING: 42, INTAKE: 43, LENSG: 44,
   GAP: 20, DISC: 21, CALIPER: 22, LED: 23, NEON: 24, TIRE2: 25, LENS: 26, PLATETXT: 27, REVERSE: 28, TITAN: 29, TITAN2: 30, CANVAS: 31,
-  SPRING: 45, AIRBAG: 46, IC: 47, LIV: 48, LIV2: 49, BOTTLE: 50, LABEL: 51, GOLD: 52, HEATER: 53, CARBON2: 54, DAMPER: 55, BLOWER: 56, FILTER: 57, HOSE: 58, TURBC: 59, TURBH: 60, LAMPL: 61, CALS: 62, CALT: 63, TIRELET: 64 };
+  SPRING: 45, AIRBAG: 46, IC: 47, LIV: 48, LIV2: 49, BOTTLE: 50, LABEL: 51, GOLD: 52, HEATER: 53, CARBON2: 54, DAMPER: 55, BLOWER: 56, FILTER: 57, HOSE: 58, TURBC: 59, TURBH: 60, LAMPL: 61, CALS: 62, CALT: 63, TIRELET: 64, TLENS: 65 };
 
 function shade(hex, f) { const c = new THREE.Color(hex); c.multiplyScalar(f); return c.getHex(); }
 const lerp = (a, b, t) => a + (b - a) * t;
@@ -201,6 +202,7 @@ export function buildCarModel(st, opts = {}) {
   pal[C.LAMPL] = { color: lampPix, group: 'lamp', jitter: 0 };                       // Linse im Scheinwerfer-Raster
   pal[C.LED] = { color: new THREE.Color(lampPix).lerp(new THREE.Color(0xffffff), 0.45).getHex(), group: 'lamp', jitter: 0 }; // heller Kern
   pal[C.LENS] = { color: b.lens ?? (b.lamp ? 0x4a5058 : b.darkLens ? 0xb4bec8 : 0xd6dee6), jitter: 0.02, group: 'glass' }; // Scheinwerferglas, durchsichtig
+  pal[C.TLENS] = { color: b.tailLens ?? 0x7a0f12, jitter: 0.02, group: 'glass' };   // Rückleuchtenglas, durchsichtig
   pal[C.TAIL] = { color: 0xd8141a, group: 'lamp', jitter: 0 };
   pal[C.TAIL2] = { color: 0x7a0f12, jitter: 0.05 };
   pal[C.REVERSE] = { color: 0xe8e8e8, jitter: 0.02 };
@@ -1376,8 +1378,8 @@ export function buildCarModel(st, opts = {}) {
     g.set(ix, iy, iz, id);
   }
 
-  // Klappscheinwerfer (NSX): skin = Deckel eingeklappt (Karosseriehaut), unit = Kasten mit Leuchte in ausgeklappter Stellung
-  const pop = b.form === 'nsx' && fine && !police && !traffic ? { skin: new Map(), unit: new Map(), lamp: new Map() } : null;
+  // Klappscheinwerfer (b.popup: NSX, RX-7): skin = Deckel eingeklappt (Karosseriehaut), unit = Kasten mit Leuchte in ausgeklappter Stellung
+  const pop = b.popup && fine && !police && !traffic ? { skin: new Map(), unit: new Map(), lamp: new Map() } : null;
   if (b.form && !police && !traffic) FORMS[b.form].grooves({ F: b.vox24 ? LP : undefined, pop, upper, light: st.underglow ? 'led' : st.light.intensity > 60 ? 'xenon' : 'halogen', sideKit, g, reg, I, X, Y, Zp, GX, GY, GZ, PAD, r, C, KF, KR, inLid, pput: lput, lidOpen: !!bay, bodyIds: new Set([upper, C.LIV, C.LIV2, C.LABEL, C.CARBON, C.CARBON2]) });
   // Keine schwebenden Einzel-Voxel: hat ein Voxel keinen Flächennachbarn (z. B. Glas auf gewölbter Front, Stufen an
   // der A-Säule), wird die Lücke zum nächsten Voxel in Achsrichtung (bis 2 Zellen) mit seiner Farbe geschlossen, sonst fällt es weg.
