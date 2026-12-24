@@ -8,7 +8,7 @@ export const segD = (P, z, y, closed) => { let m = 9; for (let i = closed ? 0 : 
 
 // K = Werkzeuge aus carModel (Raster reg, Farben C, pput = Feinvoxel 48/m)
 export function formTools(K) {
-  const { reg, I, X, Y, Zp, GX, GY, GZ, r, C, b, pput } = K;
+  const { reg, I, X, Y, Zp, GX, GY, GZ, r, C, b, pput } = K, F = K.F ?? 1 / 48;
   const solid = (v) => v === 1 || v >= 100;
   const front = (ix, iy) => { for (let iz = GZ - 1; iz > GZ / 2; iz--) if (solid(reg[I(ix, iy, iz)])) return iz; return -1; };
   const back = (ix, iy) => { for (let iz = 0; iz < GZ / 2; iz++) if (solid(reg[I(ix, iy, iz)])) return iz; return -1; };
@@ -88,7 +88,7 @@ export function formTools(K) {
 // Werkzeuge für echte Rillen: die Karosserie-Voxel auf der Linie werden herausgenommen und in 48 Voxel/m bis auf einen
 // 2 cm schmalen Spalt wieder gefüllt (in der Farbe, die dort lag – auch mit Folie). Läuft nach dem Färben auf dem Raster g.
 export function grooveTools(K) {
-  const { g, reg, I, X, Y, Zp, GX, GY, GZ, PAD, r, C, inLid, pput, bodyIds, lidOpen } = K;
+  const { g, reg, I, X, Y, Zp, GX, GY, GZ, PAD, r, C, inLid, pput, bodyIds, lidOpen } = K, F = K.F ?? 1 / 48;   // F = Feinraster (NSX: = Karosserie-Raster)
   const N = Math.round(r / F), done = new Set();
   // Rille: Zelle (ix,iy,iz), Richtung nach innen d, cut(x, y, z) = Fein-Zelle liegt im Spalt
   const groove = (ix, iy, iz, d, cut, back = C.GAP) => {

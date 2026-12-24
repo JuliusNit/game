@@ -399,7 +399,8 @@ export function buildCarModel(st, opts = {}) {
   // Dünne Auspuffrohre (Hochrohre, Zoomies) in 48 Voxel/m wie die Felgen: nur so ist ein Ø-6-cm-Rohr innen hohl (Julius, 2026-12-18)
   const FP = 1 / 48, fineP = new Map(), pput = (x, y, z, id) => { fineP.set(Math.floor(x / FP) + ',' + Math.floor(y / FP) + ',' + Math.floor(z / FP), id); };
   // Einsätze der Supra (Leuchten, Fugenfüllung) in 48 Voxel/m, genau auf dem Karosserie-Raster (z ab −PAD)
-  const fineL = new Map(), lput = (x, y, z, id) => { fineL.set(Math.floor(x / FP + 1e-6) + ',' + Math.floor(y / FP + 1e-6) + ',' + Math.floor((z + PAD) / FP + 1e-6), id); };
+  // b.vox24 (NSX): Einsätze im Karosserie-Raster statt 48 (Julius, 2026-12-24)
+  const LP = b.vox24 ? r : FP, fineL = new Map(), lput = (x, y, z, id) => { fineL.set(Math.floor(x / LP + 1e-6) + ',' + Math.floor(y / LP + 1e-6) + ',' + Math.floor((z + PAD) / LP + 1e-6), id); };
   const tS = fine ? FR : r, tput = fine ? fput : put;
   const cellsIn = (a, b2) => { const out = []; for (let i = Math.floor(a / tS); (i + 0.5) * tS < b2; i++) out.push((i + 0.5) * tS); return out; };
   const boxM = (xa, xb, ya, yb, za, zb, id, sym = true) => {
@@ -643,7 +644,7 @@ export function buildCarModel(st, opts = {}) {
   }
   // Echte Vertiefungen in der Front (Scheinwerfergehäuse, Lufteinlässe): ausgehöhlt statt aufgemalt
   const lampOn = !!b.lamp && !police && !traffic;
-  if (b.form && !police && !traffic) FORMS[b.form].details({ bay, reg, I, X, Y, Zp, GX, GY, GZ, r, C, b, KF, KR, sideKit, upper, pput: lput, st, PAD, plain: opts._noBore });
+  if (b.form && !police && !traffic) FORMS[b.form].details({ F: LP, bay, reg, I, X, Y, Zp, GX, GY, GZ, r, C, b, KF, KR, sideKit, upper, pput: lput, st, PAD, plain: opts._noBore });
   else if (lampOn) {
     // Scheinwerfer Voxel für Voxel als Raster (b.lamp.grid, Spalte 0 = außen, Zeile 0 = oben), echt eingelassen:
     //   G Glas vor dunklem Gehäuse, H dunkles Gehäuse, L Linse (hellgrau, steht vor), R Chrom-Reflektor,
@@ -1374,8 +1375,8 @@ export function buildCarModel(st, opts = {}) {
   }
 
   // Klappscheinwerfer (NSX): skin = Deckel eingeklappt (Karosseriehaut), unit = Kasten mit Leuchte in ausgeklappter Stellung
-  const pop = b.form === 'nsx' && fine && !police && !traffic ? { skin: new Map(), unit: new Map() } : null;
-  if (b.form && !police && !traffic) FORMS[b.form].grooves({ pop, upper, light: st.underglow ? 'led' : st.light.intensity > 60 ? 'xenon' : 'halogen', sideKit, g, reg, I, X, Y, Zp, GX, GY, GZ, PAD, r, C, KF, KR, inLid, pput: lput, lidOpen: !!bay, bodyIds: new Set([upper, C.LIV, C.LIV2, C.LABEL, C.CARBON, C.CARBON2]) });
+  const pop = b.form === 'nsx' && fine && !police && !traffic ? { skin: new Map(), unit: new Map(), lamp: new Map() } : null;
+  if (b.form && !police && !traffic) FORMS[b.form].grooves({ F: LP, pop, upper, light: st.underglow ? 'led' : st.light.intensity > 60 ? 'xenon' : 'halogen', sideKit, g, reg, I, X, Y, Zp, GX, GY, GZ, PAD, r, C, KF, KR, inLid, pput: lput, lidOpen: !!bay, bodyIds: new Set([upper, C.LIV, C.LIV2, C.LABEL, C.CARBON, C.CARBON2]) });
   // Keine schwebenden Einzel-Voxel: hat ein Voxel keinen Flächennachbarn (z. B. Glas auf gewölbter Front, Stufen an
   // der A-Säule), wird die Lücke zum nächsten Voxel in Achsrichtung (bis 2 Zellen) mit seiner Farbe geschlossen, sonst fällt es weg.
   {
@@ -1389,7 +1390,7 @@ export function buildCarModel(st, opts = {}) {
     }
   }
   { // Feine Einsätze, die in einem Karosserie-Voxel stecken, weglassen (sonst flimmern deckungsgleiche Flächen)
-    const q = FP / r;
+    const q = LP / r;
     for (const k of [...fineL.keys()]) { const [a, c, e] = k.split(','), v = g.get(Math.floor((+a + 0.5) * q) + GX / 2, Math.floor((+c + 0.5) * q), Math.floor((+e + 0.5) * q)); if (v && v !== C.LENS && v !== C.GLASS) fineL.delete(k); }
   }
   const group = new THREE.Group();
@@ -1405,6 +1406,7 @@ export function buildCarModel(st, opts = {}) {
     for (let i = 0; i < pts.length; i += 4) fg.set(pts[i] - x0, pts[i + 1] - y0, pts[i + 2] - z0, pts[i + 3]);
     return geometriesToGroup(fg.mesh(pal, FR, [x0 * FR, yo + y0 * FR, z0 * FR + zo - zc]), { receiveShadow: false });
   };
+  const popLamp = (s) => { const m = fineMesh(pop.lamp, pop.lampY, FR, pop.lampZ); m.position.x = s * pop.lampX; return m; };   // Leuchte im Klappscheinwerfer (32 Voxel/m)
   // Hinter Scheinwerferglas: Hohlraum, dahinter Chrom-Reflektor mit runden Leuchtmitteln
   if (!lampOn) {
     const lensList = [];
@@ -1428,12 +1430,13 @@ export function buildCarModel(st, opts = {}) {
   // Nur ausgewählte Voxel (Hologramm, z. B. Scheinwerfer): opts._pick(id, x, y, z, b) entscheidet je Voxel
   if (opts._pick) {
     let n = 0;
-    for (const k of [...fineL.keys()]) { const [a, c, e] = k.split(',').map((q) => (+q + 0.5) * FP); if (!opts._pick(fineL.get(k), a, c, e - PAD, b)) fineL.delete(k); }
+    for (const k of [...fineL.keys()]) { const [a, c, e] = k.split(',').map((q) => (+q + 0.5) * LP); if (!opts._pick(fineL.get(k), a, c, e - PAD, b)) fineL.delete(k); }
     for (let iz = 0; iz < GZ; iz++) for (let iy = 0; iy < GY; iy++) for (let ix = 0; ix < GX; ix++) { const v = g.get(ix, iy, iz); if (!v) continue; if (opts._pick(v, X(ix), Y(iy), Zp(iz), b)) n++; else g.set(ix, iy, iz, 0); }
     if (n <= 4) return null;
     const pg = geometriesToGroup(g.mesh(pal, r, offset, true, [0.38, 0.6, 0.8, 1.0]), { receiveShadow: false });
     if (pop) for (const [k, id] of pop.unit) if (+k.split(',')[0] >= 0) fineL.set(k, id);   // Klappscheinwerfer ausgeklappt zeigen
-    if (fineL.size) pg.add(fineMesh(fineL, 0, FP, -PAD));   // Leuchteneinsätze (48 Voxel/m)
+    if (pop) pg.add(popLamp(1));
+    if (fineL.size) pg.add(fineMesh(fineL, 0, LP, -PAD));   // Leuchteneinsätze (48 Voxel/m)
     return pg;
   }
   // Nur ein Karosserie-Teil (Hologramm): alles weg, was beim Vergleichs-Auto gleich ist
@@ -1597,7 +1600,7 @@ export function buildCarModel(st, opts = {}) {
     body.add(geometriesToGroup(ug.mesh(pal, r, [offset[0], ugY, offset[2]]), { receiveShadow: false }));
   }
   for (const [m, x, y, z] of partMeshes) { m.position.set(x, y, z - zc); body.add(m); }
-  for (const [fm, yo, fr, zo] of [[fineV, 0, 1 / 32], [fineU, fineUy, 1 / 32], [fineP, 0, FP], [fineL, 0, FP, -PAD]]) if (fm.size) body.add(fineMesh(fm, yo, fr, zo)); // Teile in 32 Voxel/m, dünne Rohre und Leuchten 48
+  for (const [fm, yo, fr, zo] of [[fineV, 0, 1 / 32], [fineU, fineUy, 1 / 32], [fineP, 0, FP], [fineL, 0, LP, -PAD]]) if (fm.size) body.add(fineMesh(fm, yo, fr, zo)); // Teile in 32 Voxel/m, dünne Rohre und Leuchten 48
 
   // --- Räder: Reifen mit Profil, Felge je Tuning, Bremsscheibe + Sattel dahinter ---
   const rimStyle = st.rim || b.rim || 'steel';
@@ -1788,8 +1791,8 @@ export function buildCarModel(st, opts = {}) {
   // Klappscheinwerfer: set(0) = bündig in der Haube, set(1) = ausgeklappt; dreht um die Hinterkante. Licht kommt nur ausgeklappt.
   let popup = null;
   if (pop && pop.unit.size) {
-    const closed = fineMesh(pop.skin, 0, FP, -PAD), pivot = new THREE.Group(), u = fineMesh(pop.unit, 0, FP, -PAD);
-    pivot.position.set(0, pop.yh, pop.zh - zc); u.position.set(0, -pop.yh, zc - pop.zh); pivot.add(u); body.add(closed, pivot);
+    const closed = fineMesh(pop.skin, 0, LP, -PAD), pivot = new THREE.Group(), u = fineMesh(pop.unit, 0, LP, -PAD);
+    pivot.position.set(0, pop.yh, pop.zh - zc); u.position.set(0, -pop.yh, zc - pop.zh); u.add(popLamp(1), popLamp(-1)); pivot.add(u); body.add(closed, pivot);
     const spots = headlight.children.filter((l) => l.isSpotLight).map((l) => [l, l.intensity]);
     popup = { t: -1, stand: 0, set(t) {
       if (t === this.t) return; this.t = t;
