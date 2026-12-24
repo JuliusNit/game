@@ -34,6 +34,7 @@ npm run build:single # eine einzige HTML-Datei nach dist-single/
 | `src/rx7Form.js` | Mazda RX-7 FD nach Fotos: Maße, Scheiben, Leuchten als Bauteile, Einlässe, Klappscheinwerfer, Fugen, Spoiler, Spiegel |
 | `src/e24Form.js` | BMW 635 CSi (E24) nach Fotos: Maße, Haifischnase, Leuchten, Grill, Fugen, Spoilerlippe, Spiegel |
 | `src/f150Form.js` | Ford F-150 nach Fotos: Maße, Seitenrille, Leuchten, Grill, Heckklappe, Ladefläche, Fugen, Spiegel |
+| `src/gt500Form.js` | Ford Mustang als Shelby GT500 nach Fotos: Maße, Leuchten, Grill, Lufteinlässe, Haubenschächte, Fugen, Bürzel, Spiegel |
 | `src/r34Form.js` | Nissan Skyline R34 nach Fotos: Maße, Scheiben, Scheinwerfer, Leuchten, Vertiefungen, Fugen, Flügel, Spiegel |
 | `src/s14Form.js` | Nissan Silvia S14 nach Fotos: Maße, Scheiben, Leuchten, Vertiefungen, Blechfugen, Spoiler, Spiegel |
 | `src/supraForm.js` | Toyota Supra nach Fotos: Maße, Scheiben, Leuchten, Vertiefungen, Blechfugen, Flügel, Spiegel |
@@ -107,6 +108,7 @@ Doku: [Kernidee](docs/kernidee.md) · [Sessions](docs/sessions/)
 
 ## Änderungen
 
+- 2026-12-24 – **Ford Mustang nach Fotos als Shelby GT500 neu gebaut:** Form an vier Fotos ausgemessen (4,75 m lang, 1,80 m breit). Runde Scheinwerfer mit Glas, Reflektor und Birne, tiefer Wabengrill im Chromrahmen mit zwei Zusatzlampen, Rückleuchten mit sechs roten Kammern je Seite, Tankdeckel, Chromstoßstangen, zwei Haubenschächte, Lufteinlässe hinter Tür und Fenster, Bürzelspoiler, weiße Seitenstreifen und Zehnspeichen-Felgen. Alles echt vertieft in 24 Voxel/m.
 - 2026-12-24 – **Ford F-150 nach Fotos neu gebaut:** Pickup der 70er mit Rille über die ganze Flanke, Form aus dem Seitenfoto ausgemessen. Runde Scheinwerfer, Blinker und Rückleuchten mit Glas und Birne, zweiteiliger Grill, FORD-Schriftzüge, Chromstoßstangen, Heckklappe, geriffelte Ladefläche und Fugen echt in 3D. Alles 24 Voxel/m.
 - 2026-12-24 – **BMW 635 CSi (E24) nach Fotos neu gebaut:** Haifischnase mit Knick neben der Niere, Form aus dem Seitenfoto ausgemessen. Doppelscheinwerfer, Nebellampen, Blinker und Rückleuchten sind echte Bauteile mit Glas, Grill, Niere, Einlass und Fugen echt vertieft. Alles 24 Voxel/m. Bei allen Autos schweben Kopfstützen und Lenkrad nicht mehr.
 - 2026-12-24 – **Mercedes 190 E nach Fotos neu gebaut (2.3-16):** Seitenlinie am Foto ausgemessen, vier Türen mit echten Fugen, Beplankung und Schulter als Stufen im Blech. Chromgrill mit vertieften Lamellen und Stern, Scheinwerfer mit Glas, Birnen und Reflektor, orange Blinker um die Ecke, geriffelte Rückleuchten, Kennzeichen in der Mulde, schwarze Stoßstangen, Heckspoiler mit Luft darunter, Entlüftung an der C-Säule, Türgriffe mit Mulde, Rückbank und Lochkranz-Felgen. Alles in 24 Voxel/m, Räder 48, Tuning-Teile 32. [Bild](docs/sessions/bilder/2026-12-24-w201.jpg)
