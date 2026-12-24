@@ -103,6 +103,7 @@ Doku: [Kernidee](docs/kernidee.md) · [Sessions](docs/sessions/)
 
 ## Änderungen
 
+- 2026-12-24 – **Offene Haube ohne fliegende Teile:** Am Supra (und an E24, Mustang, RX-7, S14) schweben bei offener Haube keine losen Voxel mehr, der Haubenrand hat keine Zacken, im Supra-Scheinwerfer steckt kein heller Balken mehr.
 - 2026-12-24 – **Toyota Supra komplett in 24 Voxel/m:** Scheinwerfer, Rückleuchten, Blinker, Kühler, Kennzeichen, Embleme, Türgriffe, Wischer und Blechfugen haben jetzt dieselbe Voxelgröße wie die Karosserie (vorher 48). Leuchten sind weiter echt vertieft, Fugen ein Voxel breite Rillen. Nur Tuningteile und Räder sind feiner.
 - 2026-12-24 – **Skyline R34: echte 3D-Scheinwerfer, alles in 24 Voxel/m:** Die Lampen sind eigene Bauteile: Kasten aus der Karosserie geschnitten, klare Scheibe, dahinter runder Fernlicht-Topf, großer heller Reflektor und Standlicht, ohne schwarzen Rand. Rückleuchten, Grill, Ladeluftkühler, Kennzeichen, Flügel und Fugen sind jetzt auch 24 statt 48. Tuningteile und Räder bleiben feiner.
 - 2026-12-24 – **Silvia S14 komplett in 24 Voxel/m:** Leuchten, Grill, Kennzeichen, Türgriffe und Blechfugen sind nicht mehr feiner (48) als die Karosserie. Fugen sind jetzt ein Voxel breite, echte Rillen. Motor, Auspuff und Fahrwerk bleiben 32.

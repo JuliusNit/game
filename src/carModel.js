@@ -1450,6 +1450,12 @@ export function buildCarModel(st, opts = {}) {
     const cl = buildCarModel(st, { res: r, _grid: true, _noPoke: true });
     const hg = new VoxGrid(GX, GY, GZ), CR = (ix, iy, iz) => (inG(ix, iy, iz) ? cl.reg[I(ix, iy, iz)] : 0);
     let n = 0;
+    // Haube = nur die oberen 2 Lagen; tiefer nur so weit, wie die Nachbarspalte der Haube tiefer liegt (sonst hängen Fugenwände als Zacken herunter)
+    const topC = new Int16Array(GX * GZ).fill(-1);
+    for (let iz = 0; iz < GZ; iz++) for (let ix = 0; ix < GX; ix++) for (let iy = GY - 1; iy >= 0; iy--) if (cl.g.get(ix, iy, iz)) { topC[ix + iz * GX] = iy; break; }
+    const hangs = (ix, iy, iz) => { const t0 = topC[ix + iz * GX]; let lo = t0 - 1;
+      for (const [a, c] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const t = topC[ix + a + (iz + c) * GX]; if (t >= 0 && t0 - t <= 4 && inLid(Math.abs(X(ix + a)), Zp(iz + c), bayKind)) lo = Math.min(lo, t); }
+      return iy < lo; };
     for (let iz = 0; iz < GZ; iz++) for (let ix = 0; ix < GX; ix++) for (let iy = GY - 1; iy >= 0; iy--) {
       const k = I(ix, iy, iz), id = cl.g.get(ix, iy, iz), z = Zp(iz);
       if (b.lampCell?.(Math.abs(X(ix)), Y(iy), z)) continue;
@@ -1457,29 +1463,41 @@ export function buildCarModel(st, opts = {}) {
       const exp = !CR(ix, iy + 1, iz) || !CR(ix + 1, iy, iz) || !CR(ix - 1, iy, iz) || !CR(ix, iy, iz + 1) || !CR(ix, iy, iz - 1);
       if (!exp) continue;
       if (CR(ix, iy + 1, iz) && Y(iy) < topAt(b, z) - 0.2) continue;               // nur die Haut oben, nicht die Seitenwände
+      if (hangs(ix, iy, iz)) continue;
       if (hoodHole.has(ix + ',' + iz)) { g.set(ix, iy, iz, 0); continue; }   // Loch für den Lader
       hg.set(ix, iy, iz, id); g.set(ix, iy, iz, 0); n++;
       if (iy > 0 && !b.lampCell?.(Math.abs(X(ix)), Y(iy - 1), z) && cl.reg[I(ix, iy - 1, iz)] && !(reg[I(ix, iy - 1, iz)] && reg[I(ix, iy - 1, iz)] < 100) && !hg.get(ix, iy - 1, iz)) { hg.set(ix, iy - 1, iz, C.PAINT2); g.set(ix, iy - 1, iz, 0); }
-    }
-    if (b.form && n) { // Zellen ohne Verbindung zur Haube (geschwungene Vorderkante) bleiben an der Karosserie
-      const seen = new Uint8Array(GX * GY * GZ), D = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]], parts = [];
-      for (let iz = 0; iz < GZ; iz++) for (let iy = 0; iy < GY; iy++) for (let ix = 0; ix < GX; ix++) { if (!hg.get(ix, iy, iz) || seen[I(ix, iy, iz)]) continue;
-        const q = [[ix, iy, iz]]; seen[I(ix, iy, iz)] = 1;
-        for (let i = 0; i < q.length; i++) for (const [a, c, d] of D) { const x = q[i][0] + a, y = q[i][1] + c, z = q[i][2] + d; if (inG(x, y, z) && hg.get(x, y, z) && !seen[I(x, y, z)]) { seen[I(x, y, z)] = 1; q.push([x, y, z]); } }
-        parts.push(q); }
-      parts.sort((a, c) => c.length - a.length);
-      for (const q of parts.slice(1)) for (const [x, y, z] of q) { g.set(x, y, z, cl.g.get(x, y, z)); hg.set(x, y, z, 0); }
     }
     // Rest der Karosserie wie beim geschlossenen Auto (Scheinwerfer, Kanten bleiben exakt gleich); nur neu freigelegte Zellen (Motorraum-Wände) und Anbauteile aus dem offenen Bau
     const cut = (ix, iy, iz) => inG(ix, iy, iz) && cl.reg[I(ix, iy, iz)] && !(reg[I(ix, iy, iz)] && reg[I(ix, iy, iz)] < 100) && !hg.get(ix, iy, iz);
     for (let iz = 0; iz < GZ; iz++) for (let iy = 0; iy < GY; iy++) for (let ix = 0; ix < GX; ix++) {
       const k = I(ix, iy, iz), v = reg[k];
       if (v >= 100 && !cl.reg[k] && Y(iy) > topAt(b, Zp(iz)) - 3 * r && !hoodHole.has(ix + ',' + iz)) { g.set(ix, iy, iz, 0); continue; } // Motorraum-Teile, die über die geschlossene Haube ragen
+      if (cl.reg[k] && !v && !hg.get(ix, iy, iz) && b.lampCell?.(Math.abs(X(ix)), Y(iy), Zp(iz))) { g.set(ix, iy, iz, cl.g.get(ix, iy, iz)); continue; } // Scheinwerfer vollständig wie geschlossen
+      if (v && !cl.reg[k] && b.lampCell?.(Math.abs(X(ix)), Y(iy), Zp(iz))) { g.set(ix, iy, iz, 0); continue; } // bei geschlossener Haube ist hier Luft (z. B. Frontträger im Scheinwerfer)
       if (!v || !cl.reg[k] || hg.get(ix, iy, iz)) continue;
       if (v >= 100) { if (cl.reg[k] >= 100) g.set(ix, iy, iz, cl.g.get(ix, iy, iz)); continue; } // Anbauteile wie Leuchten: wie geschlossen
       const fresh = cut(ix + 1, iy, iz) || cut(ix - 1, iy, iz) || cut(ix, iy + 1, iz) || cut(ix, iy - 1, iz) || cut(ix, iy, iz + 1) || cut(ix, iy, iz - 1);
       const shown = !CR(ix + 1, iy, iz) || !CR(ix - 1, iy, iz) || !CR(ix, iy + 1, iz) || !CR(ix, iy - 1, iz) || !CR(ix, iy, iz + 1) || !CR(ix, iy, iz - 1);
       if (!fresh || shown) g.set(ix, iy, iz, cl.g.get(ix, iy, iz));
+    }
+    if (n) { // Nichts darf schweben: lose Reste der Haube gehen an die Karosserie, lose Reste der Karosserie (Kanten über den Scheinwerfern) an die Haube – je nachdem, woran sie hängen
+      const D = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]], izB = bayKind === 'front' ? Math.floor(GZ / 2) : 0, izE = bayKind === 'front' ? GZ : Math.ceil(GZ / 2);
+      const parts = (G) => { const seen = new Uint8Array(GX * GY * GZ), out = [];
+        for (let iz = izB; iz < izE; iz++) for (let iy = 0; iy < GY; iy++) for (let ix = 0; ix < GX; ix++) { if (!G.get(ix, iy, iz) || seen[I(ix, iy, iz)]) continue;
+          const q = [[ix, iy, iz]]; seen[I(ix, iy, iz)] = 1;
+          for (let i = 0; i < q.length; i++) for (const [a, c, d] of D) { const x = q[i][0] + a, y = q[i][1] + c, w = q[i][2] + d; if (inG(x, y, w) && w >= izB && w < izE && G.get(x, y, w) && !seen[I(x, y, w)]) { seen[I(x, y, w)] = 1; q.push([x, y, w]); } }
+          out.push(q); }
+        return out.sort((a, c) => c.length - a.length).slice(1); };
+      const touch = (G, q) => q.some(([x, y, w]) => D.some(([a, c, d]) => inG(x + a, y + c, w + d) && G.get(x + a, y + c, w + d)));
+      for (let pass = 0; pass < 4; pass++) {
+        let moved = 0;
+        for (const q of parts(hg)) { if (pass && !touch(g, q)) continue; for (const [x, y, w] of q) { g.set(x, y, w, cl.g.get(x, y, w) || hg.get(x, y, w)); hg.set(x, y, w, 0); } moved++; }
+        for (const q of parts(g)) { if (q.length > 14 || !q.every(([x, y, w]) => cl.reg[I(x, y, w)] && Y(y) > topAt(b, Zp(w)) - 0.25)) continue;
+          const t = touch(hg, q); if (!t && pass < 3) continue;
+          for (const [x, y, w] of q) { if (t) hg.set(x, y, w, g.get(x, y, w)); g.set(x, y, w, 0); } moved++; }
+        if (!moved && pass < 3) pass = 2;
+      }
     }
     if (n) {
       const front = bayKind === 'front', zh = front ? bay[0] : bay[1];

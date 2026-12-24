@@ -148,3 +148,38 @@ window.bay = async (ii, kind = 'intake', list) => {
   big.style = 'position:fixed;left:0;top:0;width:100vw;height:100vh;z-index:99'; document.body.appendChild(big);
   return imgs.map((s, i) => (s ? '' : list[i])).join(' ');
 };
+
+// Schwebende Teile suchen: loseTeile() – zerlegt das aktuelle Modell (ohne Unterbodenlicht) in zusammenhängende Stücke
+// (Lücken bis ~2 cm gelten als verbunden) und liefert alle außer dem größten: { n, min, max, farbe } in Metern.
+window.loseTeile = (S = 96, root = model.group) => {
+  root.updateMatrixWorld(true);
+  const cell = new Map(), pts = [], key = (x, y, z) => ((x + 512) * 1024 + (y + 512)) * 1024 + (z + 512);
+  const A = new THREE.Vector3(), B = new THREE.Vector3(), C = new THREE.Vector3();
+  root.traverse((m) => {
+    if (!m.isMesh || !m.geometry.attributes.position) return;
+    for (let q = m; q; q = q.parent) if (!q.visible) return;
+    const mat = [].concat(m.material)[0]; if (mat.blending === THREE.AdditiveBlending) return;
+    const g = m.geometry, P = g.attributes.position, ix = g.index, n = ix ? ix.count : P.count, col = g.attributes.color;
+    for (let i = 0; i < n; i += 3) {
+      const a = ix ? ix.getX(i) : i, b = ix ? ix.getX(i + 1) : i + 1, c = ix ? ix.getX(i + 2) : i + 2;
+      A.fromBufferAttribute(P, a).applyMatrix4(m.matrixWorld); B.fromBufferAttribute(P, b).applyMatrix4(m.matrixWorld); C.fromBufferAttribute(P, c).applyMatrix4(m.matrixWorld);
+      const k = Math.max(1, Math.ceil(Math.max(A.distanceTo(B), A.distanceTo(C), B.distanceTo(C)) * S * 1.2));
+      for (let u = 0; u <= k; u++) for (let v = 0; v <= k - u; v++) {
+        const w = k - u - v, x = Math.floor((A.x * w + B.x * u + C.x * v) / k * S), y = Math.floor((A.y * w + B.y * u + C.y * v) / k * S), z = Math.floor((A.z * w + B.z * u + C.z * v) / k * S);
+        const h = key(x, y, z); if (!cell.has(h)) { cell.set(h, pts.length); pts.push([x, y, z, col ? '#' + new THREE.Color(col.getX(a), col.getY(a), col.getZ(a)).getHexString() : '#' + (mat.color?.getHexString() || '?')]); }
+      }
+    }
+  });
+  const seen = new Uint8Array(pts.length), out = [];
+  for (let i = 0; i < pts.length; i++) {
+    if (seen[i]) continue; seen[i] = 1;
+    const st = [i], lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9]; let n = 0;
+    while (st.length) {
+      const p = pts[st.pop()]; n++;
+      for (let k = 0; k < 3; k++) { lo[k] = Math.min(lo[k], p[k]); hi[k] = Math.max(hi[k], p[k] + 1); }
+      for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (let c = -1; c <= 1; c++) { const j = cell.get(key(p[0] + a, p[1] + b, p[2] + c)); if (j !== undefined && !seen[j]) { seen[j] = 1; st.push(j); } }
+    }
+    out.push({ n, min: lo.map((v) => +(v / S).toFixed(2)), max: hi.map((v) => +(v / S).toFixed(2)), farbe: pts[i][3] });
+  }
+  return out.sort((a, b) => b.n - a.n).slice(1);
+};
