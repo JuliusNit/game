@@ -1543,8 +1543,8 @@ export function buildHouses(W) {
     const r = at(cs[li], -3);
     garsAt.push({ x: r[0], z: r[1] });
     const [R] = garRoom('start', B.o, B.t, B.n, L1, D1, 4.0, 2.6, doors, li, T.yb);
-    R.plaetze = 2; R.hebebuehnen = 1;
-    orte.push({ type: 'garage', size: 'start', start: true, name: 'Startgarage', x: r[0], z: r[1], y: Y.y + 0.14, plaetze: 2, hebebuehnen: 1, room: R });
+    R.plaetze = 2; R.hebebuehnen = 2;
+    orte.push({ type: 'garage', size: 'start', start: true, name: 'Startgarage', x: r[0], z: r[1], y: Y.y + 0.14, plaetze: 2, hebebuehnen: 2, room: R });
     break;
   }
   // Hof-Garage: großer Hof, einstöckiger Bau mit vier offenen Toren hinten, davor geparkte Autos (Tuner und normale)

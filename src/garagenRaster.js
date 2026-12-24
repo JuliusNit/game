@@ -6,6 +6,7 @@ import { itemById, WAND } from './garagenKatalog.js';
 import { CAR_Z } from './garagenTypen.js';
 
 const E = 0.02;
+const enger = (r, m = 0.1) => [r[0] + m, r[1] + m, r[2] - m, r[3] - m];   // Bühnen dürfen sich am Rand leicht berühren (Tore im 3,9-m-Raster)
 export const WAENDE = {
   G: { n: [0, 1], at: (R, a) => [a, R.Z0], lo: (R) => R.X0, hi: (R) => R.X1 },
   L: { n: [1, 0], at: (R, a) => [R.X0, a], lo: (R) => R.Z0, hi: (R) => R.Z1 },
@@ -33,24 +34,44 @@ function rast(v, size, lo, hi, st = 1) {
   return Math.max(lo, Math.min(hi - size, left ? lo + n * st : hi - size - n * st));
 }
 
+const genauAuf = (p, s) => Math.abs(p.x - s.x) < 0.45 && Math.abs(p.z - s.z) < 0.45 && (p.r & 1) === (s.r & 1);
+
 export class Raster {
   // slots: Ausbau der gekauften Stellplätze (state.garages[..].slots)
-  constructor(R, items, slots = [0]) { this.R = R; this.items = items; this.slots = slots; this.pfadCache = null; }
+  // orte: verschobene Stellplätze (state.garages[..].orte), [i] = { x, z, r } oder leer = Platz des Gebäudes. ohne: Stellplatz in der Hand
+  constructor(R, items, slots = [0], orte = []) { this.R = R; this.items = items; this.slots = slots; this.orte = orte || []; this.ohne = 0; this.pfadCache = null; }
 
-  get buehne() { return this.items.find((p) => itemById(p.id)?.kind === 'buehne'); }
+  get buehnen() { return this.items.filter((p) => itemById(p.id)?.kind === 'buehne'); }
+  get maxBuehnen() { return Math.max(1, this.R.hebebuehnen ?? 1); }
+  // Arbeitsbühne (hier steht dein Auto): von den Bühnen, die nicht auf einem Stellplatz stehen, die nächste am Tor
+  arbeit(list = this.items) {
+    let best = null, d = 1e9;
+    for (const p of list) { if (itemById(p.id)?.kind !== 'buehne' || this.aufPlatz(p)) continue; const q = Math.hypot(p.x, p.z - CAR_Z); if (q < d - E) { d = q; best = p; } }
+    return best;
+  }
   // Platz des Autos: auf der Bühne, sonst direkt hinter dem Tor
-  stand(list = this.items) { const b = list.find((p) => itemById(p.id)?.kind === 'buehne'); return b ? { x: b.x, z: b.z, r: b.r } : { x: 0, z: CAR_Z, r: 0 }; }
-  stellplaetze() {
-    const out = [];
-    this.R.slots.forEach((s, i) => { if (!i || i >= this.slots.length) return; const r = slotRect(s); out.push(r); if (!s.rot && s.z - 2.7 > this.R.Z0 && this.R.doors.some((d) => !d.lift && s.x > d.x0 && s.x < d.x1)) out.push([r[0], this.R.Z0, r[2], r[1]]); });
+  stand(list = this.items) { const b = this.arbeit(list); return b ? { x: b.x, z: b.z, r: b.r } : { x: 0, z: CAR_Z, r: 0 }; }
+  // Lage von Stellplatz i: { x, z, r, rot }
+  platz(i) {
+    const s = this.R.slots[i], o = this.orte[i]; if (!s) return null;
+    return o ? { x: o.x, z: o.z, r: o.r, rot: o.r * Math.PI / 2 } : { x: s.x, z: s.z, r: ((Math.round(s.rot / (Math.PI / 2)) % 4) + 4) % 4, rot: s.rot };
+  }
+  platzListe() { const out = []; for (let i = 1; i < this.slots.length; i++) if (i !== this.ohne && this.R.slots[i]) out.push(i); return out; }
+  // Rechtecke eines Stellplatzes: Standfläche, dazu die Einfahrt, wenn er gerade hinter einem Nebentor liegt
+  platzRechtecke(s) {
+    const r = slotRect(s), out = [r];
+    if (!(s.r & 1) && s.z - 2.7 > this.R.Z0 && this.R.doors.some((d) => !d.lift && s.x > d.x0 && s.x < d.x1)) out.push([r[0], this.R.Z0, r[2], r[1]]);
     return out;
   }
+  stellplaetze() { return this.platzListe().flatMap((i) => this.platzRechtecke(this.platz(i))); }
+  // Nummer des Stellplatzes, auf dem die Bühne p eingerastet ist (0 = keiner). An der Wand sitzt sie bis 40 cm versetzt
+  aufPlatz(p) { return this.platzListe().find((i) => genauAuf(p, this.platz(i))) || 0; }
   // vor dem Tor des Arbeitsplatzes: nur eine Bühne oder nichts. Nebentore sperren erst mit gekauftem Stellplatz (Einfahrt in stellplaetze)
   torzonen() { return this.R.doors.filter((d, i, a) => d.lift || a.length === 1).map((d) => [d.x0, this.R.Z0, d.x1, this.R.Z0 + 3]); }
 
   // Fahrweg vom Tor auf den Stand: Liste von { x, z, h (Blickrichtung), s (Weg), rev }
   weg(st = this.stand()) {
-    const key = [st.x, st.z, st.r, this.slots.length].join();
+    const key = [st.x, st.z, st.r, this.slots.length, this.ohne, JSON.stringify(this.orte)].join();
     if (this.pfadCache?.key === key) return this.pfadCache.p;
     const R = this.R, th = st.r * Math.PI / 2, dx = Math.sin(th), dz = Math.cos(th);
     const rev = st.r === 2 || (st.r === 1 && st.x < -0.3) || (st.r === 3 && st.x > 0.3);   // rückwärts hineinrangieren
@@ -89,23 +110,39 @@ export class Raster {
   pruefe(p, ohne = this.items) {
     const it = itemById(p.id), R = this.R; if (!it) return 'Unbekannt';
     if (it.kind === 'wand') return this.pruefeWand(p, it, ohne);
-    const r = rechteck(p);
+    const r = it.kind === 'platz' ? slotRect({ ...p, rot: p.r * Math.PI / 2 }, 0) : rechteck(p);
     if (r[0] < R.X0 - E || r[1] < R.Z0 - E || r[2] > R.X1 + E || r[3] > R.Z1 + E) return 'Zu groß für diese Stelle';
     if (R.obst.some((o) => hit(o, r))) return 'Da steht ein Pfeiler';
     const boden = ohne.filter((q) => ['boden', 'buehne'].includes(itemById(q.id)?.kind));
     if (it.kind === 'teppich') return ohne.some((q) => itemById(q.id)?.kind === 'teppich' && hit(rechteck(q), r)) ? 'Da liegt schon ein Teppich' : null;
-    if (this.stellplaetze().some((s) => hit(s, r))) return 'Da ist ein Stellplatz';
+    const istB = (q) => itemById(q.id).kind === 'buehne', autoDa = (st) => [st.x - 1.5, st.z - 2.9, st.x + 1.5, st.z + 2.85];
+    if (it.kind === 'platz') {
+      const s = { ...p, rot: p.r * Math.PI / 2 }, [f, ein] = this.platzRechtecke(s), st = this.stand(ohne);
+      if (this.platzListe().some((i) => hit(slotRect(this.platz(i)), f))) return 'Da ist schon ein Stellplatz';
+      if (boden.some((q) => istB(q) && !genauAuf(q, s) && hit(enger(rechteck(q)), f))) return 'Da steht eine Hebebühne';
+      if (boden.some((q) => !istB(q) && (hit(rechteck(q), f) || (ein && hit(rechteck(q), ein))))) return 'Da steht schon etwas';
+      if (this.torzonen().some((t) => hit(t, f))) return 'Vor dem Tor frei lassen';
+      if (!this.arbeit(ohne) && hit(autoDa(st), f)) return 'Da steht das Auto';
+      return this.wegFrei(f, st) ? null : 'Da fährt das Auto lang';
+    }
     if (it.kind === 'buehne') {
       if (R.H < it.raum || ((R.hebebuehnen ?? 1) <= 0 && it.stufe > 1)) return 'Decke zu niedrig';
-      if (boden.some((q) => itemById(q.id).kind !== 'buehne' && hit(rechteck(q), r))) return 'Da steht schon etwas';
-      const im = boden.find((q) => itemById(q.id).kind !== 'buehne' && !this.wegFrei(rechteck(q), p));
-      if (im) return `${itemById(im.id).name} steht im Fahrweg`;
-      return null;
+      if (boden.filter(istB).length >= this.maxBuehnen) return this.maxBuehnen === 1 ? 'Hier passt nur eine Bühne' : `Hier passen nur ${this.maxBuehnen} Bühnen`;
+      const auf = this.aufPlatz(p);
+      if (auf) { if (this.platzListe().some((i) => i !== auf && hit(slotRect(this.platz(i)), r))) return 'Zu eng: daneben ist ein Stellplatz'; }
+      else if (this.stellplaetze().some((s) => hit(s, r))) return 'Da ist ein Stellplatz: genau draufstellen';
+      if (boden.some((q) => !istB(q) && hit(rechteck(q), r))) return 'Da steht schon etwas';
+      if (boden.some((q) => istB(q) && hit(enger(rechteck(q)), enger(r)))) return 'Da steht schon eine Bühne';
+      const alle = [...ohne, p], a = this.arbeit(alle), st = this.stand(alle);
+      if (a === p) { const im = boden.find((q) => !this.wegFrei(istB(q) ? enger(rechteck(q)) : rechteck(q), p)); return im ? `${itemById(im.id).name} steht im Fahrweg` : null; }
+      if (!a && hit(autoDa(st), enger(r))) return 'Da steht das Auto';
+      return this.wegFrei(enger(r), st) ? null : 'Da fährt das Auto lang';
     }
+    if (this.stellplaetze().some((s) => hit(s, r))) return 'Da ist ein Stellplatz';
     if (boden.some((q) => hit(rechteck(q), r))) return 'Da steht schon etwas';
     if (this.torzonen().some((s) => hit(s, r))) return 'Vor dem Tor nur Hebebühne';
     const st = this.stand(ohne);
-    if (!boden.some((q) => itemById(q.id).kind === 'buehne') && hit([st.x - 1.5, st.z - 2.9, st.x + 1.5, st.z + 2.85], r)) return 'Da steht das Auto';
+    if (!this.arbeit(ohne) && hit(autoDa(st), r)) return 'Da steht das Auto';
     if (!this.wegFrei(r, st)) return 'Da fährt das Auto lang';
     if (ohne.some((q) => itemById(q.id)?.kind === 'wand' && this.wandTrifft(q, r, it.h))) return 'Da hängt etwas an der Wand';
     return null;
@@ -132,7 +169,18 @@ export class Raster {
 
   // Wunsch-Mitte (x, z) einrasten
   raste(id, x, z, r, ohne = this.items) {
-    const it = itemById(id), R = this.R, [w, d] = masse(it, r);
+    const it = itemById(id), R = this.R;
+    if (it.kind === 'platz') {                // zurück auf den Platz des Gebäudes einrasten
+      const s = new Raster(R, [], this.slots).platz(this.ohne);
+      if (s && Math.hypot(x - s.x, z - s.z) < 0.6 && (r & 1) === (s.r & 1)) return { id, i: this.ohne, x: s.x, z: s.z, r };
+    }
+    if (it.kind === 'buehne') for (const i of this.platzListe()) {   // auf einem Stellplatz: mittig und in Parkrichtung
+      const s = this.platz(i); if (Math.hypot(x - s.x, z - s.z) > 1.1) continue;
+      x = s.x; z = s.z; if ((r & 1) !== (s.r & 1)) r = s.r;
+      const [w, d] = masse(it, r);
+      return { id, x: Math.max(R.X0 + w / 2, Math.min(R.X1 - w / 2, x)), z: Math.max(R.Z0 + d / 2, Math.min(R.Z1 - d / 2, z)), r };
+    }
+    const [w, d] = masse(it, r);
     let x0 = rast(x - w / 2, w, R.X0, R.X1), z0 = rast(z - d / 2, d, R.Z0, R.Z1);
     if (it.kind === 'buehne' && !(r & 1)) {   // gerade vor dem Tor: mittig zum Tor
       if (Math.abs(x) < 0.55) { x0 = -w / 2; if (Math.abs(z - CAR_Z) < 0.75) { z0 = R.Z1 - d - Math.round(R.Z1 - d / 2 - CAR_Z); if (z0 < R.Z0 + 0.35) z0 = Math.min(CAR_Z - d / 2, R.Z1 - d); } }
@@ -144,7 +192,7 @@ export class Raster {
       if (Math.min(o[2], x0 + w) - Math.max(o[0], x0) > 0.5) for (const c of [o[3], o[1] - d]) if (Math.abs(c - (z - d / 2)) < 0.5) z0 = c;
     }
     x0 = Math.max(R.X0, Math.min(R.X1 - w, x0)); z0 = Math.max(R.Z0, Math.min(R.Z1 - d, z0));
-    return { id, x: x0 + w / 2, z: z0 + d / 2, r };
+    return { id, x: x0 + w / 2, z: z0 + d / 2, r, ...(it.kind === 'platz' ? { i: this.ohne } : {}) };
   }
   rasteWand(id, wall, a, y) {
     const it = itemById(id), W = WAENDE[wall], w = it.w * WAND, h = it.h * WAND, H = wandHoehe(this.R);
@@ -152,7 +200,7 @@ export class Raster {
   }
 
   // freien Platz suchen: Möbel mit dem Rücken zur Wand, möglichst nah am Auto; Bühne vor dem Tor
-  // sicht(p): nur Plätze nehmen, die gerade im Bild sind (die Bühne steht immer vor dem Tor)
+  // sicht(p): nur Plätze nehmen, die gerade im Bild sind (Bühnen: erst vor dem Tor, dann auf den Stellplätzen)
   suche(id, nah = null, ohne = this.items, sicht = null) {
     const it = itemById(id), R = this.R, st = this.stand(ohne), c = nah || [st.x - 0.5, st.z + 0.5];
     let best = null;
@@ -165,7 +213,8 @@ export class Raster {
       }
       return best?.p || null;
     }
-    if (it.kind === 'buehne') { const p = this.raste(id, 0, CAR_Z, 0, ohne); if (!this.pruefe(p, ohne)) return p; }
+    if (it.kind === 'buehne') { const p = this.raste(id, 0, CAR_Z, 0, ohne); if (!this.pruefe(p, ohne)) return p;
+      for (const i of this.platzListe().sort((a, b) => Math.hypot(this.platz(a).x, this.platz(a).z) - Math.hypot(this.platz(b).x, this.platz(b).z))) { const s = this.platz(i), q = this.raste(id, s.x, s.z, s.r, ohne); if (!this.pruefe(q, ohne)) return q; } }
     for (let r = 0; r < 4; r++) for (let x = R.X0; x <= R.X1; x += 1) for (let z = R.Z0; z <= R.Z1; z += 1) {
       const p = this.raste(id, x, z, r, ohne), q = rechteck(p);
       const an = [q[1] <= R.Z0 + E, q[0] <= R.X0 + E, q[3] >= R.Z1 - E, q[2] >= R.X1 - E][r];

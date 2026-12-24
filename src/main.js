@@ -852,8 +852,6 @@ const homeGarage = () => world.places.find((p) => p.type === 'garage' && p.gid =
 const curGarage = () => game.curGarage || homeGarage();
 const gidOf = (p) => p?.gid || 'start';
 const ownsGar = (p) => !!state.garages[gidOf(p)];
-// Stellplatz breit genug für eine eigene Hebebühne (3,7 m Abstand zu den Nachbarn)
-const wideSlots = (p) => { const S = p?.room?.slots || []; return S.map((s, i) => S.every((q, k) => k === i || Math.hypot(q.x - s.x, q.z - s.z) >= 3.7)); };
 const garInfo = (p) => ({ gid: gidOf(p) });
 // Immobilienmakler verkauft je Art die erste Garage (Haus mit Garage → haus1, Alte Lagerhalle → lager1, Modernes Lagerhaus → halle1)
 const immoGid = (im) => (im.id === 'start' ? 'start' : im.size + '1');
@@ -886,7 +884,7 @@ function prepGarage(p) {
 function buildGarageRoom(probe = null) {
   const p = curGarage(), own = ownsGar(p), g = own ? state.garages[gidOf(p)] : null;
   if (g?.neu) { anpassen.auspacken(garage.R, g); saveState(state); }
-  garage.build(own ? (probe ? { ...state, decor: { ...state.decor, ...probe } } : state) : { ...state, decor: newGarage().decor }, { night, slots: g ? g.slots : [0], items: g ? g.items : [] });
+  garage.build(own ? (probe ? { ...state, decor: { ...state.decor, ...probe } } : state) : { ...state, decor: newGarage().decor }, { night, slots: g ? g.slots : [0], orte: g?.orte, items: g ? g.items : [] });
   setParkedCars();
 }
 // die anderen Autos dieser Garage auf ihre Stellplätze (Modelle werden zwischengespeichert)
@@ -1397,16 +1395,15 @@ function roomForCar() {
 // Garage → Stellplätze: Arbeitsplatz, gekaufte Plätze mit Ausbau (Ausgebaut → Hebebühne), nächster Platz zum Freischalten
 function slotsUI() {
   const gp = curGarage(), gid = gidOf(gp), g = state.garages[gid]; if (!g) return '';
-  const R = gp.room || { plaetze: 1, hebebuehnen: 1 }, wide = wideSlots(gp), lifts = (R.hebebuehnen > 0 ? 1 : 0) + g.slots.filter((lv) => lv >= 2).length;
+  const R = gp.room || { plaetze: 1, hebebuehnen: 1 }, lifts = garage.raster.buehnen.length, maxL = garage.raster.maxBuehnen;
   let h = `<div class="cat">Stellplätze · ${carsIn(state, gid).length} von ${g.slots.length} belegt · ${R.plaetze} möglich</div>`;
-  h += `<div class="item inst"><div class="nm">Platz 1: Arbeitsplatz<div class="ds">Hier wird getunt. Hebebühne: Garage → Anpassen → Werkstatt</div></div><button class="cur" disabled>Frei</button></div>`;
+  h += `<div class="item inst"><div class="nm">Platz 1: Arbeitsplatz<div class="ds">Hier wird getunt. Hebebühnen: ${lifts} von ${maxL} aufgestellt. Weitere unter Anpassen → Werkstatt, auch auf Stellplätze</div></div><button class="cur" disabled>Frei</button></div>`;
   for (let i = 1; i < R.plaetze; i++) {
     if (i < g.slots.length) {
       const lv = g.slots[i], nx = SLOT_LEVELS[lv + 1];
-      const noLift = lv + 1 === 2 && (!wide[i] || lifts >= R.hebebuehnen);
       const weg = i === g.slots.length - 1 && freeSlots(state, gid) > 0 ? `<button class="lock" data-act="slotweg" data-slot="${i}">Auflösen</button>` : '';
-      const btn = !nx ? '<button class="cur" disabled>Fertig</button>' : noLift ? `<button class="lock" disabled>🔒 ${!wide[i] ? 'zu eng für Bühne' : 'keine Bühne mehr frei'}</button>` : `<button data-act="slotup" data-slot="${i}" ${!canAfford(nx.price) ? 'disabled' : ''}>${nx.name} ${fmt(nx.price)}</button>`;
-      h += `<div class="item ${lv ? 'inst' : ''}"><div class="nm">Platz ${i + 1}: ${SLOT_LEVELS[lv].name}<div class="ds">${SLOT_LEVELS[lv].desc}</div></div><div class="btncol">${btn}${weg}</div></div>`;
+      const btn = !nx ? '<button class="cur" disabled>Fertig</button>' : `<button data-act="slotup" data-slot="${i}" ${!canAfford(nx.price) ? 'disabled' : ''}>${nx.name} ${fmt(nx.price)}</button>`;
+      h += `<div class="item ${lv ? 'inst' : ''}"><div class="nm">Platz ${i + 1}: ${SLOT_LEVELS[lv].name}<div class="ds">${SLOT_LEVELS[lv].desc}</div></div><div class="btncol">${btn}<button data-act="slotmove" data-slot="${i}">Verschieben</button>${weg}</div></div>`;
     } else if (i === g.slots.length) h += `<div class="item"><div class="nm">Platz ${i + 1}<div class="ds">Ein Auto mehr. Belegt danach Boden, bis dahin kannst du dort Sachen aufstellen</div></div><button data-act="slotbuy" data-slot="${i}" ${!canAfford(slotPrice(i)) ? 'disabled' : ''}>${fmt(slotPrice(i))}</button></div>`;
     else { h += `<div class="item"><div class="nm">Platz ${i + 1} bis ${R.plaetze}<div class="ds">erst Platz ${i} freischalten</div></div><button class="lock" disabled>🔒</button></div>`; break; }
   }
@@ -1607,15 +1604,18 @@ $('tab-body').addEventListener('click', (e) => {
   }
   if (act === 'objfarbe') { const x = itemById(btn.dataset.id); moebelFarbe[x.fam] = x.id; renderUI(); return; }
   if (act === 'buyobj') { const it = itemById(row.dataset.id); if (!spend(it.price)) return; lagerPlus(state, it.id); saveState(state); audio.cash(); toast(`${it.name} gekauft! Liegt im Lager`, '#39d353'); renderUI(); return; }
+  if (act === 'slotmove') { setGv('gar'); anpassen.platzSchieben(+btn.dataset.slot); return; }
   if (act === 'slotweg') {   // Platz für Möbel: Freischaltung verfällt
     const gid = gidOf(curGarage()), g = state.garages[gid]; if (!g || g.slots.length < 2 || freeSlots(state, gid) <= 0) return;
     if (!btn.dataset.confirm) { btn.dataset.confirm = 1; btn.textContent = 'Wirklich?'; return; }
-    g.slots.pop(); saveState(state); buildGarageRoom(); renderUI(); return;
+    g.slots.pop(); if (g.orte) g.orte.length = Math.min(g.orte.length, g.slots.length);
+    const n = anpassen.auspacken(garage.R, g); if (n) toast(`${n} Sachen passten nicht mehr: jetzt im Lager`, '#f39c12');
+    saveState(state); buildGarageRoom(); renderUI(); return;
   }
   if (act === 'slotbuy' || act === 'slotup') {
     const gid = gidOf(curGarage()), g = state.garages[gid], i = +btn.dataset.slot;
     if (!g) return;
-    if (act === 'slotbuy') { const im = anpassen.imWeg(garage.R, g); if (im) { toast(`Erst wegräumen: ${itemById(im.id).name}`, '#e74c3c'); return; } if (i !== g.slots.length || !spend(slotPrice(i))) return; g.slots.push(0); toast(`Platz ${i + 1} freigeschaltet – jetzt ausbauen`, '#39d353'); }
+    if (act === 'slotbuy') { if (i !== g.slots.length) return; const p = anpassen.neuerPlatz(garage.R, g); if (!p) { toast('Kein Platz frei: erst etwas wegräumen', '#e74c3c'); return; } if (!spend(slotPrice(i))) return; g.slots.push(0); (g.orte ||= [])[i] = { x: p.x, z: p.z, r: p.r }; toast(`Platz ${i + 1} freigeschaltet. Du kannst ihn verschieben`, '#39d353'); }
     else { const lv = g.slots[i] + 1; if (!SLOT_LEVELS[lv] || !spend(SLOT_LEVELS[lv].price)) return; g.slots[i] = lv; toast(`Platz ${i + 1}: ${SLOT_LEVELS[lv].name}`, '#39d353'); }
     audio.cash(); saveState(state); buildGarageRoom(); renderUI(); return;
   }
@@ -3428,7 +3428,8 @@ let garageLauf = () => {};   // WASD/Stick → garage.lauf (jedes Bild)
   const gar = () => mode === 'garage' && gv.state === 'gar';
   const on = () => !!tgt();
   // Garage: frei umsehen. Finger links = laufen (Stick entsteht, wo man aufsetzt), rechts = umschauen; Maus ziehen = umschauen, WASD = laufen
-  const frei = () => mode === 'garage' && gv.state === 'idle', stick = { id: null, x: 0, y: 0 };
+  // auch beim Einrichten (Garage-Menü): antippen greift eine Sache, ziehen läuft oder schaut
+  const frei = () => mode === 'garage' && (gv.state === 'idle' || gv.state === 'gar'), stick = { id: null, x: 0, y: 0 };
   garageLauf = () => {
     const k = controls.keys, an = (...c) => (c.some((q) => k[q]) ? 1 : 0);
     if (!frei()) { stick.id = null; stick.x = stick.y = 0; garage.lauf = null; return; }
@@ -3444,7 +3445,7 @@ let garageLauf = () => {};   // WASD/Stick → garage.lauf (jedes Bild)
       if (e.pointerId === stick.id) {
         const r = Math.max(40, Math.min(window.innerWidth, window.innerHeight) * 0.16), dx = (cur[0] - stick.x0) / r, dy = (stick.y0 - cur[1]) / r, d = Math.hypot(dx, dy), g = d < 0.12 ? 0 : 1 / Math.max(1, d);
         stick.x = dx * g; stick.y = dy * g;
-      } else { const sens = 5.5 / Math.max(window.innerWidth, 400); garage.schauen((cur[0] - prev[0]) * sens, (cur[1] - prev[1]) * sens); }
+      } else if (!(gar() && anpassen.wackelt(e))) { const sens = 5.5 / Math.max(window.innerWidth, 400); garage.schauen((cur[0] - prev[0]) * sens, (cur[1] - prev[1]) * sens); }
       return;
     }
     if (pts.size === 1 && gar() && anpassen.wackelt(e)) return;
