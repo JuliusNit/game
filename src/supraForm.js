@@ -1,7 +1,7 @@
 // Toyota Supra A80 nach Fotos (Julius, 2026-12-24): Form in Metern aus Seiten- und Frontfoto ausgemessen
-// (Höhen ab Unterkante Karosserie, z = 0 Heck … 4,52 Bug). Die Karosserie bleibt in 24 Voxel/m; Leuchten, Embleme,
-// Kennzeichen, Kühler und die Füllung der Blechfugen sind Einsätze in 48 Voxel/m wie die Felgen.
-import { F, DIG, CLAMP, inPoly, segD, formTools, grooveTools } from './formTools.js';
+// (Höhen ab Unterkante Karosserie, z = 0 Heck … 4,52 Bug). Alles liegt im Karosserie-Raster mit 24 Voxeln/m, auch
+// Leuchten, Embleme, Kennzeichen, Kühler und Blechfugen (Julius: nur Tuningteile sind feiner).
+import { CLAMP, inPoly, segD, formTools } from './formTools.js';
 
 export const SUPRA = {
   form: 'supra', archTight: true, name: 'Toyota Supra', L: 4.52, W: 1.81, rOH: 0.97, belt: 0.72, deck: 0.87, hoodF: 0.5, cab: [0.8, 1.42, 2.36, 3.1], roof: 1.13, rc: 0.4,
@@ -38,74 +38,59 @@ function supraCabin(C, { ax, y, z, hwc, eS, eT, top, r, roofId, upper }) {
   return eT || y > 1 ? roofId : upper;
 }
 
-// Einsätze und echte Vertiefungen. K = Werkzeuge aus carModel (Raster reg, Farben C, pput = Feinvoxel 48/m)
+// Einsätze und echte Vertiefungen, alles im Karosserie-Raster (24 Voxel/m). K = Werkzeuge aus carModel (Raster reg, Farben C)
 function supraDetails(K) {
-  const { reg, I, X, Y, Zp, GX, GY, GZ, r, C, KF, KR, sideKit, upper, pput } = K;
-  const { cellY, mapF, mapB, surf, sink, inlay, smooth, pot, lampBox } = formTools(K);
-  // --- Scheinwerfer: dunkles Gehäuse hinter getöntem Glas, drei runde Töpfe (innen großer Reflektor, Mitte Linse, außen klein) ---
-  const lampF = (ax, y) => { // Umriss: unten gerade, innen spitz zulaufend, außen rund
-    if (ax < 0.333 || ax > 0.79 || y < 0.333 || y > 0.5) return false;
-    if (y > 0.42 + (ax - 0.333) * 1.2) return false;
-    return !(ax > 0.75 && (y > 0.46 || y < 0.37));
-  };
-  const HP = lampBox(lampF, [[20 * F, 20 * F, 4 * F], [28 * F, 20 * F, 4 * F], [35 * F, 20 * F, 3 * F]]);
-  pot(mapF, ...HP[0], 0, (d, dx) => (d > 0.065 ? [C.CHROME, 0] : d < 0.032 ? [C.LED, 0.012] : Math.floor(Math.abs(dx) / F) % 2 ? [C.LENSG, F * 1.5] : [C.LAMPL, F * 1.5]), 0.05);
-  pot(mapF, ...HP[1], 0, (d) => (d > 0.065 ? [C.CHROME, 0] : d > 0.045 ? [C.INTAKE, F * 1.5] : [C.LAMPL, 0.005]), 0.05);
-  pot(mapF, ...HP[2], 0, (d) => (d > 0.045 ? [C.CHROME, 0] : d < 0.018 ? [C.LAMPL, F] : [C.LENSG, F]), 0.05);
+  const { reg, I, X, Y, Zp, GX, GY, GZ, r, C, KF, KR, sideKit, upper } = K;
+  const { cellY, front, back, mapF, mapB, NY, sink } = formTools(K);
+  const col = (ix) => Math.floor(Math.abs(X(ix)) / r + 1e-6);   // Spalte ab Fahrzeugmitte, 0 = innen
+  const ring = (c, iy, c0, y0) => { const a = Math.abs(c - c0 - 1.5), b = Math.abs(iy - y0 - 1.5); return a > 2 || b > 2 || (a > 1 && b > 1) ? 0 : a < 1 && b < 1 ? 2 : 1; };   // rund aus 4 × 4 Voxeln: 1 Rand, 2 Mitte
+  // --- Scheinwerfer: dunkles Gehäuse hinter Glas, drei runde Töpfe (Zeile 8-11), Leuchtmittel je 1 Voxel tiefer als der Chromring ---
+  { const lampF = (ax, y) => { // Umriss: unten gerade, innen spitz zulaufend, außen rund
+      if (ax < 0.333 || ax > 0.79 || y < 0.333 || y > 0.5) return false;
+      if (y > 0.42 + (ax - 0.333) * 1.2) return false;
+      return !(ax > 0.75 && (y > 0.46 || y < 0.37));
+    };
+    const pot = (c, iy) => (c < 12 ? [0, ring(c, iy, 8, 8)] : c < 16 ? [1, ring(c, iy, 12, 8)] : [2, c === 17 && (iy === 9 || iy === 10) ? 2 : c === 17 || iy === 9 || iy === 10 ? 1 : 0]);
+    const cells = [], plane = [GZ, GZ, GZ];
+    for (let iy = 8; iy < 12; iy++) for (let ix = 0; ix < GX; ix++) { if (!lampF(Math.abs(X(ix)), Y(iy))) continue; const f = front(ix, iy); if (f < 0) continue;
+      const [n, k] = pot(col(ix), iy); if (k) plane[n] = Math.min(plane[n], f - 1); cells.push([ix, iy, f, n, k]); }
+    const has = new Set(cells.map(([a, c]) => a + ',' + c));
+    for (const q of cells) { const [ix, iy, f, n] = q, e = q[5] = Math.min(f - 2, plane[n] - 3); for (let iz = f; iz > e; iz--) reg[I(ix, iy, iz)] = 0; reg[I(ix, iy, e)] = 100 + C.HOUSING; }
+    for (const [ix, iy, f, n, k, e] of cells) { reg[I(ix, iy, f)] = 100 + C.LENS;
+      if (k) for (let iz = plane[n] - k + 1; iz > e; iz--) reg[I(ix, iy, iz)] = 100 + (k === 1 ? C.CHROME : n === 0 ? C.LED : C.LAMPL);
+      for (const [a, c] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (!has.has(ix + a + ',' + (iy + c))) { const g = front(ix + a, iy + c); for (let iz = e; iz < Math.min(f, g); iz++) { const q = I(ix + a, iy + c, iz); if (!reg[q] || reg[q] === 1) reg[q] = 100 + C.HOUSING; } } }
+  }
 
   if (!KF) {
     // --- Stoßstange: breiter Einlass mit Ladeluftkühler, seitliche Schächte, Blinker darüber, schwarze Lippe mit Schlitzen ---
     for (let iz = Math.floor(GZ * 0.6); iz < GZ; iz++) for (let iy = 0; Y(iy) < 0.083; iy++) for (let ix = 0; ix < GX; ix++) if (reg[I(ix, iy, iz)] === 1 && Zp(iz) > 3.98) reg[I(ix, iy, iz)] = 100 + C.TRIM;
-    const mouth = (ax, y) => (y > 0.085 && y < 0.25 && ax < 0.47 - (y > 0.21 ? 0.03 : 0) ? 0.2 : 0);
-    sink(mapF, mouth, C.GRILLE, false);
-    inlay(mapF, 0, 0.44, 0.1, 0.235, (x, y) => { const j = Math.floor((y - 0.1) / F); return x > 0.4 ? [C.DISC, 0.12] : x < 0.012 ? [C.HUB, 0.115] : j % 3 === 2 ? null : [C.IC, 0.125 + (j % 3) * 0.01]; }, 0.17);
+    // Kühler: Rohre stehen 2 Voxel vor dem dunklen Netz, außen die Endkästen
+    for (const [ix, iy, f, n] of sink(mapF, (ax, y) => (y > 0.085 && y < 0.25 && ax < 0.47 - (y > 0.21 ? 0.03 : 0) ? 0.2 : 0), C.GRILLE, false)) { const c = col(ix); if (c < 10 && iy % 2 === 0) continue;
+      if (c < 11) for (let k = 3; k < n; k++) reg[I(ix, iy, f - k)] = 100 + (c === 10 ? C.DISC : C.IC); }
     sink(mapF, (ax, y) => (y > 0.085 && y < 0.25 && ax > 0.55 && ax < 0.755 ? 0.17 : 0), C.INTAKE, false);
     sink(mapF, (ax, y) => (y > 0.042 && y < 0.083 && ax > 0.56 && ax < 0.74 ? r : 0), C.INTAKE, false);
-    // Blinker im Rahmen: orange, außen klar
-    const ind = (ax, y) => (y > 0.25 && y < 0.292 && ax > 0.583 && ax < 0.79 ? 2 * r : 0);
-    sink(mapF, ind, C.HOUSING, false);
-    inlay(mapF, 0.583, 0.792, 0.25, 0.292, (x) => (x < 0.604 || x > 0.771 ? [C.CHROME, -0.016] : x < 0.65 ? [C.LENSG, -0.01] : [C.BLINK, -0.01]), 0.085, smooth);
+    // Blinker 1 Voxel eingelassen: orange, innen klar
+    for (const [ix, iy, f, n] of sink(mapF, (ax, y) => (y > 0.25 && y < 0.292 && ax > 0.583 && ax < 0.79 ? r : 0), C.BLINK, false, C.HOUSING)) if (col(ix) < 15) reg[I(ix, iy, f - n)] = 100 + C.LENSG;
   }
 
-  // --- Rückleuchten: gemeinsames dunkles Gehäuse je Seite, vier runde Leuchten: Blinker, zweimal Rot, Rückfahrlicht ---
-  const TY = 0.708, tailF = (ax, y) => { // Form: langes Oval, außen etwas höher
-    const u = (ax - 0.21) / 0.6; if (u < 0 || u > 1) return 0;
-    const h = 0.083 * Math.min(1, Math.sqrt(Math.max(0, 1 - Math.max(0, Math.abs(u - 0.5) - 0.38) ** 2 / 0.0144)) + 0.02);
-    return Math.abs(y - TY) < h ? 2 * r : 0;
-  };
-  sink(mapB, tailF, C.INTAKE, false, C.HOUSING);
-  for (const [cx, on, dim] of [[34.5 * F, C.BLINK, C.HUB], [27.5 * F, C.TAIL, C.TAIL2], [20.5 * F, C.TAIL, C.TAIL2], [13.5 * F, C.LENSG, C.HUB]]) {
-    const kx = (smooth(mapB, cx + 0.05, TY) - smooth(mapB, cx - 0.05, TY)) / 0.1, z = smooth(mapB, cx, TY) + 0.002;
-    pot(mapB, cx, 34.5 * F, 3.4 * F, z, kx, (d) => (on === C.TAIL ? (d > 2.9 * F ? [C.HOUSING, 0] : d < 0.5 * F ? [dim, F] : [on, F]) : d > 2.1 * F ? [dim, 0] : [on, F]), 0.1);
+  // --- Rückleuchten: dunkles Gehäuse 2 Voxel tief, darin vier runde Leuchten 1 Voxel tief: Blinker, zweimal Rot, Rückfahrlicht ---
+  for (const [ix, iy, f] of sink(mapB, (ax, y) => (y > 0.625 && y < 0.79 && ax > 0.125 && ax < 0.79 && !(ax > 0.75 && (y < 0.66 || y > 0.76)) ? 2 * r : 0), C.INTAKE, false, C.HOUSING)) {
+    const n = Math.floor((col(ix) - 3) / 4), k = ring(col(ix), iy, 4 * n + 3, 15); if (!k) continue;
+    reg[I(ix, iy, f + 1)] = 100 + (n === 0 ? (k === 2 ? C.REVERSE : C.LENSG) : n === 3 ? C.BLINK : k === 2 ? C.TAIL2 : C.TAIL);
   }
 
   // --- Heck: Kennzeichenmulde, dritte Bremsleuchte, schwarze Unterseite mit Bogen ---
-  const plate = (ax, y) => (y > (KR ? 0.455 : 0.4) && y < 0.585 && ax < 0.3 + (y - 0.4) * 0.5 ? r : 0);
-  sink(mapB, plate, upper, false, C.GAP);
-  inlay(mapB, 0, 0.23, 0.4, 0.6, (x, y) => (x < 0.229 && y > (KR ? 0.46 : 0.417) && y < (KR ? 0.58 : 0.56) ? [C.PLATE, 0.022] : null), 0.045);
-  { // Schrift auf dem Kennzeichen (von hinten gelesen: links = +x)
-    const txt = 'SUPRA', y0 = KR ? 0.57 : 0.5425, w = txt.length * 4 - 1;
-    for (let c = 0; c < txt.length; c++) for (let q = 0; q < 5; q++) for (let k = 0; k < 3; k++) if (DIG[txt[c]][q][k] === '1') {
-      const x = (Math.floor(w / 2) - (c * 4 + k) - 0.5) * F, y = y0 - q * F, z = surf(mapB, Math.abs(x), y); pput(x, y, z + 0.022 + F / 2, C.PLATETXT);
-    }
-  }
-  sink(mapB, (ax, y) => (y > 0.833 && y < 0.875 && ax < 0.167 ? r : 0), C.HOUSING, false, C.GAP);
-  inlay(mapB, 0, 0.16, 0.843, 0.866, () => [C.TAIL2, 0.02], 0.045);
+  for (const [ix, iy, f, n] of sink(mapB, (ax, y) => (y > (KR ? 0.455 : 0.4) && y < 0.585 && ax < 0.3 + (y - 0.4) * 0.5 ? r : 0), upper, false, C.GAP)) { const c = col(ix);
+    if (c < 6 && iy > 9 && iy < 13) reg[I(ix, iy, f + n)] = 100 + (iy === 11 && c < 5 && c !== 2 ? C.PLATETXT : C.PLATE); }
+  sink(mapB, (ax, y) => (y > 0.833 && y < 0.875 && ax < 0.167 ? r : 0), C.TAIL2, false, C.GAP);
   if (!KR) {
     sink(mapB, (ax, y) => (y < 0.205 - 0.25 * Math.max(0, ax - 0.5) - 1.2 * Math.max(0, ax - 0.62) && ax < 0.78 ? 0.085 : 0), C.TRIM, false, C.TRIM);
     // seitliche Rückstrahler
     for (const s of [1, -1]) { const iy = cellY(0.37); for (let iz = 0; iz < GZ; iz++) if (Zp(iz) > 0.3 && Zp(iz) < 0.4) for (let ix = s > 0 ? GX - 1 : 0; ix !== GX / 2; ix -= s) if (reg[I(ix, iy, iz)]) { if (reg[I(ix, iy, iz)] === 1) reg[I(ix, iy, iz)] = 100 + C.TAIL2; break; } }
   }
 
-  // --- Embleme (Chrom-Oval) vorn auf der Haube und hinten zwischen den Leuchten: ebene, geneigte Plakette auf dem Blech ---
-  const EMB = ['.XX', 'X.X', 'X.X', '.XX'];
-  for (const [M, cy, s] of [[mapF, 0.4375, 1], [mapB, 0.75, -1]]) {
-    const ky = (surf(M, 0.02, cy + 0.06) - surf(M, 0.02, cy - 0.06)) / 0.12, zc = surf(M, 0.02, cy) + s * 0.024;
-    for (let j = 0; j < 4; j++) for (let i = 0; i < 3; i++) if (EMB[j][2 - i] === 'X') {
-      const x = (i + 0.5) * F, y = cy + (1.5 - j) * F, z = zc + ky * (y - cy);
-      for (let k = 0; k < 3; k++) { pput(x, y, z - s * k * F, C.CHROME); pput(-x, y, z - s * k * F, C.CHROME); }
-    }
-  }
+  // --- Embleme (Chrom, 2 × 2 Voxel) vorn auf der Nase und hinten zwischen den Leuchten ---
+  for (const [find, y0] of [[front, 10], [back, 17]]) for (let iy = y0; iy < y0 + 2; iy++) for (const ix of [GX / 2 - 1, GX / 2]) { const f = find(ix, iy); if (f >= 0) reg[I(ix, iy, f)] = 100 + C.CHROME; }
 
   // --- Lufteinlass vor dem Hinterrad: hinten tief und dunkel, läuft nach vorn flach in die Tür aus ---
   if (!sideKit && !K.plain) for (let iz = 0; iz < GZ; iz++) {
@@ -140,25 +125,38 @@ function supraMirror({ put, r, upper, C }) {
   for (let x = 0.74; x < 0.88; x += r / 2) for (const z of [2.62, 2.66]) { put(x, 0.73, z, C.TRIM); put(-x, 0.73, z, C.TRIM); }
 }
 
-// Blechfugen als echte Rillen (siehe grooveTools)
+// Blechfugen als echte Rillen: 1 Voxel breit und tief, dahinter dunkler Grund. Läuft nach dem Färben auf dem Raster g.
 function supraGrooves(K) {
-  const { g, Zp, GZ, X, PAD, r, C, KF, KR, pput } = K;
-  const { N, outer, groove, sideLines, lidGroove, frontal, arm } = grooveTools(K);
+  const { g, reg, I, X, Y, Zp, GX, GY, GZ, PAD, r, C, KF, KR, inLid, lidOpen, bodyIds } = K;
+  const zc = (z) => Zp(Math.floor((z + PAD) / r + 1e-6)), yc = (y) => Y(Math.floor(y / r + 1e-6)), done = new Set();
+  const groove = (ix, iy, iz, d) => { const k = I(ix, iy, iz); if (done.has(k) || reg[k] !== 1 || !bodyIds.has(g.get(ix, iy, iz))) return;
+    const j = [ix + d[0], iy + d[1], iz + d[2]], b = g.get(...j); if (b === C.GLASS || done.has(I(...j))) return;   // dünnes Blech (dahinter leer) bekommt seinen Grund hier
+    done.add(k); g.set(ix, iy, iz, 0); g.set(...j, C.GAP); };
+  const outer = (iy, iz, s) => { for (let ix = s > 0 ? GX - 1 : 0; ix !== GX / 2; ix -= s) if (g.get(ix, iy, iz)) return ix; return -1; };
+  const topOf = (ix, iz) => { for (let iy = GY - 1; iy > 1; iy--) if (g.get(ix, iy, iz)) return iy; return -1; };
   // Seite: Türfuge, Schwellerkante, Kotflügel-/Stoßstangenfugen, Tankdeckel nur rechts
+  const d0 = zc(1.6079), d1 = zc(1.5663), dF = zc(2.8579), sill = yc(0.1354), bR = yc(0.385), bF = yc(0.345), t0 = zc(0.43), t1 = zc(0.6), u0 = yc(0.52), u1 = yc(0.68);
   const LINES = [
-    [[1.6079, 0.76], [1.6079, 0.605], [1.5663, 0.56], [1.5663, 0.375]], [[1.84, 0.1354], [2.8579, 0.1354], [2.8579, 0.76]],
-    [[1.4, 0.385], [1.56, 0.385]],
-    ...(KR ? [] : [[[0.23, 0.17], [0.23, 0.74]]]), ...(KF ? [] : [[[3.9, 0.33], [4.0, 0.345], [4.3, 0.345]]]),
+    [[d0, 0.76], [d0, yc(0.605)], [d1, yc(0.56)], [d1, bR]], [[1.84, sill], [dF, sill], [dF, 0.76]], [[1.4, bR], [d1, bR]],
+    ...(KR ? [] : [[[zc(0.23), 0.17], [zc(0.23), 0.74]]]), ...(KF ? [] : [[[3.9, bF], [4.3, bF]]]),
   ];
-  const TANK = [[0.43, 0.54], [0.43, 0.67], [0.6, 0.67], [0.6, 0.54]];
-  sideLines(LINES, TANK);
-  // Türgriff: Schlitz unter dem Griff, Griff in Wagenfarbe 1 Feinvoxel erhaben, hinten das Schloss
-  for (const s of [1, -1]) { const iy = Math.floor(0.52 / r); for (let iz = 0; iz < GZ; iz++) { const z = Zp(iz); if (z < 1.65 || z > 1.89) continue; const ix = outer(iy, iz, s); if (ix < 0) continue;
-    const id = g.get(ix, iy, iz); groove(ix, iy, iz, [-s, 0, 0], (x, y) => y - iy * r < F);
-    for (let e = 0; e < N; e++) pput(X(ix) + s * (r / 2 + F / 2), iy * r + r - F / 2, iz * r - PAD + (e + 0.5) * F, z < 1.69 ? C.CHROME : id); } }
-  lidGroove();
-  if (!KF) frontal(0.354, 0.333, 1);
-  frontal(0.645, 0.21, -1);          // Heckklappe zwischen den Rückleuchten
+  const TANK = [[t0, u0], [t0, u1], [t1, u1], [t1, u0]];
+  for (const s of [1, -1]) for (let iz = 0; iz < GZ; iz++) for (let iy = 1; Y(iy) < 0.78; iy++) { const y = Y(iy), z = Zp(iz);
+    if (!LINES.some((P) => segD(P, z, y) < r * 0.4) && !(s < 0 && segD(TANK, z, y, true) < r * 0.4)) continue;
+    const ix = outer(iy, iz, s); if (ix >= 0 && Math.abs(X(ix)) > 0.5) groove(ix, iy, iz, [-s, 0, 0]); }
+  // Türgriff: Griffmulde, hinten das Schloss
+  for (const s of [1, -1]) { const iy = Math.floor(0.52 / r); for (let iz = 0; iz < GZ; iz++) { const z = Zp(iz); if (z < 1.65 || z > 1.86) continue; const ix = outer(iy, iz, s); if (ix < 0) continue;
+    if (z < 1.65 + r) g.set(ix, iy, iz, C.CHROME); else groove(ix, iy, iz, [-s, 0, 0]); } }
+  // Haube: Fuge rundum (nur wenn sie zu ist)
+  const lid = (x, z) => inLid(Math.abs(x), z);
+  if (!lidOpen) for (let iz = 1; iz < GZ - 1; iz++) for (let ix = 1; ix < GX - 1; ix++) { const x = X(ix), z = Zp(iz); if (lid(x, z) || !(lid(x + r, z) || lid(x - r, z) || lid(x, z + r) || lid(x, z - r))) continue;
+    const iy = topOf(ix, iz); if (iy > 7) groove(ix, iy, iz, [0, -1, 0]); }   // die Nasenspitze darunter gehört zur Stoßstange
+  // Querfugen: Stoßstange vorn, Heckklappe zwischen den Rückleuchten
+  const frontal = (iy, x1, s) => { for (let ix = 0; ix < GX; ix++) if (Math.abs(X(ix)) < x1) { let iz = s > 0 ? GZ - 1 : 0; while (iz > 0 - (s < 0) && iz < GZ && !g.get(ix, iy, iz)) iz -= s; if (iz > 0 - (s < 0) && iz < GZ) groove(ix, iy, iz, [0, 0, -s]); } };
+  if (!KF) frontal(8, 0.333, 1);
+  frontal(15, 0.125, -1);
+  // Wischer vorn und hinten: dunkle Linie auf der Scheibe
+  const arm = (xa, za, xb, zb) => { for (let i = 0; i <= 40; i++) { const ix = Math.floor((xa + (xb - xa) * i / 40) / r + GX / 2), iz = Math.floor((za + (zb - za) * i / 40 + PAD) / r), iy = topOf(ix, iz); if (iy > 0 && g.get(ix, iy, iz) === C.GLASS) g.set(ix, iy, iz, C.HEATER); } };
   arm(0.52, 2.99, -0.04, 2.95); arm(-0.1, 3.05, -0.6, 2.9);
   arm(0, 0.6, -0.32, 0.7);
 }
