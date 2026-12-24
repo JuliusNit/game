@@ -2,88 +2,88 @@
 
 _Erzeugt mit `node scripts/preisliste.mjs`, nicht von Hand ändern._
 
-Motorteile, Luftfilter, Aufladung und Auspuff kosten je nach PS-Gewinn an deinem Auto, darum drei Beispielautos im Serienzustand. Mit starkem neuem Motor werden sie teurer. Alles andere kostet bei jedem Auto gleich viel.
+Preise sind bei jedem Auto gleich. Leistungs- und Fahrwerksteile, Motoren und Autos steigen als Kurve (`PREISE` in `src/tuning.js`).
 
 ## Motor
 
 ### Motorteile & Chip
 
-| Teil | Mazda MX-5 (NA) | Nissan Silvia S14 | Nissan Skyline GT-R (R34) |
-|---|--:|--:|--:|
-| Stage 1: Chip-Tuning | 1.150 € | 1.550 € | 1.850 € |
-| Stage 2: Nockenwellen + Fächerkrümmer | 2.100 € | 3.100 € | 3.800 € |
-| Stage 3: Kopf bearbeitet + große Ventile | 3.000 € | 4.700 € | 5.800 € |
-| Stage 4: Schmiedekolben + H-Schaft-Pleuel | 4.250 € | 6.800 € | 8.600 € |
+| Teil | Preis |
+|---|--:|
+| Stage 1: Chip-Tuning | 1.500 € |
+| Stage 2: Nockenwellen + Fächerkrümmer | 2.750 € |
+| Stage 3: Kopf bearbeitet + große Ventile | 4.950 € |
+| Stage 4: Schmiedekolben + H-Schaft-Pleuel | 9.000 € |
 
 ### Neuer Motor
 
 | Teil | Preis |
 |---|--:|
-| GM LS3 V8 | 30.000 € |
-| Nissan RB26DETT | 35.000 € |
+| Nissan RB26DETT | 30.000 € |
 | Toyota 2JZ-GTE | 45.000 € |
-| Audi 5.2 V10 | 80.000 € |
+| GM LS3 V8 | 67.000 € |
+| Audi 5.2 V10 | 100.000 € |
 | BMW S70/2 V12 | 150.000 € |
 
 ### Luftfilter
 
-| Teil | Mazda MX-5 (NA) | Nissan Silvia S14 | Nissan Skyline GT-R (R34) |
-|---|--:|--:|--:|
-| Sport-Tauschfilter | 200 € | 300 € | 350 € |
-| Offener Pilzfilter | 450 € | 800 € | 1.000 € |
-| Kaltluft-Ansaugung | 650 € | 1.150 € | 1.500 € |
-| Ansaugtrompeten (Einzeldrosseln) | 1.150 € | 2.100 € | 2.800 € |
+| Teil | Preis |
+|---|--:|
+| Sport-Tauschfilter | 500 € |
+| Offener Pilzfilter | 1.000 € |
+| Kaltluft-Ansaugung | 2.000 € |
+| Ansaugtrompeten (Einzeldrosseln) | 4.000 € |
 
 ### Aufladung
 
-| Teil | Mazda MX-5 (NA) | Nissan Silvia S14 | Nissan Skyline GT-R (R34) |
-|---|--:|--:|--:|
-| Kleiner Turbo (T25) | 2.250 € | 3.200 € | 3.700 € |
-| Mittlerer Turbo (T28, Kugellager) | 2.950 € | 4.600 € | 5.500 € |
-| Großer Turbo (T35) | 3.900 € | 6.350 € | 7.750 € |
-| Riesen-Turbo (T42) durch die Haube | 5.250 € | 8.950 € | 11.000 € |
-| Biturbo-Kit (2× T28) | 3.800 € | 6.150 € | 7.500 € |
-| Kompressor: Zentrifugal-Lader | 2.750 € | 3.900 € | 4.500 € |
-| Kompressor: Schraubenlader (Twin-Screw) | 3.100 € | 4.450 € | 5.300 € |
-| Kompressor: Roots 4-71 mit Hutze | 3.250 € | 4.900 € | 5.800 € |
-| Kompressor: Roots 6-71 mit Hutze | 3.900 € | 6.050 € | 7.300 € |
-| Kompressor: Roots 8-71 mit Doppelvergaser | 4.600 € | 7.450 € | 9.050 € |
+| Teil | Preis |
+|---|--:|
+| Kleiner Turbo (T25) | 3.500 € |
+| Mittlerer Turbo (T28, Kugellager) | 4.650 € |
+| Biturbo-Kit (2× T28) | 6.200 € |
+| Großer Turbo (T35) | 8.250 € |
+| Riesen-Turbo (T42) durch die Haube | 11.000 € |
+| Kompressor: Zentrifugal-Lader | 4.500 € |
+| Kompressor: Schraubenlader (Twin-Screw) | 6.100 € |
+| Kompressor: Roots 4-71 mit Hutze | 8.200 € |
+| Kompressor: Roots 6-71 mit Hutze | 11.000 € |
+| Kompressor: Roots 8-71 mit Doppelvergaser | 15.000 € |
 
 ### Nitro
 
 | Teil | Preis |
 |---|--:|
 | 5-lb-Flasche (Kofferraum) | 1.800 € |
-| 10-lb-Flasche | 3.200 € |
-| 15-lb-Flasche + Heizmanschette | 5.200 € |
-| Doppelflasche 2 × 10 lb | 7.500 € |
+| 10-lb-Flasche | 2.850 € |
+| 15-lb-Flasche + Heizmanschette | 4.450 € |
+| Doppelflasche 2 × 10 lb | 7.000 € |
 | Rennanlage 2 × 15 lb + Spülventil | 11.000 € |
 
 ### Auspuff
 
-| Teil | Mazda MX-5 (NA) | Nissan Silvia S14 | Nissan Skyline GT-R (R34) |
-|---|--:|--:|--:|
-| Sport-Doppelrohr | 650 € | 800 € | 900 € |
-| Vierrohr-Anlage | 750 € | 950 € | 1.150 € |
-| Titan-Kanone | 1.200 € | 1.550 € | 1.750 € |
-| Mittelauspuff | 950 € | 1.300 € | 1.450 € |
-| Straight Pipe (Seitenausgang) | 1.400 € | 1.900 € | 2.100 € |
-| Zoomies aus der Haube | 1.500 € | 2.000 € | 2.250 € |
-| Heckrohre waagerecht | 800 € | 1.150 € | 1.250 € |
-| Hochrohre kurz | 800 € | 1.150 € | 1.300 € |
-| Hochrohre mittel | 1.050 € | 1.400 € | 1.600 € |
-| Hochrohre lang | 1.100 € | 1.450 € | 1.650 € |
-| Hochrohre extralang | 1.100 € | 1.450 € | 1.700 € |
+| Teil | Preis |
+|---|--:|
+| Sport-Doppelrohr | 1.500 € |
+| Vierrohr-Anlage | 2.000 € |
+| Mittelauspuff | 2.600 € |
+| Titan-Kanone | 3.450 € |
+| Straight Pipe (Seitenausgang) | 4.550 € |
+| Zoomies aus der Haube | 6.000 € |
+| Heckrohre waagerecht | 1.300 € |
+| Hochrohre kurz | 1.800 € |
+| Hochrohre mittel | 2.550 € |
+| Hochrohre lang | 3.550 € |
+| Hochrohre extralang | 5.000 € |
 
 ### Getriebe
 
 | Teil | Preis |
 |---|--:|
 | Sportkupplung + kürzere Achse | 900 € |
-| Kurze Übersetzung + Sperre | 1.500 € |
-| Close-Ratio 6-Gang | 3.200 € |
-| 6-Gang Sequenziell | 5.000 € |
-| Dog-Box + Renn-Sperre | 8.500 € |
+| Kurze Übersetzung + Sperre | 1.800 € |
+| Close-Ratio 6-Gang | 3.550 € |
+| 6-Gang Sequenziell | 7.050 € |
+| Dog-Box + Renn-Sperre | 14.000 € |
 
 ## Fahrwerk
 
@@ -92,10 +92,10 @@ Motorteile, Luftfilter, Aufladung und Auspuff kosten je nach PS-Gewinn an deinem
 | Teil | Preis |
 |---|--:|
 | Tieferlegungsfedern −30 mm | 450 € |
-| Sportfedern −50 mm | 650 € |
+| Sportfedern −50 mm | 750 € |
 | Sportfahrwerk (Federn + Dämpfer) | 1.200 € |
-| Gewindefahrwerk Street | 2.400 € |
-| Gewindefahrwerk Pro | 4.200 € |
+| Gewindefahrwerk Street | 1.900 € |
+| Gewindefahrwerk Pro | 3.100 € |
 | Luftfahrwerk | 5.000 € |
 
 ### Achse & Lenkung
@@ -103,16 +103,16 @@ Motorteile, Luftfilter, Aufladung und Auspuff kosten je nach PS-Gewinn an deinem
 | Teil | Preis |
 |---|--:|
 | Einstellbare Sturzstreben | 700 € |
-| Spurplatten + Sturzstreben | 1.100 € |
-| Drift-Lenkwinkel-Kit | 2.600 € |
+| Spurplatten + Sturzstreben | 1.350 € |
+| Drift-Lenkwinkel-Kit | 2.650 € |
 | Pro-Drift-Achse | 5.200 € |
 
 ### Reifen
 
 | Teil | Preis |
 |---|--:|
-| Sportreifen | 800 € |
-| Drift-Reifen | 900 € |
+| Drift-Reifen | 800 € |
+| Sportreifen | 1.800 € |
 | Semislicks | 4.000 € |
 
 ### Bremsen
@@ -120,7 +120,7 @@ Motorteile, Luftfilter, Aufladung und Auspuff kosten je nach PS-Gewinn an deinem
 | Teil | Preis |
 |---|--:|
 | Sportbremse (4 Kolben) | 900 € |
-| Rennbremse (6 Kolben) | 2.400 € |
+| Rennbremse (6 Kolben) | 2.150 € |
 | Big Brake Kit (8 Kolben) | 5.200 € |
 
 ### Felgen
@@ -265,14 +265,14 @@ Motorteile, Luftfilter, Aufladung und Auspuff kosten je nach PS-Gewinn an deinem
 
 | | Preis |
 |---|--:|
-| Ford F-150 | 6.000 € |
-| Mazda MX-5 (NA) | 6.000 € |
-| Mercedes 190 E 2.3 | 10.500 € |
-| Ford Mustang Fastback | 16.000 € |
-| BMW 635 CSi (E24) | 20.500 € |
-| Nissan Silvia S14 | 50.500 € |
-| Mazda RX-7 (FD) | 92.000 € |
-| Porsche 911 Carrera 2 (964) | 92.000 € |
-| Nissan Skyline GT-R (R34) | 108.000 € |
-| Honda NSX (NA1) | 117.000 € |
-| Toyota Supra Turbo (A80) | 160.000 € |
+| Ford F-150 | 20.000 € |
+| Mazda MX-5 (NA) | 20.000 € |
+| Mercedes 190 E 2.3 | 22.000 € |
+| Ford Mustang Fastback | 27.000 € |
+| BMW 635 CSi (E24) | 32.000 € |
+| Nissan Silvia S14 | 66.000 € |
+| Mazda RX-7 (FD) | 115.000 € |
+| Porsche 911 Carrera 2 (964) | 115.000 € |
+| Nissan Skyline GT-R (R34) | 134.000 € |
+| Honda NSX (NA1) | 146.000 € |
+| Toyota Supra Turbo (A80) | 200.000 € |

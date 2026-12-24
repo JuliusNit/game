@@ -98,7 +98,7 @@ Doku: [Kernidee](docs/kernidee.md) · [Sessions](docs/sessions/)
 
 ## Änderungen
 
-- 2026-12-24 – **Autos teurer:** Das billigste Auto kostet weiter 6.000 €, die Abstände darüber sind dreimal so groß (Silvia, RX-7, Skyline, Supra …).
+- 2026-12-24 – **Neue Preise mit Kurve:** Teile sind nach Leistung sortiert (schwach → stark), die Preise steigen erst flach, dann steil und sind bei jedem Auto gleich. Autos 20.000–200.000 €, Turbos 3.500–11.000 €, Kompressoren 4.500–15.000 €, Auspuff 1.500–6.000 € (Heck- und Hochrohre 1.300–5.000 €), Luftfilter 500–4.000 €, Getriebe 900–14.000 €.
 - 2026-12-24 – **Neuer Motor und Motorteile getrennt:** Im Leistungstuning gibt es jetzt „Motorteile & Chip“ (Stage 1–4) und „Neuer Motor“ (LS3, RB26, 2JZ, V10, V12). Beides lässt sich kombinieren, auch der neue Motor kann getunt werden. Neue Motoren kosten 30.000 bis 150.000 €. Gekaufte Motoren bleiben erhalten. Im Tuning-Shop steht der neue Motor auf einer Palette. Alle Preise: [Preisliste](docs/preisliste.md).
 - 2026-12-24 – **Geld besser sichtbar:** Im Pause-Menü steht oben links der Kontostand (und das Geld auf der Bank). Nach Rennen, Drag und Drift zeigt das Ergebnis groß den Gewinn oder Verlust, woraus er besteht und wie der Kontostand hochzählt. Auch beim Fahren steht das Plus jetzt in einem eigenen grünen Feld neben dem Kontostand (Minus rot).
 - 2026-12-24 – **Stellplätze sperren erst nach dem Kauf Boden:** Wo noch kein Stellplatz gekauft ist, gibt es keine rote Fläche und man kann alles hinstellen, auch vor dem Nebentor. Erst beim Kauf wird der Platz gesperrt (vorher Sachen wegräumen), Auflösen gibt ihn wieder frei. „Unendlich Geld“ schaltet Stellplätze nicht mehr automatisch frei, der Kauf ist dort kostenlos; Plätze mit Autos bleiben.

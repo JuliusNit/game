@@ -1487,11 +1487,11 @@ function renderUI() {
       const s2 = withPart(state, preview.k, preview.i);
       partSheet = `<div class="sheet">${bars(measure(computeStats(s2)), ownMeasure())}</div>`;
     }
-    h += `<div class="note">Teil im Laden antippen = nur diese Teile + Werte-Vergleich, daneben tippen = alle. Gekauft wird hier, <b>eingebaut in deiner Garage</b> (Tuning-Knopf). Motorteile, Lader, Filter und Auspuff kosten nach dem Leistungsgewinn an <b>deinem</b> Auto, neue Motoren haben feste Preise. Bessere Teile brauchen bessere Werkzeuge in deiner Garage.</div>`;
+    h += `<div class="note">Teil im Laden antippen = nur diese Teile + Werte-Vergleich, daneben tippen = alle. Gekauft wird hier, <b>eingebaut in deiner Garage</b> (Tuning-Knopf). Sortiert von schwach nach stark, starke Teile kosten deutlich mehr. Bessere Teile brauchen bessere Werkzeuge in deiner Garage.</div>`;
     for (const [k, cat] of Object.entries(PARTS)) {
       if (shopCat && shopCat !== k) continue;
       h += `<div class="cat">${cat.name}${k === 'swap' ? ' – drin: ' + engineOf(state).name : ''}</div>`;
-      cat.items.forEach((it, i) => {
+      cat.items.map((it, i) => [it, i]).sort((a, b) => (a[0].ord ?? a[1]) - (b[0].ord ?? b[1])).forEach(([it, i]) => {
         const owned = state.owned[k].includes(i), inst = state.installed[k] === i;
         const same = it.swap && it.swap === carById(state.car).engine;
         const locked = same, need = bedarfText(k, it);

@@ -5,8 +5,7 @@ import { altZuNeu, fehltIn, itemById } from './garagenKatalog.js';
 import { IMMO } from './immobilien.js';
 export { CARS, carById, ENGINES };
 
-// Teile. Leistungsteile wirken je nach Auto unterschiedlich (Preis richtet sich nach dem
-// PS-Gewinn, siehe partPrice). group = Reiter im Tuning-Shop. Maße der Optikteile nach echten
+// Teile. Leistungsteile wirken je nach Auto unterschiedlich, der Preis ist fest (PREISE, unten). group = Reiter im Tuning-Shop. Maße der Optikteile nach echten
 // Vorbildern (Nitro-Flaschen 5/10/15 lb, Roots-Lader 4-71/6-71/8-71, Overfender 3–11 cm).
 export const GROUPS = [['motor', 'Motor'], ['fahrwerk', 'Fahrwerk'], ['karosserie', 'Karosserie'], ['licht', 'Licht']];
 export const PARTS = {
@@ -622,20 +621,32 @@ export function repTitle(rep) {
 // ---------- Preise nach Leistung ----------
 import { measure, rating } from './perf.js';
 export function carRating(id) { return rating(measure(computeStats({ ...defaultState(), car: id, cars: [id] }))); }
-// Startautos: fester Preis. Sonst steigt der Preis mit der Gesamtwertung (schneller als linear)
+// Preise steigen als Kurve (Julius, 2026-12-24): gleicher Schritt nach oben = gleicher Faktor, also erst flach, dann steil.
+// f 0–1 zwischen günstigstem und teuerstem Preis; gerundet auf 50, ab 10.000 € auf 500, ab 20.000 € auf 1.000 €
+export const kurve = (lo, hi, f) => { const p = lo * (hi / lo) ** f, r = p < 10000 ? 50 : p < 20000 ? 500 : 1000; return Math.round(p / r) * r; };
+// [Teil, günstigster, teuerster Preis, Plätze in PARTS nach Leistung aufsteigend]; bestimmt Preis und Reihenfolge im Laden
+const PREISE = [
+  ['engine', 1500, 9000, [1, 2, 3, 4]],
+  ['swap', 30000, 150000, [2, 1, 3, 4, 5]],
+  ['intake', 500, 4000, [1, 2, 3, 4]],
+  ['turbo', 3500, 11000, [1, 2, 5, 3, 4]],           // Turbos
+  ['turbo', 4500, 15000, [6, 7, 8, 9, 10]],          // Kompressoren
+  ['nitro', 1800, 11000, [1, 2, 3, 4, 5]],
+  ['exhaust', 1500, 6000, [1, 2, 4, 3, 5, 7]],       // normale Anlagen, Straight Pipe, Zoomies
+  ['exhaust', 1300, 5000, [11, 8, 6, 9, 10]],        // Heckrohre und Hochrohre
+  ['gearbox', 900, 14000, [1, 2, 3, 4, 5]],
+  ['suspension', 450, 5000, [1, 2, 3, 4, 5, 6]],
+  ['arms', 700, 5200, [1, 2, 3, 4]],
+  ['tires', 800, 4000, [2, 1, 3]],
+  ['brakes', 900, 5200, [1, 2, 3]],
+];
+const platz = {};
+for (const [k, lo, hi, L] of PREISE) L.forEach((i, n) => { platz[k] = (platz[k] || 0) + 1; Object.assign(PARTS[k].items[i], { price: kurve(lo, hi, n / (L.length - 1)), ord: platz[k] }); });
+// Autos: 20.000 € (Startautos) bis 200.000 € (bestes Auto), Kurve über die Gesamtwertung
+let spanne = null;
 export function carPrice(id) {
-  if (carById(id).starter) return 6000;
-  const p = 1000 * Math.pow(1.075, carRating(id) - 20);
-  return Math.round((6000 + (p - 6000) * 3) / 500) * 500;   // Startauto 6.000 €, Abstände dreifach (Julius, 2026-12-24)
+  if (!spanne) { const w = CARS.map((c) => carRating(c.id)); spanne = [Math.max(...CARS.filter((c) => c.starter).map((c) => carRating(c.id))), Math.max(...w)]; }
+  if (carById(id).starter) return 20000;
+  return kurve(20000, 200000, Math.max(0, (carRating(id) - spanne[0]) / (spanne[1] - spanne[0])));
 }
-// Leistungsteile kosten je nach PS-Gewinn an genau diesem Auto
-export function partPrice(s, k, i) {
-  const it = PARTS[k].items[i];
-  if (i === 0) return 0;
-  if (!['engine', 'turbo', 'exhaust', 'intake'].includes(k)) return it.price;
-  const s0 = { ...s, installed: { ...s.installed, [k]: 0 } }, s1 = { ...s, installed: { ...s.installed, [k]: i } };
-  const gain = Math.max(0, statPS(computeStats(s1)) - statPS(computeStats(s0)));
-  const base = { engine: 400 + (it.stage || 0) * 300, turbo: it.comp ? 1500 : 1200, intake: 150, exhaust: 300 }[k];
-  const per = k === 'exhaust' || k === 'intake' ? 70 : 45;
-  return Math.round((base + gain * per + (it.kg ? -it.kg * 40 : 0)) / 50) * 50;
-}
+export function partPrice(s, k, i) { return i === 0 ? 0 : PARTS[k].items[i].price; }
