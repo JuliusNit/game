@@ -76,6 +76,7 @@ function headlamps(K, front) {
     for (const [c, j, z] of shell) reg[I(cx(c), j, z)] = 100 + C.LENS;
     for (const u of UNITS) u.map.forEach((q, i) => q.split(' ').forEach((w, k) => { const c = u.c0 + k, j = u.j1 - i; if (!inn(c, j)) return;
       if (w === '..') w = 'G0'; for (let z = at(c, j) - (+w[1]); z >= at(c, j) - 1; z--) reg[I(cx(c), j, z)] = 100 + col[w[0]]; }));
+    for (const k in f0) { const [c, j] = k.split(',').map(Number); for (let z = at(c, j) - 2; z <= f0[k]; z++) { const q = I(cx(c), j, z); K.keep.push([q, reg[q]]); } }
     // Boden und Innenwände des Kastens hell statt Wagenfarbe, soweit sie von außen nicht zu sehen sind
     for (const k in f0) { const [c, j] = k.split(',').map(Number), p = at(c, j); for (const [a, d] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { if (inn(c + a, j + d)) continue;
       for (let z = p - 2; z <= f0[k]; z++) { const q = I(cx(c + a), j + d, z); if (reg[q] === 100 + C.INTAKE) reg[q] = 1; if (reg[q] !== 1) continue; if (c + a < 9) { reg[q] = 1; continue; } const g = front(cx(c + a), j + d); if (z < g && was(c + a, j + d + 1, z) | d === -1 && was(c + a + 1, j + d, z)) reg[q] = 100 + C.LENSG; } } }

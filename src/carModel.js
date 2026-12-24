@@ -643,7 +643,8 @@ export function buildCarModel(st, opts = {}) {
   }
   // Echte Vertiefungen in der Front (Scheinwerfergehäuse, Lufteinlässe): ausgehöhlt statt aufgemalt
   const lampOn = !!b.lamp && !police && !traffic;
-  if (b.form && !police && !traffic) FORMS[b.form].details({ bay, reg, I, X, Y, Zp, GX, GY, GZ, r, C, b, KF, KR, sideKit, upper, pput: lput, st, PAD, plain: opts._noBore });
+  const keep = [];   // Zellen fertiger Bauteile (Scheinwerfer R34), die der Motorraum nicht überschreiben darf
+  if (b.form && !police && !traffic) FORMS[b.form].details({ keep, bay, reg, I, X, Y, Zp, GX, GY, GZ, r, C, b, KF, KR, sideKit, upper, pput: lput, st, PAD, plain: opts._noBore });
   else if (lampOn) {
     // Scheinwerfer Voxel für Voxel als Raster (b.lamp.grid, Spalte 0 = außen, Zeile 0 = oben), echt eingelassen:
     //   G Glas vor dunklem Gehäuse, H dunkles Gehäuse, L Linse (hellgrau, steht vor), R Chrom-Reflektor,
@@ -1265,6 +1266,7 @@ export function buildCarModel(st, opts = {}) {
     if (Math.abs(z - sz) <= r * 0.5) { const d = Math.hypot(x - 0.38, y - (topAt(b, z) + 0.02)); if (d < 0.17 && d > 0.17 - r * 1.2 || d < 0.04) return C.TRIM; }
     return 0;
   };
+  for (const [k, v] of keep) reg[k] = v;
   for (let iz = 0; iz < GZ; iz++) for (let iy = 0; iy < GY; iy++) for (let ix = 0; ix < GX; ix++) {
     const v = reg[I(ix, iy, iz)];
     if (!v) continue;
