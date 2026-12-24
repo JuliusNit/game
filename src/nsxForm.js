@@ -136,19 +136,17 @@ function grooves(K) {
   if (!KF) chip(3.93, 4.05, 0.33, C.BLINK);
   if (!KR) chip(0.26, 0.42, 0.43, C.TAIL2);
   chip(1.73, 1.772, 0.61, C.HUB);
-  const topLines = (LINES) => { for (let iz = 1; iz < GZ - 1; iz++) for (let ix = 1; ix < GX - 1; ix++) {
-    const ax = Math.abs(X(ix)), z = Zp(iz), L = LINES.filter((P) => segD(P, ax, z) < r); if (!L.length) continue;
-    for (let iy = GY - 1; iy > 1; iy--) if (g.get(ix, iy, iz)) { groove(ix, iy, iz, [0, -1, 0], (x, y, zz) => L.some((P) => segD(P, Math.abs(x), zz) < HW)); break; } } };
-  // Fronthaube: vorn quer im leichten Bogen, an den Scheinwerferdeckeln entlang, dahinter schräg zur Scheibenecke; Heckdeckel
-  topLines([[[0, 4.235], [0.25, 4.215], [0.354, 4.2]], [[0.42, 3.81], [0.479, 3.4], [0.6, 3.24], [0.66, 3.12]]]);
+  // Fronthaube ohne Fugen (Julius, 2026-12-24): glatt geschlossen; nur der Motordeckel hinten hat eine Fuge
   if (!K.lidOpen) G.lidGroove('mid');
+  // Innenblech, das vorn neben den Blinkern von oben frei liegt: Wagenfarbe statt schwarzer Fleck
+  for (let iz = 1; iz < GZ - 1; iz++) if (Zp(iz) > 3.8) for (let ix = 1; ix < GX - 1; ix++) for (let iy = GY - 1; iy > 1 && Y(iy) > 0.3; iy--) { const v = g.get(ix, iy, iz); if (!v) continue; if ([C.TRIM, C.INTERIOR, C.HOUSING, C.INTAKE].includes(v)) g.set(ix, iy, iz, K.upper); break; }
   // Emblem auf der Nase und Wischer: bündig in der Oberfläche
   const top = (x, z, id) => { const ix = Math.floor(x / r + GX / 2), iz = Math.floor((z + PAD) / r); for (let iy = GY - 1; iy > 1; iy--) if (g.get(ix, iy, iz)) { g.set(ix, iy, iz, id); return; } };
   for (const x of [r / 2, -r / 2]) for (const z of [4.27, 4.27 + r]) top(x, z, C.CHROME);
   const arm = (xa, za, xb, zb) => { for (let t = 0; t <= 1; t += 0.02) top(xa + (xb - xa) * t, za + (zb - za) * t, C.HEATER); };
   arm(0.5, 3.1, -0.1, 3.2); arm(-0.05, 3.24, -0.58, 3.0);
 
-  // --- Klappscheinwerfer: Deckelhaut aus der Karosserie lösen (Spalt rundum), darunter dunkler Schacht ---
+  // --- Klappscheinwerfer: Deckelhaut aus der Karosserie lösen (bündig, ohne Spalt), darunter dunkler Schacht ---
   if (!pop) return;
   const { skin, unit } = pop, key = (x, y, z) => Math.floor(x / F + 1e-6) + ',' + Math.floor(y / F + 1e-6) + ',' + Math.floor((z + PAD) / F + 1e-6);
   const inX = (x) => Math.abs(x) > POP.x0 && Math.abs(x) < POP.x1, iz0 = Math.round((POP.z0 + PAD) / r), iz1 = Math.round((POP.z1 + PAD) / r), col = new Map();
@@ -157,10 +155,10 @@ function grooves(K) {
     let iy = GY - 1; while (iy > 0 && !g.get(ix, iy, iz)) iy--; if (iy < 4) continue;
     const id = K.bodyIds.has(g.get(ix, iy, iz)) ? g.get(ix, iy, iz) : K.upper, low = (a, c) => { let q = GY - 1; while (q > 0 && !reg[I(ix + a, q, iz + c)]) q--; return q; };
     col.set(ix + ',' + iz, id); if (iz === iz0) yh = Math.max(yh, (iy + 1) * r);
+    if (Math.abs(x) < POP.x0 + r || Math.abs(x) > POP.x1 - r || iz === iz0 || iz === iz1 - 1) continue;   // Rand rundum bleibt Karosserie
     const d = Math.min(2, iy - 1, Math.max(1, iy - Math.min(low(0, 1), low(0, -1), low(1, 0), low(-1, 0)))); // Stufen zu, kein Loch
     for (let q = 0; q <= d; q++) for (let a = 0; a < G.N; a++) for (let c = 0; c < G.N; c++) for (let e = 0; e < G.N; e++) {
       const fx = X(ix) - r / 2 + (a + 0.5) * F, fz = iz * r - PAD + (e + 0.5) * F, fy = (iy - q) * r + (c + 0.5) * F;
-      if (Math.abs(fx) < POP.x0 + F || Math.abs(fx) > POP.x1 - F || (iz === iz0 && e === 0) || (iz === iz1 - 1 && e === G.N - 1)) continue;
       skin.set(key(fx, fy, fz), id);
     }
     // Schacht unter dem Deckel; was vorn an der Ecke Außenhaut ist, bleibt stehen (sonst sieht man neben dem Blinker hinein)
