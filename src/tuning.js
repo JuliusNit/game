@@ -497,16 +497,18 @@ export function unlockGarages(s, list) {
     // früher schaltete der Testmodus alle Plätze frei: einmalig nur die behalten, auf denen Autos stehen
     if (!g.platzKauf) { g.platzKauf = true; g.slots.length = Math.min(g.slots.length, Math.max(1, carsIn(s, G.gid).length)); }
   }
-  for (const id of s.cars) if (!s.carGar[id] || !s.garages[s.carGar[id]]) parkCar(s, id);
+  // geschenkte Autos (unlockAll) bleiben ohne Stellplatz, bis man sie herholt; nur das eigene Auto parkt von selbst
+  for (const id of s.cars) if (s.carGar[id] ? !s.garages[s.carGar[id]] : id === s.car) parkCar(s, id);
 }
-// Testmodus „Unendlich Geld“: alle Teile, Lacke, Lackarten, Folien und Garagen-Deko besitzen.
-// Autos nicht: in der Garage stehen nur das Startauto und selbst geholte (Autohaus, dort kostenlos)
+// Testmodus „Unendlich Geld“: alle Autos, Teile, Lacke, Lackarten, Folien und Garagen-Deko besitzen.
+// Die Autos bekommen keinen Stellplatz: in der Garage steht nur, was man selbst herholt (Julius, 2026-12-24)
 export function unlockAll(s) {
   const all = (n) => Array.from({ length: n }, (_, i) => i);
   for (const k of Object.keys(PARTS)) s.owned[k] = all(PARTS[k].items.length);
   s.paintsOwned = all(PAINTS.length); s.finishesOwned = all(FINISHES.length); s.liveriesOwned = all(LIVERIES.length);
   for (const k of Object.keys(DECOR)) s.decorOwned[k] = all(DECOR[k].items.length);
   s.homes = IMMO.map((m) => m.id);                    // alle Immobilien
+  if (!s.starterPending) for (const c of CARS) if (!s.cars.includes(c.id)) s.cars.push(c.id); // erst nach der Startauto-Wahl
 }
 
 // Welcher Motor steckt drin (Serie oder Swap)

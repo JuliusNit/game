@@ -20,7 +20,6 @@ export const slotPrice = (i) => 1500 + 1500 * i;
 export const SLOT_LEVELS = [
   { name: 'Stellplatz', desc: 'Leerer Platz, nur Beton' },
   { name: 'Ausgebaut', desc: 'Markierung, Radstopper, Wandlampe', price: 1800 },
-  { name: 'Hebebühne', desc: 'Eigene Hebebühne für das Auto', price: 6500 },
 ];
 
 // Gebäude-Rahmen → Raum-Koordinaten. o: Ecke der Front, t: entlang der Front, n: nach innen (Front bei w = 0),

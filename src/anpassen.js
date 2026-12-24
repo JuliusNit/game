@@ -26,26 +26,36 @@ export class Anpassen {
   // neue Garage auspacken und aufräumen: was nicht (mehr) passt, kommt ins Lager
   auspacken(R, g) {
     if (!g) return 0;
-    const alt = [...g.items].sort((a, b) => (itemById(b.id).stufe || 0) - (itemById(a.id).stufe || 0)), gut = []; let weg = 0;
-    const r = new Raster(R, gut, g.slots);
-    for (const p of alt) if ((itemById(p.id).kind === 'buehne' && r.buehne) || r.pruefe(p, gut)) { lagerPlus(this.state, p.id); weg++; } else gut.push(p);
+    const gut = [], r = new Raster(R, gut, g.slots, g.orte ||= []); let weg = 0;
+    // früher war die Bühne eine Ausbaustufe des Stellplatzes: jetzt ein eigenes Objekt darauf
+    g.slots.forEach((lv, i) => { if (i && lv >= 2) { g.slots[i] = 1; const s = r.platz(i); if (s) g.items.push(r.raste('buehne3', s.x, s.z, s.r)); } });
+    // erst die Bühnen (am Tor beginnend), dann der Rest in alter Reihenfolge
+    const rang = (p) => (itemById(p.id).kind !== 'buehne' ? 1e6 : (r.aufPlatz(p) ? 1e3 : 0) + Math.hypot(p.x, p.z));
+    for (const p of [...g.items].sort((a, b) => rang(a) - rang(b))) if (r.pruefe(p, gut)) { lagerPlus(this.state, p.id); weg++; } else gut.push(p);
     for (const id of g.neu || []) {
-      const p = itemById(id).kind === 'buehne' && r.buehne ? null : r.suche(id);
+      const p = itemById(id).kind === 'buehne' && r.buehnen.length ? null : r.suche(id);
       if (p) gut.push(p); else lagerPlus(this.state, id);
     }
     delete g.neu; g.items = gut;
     return weg;
   }
-  // Was steht auf dem Stellplatz, der als nächstes freigeschaltet würde?
-  imWeg(R, g) {
-    const n = new Raster(R, [], [...g.slots, 0]).stellplaetze().slice(new Raster(R, [], g.slots).stellplaetze().length);
-    return g.items.find((p) => ['boden', 'buehne'].includes(itemById(p.id).kind) && n.some((q) => hit(q, rechteck(p))));
+  // Wohin mit dem nächsten Stellplatz? Platz des Gebäudes, sonst eine freie Stelle, null = nichts frei
+  neuerPlatz(R, g) {
+    const i = g.slots.length, r = new Raster(R, g.items, [...g.slots, 0], g.orte), s = new Raster(R, [], [...g.slots, 0]).platz(i); if (!s) return null;
+    r.ohne = i; const p = { id: 'stellplatz', i, x: s.x, z: s.z, r: s.r };
+    return r.pruefe(p) ? r.suche('stellplatz') : p;
+  }
+  // aus dem Menü „Stellplätze“: Platz i in die Hand nehmen
+  platzSchieben(i) {
+    this.start(); this.offen = true; this.garage.dekoZiel(); this.garage.setView('deko');
+    const { x, z, r } = this.garage.raster.platz(i); this.greife({ id: 'stellplatz', i, x, z, r });
   }
 
   // ---------- Leiste ----------
   titel() {
     const e = this.hand; if (e) return e.grund ? e.grund : e.it.name + (e.it.farbe ? ' · ' + e.it.desc : '') + (this.quelle === 'kauf' ? ' · ' + this.fmt(e.it.price) : '');
     const k = ANPASSEN.find((c) => c.id === this.kat), s = k?.subs.find((q) => q[0] === this.sub);
+    if (s?.[0] === 'buehnen') { const r = this.garage.raster; return `Hebebühnen · ${r.buehnen.length} von ${r.maxBuehnen}`; }
     return s ? s[1] : k ? k.name : this.offen ? 'Garage anpassen' : 'Garage';
   }
   leiste() {
@@ -87,9 +97,11 @@ export class Anpassen {
   neu(id) {
     const it = itemById(id), n = this.state.lager?.[id] || 0, G = this.garage;
     if (!n && !this.canAfford(it.price)) { this.toast('Zu wenig Geld', '#e74c3c'); return; }
-    this.herkunft = null;
-    const alt = it.kind === 'buehne' && this.g().items.find((p) => itemById(p.id).kind === 'buehne');
-    if (alt) G.raster.items = this.g().items.filter((p) => p !== alt);   // nur eine Bühne je Garage: die alte wird getauscht
+    this.herkunft = this.tausch = null;
+    // alle Bühnen-Plätze der Garage belegt: die neue tauscht die am Tor
+    const r0 = G.raster, voll = it.kind === 'buehne' && r0.buehnen.length >= r0.maxBuehnen, alt = voll && (r0.arbeit() || r0.buehnen[0]);
+    if (alt) { this.tausch = alt; if (r0.maxBuehnen > 1) this.toast(`Alle ${r0.maxBuehnen} Bühnen stehen schon: getauscht wird die am Tor`, '#f39c12'); }
+    if (alt) G.raster.items = this.g().items.filter((p) => p !== alt);
     let p = alt && !G.raster.pruefe({ ...alt, id }) ? { ...alt, id } : G.raster.suche(id, null, G.raster.items, (q) => G.imBild(q));
     if (!p) {
       p = G.mitteImBild(id);
@@ -99,13 +111,15 @@ export class Anpassen {
   }
   // aufgestelltes Objekt antippen = wieder in die Hand
   greife(p) {
-    this.herkunft = p;
-    this.garage.raster.items = this.g().items.filter((q) => q !== p);
+    this.herkunft = p; this.tausch = null;
+    const platz = p.id === 'stellplatz', mit = platz ? this.garage.raster.buehnen.find((q) => this.garage.raster.aufPlatz(q) === p.i) : null;   // Bühne auf dem Platz wandert mit
+    this.garage.raster.items = this.g().items.filter((q) => q !== p && q !== mit);
+    if (mit) this.garage.setLift();
     for (const m of this.garage.objekte.children) if (m.userData.p === p) { this.garage.objekte.remove(m); break; }
-    this.inHand(p);
+    this.inHand(p, mit);
   }
   // Die Kamera bleibt dabei stehen (Julius, 2026-12-24); drehen und zoomen nur von Hand
-  inHand(p) { this.garage.nimm(p); this.garage.setView('deko'); this.audio.partSwap('decor'); this.render(); }
+  inHand(p, mit) { this.garage.nimm(p, mit); if (!this.garage.frei) this.garage.setView('deko'); this.audio.partSwap('decor'); this.render(); }
   // Woher kommt das Objekt in der Hand? Aufgestellt und unverändert = kostet nichts, sonst Lager oder Kauf
   get quelle() { const e = this.hand; return !e ? null : this.herkunft?.id === e.id ? 'raum' : this.state.lager?.[e.id] ? 'lager' : 'kauf'; }
   // Farbfelder: dasselbe Objekt an derselben Stelle in anderer Farbe
@@ -126,28 +140,34 @@ export class Anpassen {
     else if (this.quelle === 'lager') lagerPlus(this.state, e.id, -1);
     if (war && neu) lagerPlus(this.state, war.id);   // umgefärbt: die alte Farbe wandert ins Lager
     const g = this.g();
-    if (e.it.kind === 'buehne') for (const q of g.items) if (itemById(q.id).kind === 'buehne' && q !== this.herkunft) lagerPlus(this.state, q.id);
-    g.items = [...this.garage.raster.items, { ...e.p }];
+    if (e.it.kind === 'platz') {
+      (g.orte ||= [])[e.p.i] = { x: e.p.x, z: e.p.z, r: e.p.r };
+      g.items = [...this.garage.raster.items]; if (e.mit) { const r = new Raster(this.garage.R, [], g.slots, g.orte); g.items.push(r.raste(e.mit.id, e.p.x, e.p.z, e.p.r)); }
+    } else {
+      if (this.tausch) lagerPlus(this.state, this.tausch.id);
+      g.items = [...this.garage.raster.items, { ...e.p }];
+    }
     this.audio.partSwap('decor'); this.fertig(e.it);
   }
   insLager() {
     const e = this.hand; if (!e) return;
-    if (!this.herkunft) { this.abbrechen(); return; }
+    if (!this.herkunft || e.it.kind === 'platz') { this.abbrechen(); return; }
     const g = this.g(); g.items = this.garage.raster.items; lagerPlus(this.state, this.herkunft.id);
     this.audio.partSwap('decor'); this.toast(`${itemById(this.herkunft.id).name} ins Lager gelegt`, '#f39c12'); this.fertig(e.it);
   }
   // alles bleibt, wie es war
   abbrechen(still = false) {
     if (!this.hand) return false;
-    this.garage.lege(); this.garage.raster.items = this.g()?.items || []; this.garage.setObjekte(); this.zug = null;
+    this.garage.lege(); this.garage.raster.items = this.g()?.items || []; this.garage.setObjekte(); this.garage.parkLage(); this.zug = null;
     if (!still) this.render();
     return true;
   }
   fertig(it) {
     this.garage.lege(); this.zug = null; const g = this.g();
-    if (it.kind === 'buehne') { const n = this.auspacken(this.garage.R, g); if (n) this.toast(`${n} ${n === 1 ? 'Sache stand' : 'Sachen standen'} im Weg: jetzt im Lager`, '#f39c12'); }
+    const umbau = it.kind === 'buehne' || it.kind === 'platz';
+    if (umbau) { const n = this.auspacken(this.garage.R, g); if (n) this.toast(`${n} ${n === 1 ? 'Sache stand' : 'Sachen standen'} im Weg: jetzt im Lager`, '#f39c12'); }
     this.save();
-    if (it.kind === 'buehne' || it.licht) this.neuBauen(); else { this.garage.raster.items = g.items; this.garage.setObjekte(); }
+    if (umbau || it.licht) this.neuBauen(); else { this.garage.raster.items = g.items; this.garage.setObjekte(); }
     this.render();
   }
 

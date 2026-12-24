@@ -9,7 +9,7 @@ import * as THREE from 'three';
 import { laufSchritt } from './garagenLauf.js';
 import { VoxGrid, geometriesToGroup, hash3 } from './voxel.js';
 import { NEONS, DECOR } from './tuning.js';
-import { buildLift, buildStage } from './lift.js';
+import { buildStage } from './lift.js';
 import { Raster, WAENDE, masse, rechteck, linien, wandHoehe } from './garagenRaster.js';
 import { itemById, WAND } from './garagenKatalog.js';
 import { VPM, F, makePalette, voxBox, pixelTex, itemModell } from './garagenModelle.js';
@@ -18,6 +18,7 @@ import { CAR_Z } from './garagenTypen.js';
 const WHEEL_YAW = 0.55;   // Felgen-Ansicht: Kamera so weit vor der Felgenachse (weiter links im Bild, man sieht auch die Front)
 
 // Ersatz, falls die Garage keinen Raum aus der Welt hat (alte Welt): Raum wie früher, 12 × 10,75 × 4,5 m
+const BUEHNE_RAD = new Set([4]);   // Stufen, bei denen das Auto auf Fahrschienen steht (lift.js wheels)
 const FALLBACK = { size: 'start', X0: -6, X1: 6, Z0: -4, Z1: 6.5, H: 4.5, doors: [{ x0: -1.5, x1: 1.5, h: 2.75, lift: true }], slots: [{ x: 0, z: CAR_Z, rot: 0 }], obst: [], wins: [], hebebuehnen: 1, plaetze: 1 };
 
 export class Garage {
@@ -48,7 +49,8 @@ export class Garage {
     this.stand = { x: 0, z: CAR_Z, r: 0 };   // Platz des Autos (Bühne oder hinter dem Tor)
     this.objekte = new THREE.Group(); this.scene.add(this.objekte);
     this.edit = null;            // Objekt in der Hand: { p, id, mesh, grund }
-    this.slotLifts = [];
+    this.slotG = []; this.parkList = []; this.arbeitP = null;
+    this.buehnenG = new THREE.Group(); this.scene.add(this.buehnenG);   // Bühnen ohne dein Auto
     this.model = null; this.lift = null; this.anim = null;
     this.fahrt = 1; this.liftE = 0; this.liftT = 0; this.swingE = 1; this.hoodE = 0; this.hoodT = 0; this.trunkE = 0; this.trunkT = 0; this.gateE = 0; this.shiftE = 0; this.shiftT = 0; this.upE = 0; this.upT = 0; this.steerE = 1;
     this.view = 'home'; this.uYaw = this.uYawT = 0; this.uPitch = this.uPitchT = 0; this.uZoom = this.uZoomT = 1;
@@ -58,7 +60,7 @@ export class Garage {
   }
 
   // Bühne des Arbeitsplatzes (Katalog-Eintrag) oder null; hub = Höhe der Auflage oben
-  get buehne() { const b = this.raster.buehne; return b ? itemById(b.id) : null; }
+  get buehne() { return this.arbeitP ? itemById(this.arbeitP.id) : null; }
   get hub() { return this.lift ? this.lift.max : 0; }
 
   // Garage wechseln: Raum aus der Welt holen (Kacheln in 24 Voxel/m, dieselben Gebäude wie draußen)
@@ -151,7 +153,7 @@ export class Garage {
   build(state, opt = {}) {
     if (this.room) { this.scene.remove(this.room); this.room.traverse((o) => { o.geometry?.dispose(); if (o.material?.map) { o.material.map.dispose(); o.material.dispose(); } }); }
     this.lights.clear();
-    this.raster = new Raster(this.R, opt.items || [], opt.slots || [0]);
+    this.raster = new Raster(this.R, opt.items || [], opt.slots || [0], opt.orte);
     const R = this.R, d = state.decor, neon = NEONS[state.neon];
     const pal = makePalette(neon);
     const root = new THREE.Group(); this.room = root; this.scene.add(root);
@@ -161,30 +163,25 @@ export class Garage {
     const gs = opt.slots || [0];
     const W = R.X1 - R.X0, Dp = R.Z1 - R.Z0;
 
-    const carRect = (s, m = 0.35) => {
-      const hl = 2.95 + m, hw = 1.05 + m, c = Math.abs(Math.cos(s.rot)), sn = Math.abs(Math.sin(s.rot));
-      const ax = c * hw + sn * hl, az = sn * hw + c * hl; return [s.x - ax, s.z - az, s.x + ax, s.z + az];
-    };
     const WALLS = Object.fromEntries(Object.entries(WAENDE).map(([k, w]) => [k, { n: w.n, at: (a) => w.at(R, a) }]));
     this.bodenY = d.floor >= 1 ? F : 0; this.wandHell = d.walls >= 1 && !['glatt', 'holz'].includes(DECOR.walls.items[d.walls]?.art); this.wandVor = d.walls >= 1 ? F * 1.05 : 0.004;   // Belag: eine Voxel-Lage
-    this.stand = this.raster.stand(); this.setObjekte();
+    this.setObjekte();
 
     // --- Boden (Stufe 0 = Boden des Gebäudes): eine Lage über dem Rohboden, 24 px/m ---
     if (d.floor >= 1) {
       const pw = Math.round(W * VPM), ph = Math.round(Dp * VPM);
-      const lines = R.slots.filter((s, k) => k && k < gs.length).map((s) => carRect(s, 0.25));
       const tex = pixelTex(pw, ph, (i, j) => {
         const x = R.X0 + (i + 0.5) / VPM, z = R.Z0 + (j + 0.5) / VPM;
         const bl = DECOR.floor.items[d.floor];
         switch (bl?.art) {
-          case 'glatt': return lines.some((r) => (Math.abs(x - r[0]) < 0.06 || Math.abs(x - r[2]) < 0.06) && z > r[1] && z < r[3]) ? 11 : bl.a;
+          case 'glatt': return bl.a;
           case 'schach': return (Math.floor((x - R.X0) * 2) + Math.floor((z - R.Z0) * 2)) % 2 ? bl.a : bl.b;
           case 'fliesen': return i % 18 === 0 || j % 18 === 0 ? bl.b : bl.a;
           case 'dielen': { const k = Math.floor(i / 4); return i % 4 === 0 || (j + k * 17) % 48 === 0 ? bl.b : (k * 7) % 5 === 0 && j % 7 < 5 ? 16 : bl.a; }   // Dielen 17 cm × 2 m
           case 'riffel': { const u = i % 8, w = j % 8; return (u < 4 && w < 4 && u === w) || (u >= 4 && w >= 4 && u - 4 === 7 - w) ? bl.b : bl.a; }
         }
         if (d.floor === 1) return (i % 18 === 0 || j % 18 === 0) ? 9 : 8;                                  // Fliesen 75 cm mit Fuge
-        if (d.floor === 2) return lines.some((r) => (Math.abs(x - r[0]) < 0.06 || Math.abs(x - r[2]) < 0.06) && z > r[1] && z < r[3]) ? 11 : 10; // Epoxid, gelbe Linien an den Plätzen
+        if (d.floor === 2) return 10;                                                                    // Epoxid (gelbe Linien: platzModell)
         return (Math.floor((x - R.X0) * 2) + Math.floor((z - R.Z0) * 2)) % 2 ? 12 : 13;                    // Schachbrett 50 cm
       }, pal);
       const m = new THREE.Mesh(new THREE.PlaneGeometry(W, Dp), new THREE.MeshLambertMaterial({ map: tex }));
@@ -223,18 +220,14 @@ export class Garage {
       panel('G', W, R.X0); panel('B', W, R.X0); panel('L', Dp, R.Z0); panel('R', Dp, R.Z0);
     }
 
-    // --- Stellplätze: Ausgebaut = gelbe Linien + Radstopper, Hebebühne = eigene Bühne ---
-    this.slotLifts = [];
-    gs.forEach((lv, i) => {
-      const s = R.slots[i]; if (!s || i === 0) return;
-      if (lv >= 1) {
-        const vb = voxBox([-1.5, 0, -3.1, 1.5, 0.2, 3.1]);
-        for (const sx of [-1.4, 1.32]) vb.mb(sx, 0, -3.0, sx + 0.08, F, 3.0, 11);                        // gelbe Seitenlinien 8 cm
-        for (const sx of [-0.75, 0.45]) { vb.mb(sx, 0, 2.15, sx + 0.3, 0.1, 2.3, 21); vb.mb(sx + 0.04, 0.06, 2.15, sx + 0.12, 0.1, 2.3, 42); vb.mb(sx + 0.18, 0.06, 2.15, sx + 0.26, 0.1, 2.3, 42); } // Radstopper 30 cm
-        const grp = vb.mesh(pal); grp.rotation.y = s.rot; grp.position.set(s.x, 0, s.z); root.add(grp);
-      }
-      if (lv >= 2) { const L = buildLift(1.85); L.group.rotation.y = s.rot; L.group.position.set(s.x, this.bodenY, s.z); L.setHeight(0.1); L.setSwing(1); root.add(L.group); this.slotLifts[i] = L; }
-    });
+    // --- Stellplätze: Ausgebaut = gelbe Linien + Radstopper; auf glattem Boden und Epoxid sind die Linien immer da ---
+    this.slotG = []; this.pal = pal; this.markY = d.floor >= 1 ? 0.006 : 0;   // Linien 6 mm über dem Belag, sonst flackern beide Flächen
+    const linie = d.floor === 2 || DECOR.floor.items[d.floor]?.art === 'glatt';
+    for (const i of this.raster.platzListe()) {
+      const s = this.raster.platz(i); if (!(gs[i] >= 1 || linie)) continue;
+      const grp = this.platzModell(gs[i] >= 1 && !this.raster.buehnen.some((p) => this.raster.aufPlatz(p) === i));
+      grp.rotation.y = s.rot; grp.position.set(s.x, this.markY, s.z); root.add(grp); this.slotG[i] = grp;
+    }
 
     // --- Licht: Leuchten über dem Raum verteilt (in hohen Hallen an langen Seilen), Punktlichter am Arbeitsplatz ---
     const hang = Math.min(R.H, 4.4), low = hang < 3, cx = this.stand.x, cz = Math.max(R.Z0 + 0.6, Math.min(R.Z1 - 1.2, this.stand.z));
@@ -277,6 +270,14 @@ export class Garage {
     this.sky.position.set(0, 3.4, R.Z0 - 5); this.sky.intensity = opt.night ? 12 : 70;
   }
 
+  // Markierung eines Stellplatzes: gelbe Seitenlinien, dazu Radstopper
+  platzModell(stopper) {
+    const vb = voxBox([-1.5, 0, -3.1, 1.5, 0.2, 3.1]);
+    for (const sx of [-1.4, 1.32]) vb.mb(sx, 0, -3.0, sx + 0.08, F, 3.0, 11);                        // gelbe Seitenlinien 8 cm
+    if (stopper) for (const sx of [-0.75, 0.45]) { vb.mb(sx, 0, 2.15, sx + 0.3, 0.1, 2.3, 21); vb.mb(sx + 0.04, 0.06, 2.15, sx + 0.12, 0.1, 2.3, 42); vb.mb(sx + 0.18, 0.06, 2.15, sx + 0.26, 0.1, 2.3, 42); } // Radstopper 30 cm
+    return vb.mesh(this.pal);
+  }
+
   // ---------- Objekte im Raster ----------
   // Lage eines Objekts auf sein Modell übertragen
   setLage(m, p) {
@@ -285,7 +286,7 @@ export class Garage {
     else { m.position.set(p.x, this.bodenY, p.z); m.rotation.y = p.r * Math.PI / 2; }
   }
   setObjekte() {
-    this.objekte.clear(); this.stand = this.raster.stand();
+    this.objekte.clear();
     for (const p of this.raster.items) {
       if (itemById(p.id).kind === 'buehne') continue;
       const m = itemModell(p.id); m.userData.p = p; this.setLage(m, p); this.objekte.add(m);
@@ -295,27 +296,33 @@ export class Garage {
   // Quader eines Objekts im Raum [min, max] (Greifen, Knöpfe, Kamera)
   box(p) {
     const it = itemById(p.id);
-    if (it.kind !== 'wand') { const r = rechteck(p), h = Math.max(it.kind === 'buehne' ? 0.4 : it.h, 0.12); return [new THREE.Vector3(r[0], 0, r[1]), new THREE.Vector3(r[2], h, r[3])]; }
+    if (it.kind !== 'wand') { const r = rechteck(p), h = it.kind === 'platz' ? (this.parkList.some((q) => q.slot === p.i) ? 1.2 : 0.12) : Math.max(it.kind === 'buehne' ? 0.4 : it.h, 0.12); return [new THREE.Vector3(r[0], 0, r[1]), new THREE.Vector3(r[2], h, r[3])]; }
     const w = WAENDE[p.wall], q = w.at(this.R, p.a), b = it.w * WAND / 2, ax = Math.abs(w.n[1]), az = Math.abs(w.n[0]);
     const x1 = q[0] + w.n[0] * 0.2, z1 = q[1] + w.n[1] * 0.2;
     return [new THREE.Vector3(Math.min(q[0], x1) - ax * b, p.y, Math.min(q[1], z1) - az * b), new THREE.Vector3(Math.max(q[0], x1) + ax * b, p.y + it.h * WAND, Math.max(q[1], z1) + az * b)];
   }
   // Objekt in die Hand nehmen (p = Startplatz). Es steht dabei nicht in raster.items
-  nimm(p) {
+  // mit: Bühne, die auf dem Stellplatz in der Hand steht und mitwandert
+  nimm(p, mit = null) {
     this.lege();
     const it = itemById(p.id), group = new THREE.Group(), e = { id: p.id, p: { ...p }, it, group };
-    if (it.kind === 'buehne') { const L = buildStage(it, this.model?.dims.W || 1.8, this.R.H); L.setHeight(0.12); e.mesh = L.group; } else e.mesh = itemModell(p.id);
+    if (it.kind === 'buehne') { const L = buildStage(it, this.model?.dims.W || 1.8, this.R.H); L.setHeight(0.12); e.mesh = L.group; }
+    else if (it.kind === 'platz') { e.mit = mit; e.mesh = this.platzModell(!mit); if (mit) { const L = buildStage(itemById(mit.id), 1.85, this.R.H); L.setHeight(0.1); L.setSwing(1); e.mesh.add(L.group); } this.raster.ohne = p.i; if (this.slotG[p.i]) this.slotG[p.i].visible = false; }
+    else e.mesh = itemModell(p.id);
     group.add(e.mesh);
     e.feld = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ color: 0x39d353, transparent: true, opacity: 0.45, depthWrite: false, side: THREE.DoubleSide })); e.feld.renderOrder = 3; group.add(e.feld);
     this.edit = e; this.scene.add(group); this.zeigeRaster(it); this.bewege(p);
-    if (it.kind === 'buehne') { this.fahrt = 1; if (this.lift) this.lift.group.visible = false; }
+    if (it.kind === 'buehne') this.fahrt = 1;
     return e;
   }
   bewege(p) {
     const e = this.edit; if (!e) return;
-    e.p = p; e.grund = this.raster.pruefe(p); this.setLage(e.mesh, p);
-    if (e.it.kind === 'buehne') { this.stand = { x: p.x, z: p.z, r: p.r }; this.setLift(); }   // das Auto steht beim Verschieben mit darauf
-    if (e.it.kind !== 'wand') e.mesh.position.y += e.it.kind === 'teppich' ? 0.02 : 0;
+    e.p = p; e.grund = this.raster.pruefe(p);
+    if (e.mit && !e.grund) { const o = [...this.raster.orte]; o[p.i] = p; const q = new Raster(this.R, this.raster.items, this.raster.slots, o); e.grund = q.pruefe(q.raste(e.mit.id, p.x, p.z, p.r)); }   // die Bühne darauf braucht mehr Platz
+    this.setLage(e.mesh, p);
+    if (e.it.kind === 'buehne') this.setLift();   // auf der Arbeitsbühne steht das Auto beim Verschieben mit darauf
+    if (e.it.kind === 'buehne' || e.it.kind === 'platz') this.parkLage();
+    if (e.it.kind !== 'wand') e.mesh.position.y = e.it.kind === 'platz' ? this.markY : e.mesh.position.y + (e.it.kind === 'teppich' ? 0.02 : 0);
     const f = e.feld, b = this.box(p); f.material.color.setHex(e.grund ? 0xe74c3c : 0x39d353);
     if (e.it.kind === 'wand') { const w = WAENDE[p.wall], q = w.at(this.R, p.a); f.scale.set(e.it.w * WAND, e.it.h * WAND, 1); f.rotation.set(0, Math.atan2(w.n[0], w.n[1]), 0); f.position.set(q[0] + w.n[0] * 0.06, p.y + e.it.h * WAND / 2, q[1] + w.n[1] * 0.06); if (this.rasterWand !== p.wall) this.zeigeRaster(e.it, p.wall); }
     else { f.scale.set(b[1].x - b[0].x, b[1].z - b[0].z, 1); f.rotation.set(-Math.PI / 2, 0, 0); f.position.set(p.x, 0.075, p.z); }
@@ -329,9 +336,9 @@ export class Garage {
     if (this.rasterG) { this.scene.remove(this.rasterG); this.rasterG.traverse((o) => { o.geometry?.dispose(); o.material?.dispose(); }); this.rasterG = null; }
     const e = this.edit; if (!e) return; this.edit = null;
     this.scene.remove(e.group); e.feld.geometry.dispose(); e.feld.material.dispose();
-    if (this.lift) this.lift.group.visible = true;
+    if (e.it.kind === 'platz') { this.raster.ohne = 0; if (this.slotG[e.p.i]) this.slotG[e.p.i].visible = true; }
   }
-  // Gepunktetes Raster: Boden 1 × 1 m oder die Wand 0,5 × 0,5 m, dazu gesperrte Flächen (rot: gekaufte Stellplätze, gelb: vor dem Tor)
+  // Gepunktetes Raster: Boden 1 × 1 m oder die Wand 0,5 × 0,5 m, dazu gesperrte Flächen (rot: gekaufte Stellplätze, für Bühnen blau, weil sie dort einrasten; gelb: vor dem Tor)
   zeigeRaster(it, wand = null) {
     if (this.rasterG) { this.scene.remove(this.rasterG); this.rasterG.traverse((o) => { o.geometry?.dispose(); o.material?.dispose(); }); }
     const R = this.R, g = this.rasterG = new THREE.Group(); this.scene.add(g); this.rasterWand = wand;
@@ -347,7 +354,7 @@ export class Garage {
     } else {
       netz(linien(R.X0, R.X1), linien(R.Z0, R.Z1), 0.2);
       for (let i = 0; i < pts.length; i += 2) pos.push(pts[i], 0.07, pts[i + 1]);
-      if (it.kind !== 'teppich') { for (const r of this.raster.stellplaetze()) flaeche(r, 0xe74c3c); if (it.kind !== 'buehne') for (const r of this.raster.torzonen()) flaeche(r, 0xf1c40f); }
+      if (it.kind !== 'teppich') { for (const r of this.raster.stellplaetze()) flaeche(r, it.kind === 'buehne' ? 0x3498db : 0xe74c3c); if (it.kind !== 'buehne') for (const r of this.raster.torzonen()) flaeche(r, 0xf1c40f); }
     }
     geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
     g.add(new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: it.kind === 'wand' && this.wandHell ? 0x30343a : 0xffffff, side: THREE.DoubleSide, transparent: true, opacity: 0.85, depthWrite: false })));
@@ -356,13 +363,14 @@ export class Garage {
   // Objekt unter dem Finger (nx, ny: Bild −1…1): das in der Hand oder ein aufgestelltes
   trifft(nx, ny, nurHand = false) {
     const ray = this.strahl(nx, ny), b3 = new THREE.Box3(), v = new THREE.Vector3(); let best = null;
-    for (const p of nurHand ? [this.edit?.p].filter(Boolean) : this.raster.items) {
+    for (const p of nurHand ? [this.edit?.p].filter(Boolean) : [...this.raster.items, ...this.raster.platzListe().map((i) => { const { x, z, r } = this.raster.platz(i); return { id: 'stellplatz', i, x, z, r }; })]) {
       const [a, b] = this.box(p), rand = nurHand ? 0.15 : 0; b3.set(a, b).expandByScalar(rand);
       if (!ray.intersectBox(b3, v)) continue;
-      let d = v.distanceTo(ray.origin); if (itemById(p.id).kind === 'teppich') d += 0.5; if (itemById(p.id).kind === 'buehne') d += 0.3;
+      let d = v.distanceTo(ray.origin); if (itemById(p.id).kind === 'teppich') d += 0.5; if (itemById(p.id).kind === 'buehne') d += 0.3; if (p.id === 'stellplatz') d += 0.6;
       if (!best || d < best.d) best = { p, d };
     }
-    return best?.p || null;
+    // Stellplatz mit Bühne: Antippen greift die Bühne, den ganzen Platz verschiebt man über „Stellplätze → Verschieben“
+    const p = best?.p; return p?.id === 'stellplatz' && !nurHand ? this.raster.buehnen.find((q) => this.raster.aufPlatz(q) === p.i) || p : p || null;
   }
   // Finger auf Boden bzw. Wand: { x, z } oder { wall, a, y }
   zeiger(nx, ny, wand) {
@@ -429,14 +437,21 @@ export class Garage {
   // geparkte Autos (Modelle aus main.js): list = [{ model, slot }]
   setParked(list) {
     for (const c of [...this.parked.children]) this.parked.remove(c);
-    for (const { model, slot } of list) {
-      const s = this.R.slots[slot]; if (!s) continue;
+    this.parkList = list.filter((q) => this.R.slots[q.slot]);
+    for (const { model } of this.parkList) { model.body.rotation.set(0, 0, 0); if (model.hood) model.hood.set(0); this.parked.add(model.group); }
+    this.parkLage();
+  }
+  // auf ihren Stellplatz stellen, auf einer Bühne mittig darauf; der Platz in der Hand nimmt sein Auto mit
+  parkLage() {
+    for (const { model, slot } of this.parkList) {
+      const e = this.edit, hand = e?.it.kind === 'platz' && e.p.i === slot;
+      const s = hand ? { x: e.p.x, z: e.p.z, rot: e.p.r * Math.PI / 2 } : this.raster.platz(slot);
+      const L = [...this.raster.buehnen, ...(e?.it.kind === 'buehne' ? [e.p] : [])].find((p) => this.raster.aufPlatz(p) === slot) || (hand && e.mit);
+      const x = L && !hand ? L.x : s.x, z = L && !hand ? L.z : s.z, stufe = L ? itemById(L.id).stufe : 0;
       const g = model.group, c = (model.dims.front + model.dims.rear) / 2;
-      g.rotation.set(0, s.rot, 0); model.body.rotation.set(0, 0, 0);
-      g.position.set(s.x - Math.sin(s.rot) * c, this.bodenY, s.z - Math.cos(s.rot) * c);
-      if (model.hood) model.hood.set(0);
-      g.userData.stand = { x: s.x, z: s.z, rot: s.rot, W: model.dims.W, L: model.dims.L };   // Umriss für die Lauf-Kamera
-      this.parked.add(g);
+      g.rotation.set(0, s.rot, 0);
+      g.position.set(x - Math.sin(s.rot) * c, this.bodenY + (stufe && BUEHNE_RAD.has(stufe) ? 0.13 : 0), z - Math.cos(s.rot) * c);
+      g.userData.stand = { x, z, rot: s.rot, W: model.dims.W, L: model.dims.L };   // Umriss für die Lauf-Kamera
     }
   }
 
@@ -480,6 +495,14 @@ export class Garage {
 
   // Bühne passend zu Stufe, Raum und Auto bauen
   setLift() {
+    const held = this.edit?.it.kind === 'buehne' ? this.edit.p : null, alle = held ? [...this.raster.items, held] : this.raster.items, act = this.raster.arbeit(alle);
+    this.stand = this.raster.stand(alle); this.arbeitP = act === held ? null : act;
+    // die übrigen Bühnen stehen unten
+    const rest = this.raster.buehnen.filter((p) => p !== act), key = JSON.stringify([rest, this.R.H, this.bodenY]);
+    if (key !== this.buehnenKey) {
+      this.buehnenKey = key; this.buehnenG.traverse((o) => o.geometry?.dispose()); this.buehnenG.clear();
+      for (const p of rest) { const L = buildStage(itemById(p.id), 1.85, this.R.H); L.setHeight(0.1); L.setSwing(1); this.setLage(L.group, p); L.group.userData = { p, fest: L.fest }; this.buehnenG.add(L.group); }
+    }
     const it = this.buehne, m = this.model;
     if (!it || !m) { if (this.lift) { this.lift.group.removeFromParent(); this.lift = null; } }
     else if (!this.lift || this.lift.id !== it.id || Math.abs(this.lift.W - m.dims.W) > 0.01 || this.lift.H !== this.R.H) {
@@ -568,7 +591,8 @@ export class Garage {
     const out = [], s = this.stand, m = this.model, rot = s.r * Math.PI / 2, W = m ? m.dims.W : 1.8;
     const quader = (x0, z0, x1, z1) => out.push({ x: (x0 + x1) / 2, z: (z0 + z1) / 2, rot: 0, hx: (x1 - x0) / 2, hz: (z1 - z0) / 2 });
     if (m) out.push({ x: s.x, z: s.z, rot, hx: W / 2, hz: m.dims.L / 2 });
-    for (const [x, z, hx, hz] of this.lift?.fest || []) out.push({ x: s.x + Math.cos(rot) * x + Math.sin(rot) * z, z: s.z - Math.sin(rot) * x + Math.cos(rot) * z, rot, hx, hz });
+    const saeulen = (fest, q, a) => { for (const [x, z, hx, hz] of fest || []) out.push({ x: q.x + Math.cos(a) * x + Math.sin(a) * z, z: q.z - Math.sin(a) * x + Math.cos(a) * z, rot: a, hx, hz }); };
+    saeulen(this.lift?.fest, s, rot); for (const g of this.buehnenG.children) saeulen(g.userData.fest, g.userData.p, g.userData.p.r * Math.PI / 2);
     for (const g of this.parked.children) { const q = g.userData.stand; if (q) out.push({ x: q.x, z: q.z, rot: q.rot, hx: q.W / 2, hz: q.L / 2 }); }
     for (const p of this.raster.items) { if (itemById(p.id).kind !== 'boden') continue; const [a, b] = this.box(p); quader(a.x, a.z, b.x, b.z); }
     for (const o of this.R.obst) quader(...o);

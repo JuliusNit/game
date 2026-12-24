@@ -32,6 +32,9 @@ const fam = (kat, sub, b, farben = [''], std = farben[0]) => {
   }
 };
 
+// Gekaufter Stellplatz: lässt sich wie ein Objekt verschieben ({ id, i = Nummer, x, z, r }), steht aber in keiner Liste
+ITEMS.push({ kat: '', sub: '', kind: 'platz', id: 'stellplatz', fam: 'stellplatz', m: '', name: 'Stellplatz', w: 3, d: 6, h: 0.1, price: 0, farbe: null, desc: '' });
+
 // ---------- Boden ----------
 const tep = (b, farben, std) => fam('boden', 'teppiche', { kind: 'teppich', h: 0.04, ...b }, farben, std);
 const PERSER = ['weinrot', 'blau', 'gruen', 'leder', 'cognac', 'lila', 'beige'];
