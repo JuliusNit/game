@@ -854,7 +854,7 @@ const gidOf = (p) => p?.gid || 'start';
 const ownsGar = (p) => !!state.garages[gidOf(p)];
 // Stellplatz breit genug für eine eigene Hebebühne (3,7 m Abstand zu den Nachbarn)
 const wideSlots = (p) => { const S = p?.room?.slots || []; return S.map((s, i) => S.every((q, k) => k === i || Math.hypot(q.x - s.x, q.z - s.z) >= 3.7)); };
-const garInfo = (p) => ({ gid: gidOf(p), plaetze: p.room?.plaetze ?? 1, hebebuehnen: p.room?.hebebuehnen ?? 1, wide: wideSlots(p) });
+const garInfo = (p) => ({ gid: gidOf(p) });
 // Immobilienmakler verkauft je Art die erste Garage (Haus mit Garage → haus1, Alte Lagerhalle → lager1, Modernes Lagerhaus → halle1)
 const immoGid = (im) => (im.id === 'start' ? 'start' : im.size + '1');
 const ownsHome = (id) => { const im = IMMO.find((x) => x.id === id); return !!(im && state.garages[immoGid(im)]); };
@@ -1407,7 +1407,7 @@ function slotsUI() {
       const weg = i === g.slots.length - 1 && freeSlots(state, gid) > 0 ? `<button class="lock" data-act="slotweg" data-slot="${i}">Auflösen</button>` : '';
       const btn = !nx ? '<button class="cur" disabled>Fertig</button>' : noLift ? `<button class="lock" disabled>🔒 ${!wide[i] ? 'zu eng für Bühne' : 'keine Bühne mehr frei'}</button>` : `<button data-act="slotup" data-slot="${i}" ${!canAfford(nx.price) ? 'disabled' : ''}>${nx.name} ${fmt(nx.price)}</button>`;
       h += `<div class="item ${lv ? 'inst' : ''}"><div class="nm">Platz ${i + 1}: ${SLOT_LEVELS[lv].name}<div class="ds">${SLOT_LEVELS[lv].desc}</div></div><div class="btncol">${btn}${weg}</div></div>`;
-    } else if (i === g.slots.length) h += `<div class="item"><div class="nm">Platz ${i + 1}<div class="ds">Freischalten = ein Auto mehr in dieser Garage</div></div><button data-act="slotbuy" data-slot="${i}" ${!canAfford(slotPrice(i)) ? 'disabled' : ''}>${fmt(slotPrice(i))}</button></div>`;
+    } else if (i === g.slots.length) h += `<div class="item"><div class="nm">Platz ${i + 1}<div class="ds">Ein Auto mehr. Belegt danach Boden, bis dahin kannst du dort Sachen aufstellen</div></div><button data-act="slotbuy" data-slot="${i}" ${!canAfford(slotPrice(i)) ? 'disabled' : ''}>${fmt(slotPrice(i))}</button></div>`;
     else { h += `<div class="item"><div class="nm">Platz ${i + 1} bis ${R.plaetze}<div class="ds">erst Platz ${i} freischalten</div></div><button class="lock" disabled>🔒</button></div>`; break; }
   }
   return h;
@@ -1610,7 +1610,7 @@ $('tab-body').addEventListener('click', (e) => {
   if (act === 'slotweg') {   // Platz für Möbel: Freischaltung verfällt
     const gid = gidOf(curGarage()), g = state.garages[gid]; if (!g || g.slots.length < 2 || freeSlots(state, gid) <= 0) return;
     if (!btn.dataset.confirm) { btn.dataset.confirm = 1; btn.textContent = 'Wirklich?'; return; }
-    g.slots.pop(); g.selbst = true; saveState(state); buildGarageRoom(); renderUI(); return;
+    g.slots.pop(); saveState(state); buildGarageRoom(); renderUI(); return;
   }
   if (act === 'slotbuy' || act === 'slotup') {
     const gid = gidOf(curGarage()), g = state.garages[gid], i = +btn.dataset.slot;

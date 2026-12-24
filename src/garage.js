@@ -331,7 +331,7 @@ export class Garage {
     this.scene.remove(e.group); e.feld.geometry.dispose(); e.feld.material.dispose();
     if (this.lift) this.lift.group.visible = true;
   }
-  // Gepunktetes Raster: Boden 1 × 1 m oder die Wand 0,5 × 0,5 m, dazu gesperrte Flächen (rot: Stellplätze, gelb: vor den Toren)
+  // Gepunktetes Raster: Boden 1 × 1 m oder die Wand 0,5 × 0,5 m, dazu gesperrte Flächen (rot: gekaufte Stellplätze, gelb: vor dem Tor)
   zeigeRaster(it, wand = null) {
     if (this.rasterG) { this.scene.remove(this.rasterG); this.rasterG.traverse((o) => { o.geometry?.dispose(); o.material?.dispose(); }); }
     const R = this.R, g = this.rasterG = new THREE.Group(); this.scene.add(g); this.rasterWand = wand;

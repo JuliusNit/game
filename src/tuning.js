@@ -475,14 +475,14 @@ export function parkCar(s, id, prefer) {
   for (const g of order) if (s.carGar[id] === g || freeSlots(s, g) > 0) { s.carGar[id] = g; return g; }
   return false;
 }
-// Testmodus: alle Garagen besitzen, alle Plätze frei und ausgebaut (Hebebühnen so viele, wie hineinpassen), alle Deko
+// Testmodus: alle Garagen und Deko besitzen. Stellplätze kauft man auch hier selbst (kostenlos), weil jeder gekaufte Platz Boden sperrt (Julius, 2026-12-24)
 export function unlockGarages(s, list) {
   for (const G of list) {
     if (!s.garages[G.gid]) s.garages[G.gid] = newGarage();
     const g = s.garages[G.gid];
     for (const k of Object.keys(DECOR)) g.decorOwned[k] = Array.from({ length: DECOR[k].items.length }, (_, i) => i);
-    let lifts = G.hebebuehnen - (G.hebebuehnen > 0 ? 1 : 0);
-    if (!g.selbst) for (let i = 1; i < G.plaetze; i++) { const top = lifts > 0 && G.wide?.[i]; if (top) lifts--; g.slots[i] = Math.max(g.slots[i] ?? 0, top ? 2 : 1); }
+    // früher schaltete der Testmodus alle Plätze frei: einmalig nur die behalten, auf denen Autos stehen
+    if (!g.platzKauf) { g.platzKauf = true; g.slots.length = Math.min(g.slots.length, Math.max(1, carsIn(s, G.gid).length)); }
   }
   for (const id of s.cars) if (!s.carGar[id] || !s.garages[s.carGar[id]]) parkCar(s, id);
 }
