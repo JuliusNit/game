@@ -1,6 +1,6 @@
 // Mazda RX-7 FD nach Fotos (Julius, 2026-12-24): Form in Metern, Höhen ab Unterkante Karosserie, z = 0 Heck … 4,28 Bug.
 // Alles in 24 Voxel/m, auch Leuchten, Fugen und Einlässe; nur Tuningteile (auch die Leuchte im Klappscheinwerfer) sind feiner.
-import { CLAMP, inPoly, segD, formTools, lampLayers } from './formTools.js';
+import { CLAMP, inPoly, segD, formTools, lampLayers, seamTools, popLids, pocketTool, closeSheet } from './formTools.js';
 
 const V = 1 / 24, DOME = 0.26;
 const col = (x) => Math.floor(Math.abs(x) / V + 1e-6);   // Voxel-Nummer ab Fahrzeugmitte bzw. ab Unterkante
@@ -38,23 +38,12 @@ function cabin(C, { ax, y, z, hwc, eT, top, r, roofId, upper }) {
 }
 
 function details(K) {
-  const { reg, I, X, Y, Zp, GX, GY, GZ, r, C, KF, KR, sideKit, upper, plain } = K, { mapF, mapB, front, back, sink } = formTools(K);
+  const { reg, I, X, Y, Zp, GX, GY, GZ, r, C, KF, KR, sideKit, upper, plain } = K, T = formTools(K), { mapF, mapB, front, back } = T;
   // Zeilen und Spalten zählen immer in 24 Voxel/m, auch bei gröberen Detailstufen (Gegner in der Ferne: 16/m)
   const J = (iy) => col(Y(iy)), full = Math.abs(r - V) < 1e-6;
   const lamp = lampLayers(K, V);
-  // Einlass: fn(Spalte, Zeile, x) → [Farbe der Rückwand, Tiefe in Voxeln]; Kante in Wagenfarbe, innen dunkel
-  const pocket = (M, fn, wall = C.INTAKE) => { const s = M === mapF ? -1 : 1;
-    for (const [ix, iy, f, n] of sink(M, (ax, y) => (fn(col(ax), col(y), ax)?.[1] || 0) * V, C.INTAKE, false, wall)) { const q = fn(col(X(ix)), J(iy), X(ix)); reg[I(ix, iy, f + s * n)] = q[0] ? 100 + q[0] : 1; } };
-
-  // Kotflügel über dem Rad: Säulen, die zwischen Reifenfreigang und Schulterrundung ganz weggefallen sind, wieder schließen
-  const top = (ix, iz) => { let q = GY - 1; while (q > 0 && !reg[I(ix, q, iz)]) q--; return J(q) > 8 ? q : 0; };
-  for (let iz = 1; iz < GZ - 1; iz++) for (let ix = 1; ix < GX - 1; ix++) if (!top(ix, iz)) { const n = [top(ix - 1, iz), top(ix + 1, iz), top(ix, iz - 1), top(ix, iz + 1)]; if (n.every(Boolean)) reg[I(ix, Math.max(Math.round(14.5 * V / r - 0.5), Math.min(...n)), iz)] = 1; }
-
-  // Fugengrund der Haube: über den Radhäusern ist das Blech nur eine Lage dick, dort kommt eine zweite darunter (auch bei offener Haube)
-  const lid = (x, z) => K.inLid(Math.abs(x), z);
-  for (let iz = 1; iz < GZ - 1; iz++) if (Zp(iz) > 2.9 && Zp(iz) < 4.19) for (let ix = 1; ix < GX - 1; ix++) { const x = X(ix), z = Zp(iz);
-    if (lid(x, z) || ![-2, -1, 0, 1, 2].some((a) => [-2, -1, 0, 1, 2].some((c) => lid(x + a * r, z + c * r)))) continue;   // 2 Voxel breit, damit der Grund an der Karosserie hängt
-    const q = top(ix, iz); for (const d of [1, 2]) if (q > 2 && !reg[I(ix, q - d, iz)] && Y(q - d) > 0.58) reg[I(ix, q - d, iz)] = 1; }
+  const pocket = pocketTool(K, T);
+  closeSheet(K, 14.5 * V, 2.9, 4.19, 0.58);
 
   if (!KF) {
     const f0 = new Map(); for (let iy = 3; iy < 8; iy++) for (let ix = 0; ix < GX; ix++) f0.set(ix + ',' + iy, front(ix, iy));
@@ -130,15 +119,8 @@ function mirror({ put, r, upper, C }) {
 
 // Blechfugen als echte Rillen (ein Voxel breit und tief) und die Klappscheinwerfer
 function grooves(K) {
-  const { g, reg, I, X, Y, Zp, GX, GY, GZ, PAD, r, C, KF, KR, inLid, lidOpen, bodyIds, sideKit, pop, light, upper } = K;
-  const zc = (z) => Zp(Math.floor((z + PAD) / r + 1e-6)), yc = (y) => Y(Math.floor(y / r + 1e-6)), done = new Set();
-  // Durch eine Rille freigelegtes Inneres (schwarz) bekommt die Farbe des Fugengrunds, sonst sieht jede Stufe wie ein Loch aus
-  const walls = (ix, iy, iz, id) => { for (const [a, c, e] of [[1, 0, 0], [-1, 0, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]]) { const n = [ix + a, iy + c, iz + e], v = g.get(...n); if (reg[I(...n)] === 1 && (v === C.TRIM || v === C.INTERIOR)) g.set(...n, id); } };
-  const groove = (ix, iy, iz, d, back = C.GAP, force) => { const k = I(ix, iy, iz); if (done.has(k) || reg[k] !== 1 || !bodyIds.has(g.get(ix, iy, iz))) return;
-    const j = [ix + d[0], iy + d[1], iz + d[2]], b = g.get(...j); if ((!b && !force) || b === C.GLASS || done.has(I(...j))) return;   // force: über dem Radhaus ist das Blech nur eine Lage dick, der Fugengrund kommt neu dazu
-    done.add(k); g.set(ix, iy, iz, 0); g.set(...j, back); walls(ix, iy, iz, back); };
-  const outer = (iy, iz, s) => { for (let ix = s > 0 ? GX - 1 : 0; ix !== GX / 2; ix -= s) if (g.get(ix, iy, iz)) return ix; return -1; };
-  const topOf = (ix, iz) => { for (let iy = GY - 1; iy > 1; iy--) if (g.get(ix, iy, iz)) return iy; return -1; };
+  const { g, reg, I, X, Y, Zp, GX, GY, GZ, PAD, r, C, KF, KR, inLid, lidOpen, bodyIds, sideKit, upper } = K;
+  const { zc, yc, groove, walls, outer, topOf, rim, arm } = seamTools(K, (x, z) => inPop(col(x), z));
   const dF = zc(2.72), lo = yc(sideKit ? 0.24 : 0.1);
   const LINES = [[[dF, 0.8], [dF, lo], [1.95, lo], [1.76, lo + 0.05], [1.62, 0.28], [1.52, 0.45], [1.46, 0.6], [1.45, 0.7]],      // Tür: hinten im Bogen hoch
     ...(KR ? [] : [[[0.34, yc(0.44)], [0.6, yc(0.44)]]])];                 // Stoßstangenfugen
@@ -148,50 +130,15 @@ function grooves(K) {
     if (!tank && !LINES.some((P) => segD(P, z, y) < r * 0.5)) continue;
     const ix = outer(iy, iz, s); if (ix >= 0 && Math.abs(X(ix)) > 0.5 && !(z > 3 && inPop(col(X(ix)), z))) groove(ix, iy, iz, [-s, 0, 0]); }
   // Haube und Heckklappe
-  const rim = (lid, z0, z1) => { for (let iz = 1; iz < GZ - 1; iz++) for (let ix = 1; ix < GX - 1; ix++) { const x = X(ix), z = Zp(iz); if (z < z0 || z > z1 || lid(x, z) || (z1 < 4.2 && inPop(col(x), z)) || !(lid(x + r, z) || lid(x - r, z) || lid(x, z + r) || lid(x, z - r))) continue;
-    const iy = topOf(ix, iz); if (iy > 0) groove(ix, iy, iz, [0, -1, 0], C.PAINT2, true); } };   // Fugengrund in dunklerer Wagenfarbe: Rille, kein schwarzes Loch
   if (!lidOpen) rim((x, z) => inLid(Math.abs(x), z), 2.9, 4.19);
   rim((x) => Math.abs(x) < 0.62, 0.08, 0.5);
   // Emblem auf der Nase, Scheibenwischer flach auf der Scheibe
   const nose = Math.floor((4.14 + PAD) / r); for (const ix of [GX / 2 - 1, GX / 2]) { const iy = topOf(ix, nose); if (iy > 0) g.set(ix, iy, nose, C.CHROME); }
-  const arm = (xa, za, xb, zb) => { for (let i = 0; i <= 40; i++) { const ix = Math.floor((xa + (xb - xa) * i / 40) / r + GX / 2), iz = Math.floor((za + (zb - za) * i / 40 + PAD) / r), iy = topOf(ix, iz); if (iy > 0 && g.get(ix, iy, iz) === C.GLASS) g.set(ix, iy, iz, C.HEATER); } };
   arm(0.5, 2.8, -0.02, 2.86); arm(-0.08, 2.86, -0.58, 2.74);
 
   // --- Klappscheinwerfer: Deckel aus der Karosserie gelöst (Spalt rundum), darunter der Schacht ---
   if (Math.abs(r - V) > 1e-6) { rim((x, z) => inPop(col(x), z) && Math.abs(x) > POP.c0 * V + r && Math.abs(x) < (POP.c1 + 1) * V - r && z > POP.z0 + r && z < POP.z1 - r, 3, 4.2); return; }   // grobe Stufe: Deckel nur als Fuge
-  if (!pop) return;
-  const { skin, unit } = pop, key = (x, y, z) => Math.floor(x / r + 1e-6) + ',' + Math.floor(y / r + 1e-6) + ',' + Math.floor((z + PAD) / r + 1e-6);
-  const iz0 = Math.round((POP.z0 + PAD) / r), iz1 = Math.round((POP.z1 + PAD) / r), nz = iz1 - iz0, ids = new Map(), low = (ix, iz) => { let q = GY - 1; while (q > 0 && !reg[I(ix, q, iz)]) q--; return q; };
-  // runde Ecken: vorn und außen
-  const lid = (c, k) => c > POP.c0 && c < POP.c1 && k > 0 && k < nz - 1 && !((c === POP.c0 + 1 || c === POP.c1 - 1) && k === nz - 2);
-  let yh = 0; const dig = [];
-  for (let iz = iz0; iz < iz1; iz++) for (let ix = 0; ix < GX; ix++) { const c = col(X(ix)); if (c < POP.c0 || c > POP.c1) continue;
-    let iy = GY - 1; while (iy > 0 && !g.get(ix, iy, iz)) iy--; if (iy < 4) continue;
-    const k = iz - iz0, corner = (c === POP.c0 || c === POP.c1) && k === nz - 1; if (corner) continue;
-    const id = bodyIds.has(g.get(ix, iy, iz)) ? g.get(ix, iy, iz) : upper; ids.set(ix + ',' + iz, id); if (!k) yh = Math.max(yh, (iy + 1) * r);
-    const d = CLAMP(iy - Math.min(low(ix, iz + 1), low(ix, iz - 1), low(ix + 1, iz), low(ix - 1, iz)), 1, 2);
-    if (lid(c, k)) for (let q = 0; q <= d; q++) skin.set(key(X(ix), (iy - q + 0.5) * r, Zp(iz)), id);
-    dig.push([ix, iy, iz, lid(c, k) ? 4 : 0, d]);
-  }
-  for (const [ix, iy, iz, n, d] of dig) {
-    if (!n) { const u = reg[I(ix, iy - 1, iz)]; if (u < 100 || u === 100 + upper) { g.set(ix, iy, iz, 0); g.set(ix, iy - 1, iz, C.PAINT2); walls(ix, iy, iz, C.PAINT2); } continue; }   // nicht in die Blinker darunter schneiden
-                     // Spalt rundum: ein Voxel tief, fester Grund
-    for (let q = 0; q <= n && iy - q > 2; q++) if (q <= d || [[0, 1], [0, 2], [1, 0], [-1, 0]].every(([a, c]) => reg[I(ix + a, iy - q, iz + c)])) g.set(ix, iy - q, iz, q < n ? 0 : C.INTAKE); }
-  // Kasten in ausgeklappter Stellung: Deckel waagrecht, Seiten in Wagenfarbe, vorn die Leuchte (Tuning-Teil, 32 Voxel/m)
-  const nx = POP.c1 - POP.c0 - 1, zh = POP.z0;
-  const leuchte = (i, j) => { const mid = (i === 2 || i === 3) && (j === 1 || j === 2);
-    if (light === 'led') return j % 2 ? [C.INTAKE, 1] : [C.LED, 0];
-    if (light === 'xenon') return mid ? [C.LED, 0] : [(i + j) % 2 ? C.CHROME : C.LAMPL, 1];
-    return mid ? [C.LED, 0] : [i % 2 ? C.LAMPL : C.LENSG, 1]; };
-  for (let i = 0; i < 6; i++) for (let j = 0; j < 4; j++) { const [id, d] = leuchte(i, j); for (let k = d; k < 2; k++) pop.lamp.set((i - 3) + ',' + j + ',' + (1 - k), id); }
-  pop.lampX = (POP.c0 + POP.c1 + 1) / 2 * r; pop.lampY = yh - 4 * r; pop.lampZ = zh + (nz - 2) * r - 2 / 32 - 0.012;
-  for (const s of [1, -1]) for (let i = 0; i < nx; i++) for (let c = 1; c < nz - 1; c++) {
-    const x = s * (POP.c0 + 1.5 + i) * r, z = zh + (c + 0.5) * r, id = ids.get(Math.floor(x / r + GX / 2 + 1e-6) + ',' + (iz0 + c)) || upper, side = i === 0 || i === nx - 1, k = nz - 3 - c;
-    const set = (q, v) => unit.set(key(x, yh - (q + 0.5) * r, z), v);
-    set(0, id); if (k < 0) continue;
-    for (let q = 1; q < 5; q++) if (side) set(q, id); else if (k === 2 || (k < 2 && q === 4)) set(q, C.HOUSING);
-  }
-  pop.yh = yh; pop.zh = zh; pop.ang = POP.ang;
+  popLids(K, POP, walls);
 }
 
 export const RX7_FORM = { cabin, details, wing, mirror, grooves };

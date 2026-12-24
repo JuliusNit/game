@@ -9,6 +9,7 @@ import { ENGINES } from './cars.js';
 import { SUPRA, SUPRA_FORM } from './supraForm.js';
 import { NSX, NSX_FORM } from './nsxForm.js';
 import { RX7, RX7_FORM } from './rx7Form.js';
+import { MX5, MX5_FORM } from './mx5Form.js';
 import { W201, W201_FORM } from './w201Form.js';
 import { R34, R34_FORM } from './r34Form.js';
 import { E24, E24_FORM } from './e24Form.js';
@@ -30,7 +31,7 @@ export const BODY = {
   van: { name: 'Transporter', L: 4.7, W: 1.86, rOH: 0.85, belt: 0.86, deck: 0.86, hoodF: 0.8, cab: [0.04, 0.12, 3.25, 3.85], roof: 1.85, rc: 0.25, head: 'rect', tail: 'vert', grille: 'slats', doors: 4 },
   // --- echte Autos (Maße nach Vorbild, Meter; Höhen ab Unterkante Karosserie) ---
   f150: { name: 'Ford F-150', L: 5.0, W: 2.0, rOH: 1.08, belt: 0.98, deck: 0.98, hoodF: 0.94, cab: [2.1, 2.16, 3.08, 3.5], roof: 1.56, rc: 0.1, head: 'rect', tail: 'vert', grille: 'f150', bed: [0.06, 2.04], rim: 'steel', tips: 'single', bay: 'front' },
-  mx5: { name: 'Mazda MX-5', L: 3.97, W: 1.675, rOH: 0.86, belt: 0.62, deck: 0.64, hoodF: 0.46, cab: [1.0, 1.3, 1.95, 2.45], roof: 1.1, rc: 0.3, head: 'popup', tail: 'oval', grille: 'mouth', softTop: true, rim: 'five', tips: 'single', bay: 'front' },
+  mx5: MX5, // nach Fotos ausgemessen, eigene Datei
   w201: W201, // nach Fotos ausgemessen, eigene Datei
   e24: E24, // nach Fotos ausgemessen, eigene Datei
   mustang: { name: 'Ford Mustang', L: 4.67, W: 1.8, rOH: 1.1, belt: 0.72, deck: 0.74, hoodF: 0.7, cab: [0.42, 1.65, 2.42, 3.06], roof: 1.15, rc: 0.14, head: 'round', tail: 'tri3', grille: 'mustang', rim: 'steel', tips: 'dual', spoiler: 'duck', bay: 'front' },
@@ -53,7 +54,7 @@ export const BODY = {
 // dem Hinterrad; gills = Kiemen hinter dem Vorderrad; flare/box/bolt = Kotflügel; wing = Flügel, wenn keiner gewählt ist.
 // Autos mit eigener Form-Datei (b.form): Kabinenfarben, Einsätze/Vertiefungen, Fugen, Serienflügel, Spiegel
 const FORMS = {
-  supra: SUPRA_FORM, r34: R34_FORM, nsx: NSX_FORM, rx7: RX7_FORM, e24: E24_FORM, w201: W201_FORM,
+  supra: SUPRA_FORM, r34: R34_FORM, nsx: NSX_FORM, rx7: RX7_FORM, mx5: MX5_FORM, e24: E24_FORM, w201: W201_FORM,
   s14: { cabin: s14Cabin, details: s14Details, grooves: s14Grooves, wing: s14Wing, mirror: s14Mirror },
 };
 export const KIT_SETS = {
@@ -651,7 +652,7 @@ export function buildCarModel(st, opts = {}) {
   // Echte Vertiefungen in der Front (Scheinwerfergehäuse, Lufteinlässe): ausgehöhlt statt aufgemalt
   const lampOn = !!b.lamp && !police && !traffic;
   const keep = [];   // Zellen fertiger Bauteile (Scheinwerfer R34), die der Motorraum nicht überschreiben darf
-  if (b.form && !police && !traffic) FORMS[b.form].details({ F: b.vox24 ? LP : undefined, keep, inLid, bay, reg, I, X, Y, Zp, GX, GY, GZ, r, C, b, KF, KR, sideKit, upper, pput: lput, st, PAD, plain: opts._noBore });
+  if (b.form && !police && !traffic) FORMS[b.form].details({ F: b.vox24 ? LP : undefined, keep, inLid, bay, reg, I, X, Y, Zp, GX, GY, GZ, r, C, b, KF, KR, KFe, sideKit, upper, pput: lput, st, PAD, plain: opts._noBore });
   else if (lampOn) {
     // Scheinwerfer Voxel für Voxel als Raster (b.lamp.grid, Spalte 0 = außen, Zeile 0 = oben), echt eingelassen:
     //   G Glas vor dunklem Gehäuse, H dunkles Gehäuse, L Linse (hellgrau, steht vor), R Chrom-Reflektor,
@@ -716,7 +717,7 @@ export function buildCarModel(st, opts = {}) {
     if (bayKind === 'front') {
       // Kühler, Schlossträger und Lüfter kommen erst nach dem Einpassen des Motors (Kühler rückt bei langen Motoren vor)
       const zb = bay[0] + 0.02, tw = sideZ(zb + 0.1);
-      boxM(0, planHW(b, zb) - 0.12, tw - 0.22, tw - 0.02, zb, zb + 0.06, C.TRIM, true); // Spritzwand-Dämmung
+      boxM(0, b.wandW ?? planHW(b, zb) - 0.12, tw - 0.22, tw - 0.02, zb, zb + 0.06, C.TRIM, true); // Spritzwand-Dämmung
       for (let a = 0; a < Math.PI * 2; a += 0.2) for (let rr = 0; rr <= 0.1; rr += r * 0.8) // Bremskraftverstärker (Fahrerseite)
         boxM(0.42 + Math.cos(a) * rr, 0.42 + Math.cos(a) * rr, tw - 0.2 + Math.sin(a) * rr, tw - 0.2 + Math.sin(a) * rr, zb + 0.06, zb + 0.16, C.TRIM, false);
       boxM(0.38, 0.46, tw - 0.24, tw - 0.16, zb + 0.16, zb + 0.3, C.CHROME, false); // Hauptbremszylinder
@@ -984,10 +985,10 @@ export function buildCarModel(st, opts = {}) {
       const yA = yW + 0.08, yB = yc + WR + AIR + 0.04;
       const cxS = inner - 0.06, czS = az - r / 2;
       // Federbein aus derselben Bau-Funktion wie im Hologramm (partsModel.strutMesh); oben nie durch Haube/Kotflügel
-      const yTop = Math.min(yB, topAt(b, czS) - 3 * r);
+      const yTop = Math.min(yB, topAt(b, czS) - 3 * r) - (b.strutLow ?? 0);
       if (yTop - yA < 0.12) continue;
       const so = { air: st.airRide, adj: st.susAdj, stiff: st.susStiff, spring: st.springColor };
-      for (const sx of [cxS, -cxS]) partMeshes.push([strutMesh(so, yTop - yA), sx, yA, czS]);
+      for (const sx of [cxS, -cxS]) partMeshes.push([strutMesh(so, yTop - yA), sx, b.strutLow ? Math.min(yA, yTop - 11 / 32) : yA, czS]); // Mindesthöhe 10 Zellen + Bolzen: flache Kotflügel senken das ganze Bein
     }
   }
   if (police) { boxM(0.35, 0.42, 0.1, 0.5, b.L + 0.02, b.L + 0.1, C.TRIM); boxM(0, 0.42, 0.42, 0.48, b.L + 0.02, b.L + 0.1, C.TRIM); }
@@ -1391,7 +1392,7 @@ export function buildCarModel(st, opts = {}) {
 
   // Klappscheinwerfer (b.popup: NSX, RX-7): skin = Deckel eingeklappt (Karosseriehaut), unit = Kasten mit Leuchte in ausgeklappter Stellung
   const pop = b.popup && fine && !police && !traffic ? { skin: new Map(), unit: new Map(), lamp: new Map() } : null;
-  if (b.form && !police && !traffic) FORMS[b.form].grooves({ F: b.vox24 ? LP : undefined, pop, upper, light: st.underglow ? 'led' : st.light.intensity > 60 ? 'xenon' : 'halogen', sideKit, g, reg, I, X, Y, Zp, GX, GY, GZ, PAD, r, C, KF, KR, inLid, pput: lput, lidOpen: !!bay, bodyIds: new Set([upper, C.LIV, C.LIV2, C.LABEL, C.CARBON, C.CARBON2]) });
+  if (b.form && !police && !traffic) FORMS[b.form].grooves({ b, fein: pput, F: b.vox24 ? LP : undefined, pop, upper, light: st.underglow ? 'led' : st.light.intensity > 60 ? 'xenon' : 'halogen', sideKit, g, reg, I, X, Y, Zp, GX, GY, GZ, PAD, r, C, KF, KR, inLid, pput: lput, lidOpen: !!bay, bodyIds: new Set([upper, C.LIV, C.LIV2, C.LABEL, C.CARBON, C.CARBON2]) });
   // Keine schwebenden Einzel-Voxel: hat ein Voxel keinen Flächennachbarn (z. B. Glas auf gewölbter Front, Stufen an
   // der A-Säule), wird die Lücke zum nächsten Voxel in Achsrichtung (bis 2 Zellen) mit seiner Farbe geschlossen, sonst fällt es weg.
   {
@@ -1421,7 +1422,7 @@ export function buildCarModel(st, opts = {}) {
     for (let i = 0; i < pts.length; i += 4) fg.set(pts[i] - x0, pts[i + 1] - y0, pts[i + 2] - z0, pts[i + 3]);
     return geometriesToGroup(fg.mesh(pal, FR, [x0 * FR, yo + y0 * FR, z0 * FR + zo - zc]), { receiveShadow: false });
   };
-  const popLamp = (s) => { const m = fineMesh(pop.lamp, pop.lampY, FR, pop.lampZ); m.position.x = s * pop.lampX; return m; };   // Leuchte im Klappscheinwerfer (32 Voxel/m)
+  const popLamp = (s) => { const m = fineMesh(pop.lamp, pop.lampY, FR, pop.lampZ); m.position.x = s * pop.lampX + (pop.lampDx || 0); return m; };   // Leuchte im Klappscheinwerfer (32 Voxel/m)
   // Hinter Scheinwerferglas: Hohlraum, dahinter Chrom-Reflektor mit runden Leuchtmitteln
   if (!lampOn) {
     const lensList = [];
@@ -1652,6 +1653,7 @@ export function buildCarModel(st, opts = {}) {
   const RIM = {
     steel: (dd, a) => [dd < 0.07 ? C.CHROME : dd > 0.15 && dd < 0.2 && Math.cos(6 * a) > 0.2 ? 0 : C.RIM, null],
     five: (dd, a, R) => [dd < 0.06 ? C.HUB : dd > R - 0.035 || sp(a, dd, 5, 0.075) ? C.RIM : 0, null],
+    daisy: (dd, a, R) => [dd < 0.02 ? C.HUB : dd < 0.092 || dd > R - 0.035 || sp(a, dd, 7, 0.062) ? C.RIM : 0, null],   // MX-5 NA: sieben runde Speichen, große Nabenkappe
     six: (dd, a, R) => [dd < 0.03 ? C.CHROME : dd < 0.065 ? C.HUB : dd > R - 0.03 || sp(a, dd, 6, 0.085) ? C.RIM : 0, null],
     y10: (dd, a, R) => [dd < 0.06 ? C.HUB : dd > R - 0.03 || (dd < 0.15 ? sp(a, dd, 5, 0.085) : sp(a, dd, 10, 0.045)) ? C.RIM : 0, null],
     multi: (dd, a, R) => [dd < 0.05 ? C.HUB : dd < 0.085 ? C.CHROME : dd > R - 0.03 || sp(a, dd, 12, 0.035) ? C.RIM : 0, null],

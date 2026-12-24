@@ -17,6 +17,7 @@ Stand: 2026-12-09 (Spielerautos 24, Motorteile 32, Felgen 48 Voxel/m).
 |---|---|---|---|---|
 | NSX: Lampen in den Klappscheinwerfern (Tuning-Teil) | `src/nsxForm.js` | **32 Voxel/m** | 24 bzw. 32 | Julius, 2026-12-24: beim NSX alles 24 außer Tuning-Teilen, Lampen 32; Leuchten, Fugen, Klappdeckel usw. sind 24 (`vox24`) |
 | RX-7: Lampen in den Klappscheinwerfern (Tuning-Teil) | `src/rx7Form.js` | **32 Voxel/m** | 24 bzw. 32 | wie NSX; Leuchten, Einlässe, Fugen und Klappdeckel sind 24. Gegner in grober Stufe (16/m) haben die Deckel nur als Fuge, ohne Klappen |
+| MX-5: Lampen in den Klappscheinwerfern, Antenne | `src/mx5Form.js` | Lampen **32**, Antenne **48 Voxel/m** | 24 bzw. 32 | wie RX-7; alles andere an der Karosserie ist 24 |
 | R34: Karosserie samt Leuchten, Grill, Kennzeichen, Flügel, Fugen | `src/r34Form.js` | 24 Voxel/m | 24 | Julius, 2026-12-24: alles 24 außer Tuningteile (und Räder) |
 | S14: Karosserie samt Leuchten, Grill, Kennzeichen, Fugen | `src/s14Form.js` | 24 Voxel/m | 24 | Julius, 2026-12-24: Tuningteile 32, alles andere 24 |
 | E24: Karosserie samt Leuchten, Grill, Kennzeichen, Fugen | `src/e24Form.js` | 24 Voxel/m | 24 | Julius, 2026-12-24: Tuningteile 32, Räder 48 |
