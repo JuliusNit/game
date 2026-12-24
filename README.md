@@ -28,6 +28,8 @@ npm run build:single # eine einzige HTML-Datei nach dist-single/
 | `src/voxel.js` | Voxel-Mesher (Flächen-Culling, Ambient Occlusion, Farbrauschen) und Greedy-Mesher für feine Modelle |
 | `src/geo.js` | Grundmaße (Stadtniveau, Highway-Höhe, Fluss), Straßenklassen, Rauschen, Pfade |
 | `src/zielbogen.js` | Karierter Zielbogen mit Ziellinie (Straßenrennen, Straßen-Drift, Drag) |
+| `src/formTools.js` | Gemeinsame Werkzeuge für Autos mit eigener Form-Datei: Vertiefungen, Leuchtentöpfe, Blechfugen |
+| `src/r34Form.js` | Nissan Skyline R34 nach Fotos: Maße, Scheiben, Scheinwerfer, Leuchten, Vertiefungen, Fugen, Flügel, Spiegel |
 | `src/supraForm.js` | Toyota Supra nach Fotos: Maße, Scheiben, Leuchten, Vertiefungen, Blechfugen, Flügel, Spiegel |
 | `src/citygen.js` | Straßennetz (Hierarchie, Ring, Diagonale, Kreisverkehre), Straßengraph, Stelzen-Highway mit Rampen |
 | `src/world.js` | Prozedurale Welt (640 × 640 m) auf zwei Ebenen (Boden + Highway-Deck): Gelände, Fluss, Brücken, Wüste, Bahn-Viadukt |
@@ -99,6 +101,7 @@ Doku: [Kernidee](docs/kernidee.md) · [Sessions](docs/sessions/)
 
 ## Änderungen
 
+- 2026-12-24 – **Nissan Skyline R34 nach Fotos neu gebaut:** Form aus den Fotos ausgemessen (Seitenlinie, Dach, schmale Türen, breite hintere Schulter). Große schräge Scheinwerfer, die um die Ecke in den Kotflügel ziehen, Grill mit GT-R-Emblem, Ladeluftkühler, Luftschächte und Blinker echt vertieft, Luftschlitz vor dem Vorderrad, Haubenschlitze. Hinten vier runde Rückleuchten, Heckklappe mit Fuge, Emblemen und Bremsleuchte, Kennzeichenmulde, schwarzer Diffusor, großes Endrohr, GT-R-Flügel mit Carbonblatt. Türfugen, Sicken, Griffe, Tankdeckel als echte Rillen. Serienfelge jetzt bronzene 6-Speichen.
 - 2026-12-24 – **Toyota Supra nach Fotos neu gebaut:** Form aus Seiten- und Frontfoto ausgemessen (Haube fällt zur Nase ab, Taille, breite Kotflügel, richtiges Heck statt Kissen). Eingelassene Scheinwerfer mit drei runden Töpfen, vier runde Rückleuchten je Seite, Ladeluftkühler im Einlass, seitliche Schächte, Blinker, Lufteinlass vor dem Hinterrad, Kennzeichenmulde, Embleme, Bogenflügel, Spiegel, Türgriffe. Türen, Haube, Stoßstangen und Tankdeckel haben echte, 2 cm schmale Rillen. Eigene Datei `src/supraForm.js`.
 - 2026-12-24 – **Ansicht bleibt beim Platzieren stehen:** Wenn man in der Garage Sachen kauft, antippt, verschiebt oder aufstellt, dreht sich die Kamera nicht mehr von selbst. Neue Sachen erscheinen auf einem freien Platz, den man gerade sieht. Drehen und Zoomen geht weiter von Hand.
 - 2026-12-24 – **Neue Preise mit Kurve:** Teile sind nach Leistung sortiert (schwach → stark), die Preise steigen erst flach, dann steil und sind bei jedem Auto gleich. Autos 20.000–200.000 €, Turbos 3.500–11.000 €, Kompressoren 4.500–15.000 €, Auspuff 1.500–6.000 € (Heck- und Hochrohre 1.300–5.000 €), Luftfilter 500–4.000 €, Getriebe 900–14.000 €, Bodykit-Sets 7.000–15.000 €.
