@@ -1444,13 +1444,14 @@ export function buildCarModel(st, opts = {}) {
     let n = 0;
     for (let iz = 0; iz < GZ; iz++) for (let ix = 0; ix < GX; ix++) for (let iy = GY - 1; iy >= 0; iy--) {
       const k = I(ix, iy, iz), id = cl.g.get(ix, iy, iz), z = Zp(iz);
+      if (b.lampCell?.(Math.abs(X(ix)), Y(iy), z)) continue;
       if (!cl.reg[k] || (reg[k] && (reg[k] < 100 || Y(iy) < topAt(b, z) - 2 * r)) || !id || !inLid(Math.abs(X(ix)), z, bayKind)) continue;
       const exp = !CR(ix, iy + 1, iz) || !CR(ix + 1, iy, iz) || !CR(ix - 1, iy, iz) || !CR(ix, iy, iz + 1) || !CR(ix, iy, iz - 1);
       if (!exp) continue;
       if (CR(ix, iy + 1, iz) && Y(iy) < topAt(b, z) - 0.2) continue;               // nur die Haut oben, nicht die Seitenwände
       if (hoodHole.has(ix + ',' + iz)) { g.set(ix, iy, iz, 0); continue; }   // Loch für den Lader
       hg.set(ix, iy, iz, id); g.set(ix, iy, iz, 0); n++;
-      if (iy > 0 && cl.reg[I(ix, iy - 1, iz)] && !(reg[I(ix, iy - 1, iz)] && reg[I(ix, iy - 1, iz)] < 100) && !hg.get(ix, iy - 1, iz)) { hg.set(ix, iy - 1, iz, C.PAINT2); g.set(ix, iy - 1, iz, 0); }
+      if (iy > 0 && !b.lampCell?.(Math.abs(X(ix)), Y(iy - 1), z) && cl.reg[I(ix, iy - 1, iz)] && !(reg[I(ix, iy - 1, iz)] && reg[I(ix, iy - 1, iz)] < 100) && !hg.get(ix, iy - 1, iz)) { hg.set(ix, iy - 1, iz, C.PAINT2); g.set(ix, iy - 1, iz, 0); }
     }
     if (b.form && n) { // Zellen ohne Verbindung zur Haube (geschwungene Vorderkante) bleiben an der Karosserie
       const seen = new Uint8Array(GX * GY * GZ), D = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]], parts = [];
