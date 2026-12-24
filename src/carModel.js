@@ -6,6 +6,7 @@ import { VoxGrid, geometriesToGroup } from './voxel.js';
 import { vehicleLightPlanes } from './effects.js';
 import { prepareEngine, nitroBottleMesh, strutMesh, gearboxMesh } from './partsModel.js';
 import { ENGINES } from './cars.js';
+import { SUPRA, supraCabin, supraDetails, supraGrooves, supraWing, supraMirror } from './supraForm.js';
 
 export const VS = 1 / 24; // Spielerautos: 24 Voxel pro Meter (Karosserie, Bodykit, Spoiler …)
 export const WHEEL_R = 0.4375;
@@ -32,9 +33,7 @@ export const BODY = {
   p964: { name: 'Porsche 964', L: 4.25, W: 1.652, rOH: 1.0, belt: 0.68, deck: 0.7, deckR: 0.5, hoodF: 0.38, crown: -0.1, topProf: [[0, 0.44], [0.05, 0.55], [0.18, 0.6], [0.36, 0.65], [0.72, 0.7], [2.88, 0.68], [3.6, 0.6], [3.9, 0.55], [4.0, 0.48], [4.1, 0.38], [4.18, 0.31], [4.25, 0.26]], cab: [0.72, 1.18, 2.2, 2.88], roof: 1.19, rc: 0.3, lamp: { grid: ['.RR.', 'RLLR', 'RLLR', '.RR.'], xo: 0.115, top: 0.62, pod: 1, dome: 1.2 }, head: 'frog', tail: 'bar', grille: 'none', rim: 'five', tips: 'dual1', bay: 'rear' },
   nsx: { name: 'Honda NSX', L: 4.43, W: 1.81, rOH: 1.12, belt: 0.6, deck: 0.72, hoodF: 0.42, cab: [1.0, 1.6, 2.3, 2.92], roof: 1.05, rc: 0.3, head: 'popup', tail: 'bar', grille: 'none', intakes: 'side', rim: 'mesh', tips: 'dual1', bay: 'mid' },
   r34: { name: 'Nissan Skyline R34', L: 4.6, W: 1.785, rOH: 1.05, belt: 0.72, deck: 0.76, hoodF: 0.62, cab: [0.95, 1.4, 2.5, 3.15], roof: 1.22, rc: 0.14, lamp: { grid: ['GGGGGGGG', 'HLLHRRRH', 'HLLHRR..'], xo: 0.08, top: 0.51 }, head: 'r34', tail: 'round', grille: 'mesh', rim: 'five', tips: 'single', spoiler: 'pedestal', bay: 'front' },
-  supra: { archTight: true, name: 'Toyota Supra', L: 4.52, W: 1.81, rOH: 0.97, belt: 0.74, deck: 0.96, hoodF: 0.5, cab: [0.8, 1.42, 2.37, 3.1], roof: 1.18, rc: 0.42, head: 'supraF', frontRecess: true, lamp: { grid: ['..GGGGG.', '.GLLHLL.', '.GLLHLL.'], xo: 0.13, top: 0.5975 }, tail: 'supra', grille: 'mouth', rim: 'five', tips: 'single', spoiler: 'hoop', bay: 'front', darkLens: true, glass: 0x4c555d, rimColor: 0xcfc3ad, archTrim: 0, tumble: 0.5, sill: 0.11, round: 0.2, crown: 0.07, endR: 0.13, endPow: 1.6, endRr: 0.14, headY: 0.41, cornerBoost: 0.26, dome: 0.28, rcF: 0.66, sideLine: true,
-    topProf: [[0, 0.42], [0.05, 0.66], [0.2, 0.88], [0.5, 0.95], [0.8, 0.96], [1.05, 0.86], [1.35, 0.75], [3.1, 0.75], [3.6, 0.71], [4.05, 0.68], [4.35, 0.66], [4.47, 0.645], [4.52, 0.625]],
-    roofProf: [[0.8, 0.96], [1.0, 1.05], [1.2, 1.11], [1.42, 1.15], [1.65, 1.17], [1.9, 1.18], [2.15, 1.17], [2.37, 1.145], [2.6, 1.1], [2.85, 0.98], [3.1, 0.76]], roofCrown: 0.08 },
+  supra: SUPRA, // nach Fotos ausgemessen, eigene Datei
 };
 
 // Bodykit-Sets (Julius 2026-12-09): ganze Sätze aus Front, Schwellern, Heck, Kotflügeln und Flügel, die sich in der
@@ -127,6 +126,7 @@ function topAt(b, z) {
 }
 function roofAt(b, z) {
   const [z0, z1, z2, z3] = b.cab;
+  if (b.form && z >= b.roofProf[0][0] && z <= z3) return prof(b.roofProf, z);
   if (z < z0 || z > z3) return -1;
   if (b.roofProf) return prof(b.roofProf, z);
   const base = topAt(b, z), rEdge = b.roof - 0.035; // Dachkante = Höhe der Dachmitte an z1/z2 (stetig, sonst fehlt dort eine Reihe)
@@ -136,7 +136,7 @@ function roofAt(b, z) {
   return b.roof - 0.035 * ((z - m) / h) ** 2;
 }
 function planHW(b, z, boost = 0) {
-  let hw = b.W / 2;
+  let hw = b.plan ? prof(b.plan, z) : b.W / 2;
   const de = Math.min(z, b.L - z), rc = (z > b.L / 2 && b.rcF ? b.rcF : b.rc) + boost;
   if (de < rc) hw -= rc - Math.sqrt(Math.max(0, rc * rc - (rc - de) ** 2));
   return hw;
@@ -278,7 +278,7 @@ export function buildCarModel(st, opts = {}) {
   // Echte Haube / Motordeckel (Draufsicht): liegt zwischen den Kotflügeln (Fuge innen an der Kotflügel-Oberkante),
   // hinten an der Scheibenfuge, vorne vor der Nasenrundung (Bug, Grill und Scheinwerfer bleiben Karosserie),
   // bei Klappscheinwerfern zwischen den Deckeln. kind: 'front' = Fronthaube, 'rear'/'mid' = Motordeckel hinten.
-  const lidHW = (z) => { let h = planHW(b, z, b.cornerBoost ?? 0.22) - (b.hoodSide ?? 0.15); if (b.head === 'popup' && z > b.L - 0.66) h = Math.min(h, b.W / 2 - 0.5); return h; };
+  const lidHW = (z) => { if (b.lid) return prof(b.lid, z); let h = planHW(b, z, b.cornerBoost ?? 0.22) - (b.hoodSide ?? 0.15); if (b.head === 'popup' && z > b.L - 0.66) h = Math.min(h, b.W / 2 - 0.5); return h; };
   const inLid = (ax, z, kind = 'front') => ax < lidHW(z) && (kind === 'front'
     ? z > z3 + 0.07 + r * 0.5 && z < b.L - (b.endR ?? 0.1) - (b.hoodNose ?? 0.03)
     : z < z0 - 0.06 - r * 0.5 && z > (kind === 'mid' ? 0.3 : (b.endRr ?? b.endR ?? 0.1) + 0.04));
@@ -309,7 +309,7 @@ export function buildCarModel(st, opts = {}) {
       const ym = 0.3, sy = clamp(y > ym ? (y - ym) / Math.max(0.1, top - ym) : (ym - y) / ym, 0, 1);
       const eR = z > b.L / 2 ? (b.endR ?? 0.1) : (b.endRr ?? b.endR ?? 0.1);
       const inset = z > b.L / 2 && b.endPow ? eR * sy ** b.endPow : eR * (1 - Math.sqrt(1 - sy * sy)); // endPow: gleichmäßig gewölbte Front statt Wulst
-      const endCut = z < inset || z > b.L - inset;
+      const endCut = b.noseIn ? z < prof(b.tailIn, y) || z > b.L - prof(b.noseIn, y) : z < inset || z > b.L - inset;
       const hwY = planHW(b, z, (b.cornerBoost ?? 0.22) * sy * sy);
       for (let ix = 0; ix < GX; ix++) {
         const x = X(ix), ax = Math.abs(x);
@@ -318,6 +318,8 @@ export function buildCarModel(st, opts = {}) {
         let hw = hwY;
         // Kotflügel-Buckel (vorne/hinten außen höher als die Haubenmitte)
         let topX = top;
+        if (b.form && z > 3.7) { const R0 = b.rcF, c = clamp(ax - (b.W / 2 - R0), 0, R0); topX = topAt(b, Math.min(b.L, z + 0.5 * (R0 - Math.sqrt(R0 * R0 - c * c)) * clamp((z - 3.7) / 0.4, 0, 1))); } // Haube fällt an den Ecken mit der Nase ab
+        if (b.sect) hw -= prof(b.sect, y);
         if (z > z3 || z < z0) topX -= (b.crown ?? 0.035) * (ax / W2b) ** 2;
         { // Kotflügel decken die Räder immer ab
           const dzW = Math.min(Math.abs(z - zF), Math.abs(z - zR));
@@ -346,8 +348,8 @@ export function buildCarModel(st, opts = {}) {
         if (y >= bottom && y <= topX && ax <= hw && !endCut) v = 1;
         else if (b.dome && roof > 0 && y > topX) {
           const m = (z1 + z2) / 2, k = b.dome * (ax / 0.75) ** 2;
-          const zl = z > m ? Math.max(m, z + k) : Math.min(m, z - k);
-          const rl = zl > z3 || zl < z0 ? -1 : roofAt(b, zl) - (b.roofCrown ?? 0.04) * (ax / 0.75) ** 2;
+          const zl = z > m ? Math.max(m, z + k) : Math.min(m, z - k * (b.form ? 0.45 : 1));
+          const rl = zl > z3 || zl < (b.form ? b.roofProf[0][0] : z0) ? -1 : roofAt(b, zl) - (b.roofCrown ?? 0.04) * (ax / 0.75) ** 2;
           const t = (y - top) / Math.max(0.05, b.roof - top);
           const hwc = (hw0 - 0.1) * (1 - 0.28 * t) * Math.sqrt(Math.max(0, 1 - t ** 4));
           if (y <= rl && ax <= hwc) v = 2;
@@ -382,6 +384,8 @@ export function buildCarModel(st, opts = {}) {
   const fput = (x, y, z, id) => { fineV.set(Math.floor(x / FR) + ',' + Math.floor(y / FR) + ',' + Math.floor(z / FR), id); };
   // Dünne Auspuffrohre (Hochrohre, Zoomies) in 48 Voxel/m wie die Felgen: nur so ist ein Ø-6-cm-Rohr innen hohl (Julius, 2026-12-18)
   const FP = 1 / 48, fineP = new Map(), pput = (x, y, z, id) => { fineP.set(Math.floor(x / FP) + ',' + Math.floor(y / FP) + ',' + Math.floor(z / FP), id); };
+  // Einsätze der Supra (Leuchten, Fugenfüllung) in 48 Voxel/m, genau auf dem Karosserie-Raster (z ab −PAD)
+  const fineL = new Map(), lput = (x, y, z, id) => { fineL.set(Math.floor(x / FP + 1e-6) + ',' + Math.floor(y / FP + 1e-6) + ',' + Math.floor((z + PAD) / FP + 1e-6), id); };
   const tS = fine ? FR : r, tput = fine ? fput : put;
   const cellsIn = (a, b2) => { const out = []; for (let i = Math.floor(a / tS); (i + 0.5) * tS < b2; i++) out.push((i + 0.5) * tS); return out; };
   const boxM = (xa, xb, ya, yb, za, zb, id, sym = true) => {
@@ -389,7 +393,7 @@ export function buildCarModel(st, opts = {}) {
   };
 
   // Spiegel
-  { const hwm = planHW(b, z3) - 0.06; boxM(hwm, hwm + 0.14, topAt(b, z3) + 0.05, topAt(b, z3) + 0.15, z3 - 0.2, z3 - 0.1, upper); }
+  if (b.form) supraMirror({ put, r, upper, C }); else { const hwm = planHW(b, z3) - 0.06; boxM(hwm, hwm + 0.14, topAt(b, z3) + 0.05, topAt(b, z3) + 0.15, z3 - 0.2, z3 - 0.1, upper); }
   // Wie boxM, Farbe je Voxel aus fn(x, y, z) (z. B. Carbon-Muster)
   const fillM = (xa, xb, ya, yb, za, zb, fn, sym = true) => {
     for (let z = za; z <= zb + 1e-6; z += r) for (let y = ya; y <= yb + 1e-6; y += r) for (let x = xa; x <= xb + 1e-6; x += r) { const id = fn(x, y, z); if (!id) continue; put(x, y, z, id); if (sym) put(-x - 1e-4, y, z, id); }
@@ -407,11 +411,11 @@ export function buildCarModel(st, opts = {}) {
     const k = F.corner === 'chamfer' ? Math.max(0, F.ch - c) : rnd(F.corner === 'square' ? 0.07 : F.rc);
     return lerp(k, rnd(rc0), smooth(0.72, 1, t));
   };
-  const lampBot = b.lamp ? b.lamp.top - b.lamp.grid.length * 0.0625 : 9;
+  const lampBot = b.lamp ? b.lamp.bot ?? b.lamp.top - b.lamp.grid.length * 0.0625 : 9;
   const yTF = clamp(b.lamp ? lampBot + 0.03 : b.hoodF - 0.14, 0.24, 0.45); // Oberkante Stoßstange vorn (unter den Scheinwerfern)
   const yTR = clamp(b.deck - 0.27, 0.22, 0.45);             // hinten: bis unter die Rückleuchten
   // Scheinwerfer bleiben unangetastet: über ihrer Unterkante formt das Set nur die Mitte und die Ecken außen
-  const lampCol = (ax) => b.lamp && ax <= b.W / 2 - b.lamp.xo + 0.02 && ax >= b.W / 2 - b.lamp.xo - b.lamp.grid[0].length * 0.0625 - 0.02;
+  const lampCol = (ax) => b.lamp && b.lamp.x0 ? ax > b.lamp.x0 - 0.02 && ax < b.lamp.x1 + 0.02 : b.lamp && ax <= b.W / 2 - b.lamp.xo + 0.02 && ax >= b.W / 2 - b.lamp.xo - b.lamp.grid[0].length * 0.0625 - 0.02;
   let kitNoseF = b.L, kitNoseR = 0;   // Lage der Serien-Nase/des Hecks über der Stoßstange (Bezug der Sets)
   if (KS) {
     // Stoßstange neu formen. Nur Zellen der alten Stoßstange und Luft VOR der alten Front werden gefüllt,
@@ -615,10 +619,7 @@ export function buildCarModel(st, opts = {}) {
     fillM(0, W2k - 0.04, deckTop + 0.54, deckTop + 0.58, -0.1 + wz, 0.22 + wz, carbon);
     fillM(W2k - 0.05, W2k - 0.01, deckTop + 0.3, deckTop + 0.66, -0.12 + wz, 0.3 + wz, () => upper);
   } else if (b.spoiler === 'hoop') {
-    // Supra: Bogen-Heckflügel, Enden laufen seitlich auf den Kofferraumdeckel
-    boxM(0, b.W / 2 + 0.02, deckTop + 0.24, deckTop + 0.3, 0.1, 0.42, upper);
-    boxM(b.W / 2 - 0.2, b.W / 2 - 0.12, deckTop - 0.04, deckTop + 0.24, 0.2, 0.42, upper);
-    boxM(b.W / 2 - 0.04, b.W / 2 + 0.02, deckTop + 0.14, deckTop + 0.3, 0.1, 0.42, upper);
+    supraWing({ put, r, upper }); // Supra: Bogen-Heckflügel
   } else if (b.spoiler === 'pedestal') {
     boxM(0.42, 0.42 + r, deckTop, deckTop + 0.14, 0.08, 0.2, upper);
     boxM(0, b.W / 2 - 0.1, deckTop + 0.14, deckTop + 0.18, 0.02, 0.26, upper);
@@ -628,7 +629,8 @@ export function buildCarModel(st, opts = {}) {
   }
   // Echte Vertiefungen in der Front (Scheinwerfergehäuse, Lufteinlässe): ausgehöhlt statt aufgemalt
   const lampOn = !!b.lamp && !police && !traffic;
-  if (lampOn) {
+  if (b.form && !police && !traffic) supraDetails({ reg, I, X, Y, Zp, GX, GY, GZ, r, C, b, KF, KR, sideKit, upper, pput: lput, st, PAD, plain: opts._noBore });
+  else if (lampOn) {
     // Scheinwerfer Voxel für Voxel als Raster (b.lamp.grid, Spalte 0 = außen, Zeile 0 = oben), echt eingelassen:
     //   G Glas vor dunklem Gehäuse, H dunkles Gehäuse, L Linse (hellgrau, steht vor), R Chrom-Reflektor,
     //   B Blinker, . Karosserie
@@ -1203,6 +1205,7 @@ export function buildCarModel(st, opts = {}) {
       case 'supra': // rote Leuchten außen, schwarze Blende dazwischen
         if (y > tl - 0.13 && y < tl - 0.02 && ax < W2 - 0.08) return ax > W2 - 0.52 ? (ax > W2 - 0.2 && y < tl - 0.08 ? C.BLINK : C.TAIL) : C.TRIM;
         return 0;
+      case 'none': return 0;
       case 'round1': { const d = Math.hypot(ax - (W2 - 0.32), y - (tl - 0.1)); return d < 0.05 ? C.REVERSE : d < 0.11 ? C.TAIL : d < 0.11 + r * 1.05 ? C.TRIM : 0; }
       case 'oval': { const e = ((ax - (W2 - 0.3)) / 0.2) ** 2 + ((y - (tl - 0.1)) / 0.075) ** 2; return e < 1 ? (ax > W2 - 0.2 ? C.BLINK : ax < W2 - 0.4 ? C.REVERSE : C.TAIL) : 0; }
       case 'vert': if (ax > W2 - 0.16 && ax < W2 - 0.02 && y > 0.32 && y < tl - 0.02) return y < 0.45 ? C.REVERSE : C.TAIL; return 0;
@@ -1287,11 +1290,11 @@ export function buildCarModel(st, opts = {}) {
         const tt = tailAt(ax, y);
         if (tt) id = tt;
         if (tt === C.TAIL && eB) { tailSum[0] += ax; tailSum[1] += y; tailSum[2] += z; tailSum[3]++; } // Mitte der Rückleuchte (für die Lichtquellen)
-        else if (eB && ax < 0.27 && y > tl - 0.33 && y < tl - 0.19) id = fine && (ix * 5 + iy * 3) % 4 === 0 && ax < 0.23 && y > tl - 0.31 && y < tl - 0.21 ? C.PLATETXT : C.PLATE;
+        else if (!b.form && eB && ax < 0.27 && y > tl - 0.33 && y < tl - 0.19) id = fine && (ix * 5 + iy * 3) % 4 === 0 && ax < 0.23 && y > tl - 0.31 && y < tl - 0.21 ? C.PLATETXT : C.PLATE;
         else if (eB && y < 0.2 && ax < W2 - 0.1 && b.intakes && !KR) id = C.GRILLE;
       }
       // Seite
-      if (eS && !eT && fine && onShell) {
+      if (eS && !eT && fine && onShell && !b.form) {
         if (Math.abs(z - doorF) <= r * 0.5 && y > 0.1 && y < top - 0.02) id = C.GAP;
         if (Math.abs(z - doorR) <= r * 0.5 && y > 0.1 && y < top - 0.02) id = C.GAP;
         if (Math.abs(z - door2) <= r * 0.5 && y > 0.1 && y < top - 0.02) id = C.GAP;
@@ -1304,7 +1307,7 @@ export function buildCarModel(st, opts = {}) {
       if (st.underglow && !police && !traffic && y < r * 1.5 && eS) id = C.NEON;
       if (eT && b.hoodLens && z > b.L - 0.42 && ax > W2 - 0.5 && ax < W2 - 0.1 && (b.L - z) > (ax - (W2 - 0.5)) * 0.35 + 0.08) id = C.LENS; // Supra: Scheinwerfer ziehen sich auf die Haube
       if (eT && fine && b.head === 'popup' && z > b.L - 0.62 && z < b.L - 0.16 && ax > W2 - 0.48 && ax < W2 - 0.1 && (z < b.L - 0.58 || z > b.L - 0.2 || ax < W2 - 0.44 || ax > W2 - 0.14)) id = C.GAP;
-      if (eT && fine) {
+      if (eT && fine && !b.form) {
         if (Math.abs(z - (z3 + 0.07)) <= r * 0.5 && ax < lidHW(z) + r) id = C.GAP;
         if (id === upper && !inLid(ax, z) && (inLid(ax - r, z) || inLid(ax, z - r) || inLid(ax, z + r))) id = C.GAP;      // Haubenfuge
         if ((bayKind !== 'front' || (!b.bed && z0 > 0.3)) && id === upper && !inLid(ax, z, bayKind === 'front' ? 'rear' : bayKind) && (inLid(ax - r, z, bayKind === 'front' ? 'rear' : bayKind) || inLid(ax, z + r, bayKind === 'front' ? 'rear' : bayKind) || inLid(ax, z - r, bayKind === 'front' ? 'rear' : bayKind))) id = C.GAP; // Motordeckel-Fuge
@@ -1319,7 +1322,8 @@ export function buildCarModel(st, opts = {}) {
       const onRoof = y > roof - (b.roofCrown ?? 0.04) * (ax / 0.75) ** 2 - r * 1.2 && z > z1 - 0.02 && z < z2 + 0.02;
       id = C.GLASS;
       const eSw = eS && ax > hwc - 0.14; // echte Seitenfläche (nicht nur Stufe der Wölbung)
-      if (b.dome && eT && y > roof - (b.roofCrown ?? 0.04) * (ax / 0.75) ** 2 - 0.1 && z > z1 - 0.1 && z < z2 + 0.08) id = st.blackRoof ? C.TRIM : upper;
+      if (b.form) id = supraCabin(C, { ax, y, z, hwc: hwc - 0.04, eS, eT, top, r, roofId: st.blackRoof ? C.TRIM : upper, upper });
+      else if (b.dome && eT && y > roof - (b.roofCrown ?? 0.04) * (ax / 0.75) ** 2 - 0.1 && z > z1 - 0.1 && z < z2 + 0.08) id = st.blackRoof ? C.TRIM : upper;
       else if (b.dome && !(eS && ax > hwc - 0.16 && z > z1 - 0.05 && z < z3)) id = z > z2 - 0.05 ? (ax > hwc * 0.74 ? upper : C.GLASS) : z < z1 ? (ax > hwc - 0.14 ? upper : C.GLASS) : y > roof - (b.roofCrown ?? 0.04) * (ax / 0.75) ** 2 - 0.1 ? upper : C.GLASS;
       else if (onRoof && eT) id = st.blackRoof ? C.TRIM : upper;
       else if (z > z2 && !eSw) id = ax > hwc - 0.08 ? upper : y < top + 0.05 ? C.TRIM : C.GLASS;
@@ -1355,6 +1359,7 @@ export function buildCarModel(st, opts = {}) {
     g.set(ix, iy, iz, id);
   }
 
+  if (b.form && !police && !traffic) supraGrooves({ g, reg, I, X, Y, Zp, GX, GY, GZ, PAD, r, C, KF, KR, inLid, pput: lput, lidOpen: !!bay, bodyIds: new Set([upper, C.LIV, C.LIV2, C.LABEL, C.CARBON, C.CARBON2]) });
   // Keine schwebenden Einzel-Voxel: hat ein Voxel keinen Flächennachbarn (z. B. Glas auf gewölbter Front, Stufen an
   // der A-Säule), wird die Lücke zum nächsten Voxel in Achsrichtung (bis 2 Zellen) mit seiner Farbe geschlossen, sonst fällt es weg.
   {
@@ -1367,12 +1372,23 @@ export function buildCarModel(st, opts = {}) {
       if (!ok) g.set(ix, iy, iz, 0);
     }
   }
+  { // Feine Einsätze, die in einem Karosserie-Voxel stecken, weglassen (sonst flimmern deckungsgleiche Flächen)
+    const q = FP / r;
+    for (const k of [...fineL.keys()]) { const [a, c, e] = k.split(','), v = g.get(Math.floor((+a + 0.5) * q) + GX / 2, Math.floor((+c + 0.5) * q), Math.floor((+e + 0.5) * q)); if (v && v !== C.LENS && v !== C.GLASS) fineL.delete(k); }
+  }
   const group = new THREE.Group();
   const body = new THREE.Group();
   body.position.y = rideH;
   group.add(body);
   const zc = zR + WB / 2;
   const offset = [-GX / 2 * r, 0, -PAD - zc];
+  const fineMesh = (fm, yo, FR, zo = 0) => {
+    let x0 = 1e9, y0 = 1e9, z0 = 1e9, x1 = -1e9, y1 = -1e9, z1 = -1e9; const pts = [];
+    for (const [k, id] of fm) { const [a, b2, c] = k.split(',').map(Number); pts.push(a, b2, c, id); x0 = Math.min(x0, a); x1 = Math.max(x1, a); y0 = Math.min(y0, b2); y1 = Math.max(y1, b2); z0 = Math.min(z0, c); z1 = Math.max(z1, c); }
+    const fg = new VoxGrid(x1 - x0 + 1, y1 - y0 + 1, z1 - z0 + 1);
+    for (let i = 0; i < pts.length; i += 4) fg.set(pts[i] - x0, pts[i + 1] - y0, pts[i + 2] - z0, pts[i + 3]);
+    return geometriesToGroup(fg.mesh(pal, FR, [x0 * FR, yo + y0 * FR, z0 * FR + zo - zc]), { receiveShadow: false });
+  };
   // Hinter Scheinwerferglas: Hohlraum, dahinter Chrom-Reflektor mit runden Leuchtmitteln
   if (!lampOn) {
     const lensList = [];
@@ -1396,8 +1412,12 @@ export function buildCarModel(st, opts = {}) {
   // Nur ausgewählte Voxel (Hologramm, z. B. Scheinwerfer): opts._pick(id, x, y, z, b) entscheidet je Voxel
   if (opts._pick) {
     let n = 0;
+    for (const k of [...fineL.keys()]) { const [a, c, e] = k.split(',').map((q) => (+q + 0.5) * FP); if (!opts._pick(fineL.get(k), a, c, e - PAD, b)) fineL.delete(k); }
     for (let iz = 0; iz < GZ; iz++) for (let iy = 0; iy < GY; iy++) for (let ix = 0; ix < GX; ix++) { const v = g.get(ix, iy, iz); if (!v) continue; if (opts._pick(v, X(ix), Y(iy), Zp(iz), b)) n++; else g.set(ix, iy, iz, 0); }
-    return n > 4 ? geometriesToGroup(g.mesh(pal, r, offset, true, [0.38, 0.6, 0.8, 1.0]), { receiveShadow: false }) : null;
+    if (n <= 4) return null;
+    const pg = geometriesToGroup(g.mesh(pal, r, offset, true, [0.38, 0.6, 0.8, 1.0]), { receiveShadow: false });
+    if (fineL.size) pg.add(fineMesh(fineL, 0, FP, -PAD));   // Leuchteneinsätze (48 Voxel/m)
+    return pg;
   }
   // Nur ein Karosserie-Teil (Hologramm): alles weg, was beim Vergleichs-Auto gleich ist
   if (opts._diff) {
@@ -1551,13 +1571,7 @@ export function buildCarModel(st, opts = {}) {
     body.add(geometriesToGroup(ug.mesh(pal, r, [offset[0], ugY, offset[2]]), { receiveShadow: false }));
   }
   for (const [m, x, y, z] of partMeshes) { m.position.set(x, y, z - zc); body.add(m); }
-  for (const [fm, yo, FR] of [[fineV, 0, 1 / 32], [fineU, fineUy, 1 / 32], [fineP, 0, FP]]) if (fm.size) { // Teile in 32 Voxel/m, dünne Rohre 48
-    let x0 = 1e9, y0 = 1e9, z0 = 1e9, x1 = -1e9, y1 = -1e9, z1 = -1e9; const pts = [];
-    for (const [k, id] of fm) { const [a, b2, c] = k.split(',').map(Number); pts.push(a, b2, c, id); x0 = Math.min(x0, a); x1 = Math.max(x1, a); y0 = Math.min(y0, b2); y1 = Math.max(y1, b2); z0 = Math.min(z0, c); z1 = Math.max(z1, c); }
-    const fg = new VoxGrid(x1 - x0 + 1, y1 - y0 + 1, z1 - z0 + 1);
-    for (let i = 0; i < pts.length; i += 4) fg.set(pts[i] - x0, pts[i + 1] - y0, pts[i + 2] - z0, pts[i + 3]);
-    body.add(geometriesToGroup(fg.mesh(pal, FR, [x0 * FR, yo + y0 * FR, z0 * FR - zc]), { receiveShadow: false }));
-  }
+  for (const [fm, yo, fr, zo] of [[fineV, 0, 1 / 32], [fineU, fineUy, 1 / 32], [fineP, 0, FP], [fineL, 0, FP, -PAD]]) if (fm.size) body.add(fineMesh(fm, yo, fr, zo)); // Teile in 32 Voxel/m, dünne Rohre und Leuchten 48
 
   // --- Räder: Reifen mit Profil, Felge je Tuning, Bremsscheibe + Sattel dahinter ---
   const rimStyle = st.rim || b.rim || 'steel';
@@ -1732,6 +1746,7 @@ export function buildCarModel(st, opts = {}) {
       headlight.add(sp); body.add(sp.target);
     }
     if (!police) { // Spieler: zwei rote Rücklichter (je Rückleuchte eine Quelle) färben Boden und Wand hinter dem Auto
+      if (b.tailC) { tailSum[0] = b.tailC[0]; tailSum[1] = b.tailC[1]; tailSum[2] = 0.08; tailSum[3] = 1; }
       const n = tailSum[3], tx = n ? tailSum[0] / n : b.W / 2 - 0.25, ty = n ? tailSum[1] / n : b.deck - 0.15, tz = Math.min(n ? tailSum[2] / n - zc : rear, rear + 0.04); // nie im Auto (rundes Heck)
       const tails = [];
       for (const s of [-1, 1]) {

@@ -27,8 +27,10 @@ for (const c of CARS) { if (only && !only.includes(c.id)) continue;
       segs.forEach((g, gi) => {
         for (let i = 0; i < g.length; i++) { const [iz, e] = g[i], z = Z(iz);
           let a = -1, b = -1; for (let j = Math.max(0, i - 8); j < i; j++) a = Math.max(a, g[j][1]); for (let j = i + 1; j <= Math.min(g.length - 1, i + 8); j++) b = Math.max(b, g[j][1]);
-          const d = Math.min(a, b) - e; if (d > 1 && !(z > m.L - 0.45 && y > m.lampBot)) note('Rinne', d, y, z);
-          if (i && iy && z > 0.45 && z < m.L - 0.45 && Math.abs(e - g[i - 1][1]) > 2) note('Sprung', Math.abs(e - g[i - 1][1]), y, z); }
+          // Treppenstufe einer schräg abfallenden Oberseite (darunter steht die Karosserie weiter, darüber nichts Breiteres) ist kein Fehler
+          const stufe = (v) => iy > 0 && Math.max(E(iy - 1, iz), iy > 1 ? E(iy - 2, iz) : -1) >= v - 2 && E(iy + 1, iz) <= e;
+          const d = Math.min(a, b) - e; if (d > 1 && !stufe(Math.min(a, b)) && !(z > m.L - 0.45 && y > m.lampBot)) note('Rinne', d, y, z);
+          if (i && iy && z > 0.45 && z < m.L - 0.45 && Math.abs(e - g[i - 1][1]) > 2 && !(e < g[i - 1][1] && stufe(g[i - 1][1]))) note('Sprung', Math.abs(e - g[i - 1][1]), y, z); }
         if (gi && iy) { const v = g[0][1], w = segs[gi - 1].at(-1)[1]; if (Math.abs(v - w) > 1 || v < m.GX / 2 + 8) note('Kante', Math.abs(v - w), y, Z(g[0][0])); }
       }); }
     S.Kombis++; if (bad.Sprung || bad.Kante || bad.Rinne) S.Fehlerhaft++; for (const k in bad) S[k] += bad[k];

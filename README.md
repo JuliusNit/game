@@ -28,6 +28,7 @@ npm run build:single # eine einzige HTML-Datei nach dist-single/
 | `src/voxel.js` | Voxel-Mesher (Flächen-Culling, Ambient Occlusion, Farbrauschen) und Greedy-Mesher für feine Modelle |
 | `src/geo.js` | Grundmaße (Stadtniveau, Highway-Höhe, Fluss), Straßenklassen, Rauschen, Pfade |
 | `src/zielbogen.js` | Karierter Zielbogen mit Ziellinie (Straßenrennen, Straßen-Drift, Drag) |
+| `src/supraForm.js` | Toyota Supra nach Fotos: Maße, Scheiben, Leuchten, Vertiefungen, Blechfugen, Flügel, Spiegel |
 | `src/citygen.js` | Straßennetz (Hierarchie, Ring, Diagonale, Kreisverkehre), Straßengraph, Stelzen-Highway mit Rampen |
 | `src/world.js` | Prozedurale Welt (640 × 640 m) auf zwei Ebenen (Boden + Highway-Deck): Gelände, Fluss, Brücken, Wüste, Bahn-Viadukt |
 | `src/dragstrip.js` | Drag-Strecke (Leitwände, Tribünen, Start-/Zielbrücke, Drag-Club-Halle) und Baumarkt |
@@ -98,6 +99,7 @@ Doku: [Kernidee](docs/kernidee.md) · [Sessions](docs/sessions/)
 
 ## Änderungen
 
+- 2026-12-24 – **Toyota Supra nach Fotos neu gebaut:** Form aus Seiten- und Frontfoto ausgemessen (Haube fällt zur Nase ab, Taille, breite Kotflügel, richtiges Heck statt Kissen). Eingelassene Scheinwerfer mit drei runden Töpfen, vier runde Rückleuchten je Seite, Ladeluftkühler im Einlass, seitliche Schächte, Blinker, Lufteinlass vor dem Hinterrad, Kennzeichenmulde, Embleme, Bogenflügel, Spiegel, Türgriffe. Türen, Haube, Stoßstangen und Tankdeckel haben echte, 2 cm schmale Rillen. Eigene Datei `src/supraForm.js`.
 - 2026-12-24 – **Neue Preise mit Kurve:** Teile sind nach Leistung sortiert (schwach → stark), die Preise steigen erst flach, dann steil und sind bei jedem Auto gleich. Autos 20.000–200.000 €, Turbos 3.500–11.000 €, Kompressoren 4.500–15.000 €, Auspuff 1.500–6.000 € (Heck- und Hochrohre 1.300–5.000 €), Luftfilter 500–4.000 €, Getriebe 900–14.000 €.
 - 2026-12-24 – **Neuer Motor und Motorteile getrennt:** Im Leistungstuning gibt es jetzt „Motorteile & Chip“ (Stage 1–4) und „Neuer Motor“ (LS3, RB26, 2JZ, V10, V12). Beides lässt sich kombinieren, auch der neue Motor kann getunt werden. Neue Motoren kosten 30.000 bis 150.000 €. Gekaufte Motoren bleiben erhalten. Im Tuning-Shop steht der neue Motor auf einer Palette. Alle Preise: [Preisliste](docs/preisliste.md).
 - 2026-12-24 – **Geld besser sichtbar:** Im Pause-Menü steht oben links der Kontostand (und das Geld auf der Bank). Nach Rennen, Drag und Drift zeigt das Ergebnis groß den Gewinn oder Verlust, woraus er besteht und wie der Kontostand hochzählt. Auch beim Fahren steht das Plus jetzt in einem eigenen grünen Feld neben dem Kontostand (Minus rot).
