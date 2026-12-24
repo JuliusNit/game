@@ -639,6 +639,7 @@ const PREISE = [
   ['arms', 700, 5200, [1, 2, 3, 4]],
   ['tires', 800, 4000, [2, 1, 3]],
   ['brakes', 900, 5200, [1, 2, 3]],
+  ['kit', 7000, 15000, [1, 2, 4, 3, 6, 5]],          // Bodykit-Sets, Reihenfolge wie die alten Preise
 ];
 const platz = {};
 for (const [k, lo, hi, L] of PREISE) L.forEach((i, n) => { platz[k] = (platz[k] || 0) + 1; Object.assign(PARTS[k].items[i], { price: kurve(lo, hi, n / (L.length - 1)), ord: platz[k] }); });

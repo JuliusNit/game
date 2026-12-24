@@ -144,12 +144,12 @@ Preise sind bei jedem Auto gleich. Leistungs- und Fahrwerksteile, Motoren und Au
 
 | Teil | Preis |
 |---|--:|
-| Street (rund) | 2.400 € |
-| Drift eckig (90er) | 3.600 € |
-| Aero-Skulptur | 7.800 € |
-| Overfender-Kit | 6.900 € |
-| Super Silhouette | 9.800 € |
-| Time-Attack GT | 8.400 € |
+| Street (rund) | 7.000 € |
+| Drift eckig (90er) | 8.150 € |
+| Overfender-Kit | 9.500 € |
+| Aero-Skulptur | 11.000 € |
+| Time-Attack GT | 13.000 € |
+| Super Silhouette | 15.000 € |
 
 ### Frontschürze
 

@@ -27,3 +27,4 @@
 - Vorgegeben von Julius: Autos, Turbos, Kompressoren, Auspuff, Luftfilter, Getriebe. Selbst gewählt: Stage 1–4 1.500–9.000 €; Nitro, Fahrwerk, Reifen und Bremsen behalten ihre alte Spanne, nur als Kurve. Felgen, Karosserie, Licht und Lack unverändert.
 - „Heckrohre“ gedeutet als Heckrohre waagerecht + alle Hochrohre.
 - Luftfahrwerk steht trotz weniger Grip als teuerstes Fahrwerk hinten.
+- Danach: Bodykit-Sets auf 7.000–15.000 € (Julius), Reihenfolge wie bei den alten Preisen.
