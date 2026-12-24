@@ -21,5 +21,4 @@
 - Im Spiel: Garage, Licht-Menü, losfahren, stehen am Tag, Nacht. Gegner im NSX wurden nicht in einem Rennen angesehen.
 
 ## Offen
-- Die Supra hat noch Einsätze in 48 Voxel/m (R34 und S14 sind schon 24): Julius fragen, ob auch 24.
 - Urteil von Julius. MX-5 und RX-7 haben im Original auch Klappscheinwerfer, im Spiel sind sie noch aufgemalt.

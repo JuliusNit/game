@@ -19,3 +19,10 @@
 
 ## Offen
 - Urteil von Julius; andere Autos könnten nach demselben Muster (eigene Form-Datei) folgen.
+
+## Nachtrag: alles in 24 Voxel/m (Julius: „alles 24 voxel was nicht tunigteile sind“)
+- Alle 48er-Einsätze der Supra entfernt und im Karosserie-Raster neu gebaut. Töpfe und Rückleuchten sind rund aus 4 × 4 Voxeln (Ecken fehlen), Leuchtmittel bzw. Gehäuse liegen tiefer.
+- Fugen 1 Voxel breit und tief; wo das Blech nur eine Schicht dick ist, bekommt die Rille einen eigenen Grund.
+- Kennzeichen: Schrift „SUPRA“ passt in 24 nicht, dort steht ein Zeichenmuster.
+- Tuningteile 32, Räder und dünne Auspuffrohre 48 wie bisher.
+- Geprüft: kitcheck 165 Mischungen 0 Fehler, tiefster Punkt 3,0 cm, Sichtprüfung aus allen Winkeln.
