@@ -12,6 +12,7 @@ import { RX7, RX7_FORM } from './rx7Form.js';
 import { W201, W201_FORM } from './w201Form.js';
 import { R34, R34_FORM } from './r34Form.js';
 import { E24, E24_FORM } from './e24Form.js';
+import { F150, F150_FORM } from './f150Form.js';
 import { S14, s14Cabin, s14Details, s14Grooves, s14Wing, s14Mirror } from './s14Form.js';
 
 export const VS = 1 / 24; // Spielerautos: 24 Voxel pro Meter (Karosserie, Bodykit, Spoiler …)
@@ -29,7 +30,7 @@ export const BODY = {
   kombi: { name: 'Kombi', L: 4.6, W: 1.78, rOH: 0.95, belt: 0.74, deck: 0.76, hoodF: 0.64, cab: [0.1, 0.28, 2.62, 3.28], roof: 1.36, rc: 0.24, head: 'rect', tail: 'vert', grille: 'slats', doors: 4 },
   van: { name: 'Transporter', L: 4.7, W: 1.86, rOH: 0.85, belt: 0.86, deck: 0.86, hoodF: 0.8, cab: [0.04, 0.12, 3.25, 3.85], roof: 1.85, rc: 0.25, head: 'rect', tail: 'vert', grille: 'slats', doors: 4 },
   // --- echte Autos (Maße nach Vorbild, Meter; Höhen ab Unterkante Karosserie) ---
-  f150: { name: 'Ford F-150', L: 5.0, W: 2.0, rOH: 1.08, belt: 0.98, deck: 0.98, hoodF: 0.94, cab: [2.1, 2.16, 3.08, 3.5], roof: 1.56, rc: 0.1, head: 'rect', tail: 'vert', grille: 'f150', bed: [0.06, 2.04], rim: 'steel', tips: 'single', bay: 'front' },
+  f150: F150, // nach Fotos ausgemessen, eigene Datei
   mx5: { name: 'Mazda MX-5', L: 3.97, W: 1.675, rOH: 0.86, belt: 0.62, deck: 0.64, hoodF: 0.46, cab: [1.0, 1.3, 1.95, 2.45], roof: 1.1, rc: 0.3, head: 'popup', tail: 'oval', grille: 'mouth', softTop: true, rim: 'five', tips: 'single', bay: 'front' },
   w201: W201, // nach Fotos ausgemessen, eigene Datei
   e24: E24, // nach Fotos ausgemessen, eigene Datei
@@ -53,7 +54,7 @@ export const BODY = {
 // dem Hinterrad; gills = Kiemen hinter dem Vorderrad; flare/box/bolt = Kotflügel; wing = Flügel, wenn keiner gewählt ist.
 // Autos mit eigener Form-Datei (b.form): Kabinenfarben, Einsätze/Vertiefungen, Fugen, Serienflügel, Spiegel
 const FORMS = {
-  supra: SUPRA_FORM, r34: R34_FORM, nsx: NSX_FORM, rx7: RX7_FORM, e24: E24_FORM, w201: W201_FORM,
+  supra: SUPRA_FORM, r34: R34_FORM, nsx: NSX_FORM, rx7: RX7_FORM, e24: E24_FORM, w201: W201_FORM, f150: F150_FORM,
   s14: { cabin: s14Cabin, details: s14Details, grooves: s14Grooves, wing: s14Wing, mirror: s14Mirror },
 };
 export const KIT_SETS = {
@@ -354,7 +355,7 @@ export function buildCarModel(st, opts = {}) {
           if (z > z3 + 0.05) topX += b.fenders * side - 0.02 * (1 - side);
           else if (z < z0 + 0.1) topX += b.fenders * 0.7 * side;
         }
-        const lk = kit ? lipK(z, y) : 0;
+        const lk = kit && !(b.lipMax && !wide && y > b.lipMax) ? lipK(z, y) : 0;
         if (kit) { if (y <= topX && lipW > hw) hw = lerp(hw, lipW, lk); } else { // Kotflügel decken die Reifen auch seitlich ab: über dem Rad nie schmaler als Reifen-Außenkante + 2 cm.
           // Vor der Schulter-Rundung, damit der Kotflügel über dem Rad genauso rund ausläuft wie der Rest (keine Ecke)
           const dzW = Math.min(Math.abs(z - zF), Math.abs(z - zR)), tOut = faceX + 0.06;
@@ -378,7 +379,7 @@ export function buildCarModel(st, opts = {}) {
           if (ax <= hwc) v = 2;
         }
         if (v && inArch(ax, hw, z, y) && !(y > yc && (v === 2 || y + r > topX))) v = 0;  // Radhäuser (9 cm Luft, Federweg 2,5 cm); oberste Lage über dem Rad bleibt als Kotflügel
-        if (v === 1 && b.bed && z > b.bed[0] && z < b.bed[1] && y > 0.5 && ax < hw0 - 0.07 && !(ad < WR + AIR + 0.07 && ax > 0.4)) v = 0; // Ladefläche (Radkästen bleiben stehen)
+        if (v === 1 && b.bed && z > b.bed[0] && z < b.bed[1] && y > 0.5 && (b.bedCut ? b.bedCut(ax, y, z, r) : ax < hw0 - 0.07) && !(ad < WR + AIR + Math.max(0.07, r * 1.1) && ax > 0.4)) v = 0; // Ladefläche (Radkästen bleiben stehen)
         // Haube ab: Motorraum folgt der Karosserieform (Wand 1-2 Voxel), Radhäuser bleiben geschlossen, Bug/Heck bleiben ganz
         if (v === 1 && bay && z > bay[0] && z < bay[1] && ax < hw - 0.09
           && (bayKind !== 'front' || z < b.L - inset - 0.17 - lampWall(ax, y)) && (bayKind !== 'rear' || z > inset + 0.17)) {
@@ -619,7 +620,7 @@ export function buildCarModel(st, opts = {}) {
     for (const fx of fins) for (let z = zEnd; z <= 0.14; z += r) { const h = (race ? 0.2 : 0.12) * Math.min(1, (0.16 - z) / 0.12); boxM(fx, fx, 0.05, Math.max(0.06, h), z, z, C.CARBON); }
   }
   const deckTop = b.bed ? topAt(b, 0.03) : topAt(b, 0.25);
-  const wz = b.bed ? -0.16 : 0;           // Pickup: Flügel auf der Heckklappe
+  const wz = b.wingZ ?? (b.bed ? -0.16 : 0);           // Pickup: Flügel auf der Heckklappe
   const ws = kit ? st.wingStyle || null : null;
   if (ws === 'duck' || (!ws && b.spoiler === 'duck')) {
     boxM(0, b.W / 2 - 0.14, deckTop - 0.02, deckTop + (ws ? 0.08 : 0.06), 0.02, ws ? 0.16 : 0.12, upper);
@@ -651,7 +652,7 @@ export function buildCarModel(st, opts = {}) {
   // Echte Vertiefungen in der Front (Scheinwerfergehäuse, Lufteinlässe): ausgehöhlt statt aufgemalt
   const lampOn = !!b.lamp && !police && !traffic;
   const keep = [];   // Zellen fertiger Bauteile (Scheinwerfer R34), die der Motorraum nicht überschreiben darf
-  if (b.form && !police && !traffic) FORMS[b.form].details({ F: b.vox24 ? LP : undefined, keep, inLid, bay, reg, I, X, Y, Zp, GX, GY, GZ, r, C, b, KF, KR, sideKit, upper, pput: lput, st, PAD, plain: opts._noBore });
+  if (b.form && !police && !traffic) FORMS[b.form].details({ F: b.vox24 ? LP : undefined, keep, inLid, bay, reg, I, X, Y, Zp, GX, GY, GZ, r, C, b, KF, KR, sideKit, upper, pput: lput, st, PAD, archEdge, plain: opts._noBore });
   else if (lampOn) {
     // Scheinwerfer Voxel für Voxel als Raster (b.lamp.grid, Spalte 0 = außen, Zeile 0 = oben), echt eingelassen:
     //   G Glas vor dunklem Gehäuse, H dunkles Gehäuse, L Linse (hellgrau, steht vor), R Chrom-Reflektor,
@@ -984,7 +985,7 @@ export function buildCarModel(st, opts = {}) {
       const yA = yW + 0.08, yB = yc + WR + AIR + 0.04;
       const cxS = inner - 0.06, czS = az - r / 2;
       // Federbein aus derselben Bau-Funktion wie im Hologramm (partsModel.strutMesh); oben nie durch Haube/Kotflügel
-      const yTop = Math.min(yB, topAt(b, czS) - 3 * r);
+      const yTop = Math.min(yB - (b.bedCut && az === zR ? 0.06 : 0), topAt(b, czS) - 3 * r);   // Pickup: Radkasten auf der Ladefläche bleibt zu
       if (yTop - yA < 0.12) continue;
       const so = { air: st.airRide, adj: st.susAdj, stiff: st.susStiff, spring: st.springColor };
       for (const sx of [cxS, -cxS]) partMeshes.push([strutMesh(so, yTop - yA), sx, yA, czS]);
@@ -1189,6 +1190,7 @@ export function buildCarModel(st, opts = {}) {
       case 'blade': return ax > W2 - 0.56 && ax < W2 - 0.08 && y > hl - 0.08 && y < hl - 0.01 ? (y < hl - 0.055 ? C.LED : C.HEAD) : 0;
       case 'popup': return ax > W2 - 0.42 && ax < W2 - 0.12 && y > hl - 0.2 && y < hl - 0.15 ? (ax > W2 - 0.2 ? C.BLINK : C.LENS) : 0;
       case 'none': return 0;
+      case 'f150': return !police && !traffic ? 0 : y > 0.42 && y < 0.88 && ax < 0.96 ? (y > 0.7 ? (ax > 0.68 ? C.BLINK : C.GRILLE) : ax > 0.7 ? C.HEAD : C.GRILLE) : 0;   // Polizei/Verkehr: grobe Leuchten
       case 'supraF': { // eingelassenes dunkles Gehäuse mit zwei runden Linsen nebeneinander (Fenrate-Vorbild)
         const yc0 = hl - 0.01, x0 = W2 - 0.68, x1 = W2 - 0.14;
         if (!(ax > x0 && ax < x1 && y > yc0 - 0.08 && y < yc0 + 0.07)) return 0;
@@ -1229,6 +1231,7 @@ export function buildCarModel(st, opts = {}) {
         if (y > tl - 0.13 && y < tl - 0.02 && ax < W2 - 0.08) return ax > W2 - 0.52 ? (ax > W2 - 0.2 && y < tl - 0.08 ? C.BLINK : C.TAIL) : C.TRIM;
         return 0;
       case 'none': return 0;
+      case 'f150': return !police && !traffic ? 0 : ax > 0.86 && y > 0.5 && y < 0.82 ? (y < 0.6 ? C.REVERSE : C.TAIL) : 0;
       case 'round1': { const d = Math.hypot(ax - (W2 - 0.32), y - (tl - 0.1)); return d < 0.05 ? C.REVERSE : d < 0.11 ? C.TAIL : d < 0.11 + r * 1.05 ? C.TRIM : 0; }
       case 'oval': { const e = ((ax - (W2 - 0.3)) / 0.2) ** 2 + ((y - (tl - 0.1)) / 0.075) ** 2; return e < 1 ? (ax > W2 - 0.2 ? C.BLINK : ax < W2 - 0.4 ? C.REVERSE : C.TAIL) : 0; }
       case 'vert': if (ax > W2 - 0.16 && ax < W2 - 0.02 && y > 0.32 && y < tl - 0.02) return y < 0.45 ? C.REVERSE : C.TAIL; return 0;
@@ -1255,7 +1258,7 @@ export function buildCarModel(st, opts = {}) {
   const wsZ = (y) => { let lo = z2, hi = z3; for (let k = 0; k < 14; k++) { const m = (lo + hi) / 2; if (roofAt(b, m) > y) lo = m; else hi = m; } return lo; };
   // Innenraum: Bereich unter Dach/Scheiben, der ausgehöhlt wird
   const floorY = Math.max(0.24, yc - 0.02), mid = (z1 + z2) / 2;
-  const cabinIn = (ax, y, z, v) => !b.bed && z > z0 + 0.05 && z < z3 && y > floorY && (v === 2 || (y > floorY && ax < planHW(b, z) - 0.12 && z > z0 + 0.1 && z < z3 - 0.06));
+  const cabinIn = (ax, y, z, v) => (!b.bed || b.form) && z > z0 + 0.05 && z < z3 && y > floorY && (v === 2 || (y > floorY && ax < planHW(b, z) - 0.12 && z > z0 + 0.1 && z < z3 - 0.06));
   const seatZ = z1 - 0.05 + Math.min(0.35, (z2 - z1) * 0.25); // Vorderkante der Rückenlehne
   const interiorAt = (x, y, z) => {
     const ax = Math.abs(x);
@@ -1316,7 +1319,7 @@ export function buildCarModel(st, opts = {}) {
         if (b.intakes && !KF && eF && y < hl - 0.12 && y > 0.06 && ax > 0.25 && ax < W2 - 0.15) id = C.GRILLE;
       }
       // Heck
-      if (z < 0.22 && (eB || eT) && !(eT && z > 0.12)) {
+      if (z < (b.bedCut ? 0.23 : 0.22) && (eB || eT) && !(eT && z > 0.12)) {
         const tt = tailAt(ax, y);
         if (tt) id = tt;
         if (tt === C.TAIL && eB) { tailSum[0] += ax; tailSum[1] += y; tailSum[2] += z; tailSum[3]++; } // Mitte der Rückleuchte (für die Lichtquellen)
@@ -1504,6 +1507,7 @@ export function buildCarModel(st, opts = {}) {
       const fresh = cut(ix + 1, iy, iz) || cut(ix - 1, iy, iz) || cut(ix, iy + 1, iz) || cut(ix, iy - 1, iz) || cut(ix, iy, iz + 1) || cut(ix, iy, iz - 1);
       const shown = !CR(ix + 1, iy, iz) || !CR(ix - 1, iy, iz) || !CR(ix, iy + 1, iz) || !CR(ix, iy - 1, iz) || !CR(ix, iy, iz + 1) || !CR(ix, iy, iz - 1);
       if (!fresh || shown) g.set(ix, iy, iz, cl.g.get(ix, iy, iz));
+      if (b.lidClean && v === 1 && hg.get(ix, iy + 1, iz) && g.get(ix, iy, iz) === C.TRIM) g.set(ix, iy, iz, upper);   // Blech unter der Haube lackiert, keine dunklen Flecken
     }
     if (n) { // Nichts darf schweben: lose Reste der Haube gehen an die Karosserie, lose Reste der Karosserie (Kanten über den Scheinwerfern) an die Haube – je nachdem, woran sie hängen
       const D = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]], izB = bayKind === 'front' ? Math.floor(GZ / 2) : 0, izE = bayKind === 'front' ? GZ : Math.ceil(GZ / 2);
