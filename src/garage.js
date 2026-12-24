@@ -380,13 +380,28 @@ export class Garage {
     const e = this.edit; if (!e || !z) return;
     if (e.it.kind === 'wand') this.bewege(this.raster.rasteWand(e.id, z.wall, z.a + dx, z.y + dy)); else this.bewege(this.raster.raste(e.id, z.x + dx, z.z + dy, e.p.r));
   }
-  // Kamera beim Einrichten: aus einer oberen Raumecke auf den Boden bzw. gerade auf die Wand (bleibt stehen, solange man zieht)
-  dekoZiel(p = null) {
-    const R = this.R, it = p && itemById(p.id);
+  // Ist die Mitte des Objekts (Startplatz p) gut im Bild?
+  imBild(p) {
+    const [a, b] = this.box(p), v = a.add(b).multiplyScalar(0.5); this.camera.updateMatrixWorld(); v.project(this.camera);
+    return v.z < 1 && Math.abs(v.x) < 0.93 && v.y > -0.75 && v.y < 0.9;
+  }
+  // Startplatz ohne freie Stelle: dort, wo man gerade hinschaut
+  mitteImBild(id) {
+    const wand = itemById(id).kind === 'wand'; let erst = null;
+    for (const y of [0, 0.2, -0.2, 0.4, -0.4, 0.6, 0.75]) for (const x of [0, -0.4, 0.4]) {
+      const z = this.zeiger(x, y, wand); if (!z) continue;
+      const p = wand ? this.raster.rasteWand(id, z.wall, z.a, z.y) : this.raster.raste(id, z.x, z.z, 0);
+      if (this.imBild(p)) return p;
+      erst ||= p;
+    }
+    return erst || (wand ? this.raster.rasteWand(id, 'L', (this.R.Z0 + this.R.Z1) / 2, 1.5) : this.raster.raste(id, this.stand.x, this.stand.z, 0));
+  }
+  // Kamera beim Einrichten: einmal beim Öffnen aus einer oberen Raumecke auf den Boden, danach dreht nur noch der Spieler
+  dekoZiel() {
+    const R = this.R;
     this.uYawT = this.uPitchT = 0; this.uZoomT = 1;
-    if (it?.kind === 'wand') { const w = WAENDE[p.wall], q = w.at(R, p.a), t = Math.min(6, (w.n[0] ? R.X1 - R.X0 : R.Z1 - R.Z0) - 0.4); this.deko = { pos: [q[0] + w.n[0] * t, 2.2, q[1] + w.n[1] * t], look: [q[0], Math.min(1.5, R.H / 2), q[1]], want: 6 }; return; }
     const kl = (v, lo, hi, m) => (hi - lo < 2 * m ? (lo + hi) / 2 : Math.max(lo + m, Math.min(hi - m, v)));
-    const e = this.eckPose(kl(p ? p.x : this.stand.x, R.X0, R.X1, 3.6), kl(p ? p.z : this.stand.z, R.Z0, R.Z1, 3.6), 0.2, 7.5, 5.2);
+    const e = this.eckPose(kl(this.stand.x, R.X0, R.X1, 3.6), kl(this.stand.z, R.Z0, R.Z1, 3.6), 0.2, 7.5, 5.2);
     this.deko = { pos: e.pos.toArray(), look: e.look.toArray(), want: e.want };
   }
   dekoPose() { if (!this.deko) this.dekoZiel(); const d = this.deko; return { pos: new THREE.Vector3(...d.pos), look: new THREE.Vector3(...d.look), want: d.want }; }

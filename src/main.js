@@ -3447,6 +3447,7 @@ let garageLauf = () => {};   // WASD/Stick → garage.lauf (jedes Bild)
       } else { const sens = 5.5 / Math.max(window.innerWidth, 400); garage.schauen((cur[0] - prev[0]) * sens, (cur[1] - prev[1]) * sens); }
       return;
     }
+    if (pts.size === 1 && gar() && anpassen.wackelt(e)) return;
     if (pts.size === 1) tgt().orbitBy(cur[0] - prev[0], cur[1] - prev[1]);
     else if (pts.size === 2) { const [a, b] = [...pts.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]); if (pinch > 0) tgt().zoomBy(pinch / d); pinch = d; }
   });
