@@ -30,8 +30,11 @@ npm run build:single # eine einzige HTML-Datei nach dist-single/
 | `src/zielbogen.js` | Karierter Zielbogen mit Ziellinie (Straßenrennen, Straßen-Drift, Drag) |
 | `src/formTools.js` | Gemeinsame Werkzeuge für Autos mit eigener Form-Datei: Vertiefungen, Leuchtentöpfe, Blechfugen |
 | `src/nsxForm.js` | Honda NSX nach Fotos: Maße, Scheiben, Leuchten, Klappscheinwerfer, Vertiefungen, Fugen, Spoiler, Spiegel |
+| `src/mx5Form.js` | Mazda MX-5 NA nach Fotos: Maße, Hardtop, Leuchten als Bauteile, Kühlermaul, Klappscheinwerfer, Fugen, Spiegel |
 | `src/rx7Form.js` | Mazda RX-7 FD nach Fotos: Maße, Scheiben, Leuchten als Bauteile, Einlässe, Klappscheinwerfer, Fugen, Spoiler, Spiegel |
 | `src/e24Form.js` | BMW 635 CSi (E24) nach Fotos: Maße, Haifischnase, Leuchten, Grill, Fugen, Spoilerlippe, Spiegel |
+| `src/f150Form.js` | Ford F-150 nach Fotos: Maße, Seitenrille, Leuchten, Grill, Heckklappe, Ladefläche, Fugen, Spiegel |
+| `src/gt500Form.js` | Ford Mustang als Shelby GT500 nach Fotos: Maße, Leuchten, Grill, Lufteinlässe, Haubenschächte, Fugen, Bürzel, Spiegel |
 | `src/r34Form.js` | Nissan Skyline R34 nach Fotos: Maße, Scheiben, Scheinwerfer, Leuchten, Vertiefungen, Fugen, Flügel, Spiegel |
 | `src/s14Form.js` | Nissan Silvia S14 nach Fotos: Maße, Scheiben, Leuchten, Vertiefungen, Blechfugen, Spoiler, Spiegel |
 | `src/supraForm.js` | Toyota Supra nach Fotos: Maße, Scheiben, Leuchten, Vertiefungen, Blechfugen, Flügel, Spiegel |
@@ -105,8 +108,12 @@ Doku: [Kernidee](docs/kernidee.md) · [Sessions](docs/sessions/)
 
 ## Änderungen
 
+- 2026-12-24 – **Porsche ist jetzt ein 911 Turbo S (964), nach Fotos neu gebaut:** Seitenlinie am Foto ausgemessen, breite Hüften, Turbo-Heckflügel mit Kühlschlitzen und hochgezogener Kante. Rundscheinwerfer mit Glas, Chromschüssel und Birne, Blinker, Standlichter und Leuchtenband hinter Glas; Lufteinlässe, Fugen und Kennzeichenmulde echt vertieft. Dreiteilige Cup-Felgen, rote Sättel. Alles 24 Voxel/m. Neuer Motor 3.3 Turbo mit 381 PS (4,7 s, 290 km/h): stärkstes Serienauto, Klasse A, 200.000 €. Weil sich die Preise am stärksten Auto ausrichten, sind die meisten anderen Autos günstiger (Supra 116.000 €). In der Garage klappt der Motordeckel samt Flügel auf.
+- 2026-12-24 – **Ford Mustang nach Fotos als Shelby GT500 neu gebaut:** Form an vier Fotos ausgemessen (4,75 m lang, 1,80 m breit). Runde Scheinwerfer mit Glas, Reflektor und Birne, tiefer Wabengrill im Chromrahmen mit zwei Zusatzlampen, Rückleuchten mit sechs roten Kammern je Seite, Tankdeckel, Chromstoßstangen, zwei Haubenschächte, Lufteinlässe hinter Tür und Fenster, Bürzelspoiler, weiße Seitenstreifen und Zehnspeichen-Felgen. Alles echt vertieft in 24 Voxel/m.
+- 2026-12-24 – **Ford F-150 nach Fotos neu gebaut:** Pickup der 70er mit Rille über die ganze Flanke, Form aus dem Seitenfoto ausgemessen. Runde Scheinwerfer, Blinker und Rückleuchten mit Glas und Birne, zweiteiliger Grill, FORD-Schriftzüge, Chromstoßstangen, Heckklappe, geriffelte Ladefläche und Fugen echt in 3D. Alles 24 Voxel/m.
 - 2026-12-24 – **BMW 635 CSi (E24) nach Fotos neu gebaut:** Haifischnase mit Knick neben der Niere, Form aus dem Seitenfoto ausgemessen. Doppelscheinwerfer, Nebellampen, Blinker und Rückleuchten sind echte Bauteile mit Glas, Grill, Niere, Einlass und Fugen echt vertieft. Alles 24 Voxel/m. Bei allen Autos schweben Kopfstützen und Lenkrad nicht mehr.
 - 2026-12-24 – **Mercedes 190 E nach Fotos neu gebaut (2.3-16):** Seitenlinie am Foto ausgemessen, vier Türen mit echten Fugen, Beplankung und Schulter als Stufen im Blech. Chromgrill mit vertieften Lamellen und Stern, Scheinwerfer mit Glas, Birnen und Reflektor, orange Blinker um die Ecke, geriffelte Rückleuchten, Kennzeichen in der Mulde, schwarze Stoßstangen, Heckspoiler mit Luft darunter, Entlüftung an der C-Säule, Türgriffe mit Mulde, Rückbank und Lochkranz-Felgen. Alles in 24 Voxel/m, Räder 48, Tuning-Teile 32. [Bild](docs/sessions/bilder/2026-12-24-w201.jpg)
+- 2026-12-24 – **Mazda MX-5 (NA) nach Fotos neu gebaut:** Neue runde Form mit Hardtop, tiefes Kühlermaul, Klappscheinwerfer, die beim Fahren ausfahren, Blinker und Rückleuchten als echte 3D-Teile, Fugen und Türgriffe als Vertiefungen, neue 7-Speichen-Felge. Karosserie 24 Voxel/m, keine Löcher oder losen Teile.
 - 2026-12-24 – **RX-7: keine Löcher mehr in der Motorhaube:** In der Garage fehlte der Haubenfuge über den Rädern der Boden, man sah durch. Fugen um Haube und Klappscheinwerfer sind jetzt genau 1 Voxel tief mit festem Grund in dunklerer Wagenfarbe statt schwarz. Die vordere Stoßstangenfuge ist weg, weil sie sich in die Stufen fraß.
 - 2026-12-24 – **Mazda RX-7 (FD) nach Fotos neu gebaut:** Neue runde Form mit gewölbten Kotflügeln, breiten Hüften, Kuppeldach und Bogenspoiler. Klappscheinwerfer fahren beim Fahren aus (wie beim NSX). Blinker, Rückleuchten, Stoßstangen- und Seitenleuchten sind eigene Bauteile in der Karosserie (Glas, dahinter Leuchtkörper) ohne schwarzen Rand. Kühlermaul, seitliche Schächte und Luftauslass hinter dem Vorderrad sind echte tiefe Öffnungen, das Maul mit Kühler und runden Nebellampen. Tür, Haube, Heck, Stoßstangen und Tankdeckel haben 1 Voxel breite, echte Rillen. Alles 24 Voxel/m, nur Tuning-Teile und Räder feiner (`src/rx7Form.js`).
 - 2026-12-24 – **Startbildschirm:** Beim Laden blitzt kein roter Fehlerbalken mehr auf.
@@ -542,7 +549,7 @@ Neueste oben. Jede Session trägt hier ein, was sich geändert hat (Details in [
 - Wände: Abprall am Kontaktpunkt, schräg treffen = an der Wand entlangrutschen, Ecke treffen = wegdrehen.
 
 ### 2026-12-08 – Echte Autos, echte Motoren, Upgrades
-- 11 echte Autos: Ford F-150 und Mazda MX-5 (Startauto zur Wahl), Mercedes 190 E, Ford Mustang 1967, BMW 635 CSi, Nissan Silvia S14, Mazda RX-7, Porsche 964, Nissan Skyline R34, Honda NSX, Toyota Supra. Alle als eigene Voxel-Modelle (16 Voxel/m) nach echten Maßen.
+- 11 echte Autos: Ford F-150 und Mazda MX-5 (Startauto zur Wahl), Mercedes 190 E, Ford Mustang 1967, BMW 635 CSi, Nissan Silvia S14, Mazda RX-7, Nissan Skyline R34, Honda NSX, Toyota Supra, Porsche 911 Turbo S (964). Alle als eigene Voxel-Modelle (16 Voxel/m) nach echten Maßen.
 - Serienwerte recherchiert (PS, Nm, Gewicht, 0–100, Spitze), die Fahrphysik ist pro Auto so abgestimmt, dass die Werte im Spiel stimmen (`docs/autos-und-motoren.md`).
 - Autohaus sortiert von schwach nach stark, mit Balkendiagramm im Vergleich zum eigenen Auto. Preis nach Gesamtwertung.
 - Jeder Serienmotor als Voxel-Modell in echten Farben (2JZ, RB26, SR20, 13B, C30A, M64, M30, M102, 289, 300 Six, B6) plus LS3-Swap. In der Garage ist die Haube offen, im Tuning-Shop steht das Teil auf einem Ständer.

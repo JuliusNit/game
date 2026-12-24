@@ -109,16 +109,16 @@ window.grid = (list, cols = 2, sp = 1.6) => {
   list.forEach(([k, i], n) => { const m = buildPartModel(k, PARTS[k].items[i], st); if (!m) return; const c = new THREE.Box3().setFromObject(m).getCenter(new THREE.Vector3()); m.position.set((n % cols - (cols - 1) / 2) * sp - c.x, 0.3 - c.y + 0.3, -Math.floor(n / cols) * sp - c.z); model.group.add(m); });
 };
 
-// Verschiedene Autos/Teile in einem Raster: carShots([{ car, p: {exhaust: 5}, a, el, d, fz, fy, hinge }], Spalten)
+// Verschiedene Autos/Teile in einem Raster: carShots([{ car, p: {exhaust: 5}, a, el, d, fz, fy, hinge, pop }], Spalten); pop = Klappscheinwerfer 0…1
 // fz: 'front' | 'rear' | Zahl (Fokus längs), a/el/d wie bei shots(). hinge = Garagen-Modell (Klapphaube).
 window.carShots = (list, cols = 3) => {
   const rows = Math.ceil(list.length / cols), w = W / cols, h = H / rows;
   renderer.setScissorTest(true); renderer.setViewport(0, 0, W, H); renderer.setScissor(0, 0, W, H); renderer.clear();
-  list.forEach(({ car = 's14', p = {}, a = 0.8, el = 0.3, d = 3, fz = 0, fy = 0.4, hinge = false, hood = null, fx = 0 }, i) => {
+  list.forEach(({ car = 's14', p = {}, a = 0.8, el = 0.3, d = 3, fz = 0, fy = 0.4, hinge = false, hood = null, pop = null, fx = 0 }, i) => {
     const s = defaultState(); s.car = car; s.cars = [car]; s.starterPending = false;
     for (const [k, v] of Object.entries(p)) { if (k in s.installed) s.installed[k] = v; else s[k] = v; }
     if (model) scene.remove(model.group);
-    model = buildCarModel(computeStats(s), { hinge, showcase: hinge }); if (hood != null) model.hood?.set(hood);
+    model = buildCarModel(computeStats(s), { hinge, showcase: hinge }); if (hood != null) model.hood?.set(hood); if (pop != null) model.popup?.set(pop);
     scene.add(model.group); window.model = model;
     const z = fz === 'front' ? model.dims.front - 0.9 : fz === 'rear' ? model.dims.rear + 0.9 : fz === 'tail' ? model.dims.rear : fz;
     const cam = new THREE.PerspectiveCamera(34, w / h, 0.05, 100);

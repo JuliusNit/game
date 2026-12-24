@@ -267,12 +267,12 @@ Preise sind bei jedem Auto gleich. Leistungs- und Fahrwerksteile, Motoren und Au
 |---|--:|
 | Ford F-150 | 20.000 € |
 | Mazda MX-5 (NA) | 20.000 € |
-| Mercedes 190 E 2.3 | 22.000 € |
-| Ford Mustang Fastback | 27.000 € |
-| BMW 635 CSi (E24) | 32.000 € |
-| Nissan Silvia S14 | 66.000 € |
-| Mazda RX-7 (FD) | 115.000 € |
-| Porsche 911 Carrera 2 (964) | 115.000 € |
-| Nissan Skyline GT-R (R34) | 134.000 € |
-| Honda NSX (NA1) | 146.000 € |
-| Toyota Supra Turbo (A80) | 200.000 € |
+| Mercedes 190 E 2.3 | 21.000 € |
+| Ford Mustang Fastback | 25.000 € |
+| BMW 635 CSi (E24) | 29.000 € |
+| Nissan Silvia S14 | 50.000 € |
+| Mazda RX-7 (FD) | 76.000 € |
+| Nissan Skyline GT-R (R34) | 86.000 € |
+| Honda NSX (NA1) | 91.000 € |
+| Toyota Supra Turbo (A80) | 116.000 € |
+| Porsche 911 Turbo S (964) | 200.000 € |

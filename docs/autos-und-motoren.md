@@ -4,14 +4,14 @@ Serienwerte (recherchiert am 2026-12-08). Das Spiel misst die Fahrleistungen in 
 
 | Auto | Baujahr | Serienmotor | PS | Nm | kg | 0–100 | Spitze | Preis im Spiel |
 |---|---|---|---|---|---|---|---|---|
-| Ford F-150 (Startauto) | 1992 | Ford 300 Six, 4.9 R6 OHV | 147 | 360 | 1850 | 12,5 s | 160 | 6.000 € |
+| Ford F-150 (Startauto) | 1976 | Ford 300 Six, 4.9 R6 OHV | 147 | 360 | 1850 | 12,5 s | 160 | 6.000 € |
 | Mazda MX-5 NA (Startauto) | 1995 | Mazda B6-ZE, 1.6 R4 DOHC | 115 | 135 | 990 | 8,8 s | 197 | 6.000 € |
 | Mercedes 190 E 2.3 | 1987 | Mercedes M102, 2.3 R4 | 136 | 205 | 1180 | 8,9 s* | 212* | ~7.500 € |
 | Ford Mustang Fastback | 1967 | Ford 289 V8 4V | 228 | 414 | 1350 | 7,9 s | 190 | ~9.500 € |
 | BMW 635 CSi (E24) | 1985 | BMW M30B34, 3.4 R6 | 218 | 310 | 1470 | 8,0 s | 225 | ~11.000 € |
 | Nissan Silvia S14 | 1997 | Nissan SR20DET, 2.0 R4 Turbo | 220 | 275 | 1240 | 6,6 s | 235 | ~21.000 € |
 | Mazda RX-7 FD | 1993 | Mazda 13B-REW, Wankel Biturbo | 255 | 294 | 1280 | 5,5 s* | 250 | ~34.500 € |
-| Porsche 911 Carrera 2 (964) | 1990 | Porsche M64/01, 3.6 Boxer-6 | 250 | 310 | 1350 | 5,7 s | 260 | ~34.500 € |
+| Porsche 911 Turbo S (964) | 1992 | Porsche M30/69 SL, 3.3 Boxer-6 Turbo | 381 | 490 | 1290 | 4,7 s | 290 | siehe `docs/preisliste.md` (200.000 €) |
 | Nissan Skyline GT-R R34 | 1999 | Nissan RB26DETT, 2.6 R6 Biturbo | 280 | 392 | 1560 | 4,9 s | 265* | ~40.000 € |
 | Honda NSX NA1 | 1991 | Honda C30A, 3.0 V6 VTEC | 280 | 284 | 1370 | 5,6 s | 270 | ~43.000 € |
 | Toyota Supra Turbo A80 | 1997 | Toyota 2JZ-GTE, 3.0 R6 Biturbo | 330 | 440 | 1570 | 4,7 s* | 275* | ~57.500 € |
@@ -37,7 +37,7 @@ Alle Autos, Motoren und Teile sind eigene Voxel-Modelle in 16 Voxel pro Meter (K
 - 200SX/Silvia S14: https://www.auto-data.net/en/nissan-200-sx-s14-2.0-i-16v-turbo-200hp-380
 - F-150 4.9: https://auto-data.net/en/ford-f-series-f-150-ix-regular-cab-4.9-145hp-39672
 - RX-7 FD: https://www.auto-data.net/en/mazda-rx-7-iii-fd-wankel-twin-turbo-239hp-11127
-- 911 (964) Carrera 2: https://www.auto-data.net/en/porsche-911-964-carrera-2-3.6-250hp-6626
+- 911 Turbo S (964): bekannte Werksangaben (381 PS, 490 Nm, 1290 kg, 4,7 s, 290 km/h)
 - 635 CSi: https://www.auto-data.net/en/bmw-6-series-e24-635csi-218hp-9856
 - 190 E 2.3: https://www.adac.de/rund-ums-fahrzeug/autokatalog/marken-modelle/mercedes-benz/190/1generation/253143/
 - MX-5 NA 1.6: https://www.auto-data.net/en/mazda-mx-5-i-na-1.6-115hp-11261

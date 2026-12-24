@@ -39,7 +39,7 @@ export const ENGINES = {
 // Autos. body = Form in carModel.js. paint = Werkslack (Index in PAINTS).
 // cargo = Lohnbonus bei Lieferungen (Pickup). starter = wählbar als Startauto.
 export const CARS = [
-  { id: 'f150', wb: 2.97, wr: 0.375, ride: 0.24, body: 'f150', name: 'Ford F-150', year: 1992, engine: 'ford300', gears: 4, paint: 6, starter: true, cargo: 1.5, grip: 0.92, bias: 0.56, tough: 1.4,
+  { id: 'f150', wb: 2.97, wr: 0.375, ride: 0.24, body: 'f150', name: 'Ford F-150', year: 1976, engine: 'ford300', gears: 4, paint: 6, starter: true, cargo: 1.5, grip: 0.92, bias: 0.56, tough: 1.4,
     real: { ps: 147, nm: 360, kg: 1850, t100: 12.5, top: 160 },
     desc: 'Pickup mit 4,9-Liter-Reihensechser. Schwer, aber Drehmoment ohne Ende, robust, und die Ladefläche bringt +50 % Lohn bei Lieferungen.' },
   { id: 'mx5', wb: 2.265, wr: 0.29, ride: 0.12, body: 'mx5', name: 'Mazda MX-5 (NA)', year: 1995, engine: 'b6', gears: 5, paint: 0, starter: true, grip: 1.08, bias: 0.51,
@@ -51,7 +51,7 @@ export const CARS = [
   { id: 'e24', wb: 2.625, wr: 0.32, ride: 0.14, body: 'e24', name: 'BMW 635 CSi (E24)', year: 1985, engine: 'm30', gears: 5, paint: 2, grip: 1.0, bias: 0.53,
     real: { ps: 218, nm: 310, kg: 1470, t100: 8.0, top: 225 },
     desc: 'Haifischnase und Reihensechser. Elegantes Gran-Turismo-Coupé der 80er.' },
-  { id: 'mustang', wb: 2.74, wr: 0.33, ride: 0.15, body: 'mustang', name: 'Ford Mustang Fastback', year: 1967, engine: 'ford289', gears: 4, paint: 10, grip: 0.95, bias: 0.56,
+  { id: 'mustang', wb: 2.74, wr: 0.33, ride: 0.2, body: 'mustang', name: 'Ford Mustang Fastback', year: 1967, engine: 'ford289', gears: 4, paint: 10, grip: 0.95, bias: 0.56,
     real: { ps: 228, nm: 414, kg: 1350, t100: 7.9, top: 190 },
     desc: 'Original Pony Car mit 289er V8. Blubbert, schiebt, tanzt mit dem Heck.' },
   { id: 's14', wb: 2.525, wr: 0.31, ride: 0.13, body: 's14', name: 'Nissan Silvia S14', year: 1997, engine: 'sr20', gears: 5, paint: 1, grip: 1.04, bias: 0.53,
