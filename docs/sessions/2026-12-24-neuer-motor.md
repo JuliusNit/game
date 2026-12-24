@@ -15,4 +15,8 @@
 ## Offen
 - Verdienst pro Nacht unverändert (siehe 2026-12-24-geld-anzeige.md), Julius hat noch nicht entschieden.
 - V12 + Stage 4 + 8-71-Kompressor ergibt rechnerisch rund 1.500 PS und 455–476 km/h Spitze (vorher ohne Stage rund 1.000 PS).
-- Ein neuer Motor kostet mehr als jedes Auto im Autohaus (Supra 57.500 €).
+
+## Nachtrag: Preise angepasst (Julius, 2026-12-24)
+- Gewünscht: billigstes Auto gleich billig, Abstände größer; neue Motoren ab 30.000 €.
+- Motoren jetzt: LS3 30.000, RB26 35.000, 2JZ 45.000, V10 80.000, V12 150.000 € (die Preise oben gelten nicht mehr).
+- Autos: `carPrice` = 6.000 € + dreifacher Abstand zum alten Preis, also 6.000 bis 160.000 € (Supra).

@@ -19,11 +19,11 @@ Motorteile, Luftfilter, Aufladung und Auspuff kosten je nach PS-Gewinn an deinem
 
 | Teil | Preis |
 |---|--:|
-| GM LS3 V8 | 100.000 € |
-| Nissan RB26DETT | 110.000 € |
-| Toyota 2JZ-GTE | 125.000 € |
-| Audi 5.2 V10 | 220.000 € |
-| BMW S70/2 V12 | 400.000 € |
+| GM LS3 V8 | 30.000 € |
+| Nissan RB26DETT | 35.000 € |
+| Toyota 2JZ-GTE | 45.000 € |
+| Audi 5.2 V10 | 80.000 € |
+| BMW S70/2 V12 | 150.000 € |
 
 ### Luftfilter
 
@@ -267,12 +267,12 @@ Motorteile, Luftfilter, Aufladung und Auspuff kosten je nach PS-Gewinn an deinem
 |---|--:|
 | Ford F-150 | 6.000 € |
 | Mazda MX-5 (NA) | 6.000 € |
-| Mercedes 190 E 2.3 | 7.500 € |
-| Ford Mustang Fastback | 9.500 € |
-| BMW 635 CSi (E24) | 11.000 € |
-| Nissan Silvia S14 | 21.000 € |
-| Mazda RX-7 (FD) | 34.500 € |
-| Porsche 911 Carrera 2 (964) | 34.500 € |
-| Nissan Skyline GT-R (R34) | 40.000 € |
-| Honda NSX (NA1) | 43.000 € |
-| Toyota Supra Turbo (A80) | 57.500 € |
+| Mercedes 190 E 2.3 | 10.500 € |
+| Ford Mustang Fastback | 16.000 € |
+| BMW 635 CSi (E24) | 20.500 € |
+| Nissan Silvia S14 | 50.500 € |
+| Mazda RX-7 (FD) | 92.000 € |
+| Porsche 911 Carrera 2 (964) | 92.000 € |
+| Nissan Skyline GT-R (R34) | 108.000 € |
+| Honda NSX (NA1) | 117.000 € |
+| Toyota Supra Turbo (A80) | 160.000 € |

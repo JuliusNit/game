@@ -19,15 +19,15 @@ export const PARTS = {
       { name: 'Stage 4: Schmiedekolben + H-Schaft-Pleuel', price: 0, tool: 3, stage: 4, tq: 1.3, rpm: 1100, desc: 'Komplett geschmiedeter Rennmotor. Dreht sehr hoch, verträgt viel Ladedruck.' },
     ],
   },
-  // Neuer Motor (eigener Platz, Julius 2026-12-24): fester Preis ab 100.000 €, Motorteile und Chip (engine) kommen obendrauf
+  // Neuer Motor (eigener Platz, Julius 2026-12-24): fester Preis ab 30.000 €, Motorteile und Chip (engine) kommen obendrauf
   swap: {
     name: 'Neuer Motor', group: 'motor', items: [
       { name: 'Serienmotor', price: 0, tool: 1, desc: 'Der Originalmotor des Autos.' },
-      { name: 'Toyota 2JZ-GTE', price: 125000, tool: 3, swap: 'jz2', desc: '3.0 R6 Biturbo aus der Supra. Hält fast alles aus.' },
-      { name: 'Nissan RB26DETT', price: 110000, ord: 0.7, tool: 3, swap: 'rb26', desc: '2.6 R6 Biturbo aus dem GT-R, rote Ventildeckel.' },
-      { name: 'GM LS3 V8', price: 100000, ord: 0.5, tool: 3, swap: 'ls3', desc: '6.2 V8 aus der Corvette. Drehmoment-Hammer.' },
-      { name: 'Audi 5.2 V10', price: 220000, tool: 3, swap: 'v10', desc: '5.2 V10-Sauger aus R8 und Gallardo. Kreischt bis 8000.' },
-      { name: 'BMW S70/2 V12', price: 400000, tool: 3, swap: 'v12', desc: '6.1 V12 aus dem McLaren F1, Goldfolie im Motorraum.' },
+      { name: 'Toyota 2JZ-GTE', price: 45000, tool: 3, swap: 'jz2', desc: '3.0 R6 Biturbo aus der Supra. Hält fast alles aus.' },
+      { name: 'Nissan RB26DETT', price: 35000, ord: 0.7, tool: 3, swap: 'rb26', desc: '2.6 R6 Biturbo aus dem GT-R, rote Ventildeckel.' },
+      { name: 'GM LS3 V8', price: 30000, ord: 0.5, tool: 3, swap: 'ls3', desc: '6.2 V8 aus der Corvette. Drehmoment-Hammer.' },
+      { name: 'Audi 5.2 V10', price: 80000, tool: 3, swap: 'v10', desc: '5.2 V10-Sauger aus R8 und Gallardo. Kreischt bis 8000.' },
+      { name: 'BMW S70/2 V12', price: 150000, tool: 3, swap: 'v12', desc: '6.1 V12 aus dem McLaren F1, Goldfolie im Motorraum.' },
     ],
   },
   intake: {
@@ -625,7 +625,8 @@ export function carRating(id) { return rating(measure(computeStats({ ...defaultS
 // Startautos: fester Preis. Sonst steigt der Preis mit der Gesamtwertung (schneller als linear)
 export function carPrice(id) {
   if (carById(id).starter) return 6000;
-  return Math.round(1000 * Math.pow(1.075, carRating(id) - 20) / 500) * 500;
+  const p = 1000 * Math.pow(1.075, carRating(id) - 20);
+  return Math.round((6000 + (p - 6000) * 3) / 500) * 500;   // Startauto 6.000 €, Abstände dreifach (Julius, 2026-12-24)
 }
 // Leistungsteile kosten je nach PS-Gewinn an genau diesem Auto
 export function partPrice(s, k, i) {
