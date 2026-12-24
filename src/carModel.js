@@ -647,7 +647,7 @@ export function buildCarModel(st, opts = {}) {
   // Echte Vertiefungen in der Front (Scheinwerfergehäuse, Lufteinlässe): ausgehöhlt statt aufgemalt
   const lampOn = !!b.lamp && !police && !traffic;
   const keep = [];   // Zellen fertiger Bauteile (Scheinwerfer R34), die der Motorraum nicht überschreiben darf
-  if (b.form && !police && !traffic) FORMS[b.form].details({ F: b.vox24 ? LP : undefined, keep, bay, reg, I, X, Y, Zp, GX, GY, GZ, r, C, b, KF, KR, sideKit, upper, pput: lput, st, PAD, plain: opts._noBore });
+  if (b.form && !police && !traffic) FORMS[b.form].details({ F: b.vox24 ? LP : undefined, keep, inLid, bay, reg, I, X, Y, Zp, GX, GY, GZ, r, C, b, KF, KR, sideKit, upper, pput: lput, st, PAD, plain: opts._noBore });
   else if (lampOn) {
     // Scheinwerfer Voxel für Voxel als Raster (b.lamp.grid, Spalte 0 = außen, Zeile 0 = oben), echt eingelassen:
     //   G Glas vor dunklem Gehäuse, H dunkles Gehäuse, L Linse (hellgrau, steht vor), R Chrom-Reflektor,
@@ -1475,8 +1475,16 @@ export function buildCarModel(st, opts = {}) {
     }
     // Rest der Karosserie wie beim geschlossenen Auto (Scheinwerfer, Kanten bleiben exakt gleich); nur neu freigelegte Zellen (Motorraum-Wände) und Anbauteile aus dem offenen Bau
     const cut = (ix, iy, iz) => inG(ix, iy, iz) && cl.reg[I(ix, iy, iz)] && !(reg[I(ix, iy, iz)] && reg[I(ix, iy, iz)] < 100) && !hg.get(ix, iy, iz);
+    // Wände der Haubenfuge: Zellen neben einer Rille (Karosserie, aber herausgenommen) wie geschlossen, sonst schaut man durch die Fuge in den Motorraum
+    const rille = (ix, iy, iz) => inG(ix, iy, iz) && cl.reg[I(ix, iy, iz)] === 1 && !cl.g.get(ix, iy, iz), wand = new Set();
+    if (b.fugeWand) for (let iz = 1; iz < GZ - 1; iz++) { const z = Zp(iz); if (z < bay[0] - 0.1 || z > bay[1]) continue;
+      for (let ix = 1; ix < GX - 1; ix++) for (let iy = 1; iy < GY - 1; iy++) { const k = I(ix, iy, iz);
+        if (cl.reg[k] !== 1 || !cl.g.get(ix, iy, iz) || hg.get(ix, iy, iz) || (reg[k] >= 100 && inLid(Math.abs(X(ix)), z, bayKind)) || Y(iy) < topAt(b, z) - 5 * r) continue;
+        if (!(rille(ix + 1, iy, iz) || rille(ix - 1, iy, iz) || rille(ix, iy + 1, iz) || rille(ix, iy, iz + 1) || rille(ix, iy, iz - 1))) continue;
+        wand.add(k); if (!reg[k] && inLid(Math.abs(X(ix)), z, bayKind)) { hg.set(ix, iy, iz, cl.g.get(ix, iy, iz)); g.set(ix, iy, iz, 0); } else g.set(ix, iy, iz, cl.g.get(ix, iy, iz)); } }
     for (let iz = 0; iz < GZ; iz++) for (let iy = 0; iy < GY; iy++) for (let ix = 0; ix < GX; ix++) {
       const k = I(ix, iy, iz), v = reg[k];
+      if (wand.has(k)) continue;
       if (v >= 100 && !cl.reg[k] && Y(iy) > topAt(b, Zp(iz)) - 3 * r && !hoodHole.has(ix + ',' + iz)) { g.set(ix, iy, iz, 0); continue; } // Motorraum-Teile, die über die geschlossene Haube ragen
       if (cl.reg[k] && !v && !hg.get(ix, iy, iz) && b.lampCell?.(Math.abs(X(ix)), Y(iy), Zp(iz))) { g.set(ix, iy, iz, cl.g.get(ix, iy, iz)); continue; } // Scheinwerfer vollständig wie geschlossen
       if (v && !cl.reg[k] && b.lampCell?.(Math.abs(X(ix)), Y(iy), Zp(iz))) { g.set(ix, iy, iz, 0); continue; } // bei geschlossener Haube ist hier Luft (z. B. Frontträger im Scheinwerfer)

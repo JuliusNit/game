@@ -104,6 +104,7 @@ Doku: [Kernidee](docs/kernidee.md) · [Sessions](docs/sessions/)
 
 ## Änderungen
 
+- 2026-12-24 – **RX-7: keine Löcher mehr in der Motorhaube:** In der Garage fehlte der Haubenfuge über den Rädern der Boden, man sah durch. Fugen um Haube und Klappscheinwerfer sind jetzt genau 1 Voxel tief mit festem Grund in dunklerer Wagenfarbe statt schwarz. Die vordere Stoßstangenfuge ist weg, weil sie sich in die Stufen fraß.
 - 2026-12-24 – **Mazda RX-7 (FD) nach Fotos neu gebaut:** Neue runde Form mit gewölbten Kotflügeln, breiten Hüften, Kuppeldach und Bogenspoiler. Klappscheinwerfer fahren beim Fahren aus (wie beim NSX). Blinker, Rückleuchten, Stoßstangen- und Seitenleuchten sind eigene Bauteile in der Karosserie (Glas, dahinter Leuchtkörper) ohne schwarzen Rand. Kühlermaul, seitliche Schächte und Luftauslass hinter dem Vorderrad sind echte tiefe Öffnungen, das Maul mit Kühler und runden Nebellampen. Tür, Haube, Heck, Stoßstangen und Tankdeckel haben 1 Voxel breite, echte Rillen. Alles 24 Voxel/m, nur Tuning-Teile und Räder feiner (`src/rx7Form.js`).
 - 2026-12-24 – **Startbildschirm:** Beim Laden blitzt kein roter Fehlerbalken mehr auf.
 - 2026-12-24 – **Toyota Supra komplett in 24 Voxel/m:** Scheinwerfer, Rückleuchten, Blinker, Kühler, Kennzeichen, Embleme, Türgriffe, Wischer und Blechfugen haben jetzt dieselbe Voxelgröße wie die Karosserie (vorher 48). Leuchten sind weiter echt vertieft, Fugen ein Voxel breite Rillen. Nur Tuningteile und Räder sind feiner.

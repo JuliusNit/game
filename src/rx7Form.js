@@ -9,7 +9,7 @@ const POP = { c0: 10, c1: 17, z0: 97 * V - 0.34, z1: 105 * V - 0.34, ang: 0.45 }
 const inPop = (c, z) => c >= POP.c0 && c <= POP.c1 && z > POP.z0 && z < POP.z1;
 
 export const RX7 = {
-  form: 'rx7', popup: true, vox24: true, archTight: true, wellArc: true, name: 'Mazda RX-7', L: 4.28, W: 1.76, rOH: 0.93, belt: 0.7, deck: 0.76, hoodF: 0.44, cab: [0.45, 1.4, 2.25, 2.95], roof: 1.1, rc: 0.42,
+  form: 'rx7', popup: true, fugeWand: true, vox24: true, archTight: true, wellArc: true, name: 'Mazda RX-7', L: 4.28, W: 1.76, rOH: 0.93, belt: 0.7, deck: 0.76, hoodF: 0.44, cab: [0.45, 1.4, 2.25, 2.95], roof: 1.1, rc: 0.42,
   head: 'none', tail: 'none', grille: 'none', lamp: { x0: 0.458, x1: 0.8, top: 0.4167, bot: 0.3333 }, rim: 'five', tips: 'single', tipSet: [[[0.5, 0.08]], [-1]], spoiler: 'form', bay: 'front', lens: 0xc6d2da, tailLens: 0x3a1013, glass: 0x27323a, seat: 0x2a2523,
   archTrim: 0, sill: 0.02, round: 0.1, crown: 0.045, cornerBoost: 0.12, dome: DOME, rcF: 0.72, roofCrown: 0.045, endR: 0.1, endRr: 0.1, hoodNose: 0.1, frontRecess: true,
   // Grundriss: Taille an den Türen, breite Hüften hinten
@@ -64,6 +64,12 @@ function details(K) {
   // Kotflügel über dem Rad: Säulen, die zwischen Reifenfreigang und Schulterrundung ganz weggefallen sind, wieder schließen
   const top = (ix, iz) => { let q = GY - 1; while (q > 0 && !reg[I(ix, q, iz)]) q--; return J(q) > 8 ? q : 0; };
   for (let iz = 1; iz < GZ - 1; iz++) for (let ix = 1; ix < GX - 1; ix++) if (!top(ix, iz)) { const n = [top(ix - 1, iz), top(ix + 1, iz), top(ix, iz - 1), top(ix, iz + 1)]; if (n.every(Boolean)) reg[I(ix, Math.max(Math.round(14.5 * V / r - 0.5), Math.min(...n)), iz)] = 1; }
+
+  // Fugengrund der Haube: über den Radhäusern ist das Blech nur eine Lage dick, dort kommt eine zweite darunter (auch bei offener Haube)
+  const lid = (x, z) => K.inLid(Math.abs(x), z);
+  for (let iz = 1; iz < GZ - 1; iz++) if (Zp(iz) > 2.9 && Zp(iz) < 4.19) for (let ix = 1; ix < GX - 1; ix++) { const x = X(ix), z = Zp(iz);
+    if (lid(x, z) || ![-2, -1, 0, 1, 2].some((a) => [-2, -1, 0, 1, 2].some((c) => lid(x + a * r, z + c * r)))) continue;   // 2 Voxel breit, damit der Grund an der Karosserie hängt
+    const q = top(ix, iz); for (const d of [1, 2]) if (q > 2 && !reg[I(ix, q - d, iz)] && Y(q - d) > 0.58) reg[I(ix, q - d, iz)] = 1; }
 
   if (!KF) {
     const f0 = new Map(); for (let iy = 3; iy < 8; iy++) for (let ix = 0; ix < GX; ix++) f0.set(ix + ',' + iy, front(ix, iy));
@@ -141,14 +147,16 @@ function mirror({ put, r, upper, C }) {
 function grooves(K) {
   const { g, reg, I, X, Y, Zp, GX, GY, GZ, PAD, r, C, KF, KR, inLid, lidOpen, bodyIds, sideKit, pop, light, upper } = K;
   const zc = (z) => Zp(Math.floor((z + PAD) / r + 1e-6)), yc = (y) => Y(Math.floor(y / r + 1e-6)), done = new Set();
+  // Durch eine Rille freigelegtes Inneres (schwarz) bekommt die Farbe des Fugengrunds, sonst sieht jede Stufe wie ein Loch aus
+  const walls = (ix, iy, iz, id) => { for (const [a, c, e] of [[1, 0, 0], [-1, 0, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]]) { const n = [ix + a, iy + c, iz + e], v = g.get(...n); if (reg[I(...n)] === 1 && (v === C.TRIM || v === C.INTERIOR)) g.set(...n, id); } };
   const groove = (ix, iy, iz, d, back = C.GAP, force) => { const k = I(ix, iy, iz); if (done.has(k) || reg[k] !== 1 || !bodyIds.has(g.get(ix, iy, iz))) return;
     const j = [ix + d[0], iy + d[1], iz + d[2]], b = g.get(...j); if ((!b && !force) || b === C.GLASS || done.has(I(...j))) return;   // force: über dem Radhaus ist das Blech nur eine Lage dick, der Fugengrund kommt neu dazu
-    done.add(k); g.set(ix, iy, iz, 0); g.set(...j, back); };
+    done.add(k); g.set(ix, iy, iz, 0); g.set(...j, back); walls(ix, iy, iz, back); };
   const outer = (iy, iz, s) => { for (let ix = s > 0 ? GX - 1 : 0; ix !== GX / 2; ix -= s) if (g.get(ix, iy, iz)) return ix; return -1; };
   const topOf = (ix, iz) => { for (let iy = GY - 1; iy > 1; iy--) if (g.get(ix, iy, iz)) return iy; return -1; };
   const dF = zc(2.72), lo = yc(sideKit ? 0.24 : 0.1);
   const LINES = [[[dF, 0.8], [dF, lo], [1.95, lo], [1.76, lo + 0.05], [1.62, 0.28], [1.52, 0.45], [1.46, 0.6], [1.45, 0.7]],      // Tür: hinten im Bogen hoch
-    ...(KF ? [] : [[[3.66, yc(0.47)], [3.93, yc(0.47)]]]), ...(KR ? [] : [[[0.34, yc(0.44)], [0.6, yc(0.44)]]])];                 // Stoßstangenfugen
+    ...(KR ? [] : [[[0.34, yc(0.44)], [0.6, yc(0.44)]]])];                 // Stoßstangenfugen
   for (const s of [1, -1]) for (let iz = 0; iz < GZ; iz++) for (let iy = 1; Y(iy) < 0.8; iy++) { const y = Y(iy), z = Zp(iz);
     const tz = Math.round(Math.abs(z - zc(0.6)) / r), ty = Math.round(Math.abs(y - yc(0.6)) / r);
     const tank = s > 0 && Math.max(tz, ty) === 2 && tz + ty < 4;                                     // runder Tankdeckel links
@@ -156,7 +164,7 @@ function grooves(K) {
     const ix = outer(iy, iz, s); if (ix >= 0 && Math.abs(X(ix)) > 0.5 && !(z > 3 && inPop(col(X(ix)), z))) groove(ix, iy, iz, [-s, 0, 0]); }
   // Haube und Heckklappe
   const rim = (lid, z0, z1) => { for (let iz = 1; iz < GZ - 1; iz++) for (let ix = 1; ix < GX - 1; ix++) { const x = X(ix), z = Zp(iz); if (z < z0 || z > z1 || lid(x, z) || (z1 < 4.2 && inPop(col(x), z)) || !(lid(x + r, z) || lid(x - r, z) || lid(x, z + r) || lid(x, z - r))) continue;
-    const iy = topOf(ix, iz); if (iy > 0) groove(ix, iy, iz, [0, -1, 0], C.GAP, true); } };
+    const iy = topOf(ix, iz); if (iy > 0) groove(ix, iy, iz, [0, -1, 0], C.PAINT2, true); } };   // Fugengrund in dunklerer Wagenfarbe: Rille, kein schwarzes Loch
   if (!lidOpen) rim((x, z) => inLid(Math.abs(x), z), 2.9, 4.19);
   rim((x) => Math.abs(x) < 0.62, 0.08, 0.5);
   // Emblem auf der Nase, Scheibenwischer flach auf der Scheibe
@@ -178,9 +186,12 @@ function grooves(K) {
     const id = bodyIds.has(g.get(ix, iy, iz)) ? g.get(ix, iy, iz) : upper; ids.set(ix + ',' + iz, id); if (!k) yh = Math.max(yh, (iy + 1) * r);
     const d = CLAMP(iy - Math.min(low(ix, iz + 1), low(ix, iz - 1), low(ix + 1, iz), low(ix - 1, iz)), 1, 2);
     if (lid(c, k)) for (let q = 0; q <= d; q++) skin.set(key(X(ix), (iy - q + 0.5) * r, Zp(iz)), id);
-    dig.push([ix, iy, iz, lid(c, k) ? 4 : 2, d]);
+    dig.push([ix, iy, iz, lid(c, k) ? 4 : 0, d]);
   }
-  for (const [ix, iy, iz, n, d] of dig) for (let q = 0; q <= n && iy - q > 2; q++) if (q <= (n > 2 ? d : 0) || [[0, 1], [0, 2], [1, 0], [-1, 0]].every(([a, c]) => reg[I(ix + a, iy - q, iz + c)])) g.set(ix, iy - q, iz, q < n ? 0 : C.INTAKE);
+  for (const [ix, iy, iz, n, d] of dig) {
+    if (!n) { const u = reg[I(ix, iy - 1, iz)]; if (u < 100 || u === 100 + upper) { g.set(ix, iy, iz, 0); g.set(ix, iy - 1, iz, C.PAINT2); walls(ix, iy, iz, C.PAINT2); } continue; }   // nicht in die Blinker darunter schneiden
+                     // Spalt rundum: ein Voxel tief, fester Grund
+    for (let q = 0; q <= n && iy - q > 2; q++) if (q <= d || [[0, 1], [0, 2], [1, 0], [-1, 0]].every(([a, c]) => reg[I(ix + a, iy - q, iz + c)])) g.set(ix, iy - q, iz, q < n ? 0 : C.INTAKE); }
   // Kasten in ausgeklappter Stellung: Deckel waagrecht, Seiten in Wagenfarbe, vorn die Leuchte (Tuning-Teil, 32 Voxel/m)
   const nx = POP.c1 - POP.c0 - 1, zh = POP.z0;
   const leuchte = (i, j) => { const mid = (i === 2 || i === 3) && (j === 1 || j === 2);
