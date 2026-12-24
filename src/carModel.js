@@ -9,6 +9,7 @@ import { ENGINES } from './cars.js';
 import { SUPRA, SUPRA_FORM } from './supraForm.js';
 import { NSX, NSX_FORM } from './nsxForm.js';
 import { RX7, RX7_FORM } from './rx7Form.js';
+import { W201, W201_FORM } from './w201Form.js';
 import { R34, R34_FORM } from './r34Form.js';
 import { E24, E24_FORM } from './e24Form.js';
 import { S14, s14Cabin, s14Details, s14Grooves, s14Wing, s14Mirror } from './s14Form.js';
@@ -30,7 +31,7 @@ export const BODY = {
   // --- echte Autos (Maße nach Vorbild, Meter; Höhen ab Unterkante Karosserie) ---
   f150: { name: 'Ford F-150', L: 5.0, W: 2.0, rOH: 1.08, belt: 0.98, deck: 0.98, hoodF: 0.94, cab: [2.1, 2.16, 3.08, 3.5], roof: 1.56, rc: 0.1, head: 'rect', tail: 'vert', grille: 'f150', bed: [0.06, 2.04], rim: 'steel', tips: 'single', bay: 'front' },
   mx5: { name: 'Mazda MX-5', L: 3.97, W: 1.675, rOH: 0.86, belt: 0.62, deck: 0.64, hoodF: 0.46, cab: [1.0, 1.3, 1.95, 2.45], roof: 1.1, rc: 0.3, head: 'popup', tail: 'oval', grille: 'mouth', softTop: true, rim: 'five', tips: 'single', bay: 'front' },
-  w201: { name: 'Mercedes 190 E', L: 4.42, W: 1.68, rOH: 1.0, belt: 0.72, deck: 0.76, hoodF: 0.62, cab: [0.95, 1.4, 2.55, 3.12], roof: 1.25, rc: 0.16, lamp: { grid: ['BGGGGGGG', 'BRRRLLRH', 'BRRRLLRH'], xo: 0.06, top: 0.51 }, head: 'rect', tail: 'rect', grille: 'merc', doors: 4, rim: 'holes', tips: 'single', bay: 'front' },
+  w201: W201, // nach Fotos ausgemessen, eigene Datei
   e24: E24, // nach Fotos ausgemessen, eigene Datei
   mustang: { name: 'Ford Mustang', L: 4.67, W: 1.8, rOH: 1.1, belt: 0.72, deck: 0.74, hoodF: 0.7, cab: [0.42, 1.65, 2.42, 3.06], roof: 1.15, rc: 0.14, head: 'round', tail: 'tri3', grille: 'mustang', rim: 'steel', tips: 'dual', spoiler: 'duck', bay: 'front' },
   s14: S14, // nach Fotos ausgemessen, eigene Datei
@@ -52,7 +53,7 @@ export const BODY = {
 // dem Hinterrad; gills = Kiemen hinter dem Vorderrad; flare/box/bolt = Kotflügel; wing = Flügel, wenn keiner gewählt ist.
 // Autos mit eigener Form-Datei (b.form): Kabinenfarben, Einsätze/Vertiefungen, Fugen, Serienflügel, Spiegel
 const FORMS = {
-  supra: SUPRA_FORM, r34: R34_FORM, nsx: NSX_FORM, rx7: RX7_FORM, e24: E24_FORM,
+  supra: SUPRA_FORM, r34: R34_FORM, nsx: NSX_FORM, rx7: RX7_FORM, e24: E24_FORM, w201: W201_FORM,
   s14: { cabin: s14Cabin, details: s14Details, grooves: s14Grooves, wing: s14Wing, mirror: s14Mirror },
 };
 export const KIT_SETS = {
@@ -876,11 +877,11 @@ export function buildCarModel(st, opts = {}) {
   const tipSet = !st.exhaust && b.tipSet ? b.tipSet : { single: [[[0.5, 0.08]], [1]], dual1: [[[0.36, 0.08], [0.56, 0.08]], [1]], dual: [[[0.5, 0.062]], [1, -1]], titan: [[[0.48, 0.11]], [1]],
     quad: [[[0.36, 0.062], [0.56, 0.062]], [1, -1]], cannon: [[[0.45, 0.1]], [1]], center: [[[0.1, 0.062]], [1, -1]],
     v8: [[[0.36, 0.09], [0.56, 0.09]], [1, -1]], turbo: [[[0.5, 0.1]], [1, -1]], side: [[], []], stack: [[], []], zoomies: [[], []] }[tipStyle] || [[[0.5, 0.08]], [1]];
-  const tipY = fine ? Math.round(0.13 / FR) * FR : 0.13, snapT = (v) => (fine ? Math.round(v / FR) * FR : v); // Mitte auf Voxelgrenze: Kreis symmetrisch
-  const tipZ0 = (b.tipZ ?? 0) + (tipStyle === 'cannon' ? -0.15 : -0.09) - (KR ? Math.max(0, prof(KR.rear.prof, 0.13 / yTR) - kitNoseR) : 0);
+  const tipYm = (!st.exhaust && b.tipY) || 0.13, tipY = fine ? Math.round(tipYm / FR) * FR : tipYm, snapT = (v) => (fine ? Math.round(v / FR) * FR : v); // Mitte auf Voxelgrenze: Kreis symmetrisch
+  const tipZ0 = (b.tipZ ?? 0) + (tipStyle === 'cannon' ? -0.15 : -0.09) - (KR ? Math.max(0, prof(KR.rear.prof, tipYm / yTR) - kitNoseR) : 0);
   if (KR && KR.rear.tipCut) for (const [tx, tr] of tipSet[0]) for (const sd of tipSet[1]) { // Ausschnitt in der Stoßstange um jedes Endrohr
     const c = KR.rear.tipCut;
-    bore('B', (ix, iy) => { const dx = X(ix) - sd * tx, dy = Y(iy) - 0.13; return (KR.rear.tipBox ? Math.max(Math.abs(dx), Math.abs(dy)) : Math.hypot(dx, dy)) < tr + c ? { d: 0.14, back: () => C.INTAKE } : null; });
+    bore('B', (ix, iy) => { const dx = X(ix) - sd * tx, dy = Y(iy) - tipYm; return (KR.rear.tipBox ? Math.max(Math.abs(dx), Math.abs(dy)) : Math.hypot(dx, dy)) < tr + c ? { d: 0.14, back: () => C.INTAKE } : null; });
   }
   // Endrohre wie im Hologramm: Wand 1 Voxel, polierter Rand an der Öffnung, Rohr, Spannschelle, innen hohl mit Ruß in der Tiefe
   const serieTip = tipStyle === 'single' || tipStyle === 'dual1';
@@ -1128,6 +1129,7 @@ export function buildCarModel(st, opts = {}) {
   // Heckende) werden aufgefüllt, sonst sieht man eine fehlende Reihe. Nur breite Teile, dünne Endplatten bleiben frei.
   for (let iz = 0; iz < GZ; iz++) for (let iy = 3; iy < GY; iy++) for (let ix = 1; ix < GX - 1; ix++) {
     const v = reg[I(ix, iy, iz)];
+    if (b.wingGap && Zp(iz) < 0.5) continue;   // 190 E: Luft unter dem Spoiler bleibt
     if (v !== 100 + upper || reg[I(ix, iy - 1, iz)] || reg[I(ix - 1, iy, iz)] !== v || reg[I(ix + 1, iy, iz)] !== v) continue;
     let k = 1; while (k <= 3 && !reg[I(ix, iy - k, iz)]) k++;
     const below = reg[I(ix, iy - k, iz)];
@@ -1262,6 +1264,11 @@ export function buildCarModel(st, opts = {}) {
       if (z > seatZ && z < seatZ + 0.5 && y < floorY + 0.16) return C.SEAT;               // Sitzfläche
       if (z > seatZ - 0.12 && z < seatZ && y < floorY + 0.62 + (z - seatZ) * 0.5) return C.SEAT; // Lehne
       if (z > seatZ - 0.12 && z < seatZ - 0.02 && y > floorY + 0.5 && y < floorY + 0.74 && ax > 0.26 && ax < 0.5) return C.SEAT; // Kopfstütze
+    }
+    if (b.rearSeat && ax < 0.64) {                                                        // Rückbank mit Kopfstützen
+      if (z > z1 + 0.08 && z < z1 + 0.5 && y < floorY + 0.16) return C.SEAT;
+      if (z > z1 && z < z1 + 0.13 && y < floorY + 0.54) return C.SEAT;
+      if (z > z1 && z < z1 + 0.09 && y < floorY + 0.68 && ax > 0.26 && ax < 0.5) return C.SEAT;
     }
     if (ax < 0.1 && z > seatZ && z < z3 - 0.2 && y < floorY + 0.2) return C.DASH; // Mittelkonsole
     // Armaturenbrett unter der Windschutzscheibe
@@ -1493,7 +1500,7 @@ export function buildCarModel(st, opts = {}) {
       if (cl.reg[k] && !v && !hg.get(ix, iy, iz) && b.lampCell?.(Math.abs(X(ix)), Y(iy), Zp(iz))) { g.set(ix, iy, iz, cl.g.get(ix, iy, iz)); continue; } // Scheinwerfer vollständig wie geschlossen
       if (v && !cl.reg[k] && b.lampCell?.(Math.abs(X(ix)), Y(iy), Zp(iz))) { g.set(ix, iy, iz, 0); continue; } // bei geschlossener Haube ist hier Luft (z. B. Frontträger im Scheinwerfer)
       if (!v || !cl.reg[k] || hg.get(ix, iy, iz)) continue;
-      if (v >= 100) { if (cl.reg[k] >= 100) g.set(ix, iy, iz, cl.g.get(ix, iy, iz)); continue; } // Anbauteile wie Leuchten: wie geschlossen
+      if (v >= 100) { if (cl.reg[k] >= 100 || (b.fugeWand && (rille(ix, iy, iz) || rille(ix, iy + 1, iz)))) g.set(ix, iy, iz, cl.g.get(ix, iy, iz)); continue; } // Anbauteile wie Leuchten: wie geschlossen
       const fresh = cut(ix + 1, iy, iz) || cut(ix - 1, iy, iz) || cut(ix, iy + 1, iz) || cut(ix, iy - 1, iz) || cut(ix, iy, iz + 1) || cut(ix, iy, iz - 1);
       const shown = !CR(ix + 1, iy, iz) || !CR(ix - 1, iy, iz) || !CR(ix, iy + 1, iz) || !CR(ix, iy - 1, iz) || !CR(ix, iy, iz + 1) || !CR(ix, iy, iz - 1);
       if (!fresh || shown) g.set(ix, iy, iz, cl.g.get(ix, iy, iz));
@@ -1650,6 +1657,7 @@ export function buildCarModel(st, opts = {}) {
     multi: (dd, a, R) => [dd < 0.05 ? C.HUB : dd < 0.085 ? C.CHROME : dd > R - 0.03 || sp(a, dd, 12, 0.035) ? C.RIM : 0, null],
     mesh: (dd, a, R) => [dd < 0.06 ? C.HUB : dd > R - 0.035 ? C.CHROME : sp(a, dd, 10, 0.04) || Math.abs(dd - 0.17) < 0.025 ? C.RIM : 0, null],
     holes: (dd, a, R) => [dd < 0.06 ? C.CHROME : dd > R - 0.03 ? C.RIM : Math.abs(dd - 0.19) < 0.04 && Math.cos(8 * a) > 0.2 ? 0 : C.RIM, null],
+    gulli: (dd, a, R) => [dd < 0.045 ? C.HUB : dd > R - 0.03 ? C.CHROME : dd > 0.185 && dd < 0.235 && Math.cos(12 * a) < 0 ? 0 : C.RIM, null],   // 190 E 2.3-16: Kranz aus Löchern
     dish: (dd, a, R) => [dd < 0.05 ? C.HUB : dd > R - 0.04 ? C.RIM : dd > 0.1 && dd < 0.23 && Math.cos(12 * a) > 0.35 ? 0 : C.RIM, null],
     aero: (dd) => [dd < 0.045 ? C.HUB : C.CHROME, null],
     // Deep Dish / dreiteilig: polierter Außenring außen, Speichenstern eine Lage tiefer (echt vertieft)
