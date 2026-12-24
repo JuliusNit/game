@@ -10,6 +10,7 @@ import { SUPRA, SUPRA_FORM } from './supraForm.js';
 import { NSX, NSX_FORM } from './nsxForm.js';
 import { RX7, RX7_FORM } from './rx7Form.js';
 import { R34, R34_FORM } from './r34Form.js';
+import { E24, E24_FORM } from './e24Form.js';
 import { S14, s14Cabin, s14Details, s14Grooves, s14Wing, s14Mirror } from './s14Form.js';
 
 export const VS = 1 / 24; // Spielerautos: 24 Voxel pro Meter (Karosserie, Bodykit, Spoiler …)
@@ -30,7 +31,7 @@ export const BODY = {
   f150: { name: 'Ford F-150', L: 5.0, W: 2.0, rOH: 1.08, belt: 0.98, deck: 0.98, hoodF: 0.94, cab: [2.1, 2.16, 3.08, 3.5], roof: 1.56, rc: 0.1, head: 'rect', tail: 'vert', grille: 'f150', bed: [0.06, 2.04], rim: 'steel', tips: 'single', bay: 'front' },
   mx5: { name: 'Mazda MX-5', L: 3.97, W: 1.675, rOH: 0.86, belt: 0.62, deck: 0.64, hoodF: 0.46, cab: [1.0, 1.3, 1.95, 2.45], roof: 1.1, rc: 0.3, head: 'popup', tail: 'oval', grille: 'mouth', softTop: true, rim: 'five', tips: 'single', bay: 'front' },
   w201: { name: 'Mercedes 190 E', L: 4.42, W: 1.68, rOH: 1.0, belt: 0.72, deck: 0.76, hoodF: 0.62, cab: [0.95, 1.4, 2.55, 3.12], roof: 1.25, rc: 0.16, lamp: { grid: ['BGGGGGGG', 'BRRRLLRH', 'BRRRLLRH'], xo: 0.06, top: 0.51 }, head: 'rect', tail: 'rect', grille: 'merc', doors: 4, rim: 'holes', tips: 'single', bay: 'front' },
-  e24: { name: 'BMW E24', L: 4.75, W: 1.725, rOH: 1.14, belt: 0.7, deck: 0.74, hoodF: 0.7, cab: [1.05, 1.55, 2.6, 3.22], roof: 1.21, rc: 0.18, head: 'round2', tail: 'rect', grille: 'kidney', rim: 'mesh', tips: 'dual1', bay: 'front' },
+  e24: E24, // nach Fotos ausgemessen, eigene Datei
   mustang: { name: 'Ford Mustang', L: 4.67, W: 1.8, rOH: 1.1, belt: 0.72, deck: 0.74, hoodF: 0.7, cab: [0.42, 1.65, 2.42, 3.06], roof: 1.15, rc: 0.14, head: 'round', tail: 'tri3', grille: 'mustang', rim: 'steel', tips: 'dual', spoiler: 'duck', bay: 'front' },
   s14: S14, // nach Fotos ausgemessen, eigene Datei
   rx7: RX7, // nach Fotos ausgemessen, eigene Datei
@@ -51,7 +52,7 @@ export const BODY = {
 // dem Hinterrad; gills = Kiemen hinter dem Vorderrad; flare/box/bolt = Kotflügel; wing = Flügel, wenn keiner gewählt ist.
 // Autos mit eigener Form-Datei (b.form): Kabinenfarben, Einsätze/Vertiefungen, Fugen, Serienflügel, Spiegel
 const FORMS = {
-  supra: SUPRA_FORM, r34: R34_FORM, nsx: NSX_FORM, rx7: RX7_FORM,
+  supra: SUPRA_FORM, r34: R34_FORM, nsx: NSX_FORM, rx7: RX7_FORM, e24: E24_FORM,
   s14: { cabin: s14Cabin, details: s14Details, grooves: s14Grooves, wing: s14Wing, mirror: s14Mirror },
 };
 export const KIT_SETS = {
@@ -110,7 +111,7 @@ export const KIT_SETS = {
 const C = { PAINT: 1, TRIM: 2, GLASS: 3, HEAD: 4, TAIL: 5, GRILLE: 6, CHROME: 7, WHITE: 8, BLUE: 9, RED: 10,
   TIRE: 11, RIM: 12, HUB: 13, PAINT2: 14, BLINK: 15, PLATE: 16, INTERIOR: 17, TAIL2: 18, CARBON: 19, SEAT: 40, DASH: 41, HOUSING: 42, INTAKE: 43, LENSG: 44,
   GAP: 20, DISC: 21, CALIPER: 22, LED: 23, NEON: 24, TIRE2: 25, LENS: 26, PLATETXT: 27, REVERSE: 28, TITAN: 29, TITAN2: 30, CANVAS: 31,
-  SPRING: 45, AIRBAG: 46, IC: 47, LIV: 48, LIV2: 49, BOTTLE: 50, LABEL: 51, GOLD: 52, HEATER: 53, CARBON2: 54, DAMPER: 55, BLOWER: 56, FILTER: 57, HOSE: 58, TURBC: 59, TURBH: 60, LAMPL: 61, CALS: 62, CALT: 63, TIRELET: 64, TLENS: 65 };
+  SPRING: 45, AIRBAG: 46, IC: 47, LIV: 48, LIV2: 49, BOTTLE: 50, LABEL: 51, GOLD: 52, HEATER: 53, CARBON2: 54, DAMPER: 55, BLOWER: 56, FILTER: 57, HOSE: 58, TURBC: 59, TURBH: 60, LAMPL: 61, CALS: 62, CALT: 63, TIRELET: 64, TLENS: 65, BLENS: 66 };
 
 function shade(hex, f) { const c = new THREE.Color(hex); c.multiplyScalar(f); return c.getHex(); }
 const lerp = (a, b, t) => a + (b - a) * t;
@@ -203,6 +204,7 @@ export function buildCarModel(st, opts = {}) {
   pal[C.LED] = { color: new THREE.Color(lampPix).lerp(new THREE.Color(0xffffff), 0.45).getHex(), group: 'lamp', jitter: 0 }; // heller Kern
   pal[C.LENS] = { color: b.lens ?? (b.lamp ? 0x4a5058 : b.darkLens ? 0xb4bec8 : 0xd6dee6), jitter: 0.02, group: 'glass' }; // Scheinwerferglas, durchsichtig
   pal[C.TLENS] = { color: b.tailLens ?? 0x7a0f12, jitter: 0.02, group: 'glass' };   // Rückleuchtenglas, durchsichtig
+  pal[C.BLENS] = { color: 0xe07a10, jitter: 0.02, group: 'glass' };                 // oranges Blinkerglas, durchsichtig
   pal[C.TAIL] = { color: 0xd8141a, group: 'lamp', jitter: 0 };
   pal[C.TAIL2] = { color: 0x7a0f12, jitter: 0.05 };
   pal[C.REVERSE] = { color: 0xe8e8e8, jitter: 0.02 };
@@ -311,6 +313,7 @@ export function buildCarModel(st, opts = {}) {
   // Eigene Form: hinter den Scheinwerfern folgt die Motorraumwand der zurücklaufenden Nase, sonst schneidet sie ins Lampengehäuse
   const lampWall = (ax, y) => { if (!b.form || !b.lamp || y < b.lamp.bot - 0.05 || y > b.lamp.top + 0.05 || ax < b.lamp.x0 - 0.05) return 0;
     const R0 = b.rcF, c = clamp(ax - (b.W / 2 - R0), 0, R0); return R0 - Math.sqrt(R0 * R0 - c * c) + prof(b.noseIn, y) + 0.1; };
+  const tailP = b.tailKit && (KR || st.rear) ? b.tailKit : b.tailDiff && st.rear && !KR ? b.tailDiff : b.tailIn;   // Heckprofil je nach Schürze
   for (let iz = 0; iz < GZ; iz++) {
     const z = Zp(iz);
     if (z < 0 || z > b.L) continue;
@@ -322,7 +325,7 @@ export function buildCarModel(st, opts = {}) {
       const ym = 0.3, sy = clamp(y > ym ? (y - ym) / Math.max(0.1, top - ym) : (ym - y) / ym, 0, 1);
       const eR = z > b.L / 2 ? (b.endR ?? 0.1) : (b.endRr ?? b.endR ?? 0.1);
       const inset = z > b.L / 2 && b.endPow ? eR * sy ** b.endPow : eR * (1 - Math.sqrt(1 - sy * sy)); // endPow: gleichmäßig gewölbte Front statt Wulst
-      const endCut = b.noseIn ? z < prof(b.tailDiff && st.rear && !KR ? b.tailDiff : b.tailIn, y) || z > b.L - prof(b.noseIn, y) : z < inset || z > b.L - inset;
+      const endCut = b.noseIn ? z < prof(tailP, y) || z > b.L - prof(b.noseIn, y) : z < inset || z > b.L - inset;
       const hwY = planHW(b, z, (b.cornerBoost ?? 0.22) * sy * sy);
       for (let ix = 0; ix < GX; ix++) {
         const x = X(ix), ax = Math.abs(x);
@@ -1258,7 +1261,7 @@ export function buildCarModel(st, opts = {}) {
     if (ax > 0.16 && ax < 0.6) {
       if (z > seatZ && z < seatZ + 0.5 && y < floorY + 0.16) return C.SEAT;               // Sitzfläche
       if (z > seatZ - 0.12 && z < seatZ && y < floorY + 0.62 + (z - seatZ) * 0.5) return C.SEAT; // Lehne
-      if (z > seatZ - 0.12 && z < seatZ - 0.02 && y > floorY + 0.62 && y < floorY + 0.74 && ax > 0.26 && ax < 0.5) return C.SEAT; // Kopfstütze
+      if (z > seatZ - 0.12 && z < seatZ - 0.02 && y > floorY + 0.5 && y < floorY + 0.74 && ax > 0.26 && ax < 0.5) return C.SEAT; // Kopfstütze
     }
     if (ax < 0.1 && z > seatZ && z < z3 - 0.2 && y < floorY + 0.2) return C.DASH; // Mittelkonsole
     // Armaturenbrett unter der Windschutzscheibe
@@ -1266,7 +1269,8 @@ export function buildCarModel(st, opts = {}) {
     if (z > dz && y < topAt(b, z) + 0.08 && y > topAt(b, z) - 0.22) return C.DASH;
     // Lenkrad (Fahrer links = +x)
     const sz = dz - 0.06;
-    if (Math.abs(z - sz) <= r * 0.5) { const d = Math.hypot(x - 0.38, y - (topAt(b, z) + 0.02)); if (d < 0.17 && d > 0.17 - r * 1.2 || d < 0.04) return C.TRIM; }
+    if (Math.abs(z - sz) <= r * 0.5) { const d = Math.hypot(x - 0.38, y - (topAt(b, z) + 0.02)); if (d < 0.17 && d > 0.17 - r * 1.2 || d < 0.04 || (d < 0.17 && Math.abs(y - (topAt(b, z) + 0.02)) < r * 0.6)) return C.TRIM; }
+    if (z > sz && z < dz + r && Math.abs(x - 0.38) < r * 0.6 && Math.abs(y - (topAt(b, z) + 0.02)) < r * 1.1) return C.TRIM;   // Lenksäule
     return 0;
   };
   for (const [k, v] of keep) reg[k] = v;
@@ -1430,7 +1434,7 @@ export function buildCarModel(st, opts = {}) {
       }
     }
   }
-  if (_grid) return { g, reg, m: { GX, GY, GZ, r, PAD, yc, WR, L: b.L, lampBot, archEdge, open: (z, y) => Math.min(archEdge(z, y), cutEdge(z, y)) < 0.01 } };
+  if (_grid) return { g, reg, m: { tail: (y) => (b.tailKit ? prof(tailP, y) + r : 0), GX, GY, GZ, r, PAD, yc, WR, L: b.L, lampBot, archEdge, open: (z, y) => Math.min(archEdge(z, y), cutEdge(z, y)) < 0.01 } };
   // Nur ausgewählte Voxel (Hologramm, z. B. Scheinwerfer): opts._pick(id, x, y, z, b) entscheidet je Voxel
   if (opts._pick) {
     let n = 0;
@@ -1610,7 +1614,7 @@ export function buildCarModel(st, opts = {}) {
           if (!endc && Math.abs(x - xc) < FR * 0.6 && y > yc + ry * 0.6) id = C.HUB;                                             // Naht oben
           if (label && !endc && e > 0.75 && Math.abs(y - yc) < ry * 0.5 && Math.abs(z - (za + zb) / 2) < (zb - za) * 0.25) id = Math.abs(z - (za + zb) / 2) < FR ? C.RED : C.LABEL; // Etikett
           fputU(x, y, z, id); } } };
-    const mufM = pipe === 'titan' ? C.TITAN : serie ? C.DISC : C.CHROME, mufC = pipe === 'titan' ? C.TITAN2 : serie ? C.HOUSING : C.HUB;
+    const mufM = pipe === 'titan' ? C.TITAN : serie ? (b.mufDark ? C.HOUSING : C.DISC) : C.CHROME, mufC = pipe === 'titan' ? C.TITAN2 : serie ? C.HOUSING : C.HUB;
     if (pipe === 'zoomies') { /* Rohre gehen direkt vom Krümmer durch die Haube */ }
     else if (front) {
       tubeZ(xp, zR + 0.9, zA);

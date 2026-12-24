@@ -31,6 +31,7 @@ npm run build:single # eine einzige HTML-Datei nach dist-single/
 | `src/formTools.js` | Gemeinsame Werkzeuge für Autos mit eigener Form-Datei: Vertiefungen, Leuchtentöpfe, Blechfugen |
 | `src/nsxForm.js` | Honda NSX nach Fotos: Maße, Scheiben, Leuchten, Klappscheinwerfer, Vertiefungen, Fugen, Spoiler, Spiegel |
 | `src/rx7Form.js` | Mazda RX-7 FD nach Fotos: Maße, Scheiben, Leuchten als Bauteile, Einlässe, Klappscheinwerfer, Fugen, Spoiler, Spiegel |
+| `src/e24Form.js` | BMW 635 CSi (E24) nach Fotos: Maße, Haifischnase, Leuchten, Grill, Fugen, Spoilerlippe, Spiegel |
 | `src/r34Form.js` | Nissan Skyline R34 nach Fotos: Maße, Scheiben, Scheinwerfer, Leuchten, Vertiefungen, Fugen, Flügel, Spiegel |
 | `src/s14Form.js` | Nissan Silvia S14 nach Fotos: Maße, Scheiben, Leuchten, Vertiefungen, Blechfugen, Spoiler, Spiegel |
 | `src/supraForm.js` | Toyota Supra nach Fotos: Maße, Scheiben, Leuchten, Vertiefungen, Blechfugen, Flügel, Spiegel |
@@ -104,6 +105,7 @@ Doku: [Kernidee](docs/kernidee.md) · [Sessions](docs/sessions/)
 
 ## Änderungen
 
+- 2026-12-24 – **BMW 635 CSi (E24) nach Fotos neu gebaut:** Haifischnase mit Knick neben der Niere, Form aus dem Seitenfoto ausgemessen. Doppelscheinwerfer, Nebellampen, Blinker und Rückleuchten sind echte Bauteile mit Glas, Grill, Niere, Einlass und Fugen echt vertieft. Alles 24 Voxel/m. Bei allen Autos schweben Kopfstützen und Lenkrad nicht mehr.
 - 2026-12-24 – **RX-7: keine Löcher mehr in der Motorhaube:** In der Garage fehlte der Haubenfuge über den Rädern der Boden, man sah durch. Fugen um Haube und Klappscheinwerfer sind jetzt genau 1 Voxel tief mit festem Grund in dunklerer Wagenfarbe statt schwarz. Die vordere Stoßstangenfuge ist weg, weil sie sich in die Stufen fraß.
 - 2026-12-24 – **Mazda RX-7 (FD) nach Fotos neu gebaut:** Neue runde Form mit gewölbten Kotflügeln, breiten Hüften, Kuppeldach und Bogenspoiler. Klappscheinwerfer fahren beim Fahren aus (wie beim NSX). Blinker, Rückleuchten, Stoßstangen- und Seitenleuchten sind eigene Bauteile in der Karosserie (Glas, dahinter Leuchtkörper) ohne schwarzen Rand. Kühlermaul, seitliche Schächte und Luftauslass hinter dem Vorderrad sind echte tiefe Öffnungen, das Maul mit Kühler und runden Nebellampen. Tür, Haube, Heck, Stoßstangen und Tankdeckel haben 1 Voxel breite, echte Rillen. Alles 24 Voxel/m, nur Tuning-Teile und Räder feiner (`src/rx7Form.js`).
 - 2026-12-24 – **Startbildschirm:** Beim Laden blitzt kein roter Fehlerbalken mehr auf.

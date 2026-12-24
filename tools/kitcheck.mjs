@@ -23,7 +23,7 @@ for (const c of CARS) { if (only && !only.includes(c.id)) continue;
     const open = m.open || ((z, y) => m.archEdge(z, y) < 0.01), Z = (iz) => (iz + 0.5) * m.r - m.PAD, bad = { Sprung: 0, Kante: 0, Rinne: 0 };
     const note = (t, d, y, z) => { bad[t]++; worst.push([d, t, c.id, JSON.stringify({ ...p, ...tune }), 'y' + y.toFixed(2), 'z' + z.toFixed(2)]); };
     for (let iy = 0; iy < Math.floor((m.yc + m.WR) / m.r); iy++) { const y = (iy + 0.5) * m.r, segs = []; let cur = null;
-      for (let iz = 0; iz < m.GZ; iz++) { const z = Z(iz); if (z < 0 || z > m.L || open(z, y)) { cur = null; continue; } if (!cur) segs.push(cur = []); cur.push([iz, E(iy, iz)]); }
+      for (let iz = 0; iz < m.GZ; iz++) { const z = Z(iz); if (z < (m.tail?.(y) || 0) || z > m.L || open(z, y)) { cur = null; continue; } if (!cur) segs.push(cur = []); cur.push([iz, E(iy, iz)]); }
       segs.forEach((g, gi) => {
         for (let i = 0; i < g.length; i++) { const [iz, e] = g[i], z = Z(iz);
           let a = -1, b = -1; for (let j = Math.max(0, i - 8); j < i; j++) a = Math.max(a, g[j][1]); for (let j = i + 1; j <= Math.min(g.length - 1, i + 8); j++) b = Math.max(b, g[j][1]);

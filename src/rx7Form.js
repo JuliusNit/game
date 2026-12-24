@@ -1,6 +1,6 @@
 // Mazda RX-7 FD nach Fotos (Julius, 2026-12-24): Form in Metern, Höhen ab Unterkante Karosserie, z = 0 Heck … 4,28 Bug.
 // Alles in 24 Voxel/m, auch Leuchten, Fugen und Einlässe; nur Tuningteile (auch die Leuchte im Klappscheinwerfer) sind feiner.
-import { CLAMP, inPoly, segD, formTools } from './formTools.js';
+import { CLAMP, inPoly, segD, formTools, lampLayers } from './formTools.js';
 
 const V = 1 / 24, DOME = 0.26;
 const col = (x) => Math.floor(Math.abs(x) / V + 1e-6);   // Voxel-Nummer ab Fahrzeugmitte bzw. ab Unterkante
@@ -40,23 +40,8 @@ function cabin(C, { ax, y, z, hwc, eT, top, r, roofId, upper }) {
 function details(K) {
   const { reg, I, X, Y, Zp, GX, GY, GZ, r, C, KF, KR, sideKit, upper, plain } = K, { mapF, mapB, front, back, sink } = formTools(K);
   // Zeilen und Spalten zählen immer in 24 Voxel/m, auch bei gröberen Detailstufen (Gegner in der Ferne: 16/m)
-  const J = (iy) => col(Y(iy)), full = Math.abs(r - V) < 1e-6, body = (i) => reg[i] === 1;
-  // Leuchte als eigenes Bauteil in der Karosserie: alle Karosserie-Voxel der Zone werden nach Schichten von außen sortiert
-  // (auch um die Ecke) und ersetzt. fn(Schicht, Spalte, Zeile, z, x) → Farbe, 0 = Luft; Schicht 0 = Glas, bündig mit dem Blech.
-  // Was an die Leuchte grenzt, bleibt Wagenfarbe (kein schwarzer Rand).
-  const lamp = (j0, j1, zone, depth, fn) => {
-    const all = new Map();
-    for (let iy = 1; iy < GY - 1; iy++) { if (J(iy) < j0 || J(iy) > j1) continue;
-      let cur = []; const seen = new Map();
-      for (let iz = 1; iz < GZ - 1; iz++) for (let ix = 1; ix < GX - 1; ix++) { const i = I(ix, iy, iz); if (body(i) && zone(col(X(ix)), Zp(iz)) && [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([a, c]) => !reg[I(ix + a, iy, iz + c)])) { seen.set(i, 0); cur.push([ix, iz]); } }
-      for (let l = 0; l < depth; l++) { const nx = [];
-        for (const [ix, iz] of cur) { all.set(I(ix, iy, iz), [l, ix, iy, iz]); if (l + 1 < depth) for (const [a, c] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const i = I(ix + a, iy, iz + c); if (body(i) && !seen.has(i)) { seen.set(i, 1); nx.push([ix + a, iz + c]); } } }
-        cur = nx; }
-    }
-    for (const [i, q] of all) if (!q[0] && ![[1, 0], [-1, 0], [0, 1], [0, -1]].some(([a, c]) => all.get(I(q[1] + a, q[2], q[3] + c))?.[0] === 1)) q[0] = 1;   // zu dünnes Blech: kein Glas ohne Leuchtkörper
-    for (const [i, [l, ix, iy, iz]] of all) { const id = fn(l, col(X(ix)), J(iy), Zp(iz)); reg[i] = id ? 100 + id : 0; }
-    for (const [, [, ix, iy, iz]] of all) for (const [a, c, e] of [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]]) { const i = I(ix + a, iy + c, iz + e); if (body(i)) reg[i] = 100 + upper; }
-  };
+  const J = (iy) => col(Y(iy)), full = Math.abs(r - V) < 1e-6;
+  const lamp = lampLayers(K, V);
   // Einlass: fn(Spalte, Zeile, x) → [Farbe der Rückwand, Tiefe in Voxeln]; Kante in Wagenfarbe, innen dunkel
   const pocket = (M, fn, wall = C.INTAKE) => { const s = M === mapF ? -1 : 1;
     for (const [ix, iy, f, n] of sink(M, (ax, y) => (fn(col(ax), col(y), ax)?.[1] || 0) * V, C.INTAKE, false, wall)) { const q = fn(col(X(ix)), J(iy), X(ix)); reg[I(ix, iy, f + s * n)] = q[0] ? 100 + q[0] : 1; } };

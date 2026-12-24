@@ -87,6 +87,27 @@ export function formTools(K) {
   return { front, back, cellX, cellY, mapF, mapB, NY, surf, sink, inlay, disc, smooth, pot, lampBox };
 }
 
+// Um die Ecke gezogene Leuchten (RX-7, E24). Zeilen und Spalten zählen in V (1/24 m), auch bei gröberen Detailstufen.
+export function lampLayers({ reg, I, X, Y, Zp, GX, GY, GZ, C, upper }, V = 1 / 24) {
+  const col = (x) => Math.floor(Math.abs(x) / V + 1e-6), J = (iy) => col(Y(iy)), body = (i) => reg[i] === 1;
+  // Leuchte als eigenes Bauteil in der Karosserie: alle Karosserie-Voxel der Zone werden nach Schichten von außen sortiert
+  // (auch um die Ecke) und ersetzt. fn(Schicht, Spalte, Zeile, z, x) → Farbe, 0 = Luft; Schicht 0 = Glas, bündig mit dem Blech.
+  // Was an die Leuchte grenzt, bleibt Wagenfarbe (kein schwarzer Rand).
+  return (j0, j1, zone, depth, fn) => {
+    const all = new Map();
+    for (let iy = 1; iy < GY - 1; iy++) { if (J(iy) < j0 || J(iy) > j1) continue;
+      let cur = []; const seen = new Map();
+      for (let iz = 1; iz < GZ - 1; iz++) for (let ix = 1; ix < GX - 1; ix++) { const i = I(ix, iy, iz); if (body(i) && zone(col(X(ix)), Zp(iz), J(iy)) && [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([a, c]) => !reg[I(ix + a, iy, iz + c)])) { seen.set(i, 0); cur.push([ix, iz]); } }
+      for (let l = 0; l < depth; l++) { const nx = [];
+        for (const [ix, iz] of cur) { all.set(I(ix, iy, iz), [l, ix, iy, iz]); if (l + 1 < depth) for (const [a, c] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const i = I(ix + a, iy, iz + c); if (body(i) && !seen.has(i)) { seen.set(i, 1); nx.push([ix + a, iz + c]); } } }
+        cur = nx; }
+    }
+    for (const [i, q] of all) if (!q[0] && ![[1, 0], [-1, 0], [0, 1], [0, -1]].some(([a, c]) => all.get(I(q[1] + a, q[2], q[3] + c))?.[0] === 1)) q[0] = 1;   // zu dünnes Blech: kein Glas ohne Leuchtkörper
+    for (const [i, [l, ix, iy, iz]] of all) { const id = fn(l, col(X(ix)), J(iy), Zp(iz)); reg[i] = id ? 100 + id : 0; }
+    for (const [, [, ix, iy, iz]] of all) for (const [a, c, e] of [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]]) { const i = I(ix + a, iy + c, iz + e); if (body(i)) reg[i] = 100 + upper; }
+  };
+}
+
 // Werkzeuge für echte Rillen: die Karosserie-Voxel auf der Linie werden herausgenommen und in 48 Voxel/m bis auf einen
 // 2 cm schmalen Spalt wieder gefüllt (in der Farbe, die dort lag – auch mit Folie). Läuft nach dem Färben auf dem Raster g.
 export function grooveTools(K) {
