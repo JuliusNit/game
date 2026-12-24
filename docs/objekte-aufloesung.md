@@ -16,7 +16,7 @@ Stand: 2026-12-09 (Spielerautos 24, Motorteile 32, Felgen 48 Voxel/m).
 | Was | Datei | Ist | Soll | Notiz |
 |---|---|---|---|---|
 | NSX: Leuchten, Klappscheinwerfer, Gitter, Emblem, Kennzeichen, Endrohre, Füllung der Blechfugen | `src/nsxForm.js` | **48 Voxel/m** | 24 bzw. 32 | bewusst feiner wie bei der Supra (2026-12-24); Karosserie bleibt 24 |
-| Skyline R34: Leuchten, Embleme, Kennzeichen, Ladeluftkühler, Heckflügel, Füllung der Blechfugen | `src/r34Form.js` | **48 Voxel/m** | 24 bzw. 32 | bewusst feiner (2026-12-24), wie bei der Supra; Karosserie bleibt 24 |
+| R34: Karosserie samt Leuchten, Grill, Kennzeichen, Flügel, Fugen | `src/r34Form.js` | 24 Voxel/m | 24 | Julius, 2026-12-24: alles 24 außer Tuningteile (und Räder) |
 | S14: Karosserie samt Leuchten, Grill, Kennzeichen, Fugen | `src/s14Form.js` | 24 Voxel/m | 24 | Julius, 2026-12-24: Tuningteile 32, alles andere 24 |
 | Supra: Karosserie samt Leuchten, Kühler, Kennzeichen, Emblemen, Fugen | `src/supraForm.js` | 24 Voxel/m | 24 | Julius, 2026-12-24: nur Tuningteile sind feiner |
 | Kulisse des Startbildschirms (Straße, Laternen, Hochbahn, Skyline) | `src/titel.js` | einfache Quader, Fassaden als Fenster-Textur ca. 0,75 m/px | 24 Voxel/m bzw. 16 px/m | nur Titelbild; Autos und Zug sind die echten Modelle aus dem Spiel. Kulisse liegt meist 25–170 m weg (Detailstufe), Straße/Laternen vorn sind noch grob |
