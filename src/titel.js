@@ -132,7 +132,7 @@ export class TitleScene {
 
     // Autos
     const hs = computeStats(heroState());
-    this.hero = buildCarModel(hs); scene.add(this.hero.group);
+    this.hero = buildCarModel(hs); this.hero.popup?.set(1); scene.add(this.hero.group);
     const ps = { ...computeStats(defaultState()), body: 'limo', wheelR: undefined, wb: undefined, exhaust: null, scoop: false };
     this.cops = [0, 1].map(() => { const m = buildCarModel(ps, { police: true, res: 1 / 16 }); scene.add(m.group); return m; });
     for (const m of [this.hero, ...this.cops]) {

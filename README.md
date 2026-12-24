@@ -29,6 +29,7 @@ npm run build:single # eine einzige HTML-Datei nach dist-single/
 | `src/geo.js` | Grundmaße (Stadtniveau, Highway-Höhe, Fluss), Straßenklassen, Rauschen, Pfade |
 | `src/zielbogen.js` | Karierter Zielbogen mit Ziellinie (Straßenrennen, Straßen-Drift, Drag) |
 | `src/formTools.js` | Gemeinsame Werkzeuge für Autos mit eigener Form-Datei: Vertiefungen, Leuchtentöpfe, Blechfugen |
+| `src/nsxForm.js` | Honda NSX nach Fotos: Maße, Scheiben, Leuchten, Klappscheinwerfer, Vertiefungen, Fugen, Spoiler, Spiegel |
 | `src/r34Form.js` | Nissan Skyline R34 nach Fotos: Maße, Scheiben, Scheinwerfer, Leuchten, Vertiefungen, Fugen, Flügel, Spiegel |
 | `src/s14Form.js` | Nissan Silvia S14 nach Fotos: Maße, Scheiben, Leuchten, Vertiefungen, Blechfugen, Spoiler, Spiegel |
 | `src/supraForm.js` | Toyota Supra nach Fotos: Maße, Scheiben, Leuchten, Vertiefungen, Blechfugen, Flügel, Spiegel |
@@ -102,6 +103,8 @@ Doku: [Kernidee](docs/kernidee.md) · [Sessions](docs/sessions/)
 
 ## Änderungen
 
+- 2026-12-24 – **Silvia S14 komplett in 24 Voxel/m:** Leuchten, Grill, Kennzeichen, Türgriffe und Blechfugen sind nicht mehr feiner (48) als die Karosserie. Fugen sind jetzt ein Voxel breite, echte Rillen. Motor, Auspuff und Fahrwerk bleiben 32.
+- 2026-12-24 – **Honda NSX nach Fotos neu gebaut, mit Klappscheinwerfern:** Beim Fahren klappen die Scheinwerfer aus, im Stand nach 2 Sekunden wieder bündig ein (nachts bleiben sie oben). Gilt auch für Xenon und LED, jede Lampe sieht anders aus; in der Garage sieht man sie im Menü „Licht“. Neue Form aus dem Seitenfoto, schwarzes Dach, tiefer Lufteinlass hinter der Tür mit Lamellen, Kühleröffnung, Blinkerband, durchgehende Rückleuchte, Spoiler mit Luft darunter, ovale Endrohre, Fugen und Sicken als echte Rillen (`src/nsxForm.js`).
 - 2026-12-24 – **Nissan Skyline R34 nach Fotos neu gebaut:** Form aus den Fotos ausgemessen (Seitenlinie, Dach, schmale Türen, breite hintere Schulter). Große schräge Scheinwerfer, die um die Ecke in den Kotflügel ziehen, Grill mit GT-R-Emblem, Ladeluftkühler, Luftschächte und Blinker echt vertieft, Luftschlitz vor dem Vorderrad, Haubenschlitze. Hinten vier runde Rückleuchten, Heckklappe mit Fuge, Emblemen und Bremsleuchte, Kennzeichenmulde, schwarzer Diffusor, großes Endrohr, GT-R-Flügel mit Carbonblatt. Türfugen, Sicken, Griffe, Tankdeckel als echte Rillen. Serienfelge jetzt bronzene 6-Speichen.
 - 2026-12-24 – **Nissan Silvia S14 nach Fotos neu gebaut:** Kouki-Form mit flacher langer Haube, runder Glaskuppel und spitz zulaufenden Seitenscheiben. Eingelassene Scheinwerfer (Reflektor, Projektorlinse, abgesetzte Eckleuchte), Grill mit Gitter, tiefer Einlass, Nebellampen und Blinker in eigenen Taschen. Durchgehendes Leuchtenband hinten, das um die Ecke läuft, schwarze Mulde mit Kennzeichen und Rückstrahlern, dritte Bremsleuchte, flacher Bogenspoiler. Türen, Haube, Heckklappe, Tankdeckel und Stoßstangen haben echte Fugen (`src/s14Form.js`).
 - 2026-12-24 – **Garage, Haube offen (S14, Supra):** Der Motorraum schneidet nicht mehr in die Scheinwerfer, an der Haube hängen keine losen Voxel mehr.

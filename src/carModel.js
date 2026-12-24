@@ -7,6 +7,7 @@ import { vehicleLightPlanes } from './effects.js';
 import { prepareEngine, nitroBottleMesh, strutMesh, gearboxMesh } from './partsModel.js';
 import { ENGINES } from './cars.js';
 import { SUPRA, SUPRA_FORM } from './supraForm.js';
+import { NSX, NSX_FORM } from './nsxForm.js';
 import { R34, R34_FORM } from './r34Form.js';
 import { S14, s14Cabin, s14Details, s14Grooves, s14Wing, s14Mirror } from './s14Form.js';
 
@@ -33,7 +34,7 @@ export const BODY = {
   s14: S14, // nach Fotos ausgemessen, eigene Datei
   rx7: { name: 'Mazda RX-7', L: 4.28, W: 1.76, rOH: 0.95, belt: 0.6, deck: 0.66, hoodF: 0.44, cab: [0.75, 1.3, 2.22, 2.95], roof: 1.1, rc: 0.3, head: 'popup', tail: 'round', grille: 'mouth', rim: 'five', tips: 'dual1', spoiler: 'duck', bay: 'front' },
   p964: { name: 'Porsche 964', L: 4.25, W: 1.652, rOH: 1.0, belt: 0.68, deck: 0.7, deckR: 0.5, hoodF: 0.38, crown: -0.1, topProf: [[0, 0.44], [0.05, 0.55], [0.18, 0.6], [0.36, 0.65], [0.72, 0.7], [2.88, 0.68], [3.6, 0.6], [3.9, 0.55], [4.0, 0.48], [4.1, 0.38], [4.18, 0.31], [4.25, 0.26]], cab: [0.72, 1.18, 2.2, 2.88], roof: 1.19, rc: 0.3, lamp: { grid: ['.RR.', 'RLLR', 'RLLR', '.RR.'], xo: 0.115, top: 0.62, pod: 1, dome: 1.2 }, head: 'frog', tail: 'bar', grille: 'none', rim: 'five', tips: 'dual1', bay: 'rear' },
-  nsx: { name: 'Honda NSX', L: 4.43, W: 1.81, rOH: 1.12, belt: 0.6, deck: 0.72, hoodF: 0.42, cab: [1.0, 1.6, 2.3, 2.92], roof: 1.05, rc: 0.3, head: 'popup', tail: 'bar', grille: 'none', intakes: 'side', rim: 'mesh', tips: 'dual1', bay: 'mid' },
+  nsx: NSX, // nach Fotos ausgemessen, eigene Datei
   r34: R34, // nach Fotos ausgemessen, eigene Datei
   supra: SUPRA, // nach Fotos ausgemessen, eigene Datei
 };
@@ -49,7 +50,7 @@ export const BODY = {
 // dem Hinterrad; gills = Kiemen hinter dem Vorderrad; flare/box/bolt = Kotflügel; wing = Flügel, wenn keiner gewählt ist.
 // Autos mit eigener Form-Datei (b.form): Kabinenfarben, Einsätze/Vertiefungen, Fugen, Serienflügel, Spiegel
 const FORMS = {
-  supra: SUPRA_FORM, r34: R34_FORM,
+  supra: SUPRA_FORM, r34: R34_FORM, nsx: NSX_FORM,
   s14: { cabin: s14Cabin, details: s14Details, grooves: s14Grooves, wing: s14Wing, mirror: s14Mirror },
 };
 export const KIT_SETS = {
@@ -191,9 +192,9 @@ export function buildCarModel(st, opts = {}) {
   pal[C.HOUSING] = { color: 0x333438, jitter: 0.04 };
   pal[C.LENSG] = { color: 0xa2a3a5, jitter: 0.03 }; // Scheinwerferlinse hellgrau wie Vorlage
   pal[C.INTAKE] = { color: 0x1d1e20, jitter: 0.05 };
-  pal[C.SEAT] = { color: 0x4a3f38, jitter: 0.08 };
+  pal[C.SEAT] = { color: b.seat ?? 0x4a3f38, jitter: 0.08 };
   pal[C.DASH] = { color: 0x2e3034, jitter: 0.05 };
-  pal[C.INTERIOR] = { color: 0x3b332d, jitter: 0.1 };
+  pal[C.INTERIOR] = { color: b.seat ?? 0x3b332d, jitter: 0.1 };
   // Lampen-Pixel leuchten selbst in der Farbe der eingebauten Lampe (Halogen gelblich, Xenon kalt weiß)
   const lampPix = police || traffic ? 0xfff3d6 : st.light.pix ?? st.light.color;
   pal[C.HEAD] = { color: lampPix, group: 'lamp', jitter: 0 };
@@ -319,7 +320,7 @@ export function buildCarModel(st, opts = {}) {
       const ym = 0.3, sy = clamp(y > ym ? (y - ym) / Math.max(0.1, top - ym) : (ym - y) / ym, 0, 1);
       const eR = z > b.L / 2 ? (b.endR ?? 0.1) : (b.endRr ?? b.endR ?? 0.1);
       const inset = z > b.L / 2 && b.endPow ? eR * sy ** b.endPow : eR * (1 - Math.sqrt(1 - sy * sy)); // endPow: gleichmäßig gewölbte Front statt Wulst
-      const endCut = b.noseIn ? z < prof(b.tailIn, y) || z > b.L - prof(b.noseIn, y) : z < inset || z > b.L - inset;
+      const endCut = b.noseIn ? z < prof(b.tailDiff && st.rear && !KR ? b.tailDiff : b.tailIn, y) || z > b.L - prof(b.noseIn, y) : z < inset || z > b.L - inset;
       const hwY = planHW(b, z, (b.cornerBoost ?? 0.22) * sy * sy);
       for (let ix = 0; ix < GX; ix++) {
         const x = X(ix), ax = Math.abs(x);
@@ -338,7 +339,9 @@ export function buildCarModel(st, opts = {}) {
           // oberste Kotflügel-Lage ganz über dem Reifen (auch ganz tief + Wanken); bei runder Schulter so hoch, dass die
           // Rundung an der Reifenoberkante noch außerhalb der Reifenflanke liegt (sonst schaut der Reifen seitlich heraus)
           const rs = b.round || 0.14, need = Math.max(yc + WR + AIR + r, yc + WR + 0.05 + rs - Math.sqrt(rs * rs - (rs - 0.028) ** 2)); // 0,028 = 6 cm Überstand − Voxel-Raster
-          if (topX < need) topX += (need - topX) * fz * sx;
+          if (b.wellArc) { // nur so hoch, wie der Reifen es braucht: Kotflügel folgt dem Rad als Bogen statt als Kasten
+            const R0 = need - yc + 0.01, dA = Math.max(0, dzW - 0.06), arc = dA < R0 ? yc + Math.sqrt(R0 * R0 - dA * dA) : 0; if (topX < arc) topX += (arc - topX) * sx;
+          } else if (topX < need) topX += (need - topX) * fz * sx;
         }
         if (b.fenders) {
           const side = clamp((ax - (W2b - 0.62)) / 0.28, 0, 1);
@@ -867,20 +870,20 @@ export function buildCarModel(st, opts = {}) {
     quad: [[[0.36, 0.062], [0.56, 0.062]], [1, -1]], cannon: [[[0.45, 0.1]], [1]], center: [[[0.1, 0.062]], [1, -1]],
     v8: [[[0.36, 0.09], [0.56, 0.09]], [1, -1]], turbo: [[[0.5, 0.1]], [1, -1]], side: [[], []], stack: [[], []], zoomies: [[], []] }[tipStyle] || [[[0.5, 0.08]], [1]];
   const tipY = fine ? Math.round(0.13 / FR) * FR : 0.13, snapT = (v) => (fine ? Math.round(v / FR) * FR : v); // Mitte auf Voxelgrenze: Kreis symmetrisch
-  const tipZ0 = (tipStyle === 'cannon' ? -0.15 : -0.09) - (KR ? Math.max(0, prof(KR.rear.prof, 0.13 / yTR) - kitNoseR) : 0);
+  const tipZ0 = (b.tipZ ?? 0) + (tipStyle === 'cannon' ? -0.15 : -0.09) - (KR ? Math.max(0, prof(KR.rear.prof, 0.13 / yTR) - kitNoseR) : 0);
   if (KR && KR.rear.tipCut) for (const [tx, tr] of tipSet[0]) for (const sd of tipSet[1]) { // Ausschnitt in der Stoßstange um jedes Endrohr
     const c = KR.rear.tipCut;
     bore('B', (ix, iy) => { const dx = X(ix) - sd * tx, dy = Y(iy) - 0.13; return (KR.rear.tipBox ? Math.max(Math.abs(dx), Math.abs(dy)) : Math.hypot(dx, dy)) < tr + c ? { d: 0.14, back: () => C.INTAKE } : null; });
   }
   // Endrohre wie im Hologramm: Wand 1 Voxel, polierter Rand an der Öffnung, Rohr, Spannschelle, innen hohl mit Ruß in der Tiefe
   const serieTip = tipStyle === 'single' || tipStyle === 'dual1';
-  for (const [tx0, tr] of tipSet[0]) for (const sd of tipSet[1]) { const tx = snapT(tx0); for (const y of cellsIn(tipY - tr, tipY + tr)) for (const x of cellsIn(sd * tx - tr, sd * tx + tr)) {
+  if (!b.tipOwn || st.exhaust) for (const [tx0, tr] of tipSet[0]) for (const sd of tipSet[1]) { const tx = snapT(tx0); for (const y of cellsIn(tipY - tr, tipY + tr)) for (const x of cellsIn(sd * tx - tr, sd * tx + tr)) {
     const d = Math.hypot(x - sd * tx, y - tipY);
     if (d > tr + 0.004) continue;
     // Wand ohne Diagonal-Lücken: hohl nur, wenn alle vier Nachbarn noch im Rohr liegen (sonst sieht man schräg durch die Wand aufs Auto)
     const inR = (a, c) => Math.hypot(a - sd * tx, c - tipY) <= tr + 0.004;
     const wall = d > tr - tS * 1.05 || !fine || !inR(x + tS, y) || !inR(x - tS, y) || !inR(x, y + tS) || !inR(x, y - tS);
-    for (const z of cellsIn(tipZ0, 0.06)) {
+    for (const z of cellsIn(tipZ0, b.tipEnd ?? 0.06)) {
       const k = Math.floor((z - tipZ0) / tS + 1e-6);                  // Lage ab der Öffnung
       if (!wall) { if (k >= 4) tput(x, y, z, C.TRIM); continue; }     // innen hohl, Ruß ab der 5. Lage
       let id = k === 0 ? (serieTip ? C.DISC : C.CHROME) : k === 4 ? C.HUB : serieTip ? C.DISC : C.CHROME;
@@ -1370,7 +1373,9 @@ export function buildCarModel(st, opts = {}) {
     g.set(ix, iy, iz, id);
   }
 
-  if (b.form && !police && !traffic) FORMS[b.form].grooves({ sideKit, g, reg, I, X, Y, Zp, GX, GY, GZ, PAD, r, C, KF, KR, inLid, pput: lput, lidOpen: !!bay, bodyIds: new Set([upper, C.LIV, C.LIV2, C.LABEL, C.CARBON, C.CARBON2]) });
+  // Klappscheinwerfer (NSX): skin = Deckel eingeklappt (Karosseriehaut), unit = Kasten mit Leuchte in ausgeklappter Stellung
+  const pop = b.form === 'nsx' && fine && !police && !traffic ? { skin: new Map(), unit: new Map() } : null;
+  if (b.form && !police && !traffic) FORMS[b.form].grooves({ pop, upper, light: st.underglow ? 'led' : st.light.intensity > 60 ? 'xenon' : 'halogen', sideKit, g, reg, I, X, Y, Zp, GX, GY, GZ, PAD, r, C, KF, KR, inLid, pput: lput, lidOpen: !!bay, bodyIds: new Set([upper, C.LIV, C.LIV2, C.LABEL, C.CARBON, C.CARBON2]) });
   // Keine schwebenden Einzel-Voxel: hat ein Voxel keinen Flächennachbarn (z. B. Glas auf gewölbter Front, Stufen an
   // der A-Säule), wird die Lücke zum nächsten Voxel in Achsrichtung (bis 2 Zellen) mit seiner Farbe geschlossen, sonst fällt es weg.
   {
@@ -1427,6 +1432,7 @@ export function buildCarModel(st, opts = {}) {
     for (let iz = 0; iz < GZ; iz++) for (let iy = 0; iy < GY; iy++) for (let ix = 0; ix < GX; ix++) { const v = g.get(ix, iy, iz); if (!v) continue; if (opts._pick(v, X(ix), Y(iy), Zp(iz), b)) n++; else g.set(ix, iy, iz, 0); }
     if (n <= 4) return null;
     const pg = geometriesToGroup(g.mesh(pal, r, offset, true, [0.38, 0.6, 0.8, 1.0]), { receiveShadow: false });
+    if (pop) for (const [k, id] of pop.unit) if (+k.split(',')[0] >= 0) fineL.set(k, id);   // Klappscheinwerfer ausgeklappt zeigen
     if (fineL.size) pg.add(fineMesh(fineL, 0, FP, -PAD));   // Leuchteneinsätze (48 Voxel/m)
     return pg;
   }
@@ -1780,6 +1786,28 @@ export function buildCarModel(st, opts = {}) {
     body.add(headlight);
   } else headlight = new THREE.Object3D();
 
+  // Klappscheinwerfer: set(0) = bündig in der Haube, set(1) = ausgeklappt; dreht um die Hinterkante. Licht kommt nur ausgeklappt.
+  let popup = null;
+  if (pop && pop.unit.size) {
+    const closed = fineMesh(pop.skin, 0, FP, -PAD), pivot = new THREE.Group(), u = fineMesh(pop.unit, 0, FP, -PAD);
+    pivot.position.set(0, pop.yh, pop.zh - zc); u.position.set(0, -pop.yh, zc - pop.zh); pivot.add(u); body.add(closed, pivot);
+    const spots = headlight.children.filter((l) => l.isSpotLight).map((l) => [l, l.intensity]);
+    popup = { t: -1, stand: 0, set(t) {
+      if (t === this.t) return; this.t = t;
+      closed.visible = t <= 0; pivot.visible = t > 0; pivot.rotation.x = pop.ang * (1 - t);
+      for (const [l, i] of spots) l.intensity = i * Math.max(0, t * 2 - 1);
+    },
+    zu(dt, on) { this.set(clamp(this.t + (on ? dt : -dt) / 0.55, 0, 1)); },   // ein Bild weiter Richtung auf/zu
+    // Fährt das Auto, klappen sie aus; steht es länger als 2 s, wieder ein. Nachts bleiben sie oben (sonst stünde man im Dunkeln).
+    fahrt(speed, licht) {
+      const now = performance.now(), dt = Math.min(0.2, (now - (this.last ?? now)) / 1000); this.last = now;
+      this.stand = Math.abs(speed) > 0.8 ? 0 : this.stand + dt;
+      if (licht || !this.stand) this.on = true; else if (this.stand > 2) this.on = false;
+      this.zu(dt, this.on);
+    } };
+    popup.set(opts.popup ? 1 : 0);
+  }
+
   // Unterbodenbeleuchtung: Lichtschein der Leuchtröhren auf dem Boden + Schein an den Flanken + LED-Leisten + echtes Licht.
   // Stufe st.glowLvl: 0 = nur zwei Röhren an den Schwellern, 1 = rundum (Spieler), 2 = rundum und kräftiger (Gegner S/S+)
   let underglow = null;
@@ -1829,7 +1857,7 @@ export function buildCarModel(st, opts = {}) {
   beam.visible = false;
   group.add(beam);
 
-  return { group, body, hood, trunk, wheels, steerVis, headlight, underglow, lightbar, beam, tailMat: beam.userData.tailMat, tailLight: headlight.userData?.tail, exOut: exOut.map(([x, y, z, ...d]) => [x, y + rideH, z - zc, ...d]), nitroAt: nitroAt && [nitroAt[0], nitroAt[1], nitroAt[2] - zc], trunkAt: trunkAt && [trunkAt[0], trunkAt[1], trunkAt[2] - zc, trunkAt[3], trunkAt[4]], dims: { L: b.L, W: b.W, rear: -zc, front: b.L - zc } };
+  return { group, body, hood, trunk, popup, wheels, steerVis, headlight, underglow, lightbar, beam, tailMat: beam.userData.tailMat, tailLight: headlight.userData?.tail, exOut: exOut.map(([x, y, z, ...d]) => [x, y + rideH, z - zc, ...d]), nitroAt: nitroAt && [nitroAt[0], nitroAt[1], nitroAt[2] - zc], trunkAt: trunkAt && [trunkAt[0], trunkAt[1], trunkAt[2] - zc, trunkAt[3], trunkAt[4]], dims: { L: b.L, W: b.W, rear: -zc, front: b.L - zc } };
 }
 
 // Lichtschein am Boden, aus den Röhren gerechnet: Helligkeit fällt mit dem Abstand zur nächsten Röhre ab (Röhre 14 cm

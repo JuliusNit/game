@@ -375,6 +375,7 @@ export class Car {
     model.group.rotation.set(0, this.heading, 0);
     model.body.rotation.set(this.pitch, 0, this.roll);
     model.group.rotateX(-this.slope);
+    model.popup?.fahrt(Math.hypot(this.vx, this.vy || 0), model.headlight.visible); // Klappscheinwerfer (NSX): beim Fahren und nachts oben
     for (const wh of model.wheels) {
       wh.spin.rotation.x = (this.wheelspin || (this.driftMode && this.throttle > 0.3)) && !wh.front ? this.wheelRot * 2.5 : this.wheelRot;
       if (wh.front) wh.pivot.rotation.y = Math.max(-(model.steerVis ?? 9), Math.min(model.steerVis ?? 9, this.steerAngle)); // tiefe Autos: sichtbarer Einschlag begrenzt
