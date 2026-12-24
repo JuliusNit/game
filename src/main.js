@@ -3502,6 +3502,7 @@ function frame(now) {
     if (NEUWELT && world.places.length) { const gp = curGarage(); world.preload(gp.x, gp.z); }
   } else if (mode === 'garage') {
     garageLauf(); garage.update(dt); anpassen.update();
+    garage.model?.popup?.zu(dt, gv.sub === 'lights'); // Klappscheinwerfer: eingefahren, im Menü „Licht“ zum Ansehen oben
     player.rpm += ((900 + Math.max(0, Math.sin(t * 0.7)) * 0) - player.rpm) * dt * 3;
     player.throttle = 0; player.boost = 0;
     audio.update(player, { garage: true, muted });

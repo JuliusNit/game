@@ -703,7 +703,7 @@ export class StreetRaces {
 function routeLen(r) { let L = 0; for (let i = 1; i < r.length; i++) L += Math.hypot(r[i].x - r[i - 1].x, r[i].z - r[i - 1].z); return L; }
 // Gegner-Autos ohne echte Scheinwerfer-Lichter (Leistung)
 function darkGlow(m) {
-  m.headlight?.clear();
+  m.headlight?.clear(); if (m.headlight) m.headlight.visible = false;
 }
 // „2× Ford F-150, Mazda MX-5“
 function autoListe(riv) {
