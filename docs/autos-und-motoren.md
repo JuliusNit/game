@@ -4,7 +4,7 @@ Serienwerte (recherchiert am 2026-12-08). Das Spiel misst die Fahrleistungen in 
 
 | Auto | Baujahr | Serienmotor | PS | Nm | kg | 0–100 | Spitze | Preis im Spiel |
 |---|---|---|---|---|---|---|---|---|
-| Ford F-150 (Startauto) | 1992 | Ford 300 Six, 4.9 R6 OHV | 147 | 360 | 1850 | 12,5 s | 160 | 6.000 € |
+| Ford F-150 (Startauto) | 1976 | Ford 300 Six, 4.9 R6 OHV | 147 | 360 | 1850 | 12,5 s | 160 | 6.000 € |
 | Mazda MX-5 NA (Startauto) | 1995 | Mazda B6-ZE, 1.6 R4 DOHC | 115 | 135 | 990 | 8,8 s | 197 | 6.000 € |
 | Mercedes 190 E 2.3 | 1987 | Mercedes M102, 2.3 R4 | 136 | 205 | 1180 | 8,9 s* | 212* | ~7.500 € |
 | Ford Mustang Fastback | 1967 | Ford 289 V8 4V | 228 | 414 | 1350 | 7,9 s | 190 | ~9.500 € |

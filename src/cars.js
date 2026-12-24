@@ -39,7 +39,7 @@ export const ENGINES = {
 // Autos. body = Form in carModel.js. paint = Werkslack (Index in PAINTS).
 // cargo = Lohnbonus bei Lieferungen (Pickup). starter = wählbar als Startauto.
 export const CARS = [
-  { id: 'f150', wb: 2.97, wr: 0.375, ride: 0.24, body: 'f150', name: 'Ford F-150', year: 1992, engine: 'ford300', gears: 4, paint: 6, starter: true, cargo: 1.5, grip: 0.92, bias: 0.56, tough: 1.4,
+  { id: 'f150', wb: 2.97, wr: 0.375, ride: 0.24, body: 'f150', name: 'Ford F-150', year: 1976, engine: 'ford300', gears: 4, paint: 6, starter: true, cargo: 1.5, grip: 0.92, bias: 0.56, tough: 1.4,
     real: { ps: 147, nm: 360, kg: 1850, t100: 12.5, top: 160 },
     desc: 'Pickup mit 4,9-Liter-Reihensechser. Schwer, aber Drehmoment ohne Ende, robust, und die Ladefläche bringt +50 % Lohn bei Lieferungen.' },
   { id: 'mx5', wb: 2.265, wr: 0.29, ride: 0.12, body: 'mx5', name: 'Mazda MX-5 (NA)', year: 1995, engine: 'b6', gears: 5, paint: 0, starter: true, grip: 1.08, bias: 0.51,
