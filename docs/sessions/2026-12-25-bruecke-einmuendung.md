@@ -10,6 +10,6 @@
 - `welt.js` `stamp()`: Schalter `ufer` an einer Straße glättet die Böschung am ersten Brückenkopf (sonst Zacken bei schrägen Brücken).
 - `klassenrennen.js`: Wegpunkte von „Tunnelblitz“ (c1) auf die neue Einmündung gelegt.
 
-**Geprüft:** Ansichten der Flug-Ansicht aus mehreren Winkeln; alle 36 Klassenrennen ohne „neben“, „Wand“, „Stufe“.
+**Geprüft:** Ansichten der Flug-Ansicht aus mehreren Winkeln; alle 48 Klassenrennen ohne „neben“, „Wand“, „Stufe“.
 
 **Offen:** Direkt am Brückenpfeiler bleibt eine kleine Kante in der Böschung. Nicht im Spiel selbst probegefahren.
