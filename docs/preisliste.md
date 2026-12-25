@@ -187,8 +187,10 @@ Preise sind bei jedem Auto gleich. Leistungs- und Fahrwerksteile, Motoren und Au
 
 | Teil | Preis |
 |---|--:|
-| Entenbürzel | 500 € |
+| Ducktail | 500 € |
+| Bogenspoiler | 800 € |
 | GT-Flügel | 1.500 € |
+| Tourenwagen-Flügel | 2.000 € |
 | Geschwungener Carbon-Flügel | 2.400 € |
 | Alu-Doppeldecker | 2.700 € |
 | Schwanenhals-Flügel | 3.000 € |

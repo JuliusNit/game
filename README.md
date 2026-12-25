@@ -117,6 +117,7 @@ Doku: [Kernidee](docs/kernidee.md) · [Sessions](docs/sessions/)
 
 ## Änderungen
 
+- 2026-12-25 – **Echter Ducktail und zwei neue Spoiler nach Fotos:** Der Entenbürzel ist kein Quader mehr, sondern wächst aus dem Kofferraumdeckel und schwingt hinten zur scharfen Kante hoch. Neu: Bogenspoiler (flacher Bügel mit dritter Bremsleuchte, 800 €) und Tourenwagen-Flügel (Grundplatte und breite geschwungene Seitenteile, 2.000 €). Alle in Wagenfarbe, passen auf jedes Auto und verdecken keine Leuchten.
 - 2026-12-25 – **Zurücksetzen im Rennen stellt dich auf die Strecke:** Wer rausfliegt und R (oder Pause → Zurücksetzen) drückt, steht wieder dort auf der Rennstrecke, wo er sie verlassen hat, in Fahrtrichtung. Gilt für Straßenrennen, Drift und Drag, auch nach dem Fluss. Bei verpasstem Tor geht es kurz vor dieses Tor. Nitro füllt sich dabei im Rennen nicht mehr auf.
 - 2026-12-25 – **Kompressor-Einlass zeigt bei Quermotoren nach vorne:** Beim Lancia Delta und Honda NSX schauen Hutze (Roots 4-71, 6-71), Drosselklappe (Schraubenlader) und Ansaugrohr (Zentrifugal-Lader) jetzt in Fahrtrichtung statt zur Seite.
 - 2026-12-25 – **Keine schwebenden Heckflügel mehr:** Beim NSX stehen die Flügel hinter dem Motordeckel fest auf dem Blech, beim Porsche 964 klappt der ganze Flügel mit dem Deckel hoch, der Entenbürzel sitzt beim Delta an der Dachkante und beim Impreza auf dem Kofferraum. `tools/wingcheck.mjs` prüft jetzt alle Flügel.

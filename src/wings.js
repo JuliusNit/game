@@ -53,7 +53,8 @@ export function buildWing(kind, c) {
   };
   const foot = (i, k, j0, id) => { const b = body(i, k); for (let j = j0; j > (b ?? j0 - 1); j--) set(i, j, k, id); };  // bis aufs Blech
 
-  if (kind === 'bogen') {
+  if (LACK_WINGS.includes(kind)) lackWing(kind, c, set, cx, cy, cz, n);
+  else if (kind === 'bogen') {
     // Blatt: Mitte hoch, Enden tiefer; Vorderkante springt außen vor und nach unten, Hinterkante hochgezogen
     const arch = (i) => 9 - Math.round(3 * (i / n) ** 2), wide = (i) => Math.max(0, Math.min(3, i - Math.round(n * 0.62)));
     const kf = (i) => 6 + wide(i);
@@ -121,4 +122,63 @@ export function buildWing(kind, c) {
     if (bv != null) rod([iP, yT - 1, kT + 2], [iv, bv + 1, kv], C.CHROME);
   }
   return out;
+}
+
+// Spoiler in Wagenfarbe, nach Fotos (Julius, 2026-12-25): 'duck' = Ducktail (GT86, Cayman, E36), 'touring' = Tourenwagen-Flügel
+// (E36 GT Klasse II), 'heck' = flacher Bogenspoiler (E36 M3). Sie wachsen aus dem Blech: jede Spalte reicht bis auf die Karosserie.
+export const LACK_WINGS = ['duck', 'touring', 'heck'];
+function lackWing(kind, c, set0, cx, cy, cz0, n) {
+  const P = c.paint, { C } = c, memo = new Map(); let k0 = 0;   // k0 = hintere Blechkante, alle k zählen ab dort
+  const cz = (k) => cz0(k + k0), LAMPE = new Set([C.TAIL, C.TAIL2, C.TLENS, C.BLENS, C.BLINK, C.REVERSE, C.LENS, C.LENSG, C.LED, C.PLATE]);
+  const frei = (i, j, k) => { for (let q = 1; q < 14; q++) if (c.at(cx(i), cy(j), cz(k + q)) && !eigen.has([i, j, k + q].join())) return !LAMPE.has(c.id(cx(i), cy(j), cz(k + q))); return true; };   // sitzt dahinter keine Leuchte / kein Kennzeichen?
+  const eigen = new Set(), set = (i, j, k, id) => { if (!frei(i, j, k)) return; eigen.add([i, j, k].join()); set0(i, j, k + k0, id); };
+  const surf = (i, k) => { const q = i * 100 + k; if (!memo.has(q)) { let j = 9; while (j > -15 && !c.at(cx(i), cy(j), cz(k))) j--; memo.set(q, j > -15 ? j : null); } return memo.get(q); };   // oberstes Blech
+  const mid = (k) => { const v = [3, 5, 7].map((i) => surf(i, k) ?? -99).sort((a, b) => a - b)[1]; return v > -99 ? v : null; };   // Blechhöhe in der Heckmitte, neben dem Emblem
+  const S6 = [0, 1, 2, 3, 4, 5].map((k) => mid(k) ?? -99); k0 = Math.max(0, S6.findIndex((s) => s >= Math.max(...S6) - 3)); memo.clear();
+  const kf = c.kf - k0; let F = 0; while (F < kf && mid(F + 1) != null && Math.abs(mid(F + 1) - mid(F)) <= 2) F++;   // so weit reicht das Deckelblech nach vorn
+  const k4 = Math.min(4, F); let m = n; while (m > 8 && (surf(m, k4) ?? -99) < mid(k4) - 4) m--;        // so breit trägt das Heck
+  let B = -99; for (let k = 0; k <= k4; k++) B = Math.max(B, mid(k) ?? -99);
+  // Spalten [unten, oben] sammeln; Stufen zu Nachbarn nach unten schließen, damit alles Fläche an Fläche hängt
+  const cols = new Map(), key = (i, k) => i + ',' + k;
+  const add = (i, k, hi, thick, solid = true) => { const s = surf(i, k); let lo = hi - thick + 1; if (solid && k >= 0 && s != null && hi - s <= (c.steep ? 9 : 5)) lo = s + 1;   // nie über Leuchten und Kennzeichen am Heck herunter
+    if (hi >= lo) cols.set(key(i, k), [lo, hi]); };
+  const flush = (col = () => P) => {
+    for (const [q, [lo, hi]] of cols) { const [i, k] = q.split(',').map(Number); let l = lo;
+      for (const [a, b] of [[i + 1, k], [i - 1, k], [i, k + 1], [i, k - 1]]) { const v = cols.get(key(a, b)); if (v && v[1] < l) l = Math.max(v[1], l - 6); }
+      for (let j = l; j <= hi; j++) set(i, j, k, col(i, j, k)); }
+    cols.clear();
+  };
+  if (kind === 'duck') {
+    // Läuft vorn bündig aus dem Deckel, steigt nach hinten immer steiler zur scharfen Kante; Unterseite hinten hohl, Enden laufen rund in die Kotflügel
+    const R = -3, H = Math.max(2, 4 - Math.max(0, mid(F) - mid(0) - 2));
+    for (let i = 0; i <= m; i++) {
+      const ok = (k) => (surf(i, k) ?? -99) >= mid(k) - 3; let ke = 0; while (ke < F && !ok(ke)) ke++;   // Blechkante dieser Spalte: der Bürzel folgt den runden Ecken und hängt nicht vor den Leuchten
+      if (!ok(ke)) continue;
+      const kr = Math.max(R + Math.round(3 * (i / m) ** 5), ke ? ke - 1 : R);
+      for (let k = kr; k <= F; k++) {
+        const u = (F - k) / (F - R), s = surf(i, Math.max(k, ke)), w = Math.max(0, (i - (m - 5)) / 5) ** 2;
+        const hi = Math.round((mid(F) + H * u ** 1.7) * (1 - w) + (s + 1) * w);
+        if (k >= ke) add(i, k, hi, 2); else add(i, k, hi, k - kr === 0 ? 1 : k === ke - 1 ? 3 : 2, false);
+      } }
+    flush();
+  } else if (kind === 'heck') {
+    // Flacher Bügel: Mitte schwebt drei Voxel über dem Deckel, die Enden schwingen herunter und laufen nach vorn flach aus
+    const fall = [0, 0, 0, 1, 1, 2, 3, 4], e0 = m - 7;
+    for (let i = 0; i <= m; i++) { const q = i - e0, end = q >= 0, d = end ? fall[q] : 0, kv = end ? Math.min(F, 4 + Math.min(4, q)) : 4;
+      for (let k = i > m - 2 ? 0 : -1; k <= Math.max(kv, 3); k++) {
+        const front = Math.max(0, k - 2) * (end ? 0.6 : 0.5), s = surf(i, k), hi = Math.max(end && s != null ? s + 1 : -99, Math.round(B + 5 - d - front));
+        if (q >= 3) add(i, k, hi, 2); else if (end) add(i, k, hi, (k > 2 ? 1 : 2) + (q === 2 ? 1 : 0), false); else add(i, k, hi, k > 2 ? 1 : 2, false);
+      } }
+    flush((i, j, k) => (i <= 5 && k === -1 && j === B + 4 ? C.TAIL : P));   // dritte Bremsleuchte in der Hinterkante
+  } else {
+    // Tourenwagen-Flügel: Grundplatte auf dem Deckel, breite geschwungene Seitenteile, oben ein Blatt mit runden Ecken
+    const J = B + 10;
+    for (let i = 0; i <= m; i++) for (let k = i > m - 2 ? -1 : -2; k <= (i >= m - 2 ? 7 : c.pickup ? Math.min(7, F + 1) : 7); k++) { if (k > kf) continue; add(i, k, Math.max(B + (k < 0 ? 2 : 1), (surf(i, k) ?? -99) + (k > 5 ? 0 : 1)), 2); }   // vorn bündig
+    flush();
+    for (let j = B + 1; j < J; j++) { const t = (j - B - 1) / (J - B - 2), kr = Math.round(-1 + 2.4 * Math.sin(Math.PI * t) - 2.6 * t * t), kv = Math.min(kf, Math.round(8 - 9 * t + 6 * t * t));   // Seitenansicht: unten lang, in der Mitte schmal, oben nach hinten gezogen
+      for (let i = m - 2; i <= m; i++) for (let k = kr; k <= kv; k++) set(i, j, k, P); }
+    for (let i = 0; i <= m; i++) { const r = i === m ? 2 : i === m - 1 ? 1 : 0, dick = i === m - 3 ? 2 : i === m - 4 ? 1 : 0;
+      for (let k = -4 + (i === m ? 1 : 0); k <= 5; k++) add(i, k, J + (k <= -3 ? 1 : k > 3 ? -1 : 0) - r, (k > 3 || k === -4 ? 1 : 2) + dick, false); }
+    flush();
+  }
 }

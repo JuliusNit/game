@@ -22,7 +22,7 @@ import { DELTA, DELTA_FORM } from './deltaForm.js';
 import { QUATTRO, QUATTRO_FORM } from './quattroForm.js';
 import { C5, C5_FORM } from './c5Form.js';
 import { IMPREZA, IMPREZA_FORM } from './imprezaForm.js';
-import { buildWing } from './wings.js';
+import { buildWing, LACK_WINGS } from './wings.js';
 import { S14, s14Cabin, s14Details, s14Grooves, s14Wing, s14Mirror } from './s14Form.js';
 
 export const VS = 1 / 24; // Spielerautos: 24 Voxel pro Meter (Karosserie, Bodykit, Spoiler …)
@@ -650,16 +650,12 @@ export function buildCarModel(st, opts = {}) {
   const ws = kit ? st.wingStyle || null : null, wingStay = new Set(), wingLid = new Set();   // wingStay: Flügel-Zellen, die beim Öffnen von Deckel/Haube stehen bleiben (Rahmen-Flügel, Mittelmotor: Füße hinter dem Motordeckel); wingLid: Flügel auf dem Motordeckel (964), klappt ganz mit
   const wingOwn = ws === 'rahmen' || (bayKind === 'mid' && !police && !traffic) ? wingStay : ws && b.lidWing ? wingLid : null, vorWing = wingOwn && reg.slice();
   const cl3 = (x, y, z) => [cell(x + GX * r / 2), cell(y), cell(z + PAD)];
-  const newWing = () => { for (const p of buildWing(ws, { put, at: (x, y, z) => { const q = cl3(x, y, z); return inG(...q) && !!reg[I(...q)]; }, deckTop, half: W2k, z0: b.bed || b.hatch ? 0.6 : bayKind === 'mid' ? 0.42 : z0, bed: !!b.bed && ws !== 'rahmen', wz: b.bed && ws !== 'rahmen' ? 7 / 24 : wz, C, pad: PAD, id: (x, y, z) => { const q = cl3(x, y, z); return inG(...q) ? reg[I(...q)] - 100 : 0; } })) wingOwn?.add(I(...cl3(...p))); };
+  const newWing = () => { const lack = LACK_WINGS.includes(ws), lz = b.bed ? 0 : b.wingZ ?? (b.lidWing ? 6 / 24 : 0);
+    for (const p of buildWing(ws, { paint: upper, pickup: !!b.bed, steep: !!b.lidWing, kf: b.hatch || b.bed ? 9 : bayKind === 'mid' ? 6 : Math.max(5, Math.min(9, Math.floor((z0 - 0.12 - lz) * 24) - 1)), put, at: (x, y, z) => { const q = cl3(x, y, z); return inG(...q) && !!reg[I(...q)]; }, deckTop, half: W2k, z0: b.bed || b.hatch ? 0.6 : bayKind === 'mid' ? 0.42 : z0, bed: !!b.bed && ws !== 'rahmen', wz: lack ? lz : b.bed && ws !== 'rahmen' ? 7 / 24 : wz, C, pad: PAD, id: (x, y, z) => { const q = cl3(x, y, z); return inG(...q) ? reg[I(...q)] - 100 : 0; } })) wingOwn?.add(I(...cl3(...p))); };
   let legY = deckTop - 0.06; if (inBed) { const at = (y) => reg[I(cell(0.4 + GX * r / 2), cell(y), cell(b.bed[0] + 0.25 + PAD))]; legY = deckTop - 0.2; while (legY > 0.2 && !at(legY)) legY -= r; legY += r; }   // Unterkante der Stützen
   const legFoot = (x, za, zb) => { if (inBed) boxM(x - r, x + 2 * r, legY, legY, za - r, zb + r, C.TRIM); };
-  if (ws === 'duck' || (!ws && b.spoiler === 'duck')) {
-    const dz = b.bed ? 0 : wz, zE = dz + (ws ? 0.16 : 0.12);   // Steilheck: an der Dachkante
-    if (ws) for (let z = dz + 0.02; z <= zE + 1e-6; z += r) for (let x = 0; x <= b.W / 2 - 0.14 + 1e-6; x += r) for (const s of [x, -x - 1e-4]) { // bis aufs Blech, das Heck fällt nach hinten ab
-      const [cx, cy, cz] = cl3(s, deckTop - 0.02, z); let d = 1; while (d <= 5 && inG(cx, cy - d, cz) && !reg[I(cx, cy - d, cz)]) d++;
-      if (d <= 5 && inG(cx, cy - d, cz)) for (let q = 1; q < d; q++) reg[I(cx, cy - q, cz)] = 100 + upper;
-    }
-    boxM(0, b.W / 2 - 0.14, deckTop - 0.02, deckTop + (ws ? 0.08 : 0.06), dz + 0.02, zE, upper);
+  if (!ws && b.spoiler === 'duck') {
+    const dz = b.bed ? 0 : wz; boxM(0, b.W / 2 - 0.14, deckTop - 0.02, deckTop + 0.06, dz + 0.02, dz + 0.12, upper);
   } else if (ws === 'gt' || (!ws && st.wing)) {
     legFoot(0.38, 0.14 + wz, 0.24 + wz); boxM(0.38, 0.38 + r, legY, deckTop + 0.27, 0.14 + wz, 0.24 + wz, C.TRIM);     // Stützen
     fillM(0, W2k - 0.06, deckTop + 0.27, deckTop + 0.31, -0.02 + wz, 0.3 + wz, carbon);   // Blatt
@@ -759,7 +755,7 @@ export function buildCarModel(st, opts = {}) {
     }
   }
   // Neue Flügel erst jetzt: Leuchten, Schriftzüge und Kennzeichen sitzen am Blech statt am Flügel, Lochplatten stehen dahinter. 964 ohne Deckel: Flügel fehlt mit
-  if (['bogen', 'alu', 'clubsport', 'rahmen'].includes(ws) && !(st.noHood && b.lidWing && ws !== 'rahmen')) newWing();
+  if ([...LACK_WINGS, 'bogen', 'alu', 'clubsport', 'rahmen'].includes(ws) && !(st.noHood && b.lidWing && ws !== 'rahmen')) newWing();
   // Motorraum-Details (nur ohne Haube sichtbar): Kühler, Spritzwand, Bremskraftverstärker, Batterie, Behälter
   if (bay) {
     const sideZ = (zz) => topAt(b, zz);
@@ -1620,7 +1616,7 @@ export function buildCarModel(st, opts = {}) {
       const touch = (G, q) => q.some(([x, y, w]) => D.some(([a, c, d]) => inG(x + a, y + c, w + d) && G.get(x + a, y + c, w + d)));
       for (let pass = 0; pass < 4; pass++) {
         let moved = 0;
-        for (const q of parts(hg)) { if ((pass && !touch(g, q)) || (b.lidWing && (q.length > 40 || q.some(([x, y, w]) => cl.wingLid.has(I(x, y, w)))))) continue;   // 964: Deckelhaut und Flügel sind beides große Stücke des Deckels
+        for (const q of parts(hg)) { if ((pass && !touch(g, q)) || (b.lidWing && (q.length > 40 || (q.length > 14 && q.some(([x, y, w]) => cl.wingLid.has(I(x, y, w))))))) continue;   // 964: Deckelhaut und Flügel sind beides große Stücke des Deckels
           for (const [x, y, w] of q) { g.set(x, y, w, cl.g.get(x, y, w) || hg.get(x, y, w)); hg.set(x, y, w, 0); } moved++; }
         for (const q of parts(g)) { if (q.length > 14 || !q.every(([x, y, w]) => cl.reg[I(x, y, w)] && Y(y) > topAt(b, Zp(w)) - 0.25)) continue;
           const t = touch(hg, q) && !q.every(([x, y, w]) => blech[x + w * GX] && y < unten[x + w * GX]); if (!t && pass < 3) continue;
