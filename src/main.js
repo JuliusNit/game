@@ -2881,6 +2881,7 @@ function drawMinimap() {
   // Symbole aufrecht (nicht mitgedreht), nur was wirklich im Kartenausschnitt liegt
   const ip = 13 * u; // Symbolgröße (Julius 2026-12-20: etwas kleiner)
   for (const m of markers) {
+    if (m.fremd) continue; // Rennen anderer Klassen nur auf der großen Karte (Julius 2026-12-25)
     const x = m.x - player.x, z = m.z - player.z;
     const sx = S / 2 + k * (cs * x - sn * z), sy = S / 2 + k * (sn * x + cs * z);
     if (sx < 0 || sy < 0 || sx > S || sy > S) continue;
