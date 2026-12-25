@@ -1,4 +1,5 @@
 // Kommt ein Auto an der Bande vorbei? node --import ./scripts/strecken/hook.mjs scripts/strecken/dicht.mjs [id|ci]
+// (Uferböschungen zählen als dicht: 45° steil, unten Wasser)
 // Flutet je Kurve von der Strecke aus alle Stellen, an die ein 1,8 m breites Auto passt (Umkreis R), und meldet
 // jede Kurve, bei der die Fläche direkt hinter der Bande erreicht wird: Streckenmeter@Stelle und den Durchschlupf.
 import { SpielWelt } from '../../src/neuwelt/spiel.js';
@@ -17,7 +18,7 @@ for (const p of KLASSENRENNEN) {
     const im = (z.a + z.b) >> 1, c = B.M[im], x0 = c.x - R, z0 = c.z - R, seen = new Int32Array(n * n).fill(-1), Y = new Float32Array(n * n);
     const segs = B.items.wall.filter((q) => q.i > z.a - 60 && q.i < z.b + 60 && Math.abs(q.x - c.x) < R + 3 && Math.abs(q.z - c.z) < R + 3);
     const eng = (x, zz) => segs.some((q) => { const L = Math.hypot(q.dx, q.dz) || 1, t = Math.max(-L / 2, Math.min(L / 2, ((x - q.x) * q.dx + (zz - q.z) * q.dz) / L)); return Math.hypot(x - q.x - q.dx / L * t, zz - q.z - q.dz / L * t) < HALB + 0.25; });
-    const fest = (x, zz, y) => { const t = w.topAt(x, zz, y + 0.5); return t > y + 1.1 || t < y - 1.2 || (w.isWater(x, zz) && t < y + 0.5 && !w.isRoad(x, zz, y + 0.3)); };
+    const fest = (x, zz, y) => { const t = w.topAt(x, zz, y + 0.5); if (B.ufer(x, zz, c.y)) return true; return t > y + 1.1 || t < y - 1.2 || (w.isWater(x, zz) && t < y + 0.5 && !w.isRoad(x, zz, y + 0.3)); };
     const Q = [], add = (k, von, y) => { if (seen[k] !== -1) return; const x = x0 + (k % n + 0.5) * S, zz = z0 + (Math.floor(k / n) + 0.5) * S;
       if (fest(x, zz, y) || eng(x, zz) || RAND.some(([a, b]) => fest(x + a, zz + b, y))) { seen[k] = -2; return; }
       const t = w.topAt(x, zz, y + 0.5); seen[k] = von; Y[k] = t; Q.push(k); };

@@ -23,6 +23,14 @@
 
 **Geprüft:** 13 von 535 Kurven nur über Umwege ab 72 m zu umfahren, 0 von 6251 Rammversuchen durch, harte Stöße je Rennen 1,0 bis 4,6 (vor dem Bogen 3,0 bis 18,5), Resets 15 (vorher 25). Höchste Klasse mit drei Läufen je Rennen: Test-Bot gewinnt 6 von 24.
 
+## Nachtrag 2: gerade statt gebogen, nicht ins Wasser
+
+**Gewünscht (Julius):** „gerade nicht gebogen, real und nicht ins wasser nur bis zu befahrbaren grund“.
+
+**Umgesetzt:** `winkel()` in `src/rennbarriere.js` baut normale Ecken aus zwei geraden Stücken mit einer runden Ecke (Radius bis 12 m, `RAUM` = 5 m Auslauf). Jedes Stück endet an einem Haus neben der Zufahrt bzw. Ausfahrt. `ufer()` erkennt die Böschung: Dort ist oben an der Kante Schluss. Kreisverkehre, Doppelkurven und Plätze nutzen weiter `spannen()`, jetzt ohne Wölbung nach außen (`BOGEN` ist weg).
+
+**Geprüft:** 14 von 535 Kurven nur über Umwege ab 70 m zu umfahren (die Uferböschung zählt dabei als dicht), 0 von 5814 Rammversuchen durch. Resets in sechs schnellen Rennen mit je drei Läufen: 37 statt 53. Aufbau je Rennen in der höchsten Klasse 0,6 bis 1,6 s.
+
 ![Außen zu, innen frei](bilder/2026-12-25-leitplanke-aussen.jpg)
 
 **Offen:** k-d1, zweite Runde bei 365,681: ein Ende steht frei auf dem Platz der Fußgängerzone.
