@@ -29,6 +29,7 @@ function instanced(scene, geos, count, shadow = true) {
   return out;
 }
 const tmpM = new THREE.Matrix4(), tmpQ = new THREE.Quaternion(), tmpV = new THREE.Vector3(), one = new THREE.Vector3(1, 1, 1), up = new THREE.Vector3(0, 1, 0);
+const frust = new THREE.Frustum(), kugel = new THREE.Sphere(new THREE.Vector3(), 2.6);
 const mtx = (x, y, z, r) => new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromAxisAngle(up, r), one);
 
 // Punkt auf Pfad bei Bogenlänge s
@@ -78,6 +79,20 @@ function lightPoleModel() {
   g.box(2, 46, 4, 13, 69, 4, 9); g.box(3, 47, 4, 12, 68, 4, 3);  // Blende mit gelbem Rand
   for (const y of [66, 60, 54]) { g.box(5, y, 10, 10, y, 12, 3); g.box(5, y - 4, 10, 5, y, 11, 3); g.box(10, y - 4, 10, 10, y, 11, 3); } // Schuten
   return g.mesh(PAL, V16, [-8 * V16, 0, -4 * V16]);
+}
+// Gröbere Stufen für die Ferne, gleiche Maße: 8 Voxel/m ab 64 m, 4 Voxel/m ab 160 m (Regel 5 in CLAUDE.md)
+function lightPoleMid() {
+  const g = new VoxGrid(6, 35, 5);
+  g.box(2, 0, 0, 3, 34, 1, 3);                                    // Mast
+  g.box(0, 23, 1, 5, 34, 1, 9); g.box(1, 24, 1, 4, 33, 1, 3);    // Blende mit gelbem Rand
+  g.box(1, 24, 2, 4, 33, 3, 3);                                   // Gehäuse
+  for (const y of [33, 30, 27]) g.box(1, y, 4, 4, y, 4, 3);       // Schuten
+  return g.mesh(PAL, 1 / 8, [-3 / 8, 0, -1 / 8]);
+}
+function lightPoleFar() {
+  const g = new VoxGrid(3, 17, 2);
+  g.box(1, 0, 0, 1, 16, 0, 3); g.box(0, 12, 1, 2, 16, 1, 3);
+  return g.mesh(PAL, 1 / 4, [-1.5 / 4, 0, -0.5 / 4]);
 }
 
 // ---------- Gleise ----------
@@ -394,7 +409,10 @@ export class TrafficLights {
   constructor(scene, world) {
     this.world = world;
     const heads = this.heads = ampelPlaetze(world);
-    this.poles = instanced(scene, lightPoleModel(), heads.length); this.poles.forEach((m) => { heads.forEach((h, i) => m.setMatrixAt(i, mtx(h.x, h.y, h.z, h.rot))); m.instanceMatrix.needsUpdate = true; });
+    // Masten in drei Detailstufen; sicht() füllt je Bild nur die sichtbaren ein (alle 362 fein wären 1,5 Mio. Dreiecke pro Bild)
+    this.poles = [lightPoleModel(), lightPoleMid(), lightPoleFar()].map((geo) => instanced(scene, geo, heads.length));
+    this.gezeigt = this.poles.map(() => null);
+    for (const h of heads) h.mtx = mtx(h.x, h.y, h.z, h.rot);
     this.lamps = new THREE.InstancedMesh(new THREE.BoxGeometry(0.28, 0.28, 0.08), new THREE.MeshBasicMaterial(), Math.max(1, heads.length * 3));
     this.lamps.frustumCulled = false;
     const col = new THREE.Color();
@@ -414,8 +432,26 @@ export class TrafficLights {
     this.heads.forEach((h, i) => {
       const w = !!weg && weg(h); if (w === !!h.weg) return; h.weg = w;
       const setz = (m, k) => { const e = m.instanceMatrix.array, o = k * 16; if (w) { (h.alt ||= new Map()).set(m.uuid + k, e.slice(o, o + 16)); e.fill(0, o, o + 16); } else e.set(h.alt.get(m.uuid + k), o); m.instanceMatrix.needsUpdate = true; };
-      for (const m of this.poles) setz(m, i);
       for (let k = 0; k < 3; k++) setz(this.lamps, i * 3 + k);
+    });
+  }
+  // Vor dem Zeichnen: Masten im Blickfeld nach Entfernung auf die Detailstufen verteilen.
+  // Mit Schatten bleiben nahe Masten auch hinter der Kamera drin, ihr Schatten kann ins Bild fallen.
+  sicht(camera, schatten) {
+    camera.updateMatrixWorld();
+    frust.setFromProjectionMatrix(tmpM.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
+    const c = camera.position, L = [[], [], []];
+    this.heads.forEach((h, i) => {
+      if (h.weg) return;
+      const d = Math.hypot(h.x - c.x, h.z - c.z);
+      kugel.center.set(h.x, h.y + 2.2, h.z);
+      if (!(schatten && d < 70) && !frust.intersectsSphere(kugel)) return;
+      L[d <= 64 ? 0 : d <= 160 ? 1 : 2].push(i);
+    });
+    L.forEach((l, s) => {
+      const key = l.join(); if (key === this.gezeigt[s]) return;
+      this.gezeigt[s] = key;
+      for (const m of this.poles[s]) { l.forEach((i, q) => m.setMatrixAt(q, this.heads[i].mtx)); m.count = l.length; m.visible = l.length > 0; m.instanceMatrix.needsUpdate = true; }
     });
   }
   state(node, phase) { return lightState(node, phase, this.t); }
