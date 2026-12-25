@@ -17,6 +17,7 @@ import { E24, E24_FORM } from './e24Form.js';
 import { GT500, GT500_FORM } from './gt500Form.js';
 import { F150, F150_FORM } from './f150Form.js';
 import { SX180, SX180_FORM } from './sx180Form.js';
+import { QUATTRO, QUATTRO_FORM } from './quattroForm.js';
 import { C5, C5_FORM } from './c5Form.js';
 import { buildWing } from './wings.js';
 import { S14, s14Cabin, s14Details, s14Grooves, s14Wing, s14Mirror } from './s14Form.js';
@@ -42,6 +43,7 @@ export const BODY = {
   e24: E24, // nach Fotos ausgemessen, eigene Datei
   mustang: GT500, // nach Fotos ausgemessen, eigene Datei
   sx180: SX180, // nach Fotos ausgemessen, eigene Datei
+  quattro: QUATTRO, // nach Fotos ausgemessen, eigene Datei
   s14: S14, // nach Fotos ausgemessen, eigene Datei
   rx7: RX7, // nach Fotos ausgemessen, eigene Datei
   p964: P964, // nach Fotos ausgemessen, eigene Datei
@@ -63,6 +65,7 @@ export const BODY = {
 // Autos mit eigener Form-Datei (b.form): Kabinenfarben, Einsätze/Vertiefungen, Fugen, Serienflügel, Spiegel
 const FORMS = {
   supra: SUPRA_FORM, r34: R34_FORM, nsx: NSX_FORM, rx7: RX7_FORM, mx5: MX5_FORM, e24: E24_FORM, w201: W201_FORM, f150: F150_FORM, gt500: GT500_FORM, p964: P964_FORM, c5: C5_FORM, sx180: SX180_FORM,
+  quattro: QUATTRO_FORM,
   s14: { cabin: s14Cabin, details: s14Details, grooves: s14Grooves, wing: s14Wing, mirror: s14Mirror },
 };
 export const KIT_SETS = {
@@ -965,7 +968,7 @@ export function buildCarModel(st, opts = {}) {
   }
   if (tipStyle === 'zoomies' && !opts._noPoke) {
     // Je Zylinder ein Rohr: senkrecht durch die Haube, dann Knick nach außen, offen mit Ruß. Haube hat je Rohr ein Loch.
-    const nPer = engL === 'I6' ? 6 : engL === 'V8' ? 4 : engL === 'V6' || engL === 'B6' ? 3 : engL === 'ROT' ? 2 : 4;
+    const nPer = engL === 'I6' ? 6 : engL === 'I5' ? 5 : engL === 'V8' ? 4 : engL === 'V6' || engL === 'B6' ? 3 : engL === 'ROT' ? 2 : 4;
     const sides = engL === 'V8' || engL === 'V6' || engL === 'B6' ? [1, -1] : [1];
     const span = Math.min(engZ[1] - engZ[0] - 0.1, nPer * 0.12);
     for (const sx of sides) for (let i = 0; i < nPer; i++) {
@@ -1726,6 +1729,8 @@ export function buildCarModel(st, opts = {}) {
     // 180SX Typ II: sieben breite Speichen, dazwischen tropfenförmige Löcher, vier Radmuttern
     sx7: (dd, a, R) => { const w = 2 * Math.PI / 7, q = ((a % w) + w) % w - w / 2, u = (dd - 0.185) / 0.062, v = dd * q / (0.05 + (dd - 0.185) * 0.25);
       return [u * u + v * v < 1 ? 0 : dd < 0.03 || (Math.abs(dd - 0.074) < 0.016 && Math.cos(4 * a) < -0.75) ? C.HUB : C.RIM, null]; },
+    // Sport Quattro (Ronal): 15 schmale Speichen bis dicht an den breiten Rand, fünf Radmuttern, schwarze Nabenkappe
+    ronal15: (dd, a, R) => [dd < 0.034 || (Math.abs(dd - 0.068) < 0.014 && Math.cos(5 * a) < -0.6) ? C.HUB : dd < 0.098 || dd > R - 0.045 || sp(a, dd, 15, 0.034) ? C.RIM : 0, null],
     six: (dd, a, R) => [dd < 0.03 ? C.CHROME : dd < 0.065 ? C.HUB : dd > R - 0.03 || sp(a, dd, 6, 0.085) ? C.RIM : 0, null],
     y10: (dd, a, R) => [dd < 0.06 ? C.HUB : dd > R - 0.03 || (dd < 0.15 ? sp(a, dd, 5, 0.085) : sp(a, dd, 10, 0.045)) ? C.RIM : 0, null],
     multi: (dd, a, R) => [dd < 0.05 ? C.HUB : dd < 0.085 ? C.CHROME : dd > R - 0.03 || sp(a, dd, 12, 0.035) ? C.RIM : 0, null],
