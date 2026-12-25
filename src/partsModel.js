@@ -126,7 +126,7 @@ function turboL(g, x, y, z, size, opt) {
 // Schraubenreihen, vorn Deckel, Antriebsnase, Riemenscheibe mit Riemen. Oben je Größe:
 // 4-71 schwarze Hutze, 6-71 Chrom-Hutze mit zwei Drosselklappen, 8-71 zwei Vergaser mit je vier offenen Bohrungen.
 // Hutzen und Vergaser sind echt hohl: Wand 1 Voxel, man schaut in einen Schacht, unten dunkel der Laderzugang.
-// vorn: 0 = Hutze zeigt zur Riemenseite (+z), ±1 = Motor sitzt quer, Hutze um 90° nach ±x gedreht (im Auto: Fahrtrichtung)
+// vorn: 0 = Hutze zeigt zur Riemenseite (+z), ±1 = Motor sitzt quer, Hutze um 90° nach ±x gedreht (im Auto: Fahrtrichtung), 2 = Heckmotor, Hutze zeigt nach −z
 function roots(g, cx, y, z0, len, kind = 'r671', belt = true, vorn = 0) {
   const hw = kind === 'r871' ? 4 : 3, cxF = 2 * cx + 1;
   const xa = 2 * (cx - hw), xb = 2 * (cx + hw) + 1, ya = 2 * y, za = 2 * z0, zb = 2 * (z0 + len) - 1, yT = ya + 7;
@@ -160,7 +160,7 @@ function roots(g, cx, y, z0, len, kind = 'r671', belt = true, vorn = 0) {
   const zs0 = Math.round(zc - Ls / 2), zs1 = zs0 + Ls, shell = big ? P.CHROME : P.BLACK;
   // (Breite a um die Mitte, Länge z) → Raster; bei Quermotor liegt die Länge auf x
   const zq = Math.round(zc), xq = cxF - Math.round(Ls / 2) - zs0;
-  const hp = !vorn ? (a, yy, z, id) => g.fset(cxF + a, yy, z, id) : (a, yy, z, id) => g.fset(vorn > 0 ? xq + z : 2 * cxF - 1 - xq - z, yy, zq + a, id);
+  const hp = !vorn ? (a, yy, z, id) => g.fset(cxF + a, yy, z, id) : vorn === 2 ? (a, yy, z, id) => g.fset(cxF + a, yy, zs0 + zs1 - z, id) : (a, yy, z, id) => g.fset(vorn > 0 ? xq + z : 2 * cxF - 1 - xq - z, yy, zq + a, id);
   for (let z = zs0 - 1; z <= zs1; z++) for (let a = -hS - 1; a <= hS; a++) hp(a, yS, z, P.ALU);    // Fußflansch
   for (let z = zs0; z <= zs1; z++) {
     const h = Math.round(hB + (hF - hB) * (z - zs0) / Ls);
@@ -178,6 +178,7 @@ function roots(g, cx, y, z0, len, kind = 'r671', belt = true, vorn = 0) {
 // Schraubenlader fein: schwarzes Gehäuse mit Längsrippen, Schriftzug, vorn Riemenscheibe, hinten Drosselklappe mit offener Bohrung
 // (vorn = ±1: Motor quer, die Drosselklappe sitzt seitlich am Gehäuse und zeigt nach ±x = Fahrtrichtung)
 function screw(g, cx, y, z0, len, vorn = 0) {
+  if (vorn === 2) vorn = 0; // Heckmotor: die Klappe hinten am Lader zeigt schon in Fahrtrichtung
   const cxF = 2 * cx + 1, xa = cxF - 6, xb = cxF + 5, ya = 2 * y, za = 2 * z0, zb = 2 * (z0 + len) - 1;
   for (let z = za; z <= zb; z++) for (let yy = ya; yy <= ya + 5; yy++) for (let x = xa; x <= xb; x++) {
     const e = Math.min(x - xa, xb - x);
@@ -195,11 +196,13 @@ function screw(g, cx, y, z0, len, vorn = 0) {
 // Zentrifugal-Lader vorn am Motor (Achse längs): Schneckengehäuse, vorn offener Ansaugmund mit Verdichterrad in der Tiefe,
 // Getriebe, Riemenscheibe, Druckrohr aus Alu mit schwarzen Gummimuffen
 // vorn = ±1 (Motor quer): Rohrbogen auf dem Ansaugmund, Öffnung zeigt nach ±x = Fahrtrichtung
-function centri(g, x, y, z, vorn = 0) {
+// vorn = 2 (Heckmotor): Lader umgedreht eingebaut, Ansaugmund nach −z, Riemenscheibe nach +z; das Druckrohr bleibt
+function centri(g0, x, y, z, vorn = 0) {
+  const g = vorn !== 2 ? g0 : { fset: (a, b, c, v) => g0.fset(a, b, 4 * z + 3 - c, v), set: (a, b, c, v) => g0.set(a, b, 2 * z + 1 - c, v) };
   fineDisc(g, 'z', z, z + 1, x, y, 3.7, (d, ang) => { const a = (ang + Math.PI * 2) % (Math.PI * 2); return d <= 2.2 || (d <= 2.6 + a / 6 && a > 0.4) ? P.COMP : 0; });
   fineDisc(g, 'z', z + 1, z + 1, x, y, 1.3, (d, a, fa) => (fa === 2 * (z + 1) + 1 ? (d < 0.35 ? P.CHROME : Math.cos(6 * (a + d)) > 0 ? P.ALU : P.SOOT) : 0));
   fineDisc(g, 'z', z + 2, z + 3, x, y, 2.1, (d, a, fa) => (d >= 1.45 ? (fa === 2 * (z + 3) + 1 ? P.CHROME : P.COMP) : -1)); // Ansaugmund: Rohr, innen hohl
-  if (vorn) {
+  if (vorn === 1 || vorn === -1) {
     const cx = 2 * x + 1, cy = 2 * y + 1, zm = 2 * z + 11, xe = vorn > 0 ? cx + 4 : cx - 8;     // Bogenmitte, Zelle der Mündung (vorn kurz: Kühler)
     fcyl(g, 'z', zm - 3, zm + 1, cx, cy, 3.6, P.ALU);
     fcyl(g, 'x', vorn > 0 ? cx - 2 : cx + 1, xe, cy, zm, 3.6, (d, a, k) => (d >= 2.5 ? (k === xe ? P.CHROME : P.ALU) : Math.abs(k - xe) > 3 ? P.SOOT : -1)); // innen hohl, tief drin dunkel
@@ -208,7 +211,8 @@ function centri(g, x, y, z, vorn = 0) {
   cylZ(g, x, y, 1, z - 3, z - 3, P.PULLEY);        // Riemenscheibe hinten am Getriebe
   for (let yy = y - 4; yy <= y - 1; yy++) g.set(x, yy, z - 3, P.BELT);
   const px = 2 * x + 5, py = 2 * y + 7, pz = 2 * z + 1;
-  ftube(g, [[px, 2 * y + 4, pz], [px, py, pz], [px, py, pz - 12]], 1.2, (i, t) => ((i === 0 && t < 0.2) || (i === 1 && t > 0.85) ? P.RUBBER : P.ALU));
+  if (vorn === 2) fb(g0, 2 * x - 2, 6, 2 * z + 2, 2 * x + 1, 2 * y - 1, 2 * z + 4, P.ALU); // Halter vom Zylinderkopf zum Getriebegehäuse
+  ftube(g0, [[px, 2 * y + 4, pz], [px, py, pz], [px, py, pz - 12]], 1.2, (i, t) => ((i === 0 && t < 0.2) || (i === 1 && t > 0.85) ? P.RUBBER : P.ALU));
 }
 
 // ---- Feine Bau-Helfer (Koordinaten in feinen Zellen, 32 Voxel/m; Mitten als stetige Werte) ----
@@ -569,7 +573,7 @@ export function prepareEngine(id, { stage = 0, turboKind = null, compKind = null
   if (compKind === 'r471' || compKind === 'r671' || compKind === 'r871') roots(g, info.cx, info.top, info.z0 + 1, compKind === 'r471' ? Math.max(5, len - 3) : compKind === 'r671' ? len : len + 1, compKind, true, vorn);
   else if (compKind === 'screw') screw(g, info.cx, info.top, info.z0 + 1, len, vorn);
   g.poke = 0;
-  if (compKind === 'centri') centri(g, info.exX - 1, 4, info.z1 - 2, vorn); // vorn seitlich unten am Block (wie echte Kits), nicht vor dem Kühler
+  if (compKind === 'centri') centri(g, info.exX - 1, vorn === 2 ? 7 : 4, info.z1 - 2, vorn); // Heckmotor: über dem Zylinderkopf, damit der Mund frei ansaugt; sonst vorn seitlich unten am Block (wie echte Kits), nicht vor dem Kühler
   const pal = palette(eng.col, { stage });
   return finishFine(g, pal, 12, 13, info.cx + 0.5); // Motorblock mittig (nicht die Hüllbox), damit Lader mittig sitzen
 }

@@ -1047,7 +1047,7 @@ export function buildCarModel(st, opts = {}) {
   if ((bay || pokeOnly) && !_grid) {
     const bayZ = bay || (bayKind === 'front' ? [z3 + 0.12, b.L] : bayKind === 'mid' ? [0.3, z0 - 0.02] : [0, z0 - 0.04]);
     const front = bayKind === 'front', rot = b.quer ? -Math.PI / 2 : bayKind === 'mid' ? Math.PI / 2 : bayKind === 'rear' ? Math.PI : 0;
-    const eOpt = { stage: st.engineStage, turboKind: st.turboKind, compKind: st.compKind, intake: st.intake, vorn: -Math.round(Math.sin(rot)) }; // vorn: Fahrtrichtung auf der x-Achse des Motors (nur Quermotor), dahin zeigt der Lader-Einlass
+    const eOpt = { stage: st.engineStage, turboKind: st.turboKind, compKind: st.compKind, intake: st.intake, vorn: bayKind === 'rear' && !b.quer ? 2 : -Math.round(Math.sin(rot)) }; // vorn: Fahrtrichtung auf der x-Achse des Motors (Quermotor) oder 2 = −z (Heckmotor), dahin zeigt der Lader-Einlass
     let em = prepareEngine(st.engineId, eOpt);
     const cs = Math.round(Math.cos(rot)), sn = Math.round(Math.sin(rot));
     const eb = front ? [bayZ[0] - (b.quer ? 0.26 : 0.2), b.L - 0.43] : bayKind === 'rear' ? [0.3, bayZ[1]] : bayZ; // vorn darf der Motor ein Stück unter das Windlauf-Blech

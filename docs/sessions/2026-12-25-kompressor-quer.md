@@ -13,4 +13,6 @@
 
 **Hinweis zum Prüfen:** Der Vorschau-Server der App kann den Hauptordner statt des Worktrees ausliefern. Dann Vite selbst im Worktree starten.
 
-**Offen:** Beim Porsche 964 (Heckmotor, längs) zeigt der Einlass weiter nach hinten.
+**Nachtrag Porsche 964 (Heckmotor, längs):** `vorn: 2` dreht die Hutzen um 180° und baut den Zentrifugal-Lader umgedreht ein (höher, mit Halter am Zylinderkopf). Der Schraubenlader saugte schon von vorne an. Bild: `bilder/2026-12-25-kompressor-964.jpg`.
+
+**Offen:** nichts.
