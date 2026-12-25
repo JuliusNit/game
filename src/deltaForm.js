@@ -53,7 +53,7 @@ function details(K) {
   const { reg, I, X, Y, Zp, GX, GY, GZ, r, C, KF, KR, upper } = K, T = formTools(K), { mapF, mapB, front, back } = T;
   const J = (iy) => col(Y(iy)), full = Math.abs(r - V) < 1e-6;
   const lamp = lampLayers(K, V), pocket = pocketTool(K, T);
-  closeSheet(K, 14.5 * V, 2.95, 3.75, 0.5);
+  closeSheet(K, 14.5 * V, 2.7, 3.75, 0.5);
   // Außenhaut der Kotflügel über den Rädern schließen: das Radhaus für das tiefste Fahrwerk schneidet sonst durch die schräge Schulter.
   // Nur oberhalb des ganz eingetauchten Reifens, innen bleibt alles frei
   const WR = K.st.wheelR || 0.3, yMin = 2 * WR - (K.st.rideBase ?? K.st.rideHeight ?? 0.14) + 0.03;
@@ -168,7 +168,7 @@ function grooves(K) {
     if (!lidOpen && !K.keineSchlitze) { slot(2.99, 3, 0, 10, (c) => c === 5); slot(3.52, 2, 12, 14, () => false); }
   }
   // Haube, Heckklappe
-  if (!lidOpen) rim((x, z) => inLid(Math.abs(x), z), 2.8, 3.8);
+  if (!lidOpen) rim((x, z) => inLid(Math.abs(x), z), 2.65, 3.8);
   // Fläche unter der Heckscheibe: Hutablage statt Wagenfarbe
   for (let iz = 0; Zp(iz) < 0.72; iz++) for (let iy = 14; iy < 18; iy++) for (let ix = 0; ix < GX; ix++) if (Math.abs(X(ix)) < 0.62 && reg[I(ix, iy, iz)] === 1 && !reg[I(ix, iy + 1, iz)] === false && reg[I(ix, iy + 1, iz)] === 2 && Zp(iz) > 0.12) g.set(ix, iy, iz, C.TRIM);
   // Säulen und Rahmen der Kabine: treppenförmige Haut hängt nur über Kanten zusammen, dahinter kommt eine zweite Lage

@@ -17,7 +17,7 @@ export const QUATTRO = {
   form: 'quattro', fugeWand: true, vox24: true, archTight: true, wellArc: true, noFall: true, wingGap: true, rearSeat: true, name: 'Audi Sport Quattro', L: 4.16, W: 1.74, rOH: 1.0, belt: 0.735, deck: 0.76, hoodF: 0.58, cab: [0.3, 1.15, 2.25, 2.86], roof: 1.172, rc: 0.1,
   head: 'none', tail: 'none', grille: 'none', lamp: { x0: 0.45, x1: 0.72, top: 0.5417, bot: 0.375 }, rim: 'ronal15', rimColor: 0xefeee6, tips: 'single', tipSet: [[[0.28, 0.062], [0.43, 0.062]], [1]], tipY: 0.0625, tipZ: 0.06, tipEnd: 0.3, spoiler: 'form', bay: 'front', lens: 0xc6d2da, tailLens: 0x3a2022, glass: 0x27323a, seat: 0x2a2b2f,
   archTrim: 0, rbot: 0.03, sill: 0.02, round: 0.06, crown: 0.004, hood: (ax) => 0.036 * mix(0.5, 0.72, ax), cornerBoost: 0.02, dome: DOME, rcF: 0.08, roofCrown: 0.02, endR: 0.1, endRr: 0.1, hoodNose: 0.14, lipMax: 0.625, flank,
-  lampCell: (ax, y, z) => y > 0.37 && z > 3.8, frontRecess: true,   // Bug mit Grill und Scheinwerfern bleibt beim Öffnen der Haube stehen
+  lampCell: (ax, y, z) => y > 0.37 && y < 0.5833 && z > 3.8, frontRecess: true,   // Bug mit Grill und Scheinwerfern bleibt beim Öffnen der Haube stehen
   plan: [[0, 0.85], [0.35, 0.87], [3.64, 0.87], [3.9, 0.82], [4.02, 0.785], [4.16, 0.76]],
   cabProf: [[0, 0.89], [0.25, 0.835], [0.5, 0.785], [0.75, 0.735], [0.88, 0.7], [0.95, 0.65], [1, 0.55]],
   // Bug: Stoßstange vorn, Grill mit Scheinwerfern 6 cm zurück, darüber die Haubenkante
@@ -51,7 +51,7 @@ function details(K) {
   const lamp = lampLayers(K, V), pocket = pocketTool(K, T);
   // Außenhaut einer Zone färben, zwei Schichten dick
   const skin = (j0, j1, zone, id) => { const c = []; for (let iy = 0; iy < GY - 1; iy++) { if (J(iy) < j0 || J(iy) > j1) continue; for (let iz = 2; iz < GZ - 2; iz++) for (let ix = 2; ix < GX - 2; ix++) if (body(I(ix, iy, iz)) && zone(col(X(ix)), Zp(iz), J(iy)) && [1, 2].some((k) => N4.some(([a, e]) => !reg[I(ix + a * k, iy, iz + e * k)]))) c.push(I(ix, iy, iz)); } for (const i of c) reg[i] = 100 + id; };
-  closeSheet(K, 13.5 * V, 2.95, 3.95, 0.45);
+  closeSheet(K, 13.5 * V, 2.7, 3.95, 0.45);
 
   // Unterste zwei Zeilen: zurückgesetzter schwarzer Unterboden, die lackierten Teile enden darüber (wie auf den Fotos, 22 cm über dem Boden)
   skin(0, 1, (c, z) => !(z > 3.3 ? KF : z < 1 ? KR : sideKit), C.TRIM);
@@ -141,7 +141,7 @@ function grooves(K) {
   if (full) for (const s of [1, -1]) for (let i = 0; i < 5; i++) { const iz = Math.floor((1.61 + PAD) / r) + i, ix = outer(15, iz, s); if (ix < 0) continue;
     g.set(ix + s, 15, iz, C.TRIM);
     if (i > 0 && i < 4) { const q = outer(14, iz, s); if (reg[I(q, 14, iz)] === 1) { g.set(q, 14, iz, 0); g.set(q - s, 14, iz, C.TRIM); } } }
-  if (!lidOpen) rim((x, z) => inLid(Math.abs(x), z), 2.9, 3.9);                                                       // Haube: vorn schließt sie am Grill ab, dort keine Fuge
+  if (!lidOpen) rim((x, z) => inLid(Math.abs(x), z), 2.65, 3.98);                                                       // Haube: vorn schließt sie am Grill ab, dort keine Fuge
   arm(0.5, 2.72, -0.04, 2.8); arm(-0.06, 2.8, -0.58, 2.7); arm(0, 0.42, -0.42, 0.5);
 }
 

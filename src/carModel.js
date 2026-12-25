@@ -687,12 +687,13 @@ export function buildCarModel(st, opts = {}) {
   // Echte Vertiefungen in der Front (Scheinwerfergehäuse, Lufteinlässe): ausgehöhlt statt aufgemalt
   const lampOn = !!b.lamp && !police && !traffic;
   const keep = [];   // Zellen fertiger Bauteile (Scheinwerfer R34), die der Motorraum nicht überschreiben darf
-  if (b.form && !police && !traffic) FORMS[b.form].details({ F: b.vox24 ? LP : undefined, keep, inLid, bay, reg, I, X, Y, Zp, GX, GY, GZ, r, C, b, KF, KR, KFe, sideKit, upper, pput: lput, st, PAD, archEdge, plain: opts._noBore });
+  if (b.form && !police && !traffic) {
+  FORMS[b.form].details({ F: b.vox24 ? LP : undefined, keep, inLid, bay, reg, I, X, Y, Zp, GX, GY, GZ, r, C, b, KF, KR, KFe, sideKit, upper, pput: lput, st, PAD, archEdge, plain: opts._noBore });
   // Fugengrund der Haube: über den Radhäusern ist das Blech nur eine Lage dick, ohne zweite Lage würde die Fuge dort unterbrochen
-  if (haube && !police && !traffic) for (let iz = 1; iz < GZ - 1; iz++) for (let ix = 1; ix < GX - 1; ix++) { const ax = Math.abs(X(ix)), z = Zp(iz);
+  if (haube) for (let iz = 1; iz < GZ - 1; iz++) for (let ix = 1; ix < GX - 1; ix++) { const ax = Math.abs(X(ix)), z = Zp(iz);
     if (z < z3 - 0.5 || inLid(ax, z) || !(inLid(ax - r, z) || inLid(ax + r, z) || inLid(ax, z - r) || inLid(ax, z + r))) continue;
     let iy = GY - 1; while (iy > 2 && !reg[I(ix, iy, iz)]) iy--; if (iy > 2 && reg[I(ix, iy, iz)] === 1 && !reg[I(ix, iy - 1, iz)]) reg[I(ix, iy - 1, iz)] = 1; }
-  else if (lampOn) {
+  } else if (lampOn) {
     // Scheinwerfer Voxel für Voxel als Raster (b.lamp.grid, Spalte 0 = außen, Zeile 0 = oben), echt eingelassen:
     //   G Glas vor dunklem Gehäuse, H dunkles Gehäuse, L Linse (hellgrau, steht vor), R Chrom-Reflektor,
     //   B Blinker, . Karosserie
@@ -1562,8 +1563,10 @@ export function buildCarModel(st, opts = {}) {
     const D4 = [[1, 0], [-1, 0], [0, 1], [0, -1]];
     for (let iz = 1; iz < GZ - 1; iz++) for (let ix = 1; ix < GX - 1; ix++) { const q = ix + iz * GX, t = topC[q]; if (!blech[q]) continue;
       let lo = t; for (const [a, c] of D4) { const m = q + a + c * GX; if (blech[m] && t - topC[m] <= 6) lo = Math.min(lo, topC[m]); }
+      for (let iy = t - 1; iy >= lo; iy--) if (LAMPE.has(cl.reg[I(ix, iy, iz)] - 100)) { lo = iy + 1; break; }
+      const haut = cl.g.get(ix, t, iz);
       for (let iy = t + 1; iy < GY; iy++) if (reg[I(ix, iy, iz)] !== 2 && !wingStay.has(I(ix, iy, iz)) && !(b.lidWing && onLidWing(Y(iy), Zp(iz)))) g.set(ix, iy, iz, 0);
-      for (let iy = lo; iy <= t; iy++) { const id = cl.g.get(ix, iy, iz); g.set(ix, iy, iz, 0); if (id && !hoodHole.has(ix + ',' + iz)) { hg.set(ix, iy, iz, iy === lo && lo < t ? cl.g.get(ix, t, iz) : id); n++; } }
+      for (let iy = lo; iy <= t; iy++) { const id = cl.g.get(ix, iy, iz); g.set(ix, iy, iz, 0); if (id && !hoodHole.has(ix + ',' + iz)) { hg.set(ix, iy, iz, iy < t && (iy === lo || id === C.PAINT || id === C.PAINT2) ? haut : id); n++; } }
       unten[q] = lo;
       // Darunter: Blech der Karosserie lackiert; über den Rädern (dort war nur eine Lage) bleibt eine Radhausschale
       if (lo > 1) { const k = I(ix, lo - 1, iz);

@@ -29,6 +29,7 @@ npm run build:single # eine einzige HTML-Datei nach dist-single/
 | `src/geo.js` | Grundmaße (Stadtniveau, Highway-Höhe, Fluss), Straßenklassen, Rauschen, Pfade |
 | `src/zielbogen.js` | Karierter Zielbogen mit Ziellinie (Straßenrennen, Straßen-Drift, Drag) |
 | `src/wings.js` | Heckflügel nach Fotos: Carbon geschwungen, Alu-Doppeldecker, Clubsport, Rahmen-Flügel |
+| `src/hauben.js` | Umriss der Motorhaube je Auto (Draufsicht) und Kühlergrill, der mit hochklappt |
 | `src/formTools.js` | Gemeinsame Werkzeuge für Autos mit eigener Form-Datei: Vertiefungen, Leuchtentöpfe, Blechfugen |
 | `src/nsxForm.js` | Honda NSX nach Fotos: Maße, Scheiben, Leuchten, Klappscheinwerfer, Vertiefungen, Fugen, Spoiler, Spiegel |
 | `src/mx5Form.js` | Mazda MX-5 NA nach Fotos: Maße, Hardtop, Leuchten als Bauteile, Kühlermaul, Klappscheinwerfer, Fugen, Spiegel |
@@ -108,6 +109,7 @@ npm run build:single # eine einzige HTML-Datei nach dist-single/
 | `tools/karteneditor.html` | Karten-Editor für die neue, 4× größere Karte (Straßen, Zug, Wasser zeichnen; speichert `docs/karte/layout.json`) |
 | `tools/hauscheck.mjs` | Misst Lücken in den mittelhohen Häuserzeilen, zeichnet eine Karte von oben: `node tools/hauscheck.mjs bild.png 150 160 820 940 1.7` |
 | `tools/wingcheck.mjs` | Prüft die Heckflügel auf jedem Auto (lose Voxel, Bodenfreiheit): `node tools/wingcheck.mjs supra` |
+| `tools/haubecheck.mjs` | Prüft die aufklappbaren Hauben (lose Teile, Dicke, Symmetrie): `node tools/haubecheck.mjs supra` |
 | `tools/kitcheck.mjs` | Misst die Übergänge aller Bodykit-Teile (Stufen, Lücken): `node tools/kitcheck.mjs supra` |
 | `tools/carview.html` | Prüfansicht: Auto mit Teilen aus 6 Winkeln rendern (`setCar(car, teile, kofferraumOffen, zoom)` in der Konsole) |
 
@@ -115,6 +117,7 @@ Doku: [Kernidee](docs/kernidee.md) · [Sessions](docs/sessions/)
 
 ## Änderungen
 
+- 2026-12-25 – **Motorhauben wie in echt (alle 16 Autos):** Die Hinterkante biegt sich um die Windschutzscheibe, die Seitenlinien liegen weiter außen, Klappscheinwerfer sind eckig ausgeschnitten. Beim Öffnen klappt nur noch das dünne Blech hoch, ohne Wände, Radkästen oder Scheinwerfer. Bei Mercedes und BMW geht der Kühlergrill mit. Karo- und Carbon-Haube liegen genau auf dem Haubenumriss.
 - 2026-12-25 – **Neues Auto: Lancia Delta HF Integrale Evoluzione, nach Fotos und Maßzeichnung gebaut:** Kantiger Fünftürer mit Steilheck, ausgestellten Kotflügeln, vier runden Scheinwerfern, Lancia-Grill, echten Haubenschlitzen, Dachspoiler und Vielspeichenfelgen. Neuer quer eingebauter 2.0 16V Turbo mit eigenem Klang; 210 PS, 5,7 s auf 100, 220 km/h, 47.000 € (`src/deltaForm.js`).
 - 2026-12-25 – **Neues Auto: Subaru Impreza 22B STi (1998), nach Fotos gebaut:** zweitüriges Coupé mit breiten Kotflügeln, offener Haubenhutze und Luftauslässen, breiten Scheinwerfern hinter Glas, runden STi-Abdeckungen in der Stoßstange, großem Heckflügel und goldenen Felgen mit acht Gabelspeichen (Felge `bbs22`). Neuer Boxermotor EJ22G mit eigenem Motormodell und Klang, 280 PS, 4,7 s auf 100, 248 km/h, 97.000 €. Neue Farbe Sonic Blue als Serienlack (`src/imprezaForm.js`).
 - 2026-12-25 – **Neues Auto: Audi Sport Quattro (1984), nach Fotos gebaut:** kurzes, kantiges Coupé mit breiten Kotflügeln, tiefem Grill mit vier Ringen, hohlen Scheinwerfern, Einlässen mit Stegen, Haubenschlitzen, schwarzem Spoiler, dunklem Leuchtenband und weißen 15-Speichen-Felgen. Neuer 2.1 20V Turbo als Reihenfünfzylinder mit eigenem Motormodell und Fünfzylinder-Klang. 306 PS, 4,9 s auf 100, 250 km/h, 103.000 €. Neuer Lack „Tornadorot“ (`src/quattroForm.js`).

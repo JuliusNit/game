@@ -67,7 +67,7 @@ function details(K) {
   const { reg, I, X, Y, Zp, GX, GY, GZ, r, C, KF, KR, sideKit, upper, plain, st } = K, T = formTools(K), { mapF, mapB, front, back } = T;
   const J = (iy) => col(Y(iy)), full = Math.abs(r - V) < 1e-6, set = (ix, iy, iz, id) => { reg[I(ix, iy, iz)] = id === upper ? 1 : id ? 100 + id : 0; };
   const lamp = lampLayers(K, V), pocket = pocketTool(K, T);
-  closeSheet(K, 14.5 * V, 2.98, 4.25, 0.5);
+  closeSheet(K, 14.5 * V, 2.8, 4.25, 0.5);
 
   // --- Front ---
   // Scheinwerfer um die Ecke: klares Glas, innen Reflektor mit Birne, heller Steg, außen Standlicht
@@ -133,7 +133,7 @@ function details(K) {
         if (z < SC.z1 - 4 * V) reg[k] = 100 + C.INTAKE; else reg[k] = full && c === 2 && z < SC.z1 - V && z > SC.z1 - 2 * V ? 100 + C.HOUSING : 0;
         const u = I(ix, iy - 1, iz); if (z < SC.z1 - V && reg[u] === 1) reg[u] = 100 + C.INTAKE; }
       else if (!st.hoodStyle && z > VENT.z0 && c >= VENT.c0 && c <= VENT.c1) { let iy = GY - 1; while (iy > 2 && !reg[I(ix, iy, iz)]) iy--; if (reg[I(ix, iy, iz)] !== 1) continue;
-        reg[I(ix, iy, iz)] = 0; reg[I(ix, iy - 1, iz)] = 100 + (z > VENT.z1 - V ? C.INTAKE : C.PAINT2); } } }
+        reg[I(ix, iy, iz)] = 0; reg[I(ix, iy - 1, iz)] = z > VENT.z1 - V ? 100 + C.INTAKE : st.livery === 'checker' ? 1 : 100 + C.PAINT2; } } }
 }
 
 // Serienflügel: Sockel auf dem Heckdeckel mit dritter Bremsleuchte, geschwungene Seitenteile, Blatt oben dazwischen
@@ -175,7 +175,7 @@ function grooves(K) {
   for (let iy = 1; Y(iy) < 0.83; iy++) for (let ix = 0; ix < GX; ix++) { const c = col(X(ix)), j = col(Y(iy)); if (!full) break;
     if (!((c === 9 && j >= 11 && j <= 15) || (c === 15 && j >= 16) || (!KR && j === 10 && c <= 20))) continue;
     let iz = 0; while (iz < GZ / 2 && !g.get(ix, iy, iz)) iz++; if (Zp(iz) < 0.5) groove(ix, iy, iz, [0, 0, 1], C.PAINT2); }
-  if (!lidOpen) rim((x, z) => inLid(Math.abs(x), z), 2.95, 4.25);
+  if (!lidOpen) rim((x, z) => inLid(Math.abs(x), z), 2.75, 4.25);
   rim((x) => Math.abs(x) < 15 * V, 0.3, 0.74);
   arm(0.55, 2.86, 0.02, 2.99); arm(-0.08, 2.99, -0.58, 2.85); arm(0, 0.82, 0.42, 0.92);
   innenblech(K, { c0: 99, c1: 99, z0: 9, z1: 9 }, { z0: 0.74, z1: 3.06, yMin: 0.42 });
