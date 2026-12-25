@@ -1575,7 +1575,7 @@ export function buildCarModel(st, opts = {}) {
     // Einzelne Voxel, die unter der Haube frei in der Luft hingen, weg
     for (let iz = 1; iz < GZ - 1; iz++) for (let ix = 1; ix < GX - 1; ix++) { const q = ix + iz * GX, iy = unten[q] - 1; if (!blech[q] || iy < 1 || !g.get(ix, iy, iz)) continue;
       if (!g.get(ix + 1, iy, iz) && !g.get(ix - 1, iy, iz) && !g.get(ix, iy - 1, iz) && !g.get(ix, iy, iz + 1) && !g.get(ix, iy, iz - 1)) g.set(ix, iy, iz, 0); }
-    // Kühlergrill an der Haube (Mercedes, BMW) klappt mit hoch
+    // Kühlergrill an der Haube (Mercedes) klappt mit hoch
     const grill = bayKind === 'front' && haube?.grill ? (ix, iy, iz) => haube.grill(Math.abs(X(ix)), Y(iy), Zp(iz)) : null;
     if (grill) for (let iz = 0; iz < GZ; iz++) for (let iy = 0; iy < GY; iy++) for (let ix = 0; ix < GX; ix++) { if (!grill(ix, iy, iz) || hg.get(ix, iy, iz)) continue;
       const id = cl.reg[I(ix, iy, iz)] !== 1 && cl.g.get(ix, iy, iz); if (id) { g.set(ix, iy, iz, 0); hg.set(ix, iy, iz, id); n++; } }

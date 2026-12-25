@@ -164,9 +164,9 @@ function grooves(K) {
     groove(outer(iy - 1, iz, s), iy - 1, iz, [-s, 0, 0], () => true); g.set(ix + s, iy, iz, C.CHROME); } }
   lidGroove(); lidGroove('rear');
   faceLines([[[0.62, 0.8], [0.62, 0.6], [0, 0.6]]], -1);
-  // BMW-Emblem auf der Haubenspitze
+  // BMW-Emblem auf der Nase vor der Haube, bleibt beim Öffnen am Auto
   const top = (ix, iz) => { let q = GY - 1; while (q > 0 && !g.get(ix, q, iz)) q--; return q; }, m = GX / 2, z0 = Math.floor((4.58 + PAD) / r);
-  if (!K.lidOpen) for (const [a, c, id] of [[-1, 0, C.HOSE], [0, 0, C.LABEL], [-1, 1, C.LABEL], [0, 1, C.HOSE]]) { const q = top(m + a, z0 + c); if (q > 8) g.set(m + a, q, z0 + c, id); }
+  for (const [a, c, id] of [[-1, 0, C.HOSE], [0, 0, C.LABEL], [-1, 1, C.LABEL], [0, 1, C.HOSE]]) { const q = top(m + a, z0 + c); if (q > 8) g.set(m + a, q, z0 + c, id); }
   // Wischer liegen flach unten in der Scheibe
   const wipe = (xa, za, xb, zb) => { for (let i = 0; i <= 60; i++) { const ix = Math.floor((xa + (xb - xa) * i / 60) / r + GX / 2), iz = Math.floor((za + (zb - za) * i / 60 + PAD) / r), q = top(ix, iz); if (q > 0 && g.get(ix, q, iz) === C.GLASS) g.set(ix, q, iz, C.HEATER); } };
   wipe(0.56, 3.13, 0.02, 3.22); wipe(-0.06, 3.13, -0.56, 3.22);
