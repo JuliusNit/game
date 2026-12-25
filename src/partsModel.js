@@ -242,7 +242,7 @@ function beltDrive(g, z, pulleys) {
 // Einzelrohr-Krümmer, Steuerdeckel mit Nockenwellen-Buckeln, Schwingungsdämpfer, Lichtmaschine, Servopumpe, Klima,
 // Ölfilter, Peilstab, Motorlager, Getriebeflansch hinten.
 function inline(g, eng, o) {
-  const n = eng.layout === 'I6' ? 6 : 4, L = n * 2 + 3, cx = 10; // cx 10: Ansaugseite (Sammler, Luftkasten, Filter) liegt links noch im Raster
+  const n = { I6: 6, I5: 5 }[eng.layout] || 4, L = n * 2 + 3, cx = 10; // cx 10: Ansaugseite (Sammler, Luftkasten, Filter) liegt links noch im Raster
   const z0 = 3, z1 = z0 + L - 1, C = 2 * cx + 1, Z0 = 2 * z0, Z1 = 2 * z1 + 1, Zm = (Z0 + Z1 + 1) / 2;
   const cyl = (i) => 2 * (z0 + 2 + i * 2) + 1;
   const dohc = !eng.tall && !['m102', 'm30'].includes(o.id);
@@ -466,7 +466,7 @@ function intakeParts(g, eng, info, kind) {
   if (kind === 'itb') {
     // Ansaugtrompeten: je Zylinder ein Chrom-Trichter, echt hohl (Wand 1 Voxel), oben ausgestellt mit Rand,
     // unten im Schacht die dunkle Drosselklappe; darunter die Alu-Drosselkörper-Leiste mit Gestänge
-    const n = L === 'I6' ? 6 : L === 'V12' ? 12 : L === 'V10' ? 10 : L === 'V8' ? 8 : L === 'V6' ? 6 : L === 'ROT' ? 2 : 4;
+    const n = L === 'I6' ? 6 : L === 'I5' ? 5 : L === 'V12' ? 12 : L === 'V10' ? 10 : L === 'V8' ? 8 : L === 'V6' ? 6 : L === 'ROT' ? 2 : 4;
     const C6 = info.cx * 2 + 1;                                                                   // Boxer: je Bank drei Trompeten über den Ansaugrohren
     const rows = L === 'B6' || L === 'B4' ? [2 * C6 - 1 - (C6 + 9), C6 + 9] : (L === 'V8' || L === 'V6' ? [info.cx - 1, info.cx + 1] : [ix + 1]).map((xr) => xr * 2 + 1);
     const per = Math.ceil(n / rows.length), y0 = (top - 2) * 2, y1 = (top + 1) * 2 + 1 - (info.itbTrim || 0); // itbTrim: kürzer unter flachen Hauben

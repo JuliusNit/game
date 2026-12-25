@@ -332,6 +332,7 @@ export const PAINTS = [
   { name: 'Nardograu', color: 0x7c8084, price: 600 },
   { name: 'Kreide', color: 0xbdbcb2, price: 600 },
   { name: 'Rauchsilber', color: 0xa8977a, price: 500 },
+  { name: 'Tornadorot', color: 0xd3161c, price: 400 },
   { name: 'Sonic Blue', color: 0x1262c4, price: 700 },
 ];
 // Unterboden-Neon: auch hier nur anhängen (Index im Spielstand)
