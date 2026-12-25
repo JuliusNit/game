@@ -13,6 +13,7 @@ import { B } from '../blocks.js';
 import { BLOCKNUMMERN, NEU_ID, NEU_HAUS, HW_HAUS } from './blocknummern.js';
 import { planTower } from './hochhaus.js';
 import { planMid } from './mittelhaus.js';
+import { planCafe, HAUS_WEG, HAUS_CAFE } from './cafeplatz.js';
 import { planHall, planFence } from './lagerhalle.js';
 import { planFab } from './fabrik.js';
 import { planKlein } from './kleinhaus.js';
@@ -1615,8 +1616,17 @@ export function buildHouses(W) {
       break;
     }
   }
+  // Café-Platz (cafeplatz.js; Julius, 2026-12-25): das orange Eckhaus fällt weg; alle Hausnummern und Höfe bleiben
+  for (const Q of rows) {
+    const p = Q.pend.find((p) => inside(p.q, ...HAUS_WEG)); if (!p) continue;
+    Q.pend.splice(Q.pend.indexOf(p), 1); Q.placed.splice(Q.placed.findIndex((k) => k.q === p.q), 1);
+    footprints.splice(footprints.findIndex((f) => f[0] === p.q), 1); markCells(p.q, (c) => { mask[c] = 0; });
+    stats.mid--; stats.houses--; break;
+  }
   // Jetzt stehen die Hofeinfahrten fest: Häuserzeilen planen (Fenster und Vorsprünge auch zur neuen Lücke hin)
   for (const Q of rows) { curBl = Q.bl.id; if (Q.Y) for (const p of Q.pend) p.yg = Math.min(p.yg, Q.Y.y - 0.15); planPend(Q.placed, Q.pend, Q.Z.set + Q.ins); }
+  const cafeHaus = towers.find((T) => T.mid && inside(T.E.map((e) => [e.px, e.pz]), ...HAUS_CAFE));
+  if (cafeHaus) cafeHaus.cafe = planCafe(cafeHaus);
   const shopOrte = [];
   // Läden im Erdgeschoss bestehender Mittelhäuser, gut über die Stadt verteilt, Stile gemischt
   {
@@ -1702,5 +1712,5 @@ export function buildHouses(W) {
   stats.ms = Math.round(performance.now() - t0);
   if (W.hausTest) W.hausTest = { F, lab, blocks, dA, yards, ZONE };   // Prüfskript tools/hauscheck.mjs
   stats.towers = towers.length; stats.houses -= removed;
-  return { group, mask, stats, bankLoops, towers, walk, pave: pv, orte, footprints };
+  return { group, mask, stats, bankLoops, towers, walk, pave: pv, orte, footprints, cafe: cafeHaus?.cafe };
 }

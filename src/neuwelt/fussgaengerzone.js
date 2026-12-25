@@ -6,6 +6,7 @@ import { B, PALETTE } from '../blocks.js';
 import { hash3 } from '../voxel.js';
 import { FONT, textWidth } from '../pixelfont.js';
 import * as L from './layout.js';
+import { PLATZ, inPlatz, platzTeile, platzBaum, platzLampen, platzBelag, tischOps } from './cafeplatz.js';   // Café-Platz Oststadt: gleiche Bauteile
 
 const Y0 = L.G + 0.12;                 // Pflasterhöhe wie der Boden der Häuserblöcke (welt.js terrainVox)
 const reg = (id, color, extra = {}) => { PALETTE[id] = { color, ...extra }; return id; };
@@ -63,6 +64,9 @@ for (const [q, [x0, z0, x1, z1, offenN, offenS]] of TEILE.entries()) {
     for (const sg of [-1, 1]) { add('rondell', xm + sg * 7, zm); baeume.push([xm + sg * 7, zm]); }
   }
 }
+
+for (const t of platzTeile) plan.push({ ...t });
+baeume.push(platzBaum); for (const [x, z, a] of platzLampen) lampen.push([x, z, a / 2]);
 
 // ---------- Bauteile: Säule an (u quer, w nach vorn) ----------
 // P(y0, y1, Material); H = halbe Voxelbreite: dünne Teile bleiben auch in groben Fernstufen eine Säule breit
@@ -129,6 +133,17 @@ const TEIL = {
     if (Math.abs(s) > 0.16 && (v < 0.6 || v > 0.93)) P(0, 0.42, EISEN);
     if (v > 0.93) { if (Math.abs(s) > 0.16) P(0.47, 0.92, EISEN); else { P(0.6, 0.7, HOLZ); P(0.78, 0.9, HOLZ); } }
   } },
+  tisch: { r: 1.6, h: 1.2, hr: 1.05, f(u, w, P, x, z, T) {   // Café-Platz: Tisch mit Tassen, Schirm nur bei T.schirm
+    if (T.schirm) TEIL.cafe.f(u, w, P, x, z, T);
+    tischOps(u, w, T.g, H, P);
+  } },
+  hecke: { r: 1.4, h: 2.3, f(u, w, P, x, z, T) {
+    const m = Math.max(Math.abs(u) - T.w / 2, Math.abs(w) - T.d / 2); if (m > 0) return;
+    P(0, 0.4, STEIN); if (m > -0.1) { P(0.4, 0.46, KANTE); return; }
+    if (m > -0.15 && hash3(Math.floor(x * 12), 4, Math.floor(z * 12)) < 0.4) { P(0.4, 0.46, ERDE); return; }   // buschiger Rand
+    const yt = 2.1 + 0.2 * hash3(Math.floor(x * 8), 9, Math.floor(z * 8));
+    for (let y = 0.4; y < yt; y += 0.125) P(y, Math.min(yt, y + 0.125), hash3(Math.floor(x * 8), Math.round(y * 8), Math.floor(z * 8)) < 0.3 ? B.CONT_GREEN : GRUEN);
+  } },
   stand: { r: 2.2, h: 2.6, bw: 2.9, bd: 1.9, f(u, w, P, x, z, T) {
     const a = Math.abs(u); if (a > 1.6 || w < -1.1 || w > 1.45) return;
     const y = 2.62 - (w + 1.1) * 0.17, m = Math.floor((u + 1.6) / 0.4) % 2 ? WEISS : BUNT[T.k % 4];
@@ -191,6 +206,7 @@ for (const T of plan) T.bb = [T.x - TEIL[T.t].r, T.z - TEIL[T.t].r, T.x + TEIL[T
 // ---------- Pflaster ----------
 const RAND = 3.5;   // Flächen reichen unter den glatten Gehweg
 export function fuzoAt(x, z) { return L.FUZO.findIndex(([x0, z0, x1, z1]) => x > x0 - RAND && x < x1 + RAND && z > z0 - RAND && z < z1 + RAND); }
+export { inPlatz, platzBelag, PLATZ };
 export function fuzoBelag(q, x, z) {
   const [x0, z0, x1, z1] = L.FUZO[q], e = Math.min(x - x0, x1 - x, z - z0, z1 - z), xm = (x0 + x1) / 2, zm = q === 1 ? 733.5 : (z0 + z1) / 2;   // Muster des Südplatzes um den Brunnen
   if (e < 0.75) return B.COBBLE;                                                         // Band an der Bordkante
@@ -204,7 +220,7 @@ export function fuzoBelag(q, x, z) {
 // ---------- Voxel einer Kachel ----------
 export function fuzoVox(C) {
   const V = C.V, X0 = C.x0, Z0 = C.z0, X1 = X0 + C.n / V, Z1 = Z0 + C.n / V;
-  if (fuzoAt((X0 + X1) / 2, (Z0 + Z1) / 2) < 0 && !L.FUZO.some(([a, b, c, d]) => a < X1 + 3 && c > X0 - 3 && b < Z1 + 3 && d > Z0 - 3)) return;
+  if (fuzoAt((X0 + X1) / 2, (Z0 + Z1) / 2) < 0 && !L.FUZO.some(([a, b, c, d]) => a < X1 + 3 && c > X0 - 3 && b < Z1 + 3 && d > Z0 - 3) && !(PLATZ[0] < X1 + 3 && PLATZ[2] > X0 - 3 && PLATZ[1] < Z1 + 3 && PLATZ[3] > Z0 - 3)) return;
   H = 0.5 / V;
   const yb = Math.round(Y0 * V);
   for (const T of plan) {
@@ -229,7 +245,7 @@ export function fuzoWaende() {
   for (const T of plan) {
     const D = TEIL[T.t], h = T.r % 2;
     let a = T.w || D.bw || (D.hr || D.r) * 2, b = T.d || D.bd || (D.hr || D.r) * 2; if (h) [a, b] = [b, a];
-    if (T.t === 'brunnen' || T.t === 'rondell' || T.t === 'cafe') { out.push([Array.from({ length: 16 }, (_, i) => [T.x + Math.cos(i * Math.PI / 8) * a / 2, T.z + Math.sin(i * Math.PI / 8) * a / 2]), D.h]); continue; }
+    if (T.t === 'brunnen' || T.t === 'rondell' || T.t === 'cafe' || T.t === 'tisch') { out.push([Array.from({ length: 16 }, (_, i) => [T.x + Math.cos(i * Math.PI / 8) * a / 2, T.z + Math.sin(i * Math.PI / 8) * a / 2]), D.h]); continue; }
     out.push([[[T.x - a / 2, T.z - b / 2], [T.x + a / 2, T.z - b / 2], [T.x + a / 2, T.z + b / 2], [T.x - a / 2, T.z + b / 2]], D.h]);
   }
   return out;
@@ -237,11 +253,12 @@ export function fuzoWaende() {
 export const fuzoWege = () => wege;
 
 // ---------- Karte ----------
-const KF = { cafe: 1.5, stand: 1.6, rondell: 0, kuebel: 0 };
+const KF = { cafe: 1.5, tisch: 1.1, stand: 1.6, rondell: 0, kuebel: 0 };
 let karte = null;
 export function fuzoKarte(x, z) {
-  const q = fuzoAt(x, z); if (q < 0) return -1;
-  const [x0, z0, x1, z1] = L.FUZO[q]; if (x < x0 || x > x1 || z < z0 || z > z1) return -1;
+  const q = fuzoAt(x, z);
+  if (q < 0) { if (!inPlatz(x, z)) return -1; }
+  else { const [x0, z0, x1, z1] = L.FUZO[q]; if (x < x0 || x > x1 || z < z0 || z > z1) return -1; }
   if (!karte) {
     karte = [];
     for (const T of plan) {

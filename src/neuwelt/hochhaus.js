@@ -14,6 +14,7 @@
 // towerVox malt die Türme spaltenweise in eine Kachel (wie bankhaus.js).
 import { PALETTE, T as TX } from '../blocks.js';
 import { midOps, midLOD } from './mittelhaus.js';
+import { cafeOps, cafeLOD } from './cafeplatz.js';
 import { gewVox } from './lagerhalle.js';
 import { fabVox } from './fabrik.js';
 import { kleinVox } from './kleinhaus.js';
@@ -380,7 +381,7 @@ let COL = new Uint8Array(4096), PTS = new Int32Array(1024);
 export function towerVox(C, list) {
   if (!list || !list.length) return;
   const V = C.V, ops = [];
-  LW = 0.5 / V; GT = Math.max(2 / 24, 1.01 / V); RT = Math.max(0.1, 1.01 / V); midLOD(V); ortLOD(V);
+  LW = 0.5 / V; GT = Math.max(2 / 24, 1.01 / V); RT = Math.max(0.1, 1.01 / V); midLOD(V); ortLOD(V); cafeLOD(V);
   const Pf = (a, b, m) => { ops.push(a, b, m); };
   const x0 = C.x0, z0 = C.z0, X1 = x0 + C.n / V, Z1 = z0 + C.n / V;
   for (const T of list) {
@@ -399,6 +400,7 @@ export function towerVox(C, list) {
       if (T.deko) dekoOps(T, x, z, Pf);   // Garagen, Autos, offene Hausgaragen (orte.js)
       else if (T.mid) midOps(T, x, z, Pf); else towerOps(T, x, z, Pf);   // mittelhohe Häuser: mittelhaus.js
       if (T.laden) ladenOps(T.laden, x, z, Pf);   // Laden im Erdgeschoss (orte.js)
+      if (T.cafe) cafeOps(T.cafe, x, z, Pf);   // Café am Café-Platz (cafeplatz.js)
       if (T.down) for (const d of T.down) downOps(d, x, z, Pf);   // Fassade bis zum tieferen Hof (orte.js)
       if (!ops.length) return;
       const no = ops.length / 3;

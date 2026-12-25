@@ -11,6 +11,7 @@ import { buildHouses } from './haeuser.js';
 import * as L from './layout.js';
 import { riverwalkStep, riverwalkTops } from './promenade.js';
 import { fuzoWaende, fuzoWege } from './fussgaengerzone.js';
+import { PLATZ, F0, inViereck } from './cafeplatz.js';
 import { hallStep } from './lagerhalle.js';
 import { buildGraph } from '../citygen.js';
 import { finishPath, pathAt, slicePath, CLS as OLDCLS } from '../geo.js';
@@ -84,6 +85,13 @@ export class SpielWelt {
           const q = [[0, 0], [g.L, 0], [g.L, g.D * sg], [0, g.D * sg]].map(([a, b]) => [g.o[0] + g.t[0] * a + g.n[0] * b, g.o[1] + g.t[1] * a + g.n[1] * b]);
           if (q.every(inb)) { fill(q); break; }
         }
+      }
+    }
+    const cafe = this.hs.cafe;   // Café-Platz: Raum im Haus begehbar, Theke und Tische fest
+    if (cafe) { for (const q of cafe.frei) fill(q, 0); for (const [q, h] of cafe.fest) fill(q, h >= 30 ? 1 : Math.round(h * 10)); this.gaeste = cafe.leute;
+      // Bodenhöhe: Pflaster des Platzes, Holzboden im Café
+      for (let z = Math.floor(PLATZ[1]); z < PLATZ[3]; z++) for (let x = Math.floor(PLATZ[0]) - 8; x < PLATZ[2]; x++) {
+        const drin = inViereck(cafe.frei[0], x + 0.5, z + 0.5); if (drin || x + 0.5 > PLATZ[0]) gnd[x + N * z] = cafe.y + (drin ? F0 : 0.125);
       }
     }
     fill(L.BANKHAUS.poly);
@@ -230,6 +238,8 @@ export class SpielWelt {
     if (T) { const h = hallStep(T, x, z); if (h !== null) return isNaN(h) ? this.groundAt(x, z) : h; }
     return this.topAt(x, z, y);
   }
+  // Höchste Kamerahöhe für jemanden im Café (unter Türsturz und Markise), sonst Infinity
+  kameraMax(x, z) { const c = this.hs.cafe; return c && c.frei.some((q) => inViereck(q, x, z)) ? c.y + 1.95 : Infinity; }
   // Boden g samt Haus oder Hindernis an (x, z)
   wandAt(x, z, g, c) {
     const f = this.fine[Math.floor(x * 2) + 2 * N * Math.floor(z * 2)];

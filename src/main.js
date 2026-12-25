@@ -11,6 +11,7 @@ import { Sky, Clouds, SkidMarks, LampGlow, waterTime } from './effects.js';
 import { GameClock, smoothstep } from './time.js';
 import { SEASON, seasonState, applySeasonUniforms, Weather } from './seasons.js';
 import { Traffic } from './traffic.js';
+import { CafeGaeste } from './neuwelt/cafegaeste.js';
 import { Railway, Train, TrafficLights, Cacti, Pedestrians } from './worldfx.js';
 import { Nav } from './nav.js';
 import './textures.js';
@@ -142,7 +143,7 @@ city.add(sun, sun.target);
 const garage = new Garage();
 let spawnPool = [];
 let streamWarm = false, cityFrames = 0;
-let world, worldMesh, minimapBg, lights, railway, train, cacti, peds, nav, drag, races;
+let world, worldMesh, minimapBg, lights, railway, train, cacti, peds, gaeste, nav, drag, races;
 let mode = 'garage';
 let stats = computeStats(state);
 let player, playerModel;
@@ -822,6 +823,7 @@ function init() {
   rennLinien = new RennLinien(races.pool);
   peds = new Pedestrians(city, world, NEUWELT ? 40 : 26);
   if (NEUWELT) peds.zug = train;
+  if (world.gaeste) gaeste = new CafeGaeste(city, world.gaeste);
   // Spawnpunkte für Polizei überall im Straßennetz
   spawnPool = [...world.roadPoints];
   for (const e of world.graph.edges) for (let s = 15; s < e.len - 15; s += 30) { const q = e.path.pts[Math.min(e.path.pts.length - 1, Math.round(s * 2))]; if (world.isRoad(q.x, q.z, q.y) && !world.isWater(q.x, q.z)) spawnPool.push({ x: q.x, z: q.z, y: world.topAt(q.x, q.z, q.y + 0.5) }); }
@@ -2620,6 +2622,7 @@ function updateFootCamera(dt) {
   const dist = camState.footDist ?? FOOT_DIST[state.cam ?? 1] ?? 7, p = camState.pitch;
   const head = f.y + 1.5;
   const target = new THREE.Vector3(f.x - Math.sin(camState.yaw) * Math.cos(p) * dist, head + Math.sin(p) * dist, f.z - Math.cos(camState.yaw) * Math.cos(p) * dist);
+  if (world.kameraMax) target.y = Math.min(target.y, world.kameraMax(f.x, f.z));   // im Café: durch die Tür schauen statt über das Dach
   const base = new THREE.Vector3(f.x, head, f.z);
   for (let k = 1; k <= 12; k++) {
     const q = k / 12, px = base.x + (target.x - base.x) * q, pz = base.z + (target.z - base.z) * q, py = base.y + (target.y - base.y) * q;
@@ -3106,6 +3109,7 @@ function updateCity(dt, t) {
   if (train.collide(player, (imp) => { camState.shake = 1; audio.burst(0.5, 120, 0.6); })) endDrift(true);
   for (const p of police) train.collide(p.car);
   peds.update(dt, player, NEUWELT || player.x > CMIN - 20 && player.x < CMAX + 20 && player.z > CMIN - 20 && player.z < CMAX + 20);
+  if (gaeste) gaeste.update(dt, player);
   intro.leute(peds.peds); lief.passanten(peds.peds);
   updateRoute(dt);
   const rideT = game.onTruck, ride0 = rideT && { x: rideT.x, z: rideT.z, y: rideT.y, h: rideT.heading };
