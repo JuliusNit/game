@@ -275,7 +275,7 @@ export class StreetRaces {
       const wall = (spot.wall ||= new Rennbarriere(line, world)).build(city);
       wall.show(0);
       // Fußgänger bleiben draußen, Ampeln mitten auf der Strecke verschwinden solange
-      world.gesperrt = (x, z, y) => { const i = (this.race?.me.idx || 0) + wall.E; return wall.dist(x, z, i - 80, i + 260, y) < 0.6 || bogen.nah(x, z); };
+      world.gesperrt = (x, z, y) => { const i = (this.race?.me.idx || 0) + wall.E; return wall.dist(x, z, i - 80, i + 260, y) < 0.6 || wall.nah(x, z, i - wall.E) || bogen.nah(x, z); };
       this.c.lights?.ausblenden((h) => wall.dist(h.x, h.z, 0, wall.M.length, h.y) < 0.3);
       this.race = { start: ps, on: ps.i, spot, bet, wall, bogen, laps, lap: 1, lapT: 0, bestLap: null, ci: this.myClass(), line, route, total, racers, flag, cps, cp: 0, phase: 'count', clock: 0, me: { me: true, car: player, idx: ps.i, s: line.cum[ps.i], lat: 0, off: 0, done: null, drift: 0 }, last: -1, near: [], nearT: 0 };
       // abgesperrte Strecke: gar kein Verkehr, Autos in den Seitenstraßen warten vor den Reifen
@@ -421,7 +421,7 @@ export class StreetRaces {
       const voll = (q) => R.racers.some((o) => !o.weg && Math.hypot(o.car.x - q.x, o.car.z - q.z) < 5.5);
       for (let k = i; k >= Math.max(0, i - 40); k--) if (!voll(P[k])) { i = k; break; }
       const q = P[i];
-      R.on = i; player.bandeAus = false;
+      R.on = i; player.bandeVor = null;
       if (R.me.done == null) { R.me.idx = i; track(R.me, R.line, q.x, q.z, 0); }
       return { x: q.x, z: q.z, y: world.topAt(q.x, q.z, q.y + 0.6) + 0.3, h: Math.atan2(q.dx, q.dz) };
     }

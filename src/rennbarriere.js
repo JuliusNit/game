@@ -1,11 +1,12 @@
-// Absperrung der Straßenrennen (Julius, 2026-12-23): steht nur während des Rennens
-// und nur in den Kurven (zu[i]); Geraden sind an den Seiten offen, dort gibt es auch keine Kollision.
-//   Bande     rot-weiße Leitwand an beiden Rändern der Kurve, auch quer vor Seitenstraßen in der Kurve
-//   Pfeile    leuchtende Winkel (nur die zwei Striche, kein Schaft) auf der Bande am äußeren Kurvenrand, in Fahrtrichtung
-//   Reifen    Stapel hinter der Bande überall dort, wo die Straße weiterginge
-// Die Grenze ist ein Schlauch um die Fahrbahn-Mitte der Rennlinie (rennlinie.js): links al[i], rechts ar[i] Meter.
-// Kollision rechnet mit demselben Schlauch (kein Durchtunneln). Kreuzt sich die Strecke selbst, gilt für jedes Auto
-// nur das Stück um seine eigene Position; angezeigt wird das Stück des Spielers.
+// Absperrung der Straßenrennen (Julius, 2026-12-23): steht nur während des Rennens und nur in den Kurven.
+// Seit 2026-12-25 nur noch am äußeren Kurvenrand (innen offen), dafür von Hauswand zu Hauswand:
+//   Bande      rot-weiße Leitwand am äußeren Rand der Kurve, auch quer vor Seitenstraßen
+//   Abschluss  an beiden Enden läuft die Bande im Bogen über den Gehweg bis an Haus, Mauer oder Geländer (abschluss())
+//   Pfeile     leuchtende Winkel (nur die zwei Striche, kein Schaft) auf der Bande, in Fahrtrichtung
+//   Reifen     Stapel hinter der Bande überall dort, wo die Straße weiterginge
+// Der Rand der Strecke ist ein Schlauch um die Fahrbahn-Mitte der Rennlinie (rennlinie.js): links al[i], rechts ar[i] Meter.
+// Kollision rechnet mit den Banden-Elementen selbst (collide, kein Durchtunneln). Kreuzt sich die Strecke selbst, gilt für
+// jedes Auto nur das Stück um seine eigene Position; angezeigt wird das Stück des Spielers.
 import * as THREE from 'three';
 import { VoxGrid, MATERIALS } from './voxel.js';
 import { carBody, writeCar, knock, resolve } from './physics.js';
@@ -20,9 +21,13 @@ const WEICH = 0.35;      // so viel der Drehung aus einem Stoß bleibt übrig
 const INNEN = 1.5;       // Meter, um die die Bande an engen Innenecken zurücksteht
 const MAST = 0.65;       // Abstand Streckengrenze–Mast (Bande steht dazwischen)
 const PUSH = 0.25;       // Mitte der Bande hinter der Streckengrenze
+const ECKEN = [[1, 1], [1, -1], [-1, 1], [-1, -1], [0, 1], [0, -1], [0.5, 1], [0.5, -1], [-0.5, 1], [-0.5, -1], [1, 0], [-1, 0]];
 const VOR = 14, NACH = 24;   // Verlängerung vor dem Start und hinter dem Ziel
 const KURVE = [10, 8];   // so viele Meter vor und nach der Kurve steht die Bande schon bzw. noch
-const DICK = 0.5, REIF = 1.7;   // Außenseite der Bande bzw. der Reifen hinter der Streckengrenze
+const DICK = 0.25, REIF = 1.45; // halbe Dicke der Bande bzw. Außenseite der Reifen, ab Mitte der Bande
+const SUCH = 45;         // so viele Meter darf die Bande länger werden, bis neben ihr ein Haus zum Anschließen steht
+const FREI = 10;         // Länge des Abschlusses, wo weit und breit kein Haus steht
+const QUER = 110;        // längster Abschluss von der Strecke bis zur Hauswand
 
 // Streckengrenze quer zur Mitte: Bordstein bis Bordstein (Mittelstreifen bis 3 m zählt mit, feste Wände nicht);
 // Einmündungen bis 26 m Breite werden übergangen, dort läuft die Grenze gerade weiter
@@ -87,14 +92,20 @@ export class Rennbarriere {
   constructor(line, world) {
     this.world = world;
     this.extend(line);
-    // Streckenmeter mit Absperrung: nur die Kurven
-    this.zu = new Uint8Array(this.M.length);
-    for (const t of this.turns()) this.zu.fill(1, Math.max(0, t.i0 - KURVE[0]), t.i1 + KURVE[1] + 1);
-    for (let i = 0, z = -99; i < this.zu.length; i++) if (this.zu[i]) { if (i - z < 12) this.zu.fill(1, z, i); z = i; }   // Kurve direkt an Kurve: kein Loch dazwischen
-    this.reif = new Uint8Array(this.M.length);   // Bit 1/2: hinter der linken/rechten Bande stehen Reifen
+    // Streckenmeter mit Absperrung, je Seite (Bit 1 links, 2 rechts): nur der äußere Rand der Kurven
+    const n = this.M.length; this.zu = new Uint8Array(n); this.zonen = [];
+    for (const sg of [-1, 1]) {
+      let z = null;
+      for (const t of this.turns()) {
+        if (t.sg === sg) continue;   // Rechtskurve: außen links
+        const a = Math.max(0, t.i0 - KURVE[0]), b = Math.min(n - 1, t.i1 + KURVE[1]);
+        if (z && a - z.b < 12) z.b = b; else this.zonen.push(z = { sg, a, b });   // Kurve direkt an Kurve: kein Loch dazwischen
+      }
+    }
     const plan = this.plan();
     this.stats = { bande: plan.wall.length, pfeile: plan.arrow.length, reifen: plan.tire.length + plan.tireH.length };
     this.items = plan;
+    this.quer = plan.wall.filter((w) => w.quer);
   }
   // Strecke vorn und hinten gerade verlängern, solange dort Fahrbahn ist
   extend(line) {
@@ -127,6 +138,20 @@ export class Rennbarriere {
     }
     return best;
   }
+  // liegt (x, z) in irgendeinem Durchgang auf der Strecke? (1-m-Raster, einmal gefüllt)
+  aufStrecke(x, z, y) {
+    if (!this.raster) {
+      this.raster = new Map();
+      this.M.forEach((m, j) => {
+        const R = Math.max(this.l[j], this.r[j]) + 0.7;
+        for (let a = Math.floor(m.x - R); a <= m.x + R; a++) for (let b = Math.floor(m.z - R); b <= m.z + R; b++) {
+          const dx = a + 0.5 - m.x, dz = b + 0.5 - m.z; if (Math.hypot(dx, dz) > (dz * m.dx - dx * m.dz > 0 ? this.r[j] : this.l[j])) continue;
+          const k = a * 8192 + b, o = this.raster.get(k); if (!o) this.raster.set(k, [m.y]); else if (o.every((q) => Math.abs(q - m.y) > 2)) o.push(m.y);
+        }
+      });
+    }
+    return !!this.raster.get(Math.floor(x) * 8192 + Math.floor(z))?.some((q) => Math.abs(q - y) < 3);
+  }
   // andere Durchgänge derselben Stelle: Streckenmeter, an denen (x, z) auf oder direkt an der Strecke liegt
   others(x, z, y, i, pad) {
     const out = [], { M, l, r } = this;
@@ -144,7 +169,7 @@ export class Rennbarriere {
 
   // ---------------------------------------------------------------- Aufstellung
   plan() {
-    const { M, l, r, world: W } = this, n = M.length, wall = [], arrow = [], tire = [];
+    const { M, l, r, world: W } = this, n = M.length, ketten = [], wall = [], arrow = [], tire = [];
     const grid = new Map(), cell = (x, z) => Math.floor(x) * 8192 + Math.floor(z);
     const freeSpot = (x, z, i) => {   // Reifenstapel mit Abstand (nur gegen Stapel desselben Durchgangs)
       for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (const t of grid.get(cell(x + a, z + b)) || []) if (Math.abs(t.i - i) < FAR && Math.hypot(t.x - x, t.z - z) < 0.7) return false;
@@ -155,8 +180,11 @@ export class Rennbarriere {
     // eine Kette von Randpunkten { x, z, y, i, nx, nz (nach außen) } bestücken
     const dress = (P, sg) => {
       if (P.length < 2) return;
+      const kette = ketten.push(P);
       // glätten (Enden bleiben), Weg aufsummieren
       P = P.map((p, k) => { const w = Math.min(6, k, P.length - 1 - k); let x = 0, z = 0, y = 0; for (let q = k - w; q <= k + w; q++) { x += P[q].x; z += P[q].z; y += P[q].y; } const c = 2 * w + 1; return { ...p, x: x / c, z: z / c, y: y / c }; });
+      // Außenseite aus dem Verlauf: die Kette läuft in Fahrtrichtung, außen liegt auf Seite sg
+      P.forEach((p, k) => { const a = P[Math.max(0, k - 1)], b = P[Math.min(P.length - 1, k + 1)], L = Math.hypot(b.x - a.x, b.z - a.z); if (L > 1e-3) { p.nx = -(b.z - a.z) / L * sg; p.nz = (b.x - a.x) / L * sg; } });
       const cum = [0]; for (let k = 1; k < P.length; k++) cum.push(cum[k - 1] + Math.hypot(P[k].x - P[k - 1].x, P[k].z - P[k - 1].z));
       const total = cum[cum.length - 1]; if (total < 0.4) return;
       let h = 1;
@@ -164,19 +192,20 @@ export class Rennbarriere {
         while (h > 1 && cum[h - 1] > s) h--; while (h < P.length - 1 && cum[h] < s) h++;
         const a = P[h - 1], b = P[h], t = Math.max(0, Math.min(1, (s - cum[h - 1]) / Math.max(1e-6, cum[h] - cum[h - 1]))), f = (k) => a[k] + (b[k] - a[k]) * t;
         const L = Math.hypot(f('nx'), f('nz')) || 1;
-        return { x: f('x'), z: f('z'), y: f('y'), i: t < 0.5 ? a.i : b.i, nx: f('nx') / L, nz: f('nz') / L };
+        return { x: f('x'), z: f('z'), y: f('y'), i: t < 0.5 ? a.i : b.i, quer: !!(a.quer && b.quer), nx: f('nx') / L, nz: f('nz') / L };
       };
       const N = Math.max(1, Math.round(total / MOD));
-      let a = at(0);
+      let a = at(0); const w0 = wall.length;
       for (let k = 1; k <= N; k++) {
         const b = at(total * k / N), c = at(total * (k - 0.5) / N);
-        wall.push({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, z: (a.z + b.z) / 2, dx: b.x - a.x, dy: b.y - a.y, dz: b.z - a.z, i: c.i, alt: this.others(c.x, c.z, c.y, c.i, 0.6) });
+        wall.push({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, z: (a.z + b.z) / 2, dx: b.x - a.x, dy: b.y - a.y, dz: b.z - a.z, i: c.i, nx: -(b.z - a.z) * sg, nz: (b.x - a.x) * sg, quer: c.quer, kette, alt: this.others(c.x, c.z, c.y, c.i, 0.6) });
         a = b;
       }
       // Reifen: zwei Reihen hinter der Bande, wo dort Fahrbahn weitergeht
       // (weit genug offen, schmale Reste neben der Bande bleiben leer; Lücken bis 9 m dazwischen werden gefüllt)
       const offen = []; for (let s = 0.35; s < total; s += 0.1) { const p = at(s); offen.push(fahrbahn(W, p.x + p.nx * 2.2, p.z + p.nz * 2.2, p.y + 0.3)); }
       for (let k = 0, z = -1; k < offen.length; k++) if (offen[k]) { if (z >= 0 && k - z < 90) offen.fill(true, z, k); z = k; }
+      for (let k = 0; k < N; k++) wall[w0 + k].reif = !!offen[Math.min(offen.length - 1, Math.round((total * (k + 0.5) / N - 0.35) * 10))];
       for (const back of [0.62, 1.34]) for (let k = 0; k < offen.length; k++) {
         if (!offen[k]) continue;
         const s = 0.35 + k * 0.1, p = at(s), x = p.x + p.nx * back, z = p.z + p.nz * back;
@@ -184,7 +213,7 @@ export class Rennbarriere {
         const y = W.topAt(x, z, p.y + 0.5); if (Math.abs(y - p.y) > 0.6) continue;
         if (this.dist(x, z, p.i - FAR, p.i + FAR, y) < 0.4) continue;
         const t = { x, y, z, i: p.i, hoch: back > 1, alt: this.others(x, z, y, p.i, 0.6) }, c = cell(x, z);
-        if (!grid.has(c)) grid.set(c, []); grid.get(c).push(t); tire.push(t); this.reif[p.i] |= sg < 0 ? 1 : 2;
+        if (!grid.has(c)) grid.set(c, []); grid.get(c).push(t); tire.push(t);
       }
       // Pfeile am Außenrand der Kurven
       for (const t of turns) {
@@ -199,12 +228,12 @@ export class Rennbarriere {
         }
       }
     };
-    for (const sg of [-1, 1]) {
-      const off = sg < 0 ? l : r; let chain = [];
-      for (let u = 0; u <= (n - 1) * 4; u++) {   // Viertelmeter, damit enge Außenkurven keine Sprünge haben
-        const i = u >> 2;
-        if (!this.zu[i]) { if (chain.length) { dress(chain, sg); chain = []; } continue; }   // Gerade: offen
-        const e = M[Math.min(n - 1, i + 1)], a = M[i], f = (u & 3) / 4, mix = (p, q) => p + (q - p) * f;
+    this.offen = []; this.enden = [];   // Enden ohne festen Anschluss, alle Enden (Messskript)
+    const teile = [];
+    for (const zone of this.zonen) {
+      const { sg } = zone, off = sg < 0 ? l : r, von = Math.max(0, zone.a - SUCH), bis = Math.min(n - 1, zone.b + SUCH), chains = [[]];
+      for (let u = von * 4; u <= bis * 4; u++) {   // Viertelmeter, damit enge Außenkurven keine Sprünge haben
+        const i = u >> 2, e = M[Math.min(n - 1, i + 1)], a = M[i], f = (u & 3) / 4, mix = (p, q) => p + (q - p) * f;
         const m = { x: mix(a.x, e.x), y: mix(a.y, e.y), z: mix(a.z, e.z), dx: mix(a.dx, e.dx), dz: mix(a.dz, e.dz) }, D = Math.hypot(m.dx, m.dz) || 1;
         const nx = -m.dz / D * sg, nz = m.dx / D * sg, o0 = mix(off[i], off[Math.min(n - 1, i + 1)]); let o = o0, d;
         // bis auf den Umriss hinausschieben (außen in Kurven weit); Kurveninnenseite: liegt schon auf der Strecke
@@ -212,16 +241,84 @@ export class Rennbarriere {
         for (let k = 0; k < 10 && (d = this.dist(m.x + nx * o, m.z + nz * o, i - FAR + 1, i + FAR - 1)) < -0.05 && d > -far; k++) o -= d;
         if (d < -0.12 || o > o0 + far) continue;
         const x = m.x + nx * o, z = m.z + nz * o;
-        const q = chain[chain.length - 1];
+        let chain = chains[chains.length - 1]; const q = chain[chain.length - 1];
         const p = { x: x + nx * PUSH, z: z + nz * PUSH, y: base(m.x + nx * (o - 0.3), m.z + nz * (o - 0.3), m.y), i, nx, nz };
         // neue Kette nur, wo wirklich Strecke dazwischen liegt (sonst durchziehen)
-        const D2 = q ? Math.hypot(q.x - p.x, q.z - p.z) : 0;
-        if (D2 > 9 || (D2 > 3.5 && [0.25, 0.5, 0.75].some((t) => this.dist(q.x + (p.x - q.x) * t, q.z + (p.z - q.z) * t, i - FAR + 1, i + FAR - 1) < -0.8))) { dress(chain, sg); chain = []; }
+        if (q && Math.hypot(q.x - p.x, q.z - p.z) > 3.5 && [0.25, 0.5, 0.75].some((t) => this.dist(q.x + (p.x - q.x) * t, q.z + (p.z - q.z) * t, i - FAR + 1, i + FAR - 1) < -0.8)) chains.push(chain = []);
         chain.push(p);
       }
-      dress(chain, sg);
+      // nur die Ketten, die in der Kurve liegen; an beiden Enden bis zur Hauswand schließen
+      for (const c of chains.filter((c) => c.some((p) => p.i >= zone.a && p.i <= zone.b))) {
+        teile.push({ sg, c, zone, A: this.abschluss(c, zone.a, -1), B: this.abschluss(c, zone.b, 1) });
+      }
+    }
+    for (let t = 0; t < teile.length; t++) {
+      const T = teile[t], { sg } = T; let P = [...T.A.weg.reverse(), ...T.c.slice(T.A.k)], B = T.B, C = T.c;
+      if (!T.A.fest) this.offen.push(P[0]);
+      this.enden.push({ ...P[0], len: T.A.weg.length / 2 });
+      const kappen = (i) => { while (P.length && !P[P.length - 1].quer && P[P.length - 1].i > i) P.pop(); };
+      // Kreisverkehr: die nächste Bande derselben Seite steht auf derselben Insel → quer über die Insel verbinden
+      for (let N, q; (N = teile[t + 1]) && N.sg === sg && (q = this.insel(teile[t], N)); t++) { kappen(teile[t].zone.b); C = N.c; B = N.B; P.push(...q, ...C.slice(C.findIndex((p) => p.i >= N.zone.a))); }
+      const ende = C[B.k]; while (P.length > 1 && P[P.length - 1] !== ende) P.pop();
+      P.push(...B.weg);
+      if (!B.fest) this.offen.push(P[P.length - 1]);
+      this.enden.push({ ...P[P.length - 1], len: B.weg.length / 2 });
+      for (const p of P) if (!p.quer) this.zu[p.i] |= sg < 0 ? 1 : 2;
+      dress(P, sg);
     }
     return { wall, arrow, tire: tire.filter((t) => !t.hoch), tireH: tire.filter((t) => t.hoch) };
+  }
+  // gerade Verbindung vom Ende der Bande A zum Anfang der Bande B (über die Insel eines Kreisverkehrs oder an einer kurzen Geraden
+  // entlang), wenn sie die Strecke nicht schneidet und kürzer ist als zwei Abschlüsse; sonst null
+  insel(A, B) {
+    const p = A.c[A.c.findLastIndex((q) => q.i <= A.zone.b)], q = B.c[B.c.findIndex((o) => o.i >= B.zone.a)]; if (!p || !q || B.zone.a <= A.zone.b) return null;
+    const L = Math.hypot(q.x - p.x, q.z - p.z), n = Math.ceil(L * 4), W = this.world, weg = [];
+    if (L > 130 || Math.abs(p.y - q.y) > 1 + L * 0.06 || (A.B.fest && B.A.fest && A.B.preis + B.A.preis < L + 12)) return null;
+    for (let k = 1; k < n; k++) {
+      const x = p.x + (q.x - p.x) * k / n, z = p.z + (q.z - p.z) * k / n, y0 = p.y + (q.y - p.y) * k / n, t = W.topAt(x, z, y0 + 0.5);
+      if (k > 4 && k < n - 4 && this.dist(x, z, p.i - FAR + 1, q.i + FAR - 1, y0) < -0.1) return null;
+      weg.push({ x, z, y: Math.abs(t - y0) < 0.8 ? t : y0, i: Math.round(p.i + (q.i - p.i) * k / n), quer: true, nx: p.nx, nz: p.nz });
+    }
+    return weg;
+  }
+  // Ende der Kette c schließen (dir −1 = Anfang, 1 = Ende): im Bogen nach außen, bis ein Haus, eine Mauer oder ein Abgrund kommt.
+  // Findet sich dort nichts, läuft die Bande erst bis zu SUCH Meter weiter an der Strecke entlang. Der kürzeste Weg gewinnt.
+  abschluss(c, grenze, dir) {
+    const W = this.world, zu = (x, z, y) => { const t = W.topAt(x, z, y + 0.5); return t > y + 1.1 || t < y - 1.2 || (W.isWater?.(x, z) && t < y + 0.5 && !W.isRoad(x, z, y + 0.3)); };
+    const nahe = masten(W).filter((m) => Math.abs(m.x - c[0].x) < 200 && Math.abs(m.z - c[0].z) < 200);
+    let k0 = dir < 0 ? c.findIndex((p) => p.i >= grenze) : c.findLastIndex((p) => p.i <= grenze); if (k0 < 0) k0 = dir < 0 ? 0 : c.length - 1;
+    let best = null, not = null;
+    for (let k = k0; k >= 0 && k < c.length; k += dir * 4) {
+      const p = c[k], v = c[Math.max(0, Math.min(c.length - 1, k - dir * 6))], L = Math.hypot(p.x - v.x, p.z - v.z), extra = Math.abs(k - k0) / 4;
+      if (L < 0.3) continue;
+      if (best && extra > best.preis) break;
+      const m0 = this.M[c[k0].i], m1 = this.M[p.i]; if (k !== k0 && m0.dx * m1.dx + m0.dz * m1.dz < 0.8) break;   // nicht bis in die nächste Ecke hinein
+      const tx = (p.x - v.x) / L, tz = (p.z - v.z) / L; if (k !== k0 && (tx * m0.dx + tz * m0.dz) * dir < 0.8) break;
+      const s = tx * p.nz - tz * p.nx > 0 ? 1 : -1, ox = -tz * s, oz = tx * s;   // längs und quer nach außen
+      const tief = this.others(p.x, p.z, p.y, p.i, -1).length > 0;   // Ende liegt mitten in einem anderen Durchgang
+      for (const grad of [50, 65, 80, 35, 100]) {
+        const weg = []; let x = p.x, z = p.z, y = p.y, fest = false, frei = !tief, preis = extra + (grad === 50 ? 0 : grad > 90 ? 4 : 1);
+        for (let len = 0.5; len <= QUER; len += 0.5) {
+          const w = Math.min(1, len / 3) * grad * Math.PI / 180, hx = tx * Math.cos(w) + ox * Math.sin(w), hz = tz * Math.cos(w) + oz * Math.sin(w);
+          if (best && preis + len > best.preis) break;
+          x += hx * 0.5; z += hz * 0.5;
+          const drin = this.aufStrecke(x, z, y); if (!drin) frei = true; else if (frei && len > 2) break;   // käme (wieder) auf die Strecke, egal in welchem Durchgang
+          const q = { x, z, y, i: p.i, quer: true, nx: p.nx, nz: p.nz };
+          if (zu(x, z, y)) {
+            // Haus oder nur Kiosk, Baum, Kübel? 1 bis 9 m dahinter muss das meiste fest sein
+            let voll = 0; for (const v of [1, 3, 5, 7, 9]) for (const q of [-5, 0, 5]) if (zu(x + hx * v - hz * q, z + hz * v + hx * q, y)) voll++;
+            if (voll >= 10) { weg.push(q); fest = true; preis += len; break; }
+            preis += 1.5;   // einzelnes Hindernis: lieber daneben vorbei
+          } else { const t = W.topAt(x, z, y + 0.5); if (Math.abs(t - y) < 1.1) y = q.y = t; }
+          weg.push(q);
+        }
+        if (fest) for (const m of nahe) if (Math.abs(m.y - p.y) < 3 && weg.some((q) => Math.hypot(q.x - m.x, q.z - m.z) < 0.55)) preis += 4;
+        if (fest) { if (!best || preis < best.preis) best = { k, weg, fest, preis }; }
+        else if (k === k0 && (!not || weg.length > not.weg.length)) not = { k, weg, fest };
+      }
+    }
+    if (!best && not) not.weg.length = Math.min(not.weg.length, FREI * 2);
+    return best || not || { k: k0, weg: [], fest: false };
   }
   // Kurven der Fahrbahn-Mitte: Stücke mit Radius unter 40 m und mindestens 30° Richtungsänderung (sg + = rechts)
   turns() {
@@ -282,31 +379,49 @@ export class Rennbarriere {
       p.mesh.visible = d > -SEE[0] && d < SEE[1] && p.alt.every((j) => Math.abs(j - i) >= a);
     }
   }
+  // Fußgänger: steht (x, z) an einem Abschluss über den Gehweg?
+  nah(x, z, idx) {
+    const i = idx + this.E;
+    return this.quer.some((w) => w.i > i - 80 && w.i < i + 260 && Math.abs(w.x - x) < 1.6 && Math.abs(w.z - z) < 1.6);
+  }
   // Auto an der Bande halten; idx = sein Streckenmeter. Glatte Bande: man rutscht daran entlang.
-  // Auf Geraden darf man seitlich hinaus; wer draußen ist (car.bandeAus), stößt in der Kurve von außen an die Bande.
+  // Gerechnet wird mit den Elementen selbst. Die Seite kommt aus der Lage beim letzten Aufruf, darum kein Durchtunneln.
   collide(car, idx) {
-    const { M, zu } = this, i = idx + this.E, a = i - 14, b = i + 30;
-    if (Math.abs(M[Math.max(0, Math.min(M.length - 1, i))].y - car.y) > 4) return 0;
-    const mitte = this.dist(car.x, car.z, a, b), jm = this.j;
-    // Seite wechselt nur, wo offen ist (kein Durchtunneln); neu aufgestellt oder weit weg: Lage übernehmen
-    if (jm < 0 || !zu[jm] || mitte > 4 || mitte < -2) car.bandeAus = mitte > 0;
-    const aus = car.bandeAus, sg = aus ? -1 : 1;
+    const i = idx + this.E, near = [];
+    for (const w of this.items.wall) {
+      const d = w.i - i; if (d < -45 || d > 45 || Math.abs(w.x - car.x) > 9 || Math.abs(w.z - car.z) > 9 || Math.abs(w.y - car.y) > 4) continue;
+      if (w.alt.length && !w.alt.every((j) => Math.abs(j - i) >= Math.abs(d))) continue;   // gehört gerade zu einem anderen Durchgang
+      near.push(w);
+    }
+    // neu aufgestellt (Sprung über 5 m): Seite aus der jetzigen Lage
+    const alt = car.bandeVor, vor = alt && Math.hypot(alt.x - car.x, alt.z - car.z) < 5 ? alt : { x: car.x, z: car.z };
+    const merken = () => { car.bandeVor = { x: car.x, z: car.z }; };
+    if (!near.length) { merken(); return 0; }
+    // nächstes Element je Kette: { w, off (> 0 = hinter der Bande), t }
+    const naechstes = (x, z) => {
+      const o = new Map();
+      for (const w of near) {
+        const L = (w.len ||= Math.hypot(w.dx, w.dz) || 1), ux = w.dx / L, uz = w.dz / L, px = x - w.x, pz = z - w.z, t = px * ux + pz * uz;
+        const q = -uz * w.nx + ux * w.nz > 0 ? 1 : -1, off = (-uz * px + ux * pz) * q, d = Math.hypot(Math.max(0, Math.abs(t) - L / 2), off), b = o.get(w.kette);
+        if (!b || d < b.d - 1e-6) o.set(w.kette, { w, off, d, t: Math.abs(t) - L / 2, nx: -uz * q, nz: ux * q });
+      }
+      return o;
+    };
+    const seite = naechstes(vor.x, vor.z);
     let hit = 0;
     for (let it = 0; it < 3; it++) {
       const B = carBody(car), s = Math.sin(B.h), c = Math.cos(B.h); let best = null;
-      for (const [f, q] of [[1, 1], [1, -1], [-1, 1], [-1, -1], [0, 1], [0, -1]]) {
+      for (const [f, q] of ECKEN) {
         const px = B.x + s * B.hl * f + c * B.hw * q, pz = B.z + c * B.hl * f - s * B.hw * q;
-        let d = this.dist(px, pz, a, b); const j = this.j;
-        if (j < 0 || !zu[j]) continue;
-        const m = M[j], ox = px - m.x, oz = pz - m.z;
-        if (j === M.length - 1 && ox * m.dx + oz * m.dz > 0.3) continue;   // hinter dem Ziel offen
-        if (aus) d = (this.reif[j] & (oz * m.dx - ox * m.dz > 0 ? 2 : 1) ? REIF : DICK) - d;
-        const L = Math.hypot(ox, oz) || 1;
-        if (d > 0 && d < 4 && (!best || d > best.depth)) best = { depth: d, nx: -ox / L * sg, nz: -oz / L * sg, px, pz };
+        for (const [kette, e] of naechstes(px, pz)) {
+          if (e.t > 0.5) continue;   // neben dem Ende der Bande
+          const aus = seite.get(kette).off > 0, depth = aus ? (e.w.reif ? REIF : DICK) - e.off : e.off + DICK, r = aus ? 1 : -1;
+          if (depth > 0 && depth < 4 && (!best || depth > best.depth)) best = { depth, nx: e.nx * r, nz: e.nz * r, px, pz };
+        }
       }
       if (!best) break;
       const v0x = B.vx, v0z = B.vz, w0 = B.w;
-      // steht das Auto am Anfang der Bande schon halb darüber, wird es sanft zur Seite geschoben statt versetzt
+      // steckt das Auto schon halb in der Bande, wird es sanft zur Seite geschoben statt versetzt
       const weg = Math.min(best.depth + 0.002, 0.12 + Math.max(0, -(v0x * best.nx + v0z * best.nz)) * 0.06);
       resolve({ x: 0, z: 0, m: Infinity, I: Infinity, vx: 0, vz: 0, w: 0 }, B, { ...best, depth: 0 }, 0.15, 0.08, false);
       B.w = w0 + (B.w - w0) * WEICH;   // Bande gibt nach: der Stoß verdreht das Auto nur wenig
@@ -314,6 +429,7 @@ export class Rennbarriere {
       writeCar(car, B);
       hit = Math.max(hit, Math.hypot(B.vx - v0x, B.vz - v0z));
     }
+    merken();
     if (hit > 0.5) knock(car, hit);
     return hit;
   }

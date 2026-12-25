@@ -53,7 +53,7 @@ npm run build:single # eine einzige HTML-Datei nach dist-single/
 | `src/neuwelt/strecken.js` | Strecken-Pool der neuen Welt: Klassenrennen, 7 Drag- und 16 Drift-Strecken (Highway mit Rampen, Tunnel, Galerie, Containergassen-Parcours, 6 Kreisel) |
 | `src/neuwelt/klassenrennen.js` | 36 Straßenrennen, sechs je Leistungsklasse, durch Häuserblocks und Tunnel |
 | `src/gegner.js`, `src/rennlinie.js` | Gegner im Straßenrennen (18 Fahrer mit Stil, blocken, drängeln, driften, passen sich an) und die Strecke dazu (Breite, Ideallinie, Kurven) |
-| `src/rennbarriere.js` | Absperrung der Straßenrennen, nur in Kurven: Banden, Leuchtpfeile, Reifenstapel und ihre Kollision, nur während des Rennens |
+| `src/rennbarriere.js` | Absperrung der Straßenrennen, nur am äußeren Kurvenrand, von Hauswand zu Hauswand: Banden, Leuchtpfeile, Reifenstapel und ihre Kollision, nur während des Rennens |
 | `src/racepool.js` | Strecken-Pool: 30 feste Straßenrennen/Drift-Strecken als Wegpunkte (Highway-Stücke und Rampen exakt), alle auf der Karte |
 | `src/driftcourse.js` | Drift-Strecken: Pylonen-Parcours (Driftplatz), Kreisel-Runden (Sternplatz), Voxel-Pylonen, Tore |
 | `src/markericon.js` | Schwebende Pixel-Symbole über Marker-Kreisen (16 Voxel/m) |
@@ -119,6 +119,7 @@ Doku: [Kernidee](docs/kernidee.md) · [Sessions](docs/sessions/)
 
 ## Änderungen
 
+- 2026-12-25 – **Leitplanke im Rennen nur noch außen:** Die innere Leitplanke in den Kurven ist weg. Die äußere reicht jetzt über den Gehweg von Hauswand zu Hauswand, man kommt nicht mehr daran vorbei. An Kreisverkehren geht sie quer über die Insel.
 - 2026-12-25 – **Fußgängerzone zusammengelegt:** Die beiden Querstraßen in der Zone (Gasse 10 und Straße bei z 760, je zwischen Gasse 11 und Straße 29) sind weg, aus vier Plätzen sind zwei lange geworden, getrennt nur durch den Boulevard 12. Alle Poller sind weg, Autos können hineinfahren. „Südstadt-Karree“ und „Westkarree“ fahren jetzt über den Boulevard 12, die Drag-Strecke „Achtelmeile West“ liegt neu auf der Querstraße im Süden (z 1045).
 - 2026-12-25 – **Minimap zeigt nur passende Rennen:** Beim Fahren stehen dort nur noch Rennen, die das aktuelle Auto von der Klasse her fahren darf. Die große Karte zeigt weiter alle, andere Klassen blass.
 - 2026-12-25 – **Fußgängerzone in der Südstadt:** Die vier kleinen Häuserblöcke westlich vom großen Kreisel 4/5 sind weg, die Straßen dazwischen bleiben. Dafür gibt es ein Café mit Tischen und Sonnenschirmen, einen Baumplatz, einen Brunnenplatz und einen Markt mit Uhr. Poller halten Autos draußen, Fußgänger laufen auf den Plätzen, auf der Karte ist die Zone sandfarben. Prüfskript: `tools/fuzocheck.mjs`.
