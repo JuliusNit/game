@@ -31,6 +31,16 @@
 
 **Geprüft:** 14 von 535 Kurven nur über Umwege ab 70 m zu umfahren (die Uferböschung zählt dabei als dicht), 0 von 5814 Rammversuchen durch. Resets in sechs schnellen Rennen mit je drei Läufen: 37 statt 53. Aufbau je Rennen in der höchsten Klasse 0,6 bis 1,6 s.
 
+## Nachtrag 3: perfekter Viertelkreis
+
+**Gewünscht (Julius, mit Zeichnung eines Viertelkreises):** „halt eine perfekte kurve so“.
+
+**Umgesetzt:** `winkel()` in `src/rennbarriere.js` legt an jede Ecke einen Kreisbogen mit einem Radius (8 bis 44 m), der so weit dreht wie die Straße und tangential bis Hauswand oder Uferkante weiterläuft. `umfahrbar()` prüft je Bogen, ob ein Auto auf unter 100 m Weg dahinter käme, und verwirft ihn dann. 375 von 535 Kurven sind Kreisbögen; der Rest (Kreisverkehre, Doppelkurven, Kehren, offene Wiese) nutzt weiter `spannen()`.
+
+**Geprüft:** 13 von 535 Kurven nur über Umwege ab 58 m zu umfahren (Uferböschung zählt als dicht), 0 von 5409 Rammversuchen durch. Höchste Klasse, je drei Läufe: 38 statt 58 Resets, Test-Bot gewinnt 6 statt 4 von 24. Aufbau dort 0,6 bis 1,6 s je Rennen.
+
+![Kreisbögen von oben](bilder/2026-12-25-leitplanke-kreisbogen.png)
+
 ![Außen zu, innen frei](bilder/2026-12-25-leitplanke-aussen.jpg)
 
 **Offen:** k-d1, zweite Runde bei 365,681: ein Ende steht frei auf dem Platz der Fußgängerzone.

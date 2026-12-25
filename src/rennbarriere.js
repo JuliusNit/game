@@ -256,8 +256,15 @@ export class Rennbarriere {
         teile.push({ sg, c, zone, A: this.abschluss(c, zone.a, -1), B: this.abschluss(c, zone.b, 1) });
       }
     }
+    for (const T of teile) T.bogen = this.winkel(T.zone, T.sg);
     for (let t = 0; t < teile.length; t++) {
-      const T = teile[t], { sg } = T; let P = [...T.A.weg.reverse(), ...T.c.slice(T.A.k)], B = T.B, C = T.c; const t0 = t;
+      if (teile[t].bogen && !(teile[t + 1] && !teile[t + 1].bogen && teile[t + 1].sg === teile[t].sg && this.insel(teile[t], teile[t + 1]))) {
+        const { bogen: P, sg } = teile[t]; this.boegen = (this.boegen || 0) + 1;
+        this.enden.push({ ...P[0], len: 0 }, { ...P[P.length - 1], len: 0 });
+        for (const p of P) if (!p.quer) this.zu[p.i] |= sg < 0 ? 1 : 2;
+        dress(P, sg); continue;
+      }
+      const T = teile[t], { sg } = T; let P = [...T.A.weg.reverse(), ...T.c.slice(T.A.k)], B = T.B, C = T.c;
       if (!T.A.fest) this.offen.push(P[0]);
       this.enden.push({ ...P[0], len: T.A.weg.length / 2 });
       const kappen = (i) => { while (P.length && !P[P.length - 1].quer && P[P.length - 1].i > i) P.pop(); };
@@ -267,7 +274,7 @@ export class Rennbarriere {
       P.push(...B.weg);
       if (!B.fest) this.offen.push(P[P.length - 1]);
       this.enden.push({ ...P[P.length - 1], len: B.weg.length / 2 });
-      P = (t === t0 && this.winkel(T.zone, P, sg)) || this.spannen(P, sg);
+      P = this.spannen(P, sg);
       for (const p of P) if (!p.quer) this.zu[p.i] |= sg < 0 ? 1 : 2;
       dress(P, sg);
     }
@@ -279,73 +286,88 @@ export class Rennbarriere {
     for (let k = 0; k < 8; k++) for (const d of [0, 4, 8, 12]) if (W.isWater(x + Math.cos(k * Math.PI / 4) * d, z + Math.sin(k * Math.PI / 4) * d)) return true;
     return false;
   }
-  // Normale Ecke (Julius, 2026-12-25: „gerade, nicht gebogen“): zwei gerade Stücke bis Hauswand oder Uferkante, dazwischen eine
-  // runde Ecke mit RAUM Metern Auslauf. Probiert Eckpunkte und Winkel durch, der kürzeste Weg gewinnt; null = geht hier nicht.
-  winkel(zone, P, sg) {
+  // Normale Ecke (Julius, 2026-12-25: „eine perfekte Kurve“): ein Kreisbogen mit einem einzigen Radius, der an beiden Seiten
+  // tangential (gerade, ohne Knick) weiterläuft, bis Hauswand oder Uferkante kommt. Probiert Radius, Auslauf und Öffnung durch;
+  // am besten ein voller Viertelkreis (dreht so weit wie die Straße) mit wenig Gerade. null = geht hier nicht.
+  winkel(zone, sg) {
     const { M, world: W } = this, a = M[zone.a], b = M[zone.b], im = (zone.a + zone.b) >> 1;
     const dreh = Math.atan2(a.dx * b.dz - a.dz * b.dx, a.dx * b.dx + a.dz * b.dz) * -sg;   // > 0: Kurve von der Bande weg
     if (dreh < 0.5 || dreh > 2.3) return null;
     const solide = (x, z, y) => { const t = W.topAt(x, z, y + 0.5); return t > y + 1.1 || t < y - 1.2; };
     const rand = (x, z, y) => this.dist(x, z, im - FAR + 1, im + FAR - 1, y);
-    // gerade von (x, z) in Richtung (hx, hz), bis etwas Festes kommt; null = käme auf die Strecke oder nirgends an
-    const strahl = (x, z, y, hx, hz, max) => {
+    let nx = a.dx - b.dx, nz = a.dz - b.dz, N = Math.hypot(nx, nz) || 1; nx /= N; nz /= N;   // nach außen
+    let tx = a.dx + b.dx, tz = a.dz + b.dz; N = Math.hypot(tx, tz) || 1; tx /= N; tz /= N;      // in Fahrtrichtung
+    // vom Scheitel aus zur Seite se (1 Ausfahrt, -1 Zufahrt): Bogen bis zum Winkel phi, dann gerade
+    const lauf = (x0, z0, y, R, phi, se, max) => {
+      const cx = x0 - nx * R, cz = z0 - nz * R, B = R * phi, c1 = Math.cos(phi), s1 = Math.sin(phi) * se, gx = (-nx * Math.sin(phi)) + tx * se * c1, gz = (-nz * Math.sin(phi)) + tz * se * c1;
+      const ort = (l) => { if (l <= B) { const c = Math.cos(l / R), q = Math.sin(l / R) * se; return [cx + (nx * c + tx * q) * R, cz + (nz * c + tz * q) * R]; } return [cx + (nx * c1 + tx * s1) * R + gx * (l - B), cz + (nz * c1 + tz * s1) * R + gz * (l - B)]; };
+      for (const l of [B * 0.5, B, B + 6]) { const [x, z] = ort(l); if (this.aufStrecke(x, z, y)) return null; }   // schnell verwerfen
       let hoehe = y, strafe = 0; const pts = [];
-      for (let len = 0.5; len <= max; len += 0.5) {
-        const px = x + hx * len, pz = z + hz * len;
-        if (this.ufer(px, pz, y)) return { len, strafe, pts };
-        if (solide(px, pz, hoehe)) {
-          let voll = 0; for (const v of [1, 3, 5]) for (const q of [-2, 0, 2]) if (solide(px + hx * v - hz * q, pz + hz * v + hx * q, hoehe)) voll++;
-          if (voll >= 6) { pts.push({ x: px, z: pz, y: hoehe }); return { len, strafe, pts }; }
-          strafe += 3;   // Kiosk, Baum, Kübel im Weg
-        } else { const t = W.topAt(px, pz, hoehe + 0.5); if (Math.abs(t - hoehe) < 1.1) hoehe = t; }
-        if (this.aufStrecke(px, pz, hoehe) || (len % 1 === 0 && rand(px, pz, hoehe) < PUSH)) return null;
-        pts.push({ x: px, z: pz, y: hoehe });
+      for (let l = 0.5; l <= max; l += 0.5) {
+        const [x, z] = ort(l); let da = this.ufer(x, z, y);
+        if (!da && solide(x, z, hoehe)) {
+          const [x2, z2] = ort(l + 0.5), hx = (x2 - x) * 2, hz = (z2 - z) * 2;
+          let voll = 0; for (const v of [1, 3, 5]) for (const q of [-2, 0, 2]) if (solide(x + hx * v - hz * q, z + hz * v + hx * q, hoehe)) voll++;
+          if (voll >= 6) { pts.push({ x, z, y: hoehe }); da = true; } else strafe += 3;   // sonst Kiosk, Baum, Kübel im Weg
+        } else if (!da) { const t = W.topAt(x, z, hoehe + 0.5); if (Math.abs(t - hoehe) < 1.1) hoehe = t; }
+        if (da) {
+          // Ende möglichst neben der Zufahrt bzw. Ausfahrt; ob es wirklich dicht ist, prüft umfahrbar()
+          const e = pts[pts.length - 1]; if (!e) return null; rand(e.x, e.z, y); const i = this.j;
+          return { pts, preis: (se > 0 ? i < zone.b - 5 : i > zone.a + 5 || i < 0) * 4 + l * 0.1 + Math.max(0, l - B) * 0.7 + Math.max(0, dreh / 2 - Math.min(l / R, phi)) * 60 + strafe };
+        }
+        if (this.aufStrecke(x, z, hoehe) || (l % 2 === 0 && rand(x, z, hoehe) < PUSH)) return null;
+        pts.push({ x, z, y: hoehe });
       }
       return null;
     };
-    let best = null;
-    for (const di of [0, -3, 3, -6, 6]) for (const o of [RAUM + 1.5, RAUM - 1, RAUM + 4, 1.5]) {
-      const m = M[Math.max(zone.a, Math.min(zone.b, im + di))], w = sg < 0 ? this.l[M.indexOf(m)] : this.r[M.indexOf(m)];
-      // Eckpunkt auf der Winkelhalbierenden nach außen
-      let nx = a.dx - b.dx, nz = a.dz - b.dz; const N = Math.hypot(nx, nz) || 1; nx /= N; nz /= N;
+    const wahl = [];
+    for (const di of [0, -4, 4]) for (const o of [RAUM, RAUM - 2, RAUM + 2, RAUM + 4, 1.5]) {
+      const k = Math.max(zone.a, Math.min(zone.b, im + di)), m = M[k], w = sg < 0 ? this.l[k] : this.r[k];
       const x = m.x + nx * (w + o), z = m.z + nz * (w + o), y = W.topAt(x, z, m.y + 0.5);
       if (Math.abs(y - m.y) > 0.8 || this.ufer(x, z, m.y) || rand(x, z, m.y) < 1) continue;
-      const grund = Math.abs(o - RAUM - 1.5) * 1.5 + Math.abs(di) * 0.3; if (best && grund > best.preis) continue;
-      const suche = (dx, dz, s) => {   // s: Drehsinn nach außen
-        let bb = null;
-        for (let grad = -10; grad <= 45; grad += 5) {
-          const c = Math.cos(grad * Math.PI / 180), q = Math.sin(grad * Math.PI / 180) * s, hx = dx * c - dz * q, hz = dx * q + dz * c, S = strahl(x, z, y, hx, hz, bb ? Math.min(QUER, bb.preis) : QUER);
-          if (!S) continue;
-          // das Ende muss neben der Zufahrt bzw. Ausfahrt liegen, sonst bliebe eine Seitenstraße offen
-          const e = S.pts[S.pts.length - 1]; if (!e) continue; rand(e.x, e.z, y); const i = this.j;
-          if (s === sg ? i < zone.b - 5 : i > zone.a + 5 || i < 0) continue;
-          if ((!bb || S.len + S.strafe < bb.preis)) bb = { ...S, hx, hz, preis: S.len + S.strafe };
-        }
-        return bb;
-      };
-      const A = suche(-a.dx, -a.dz, -sg), B = A && suche(b.dx, b.dz, sg); if (!B) continue;
-      const preis = grund + A.preis + B.preis; if (!best || preis < best.preis) best = { preis, A, B, x, z, y };
+      const grund = Math.abs(o - RAUM) * 1.5 + Math.abs(di) * 0.5;
+      for (let R = 44; R >= 8; R -= 3) {
+        const seite = (se) => { const bb = []; for (const g of [0, 10, 20, 30, 45]) { const phi = dreh / 2 - g * Math.PI / 180; if (phi < 0.1) break; const S = lauf(x, z, y, R, phi, se, QUER); if (S) bb.push({ pts: S.pts, preis: S.preis }); } return bb; };
+        const AA = seite(-1), BB = AA.length ? seite(1) : [];
+        for (const A of AA) for (const B of BB) wahl.push({ preis: grund + A.preis + B.preis + Math.max(0, 17 - R) * 2, A, B, x, z, y, R });
+      }
     }
+    wahl.sort((p, q) => p.preis - q.preis);
+    const feld = new Map(), best = wahl.slice(0, 150).find((c) => !this.umfahrbar(c, M[im], nx, nz, solide, feld));
     if (!best) return null;
-    // Ecke ausrunden: Bogen, der beide Geraden berührt; kleiner, wenn er sonst die Strecke streift
-    const { A, B, x, z, y } = best, halb = Math.acos(Math.max(-1, Math.min(1, -(A.hx * B.hx + A.hz * B.hz)))) / 2;
-    let bogen = [], ab = 0;
-    for (let R = 12; R >= 2 && halb > 0.05; R -= 1) {
-      const T = R * Math.tan(halb); if (T > Math.min(A.len, B.len) * 0.6) continue;
-      const p = { x: x + A.hx * T, z: z + A.hz * T }, q = { x: x + B.hx * T, z: z + B.hz * T }, k = Math.hypot(A.hx + B.hx, A.hz + B.hz) || 1, D = R / Math.cos(halb), cx = x + (A.hx + B.hx) / k * D, cz = z + (A.hz + B.hz) / k * D;
-      const w0 = Math.atan2(p.z - cz, p.x - cx); let dw = Math.atan2(q.z - cz, q.x - cx) - w0; dw = Math.atan2(Math.sin(dw), Math.cos(dw));
-      const n = Math.max(2, Math.ceil(Math.abs(dw) * R / 0.5)), pts = [];
-      for (let j = 0; j <= n; j++) { const c = w0 + dw * j / n; pts.push({ x: cx + Math.cos(c) * R, z: cz + Math.sin(c) * R, y }); }
-      if (pts.every((e) => rand(e.x, e.z, y) >= PUSH + 0.3)) { bogen = pts; ab = T; break; }
-    }
-    if (!bogen.length) bogen = [{ x, z, y }];
-    const teil = (S) => S.pts.filter((_, j) => (j + 1) * 0.5 > ab + 0.25);
-    let i = 0;
-    return [...teil(A).reverse(), ...bogen, ...teil(B)].map((p) => {
-      this.dist(p.x, p.z, Math.max(i, im - FAR + 1), im + FAR - 1, y); if (this.j >= 0) i = this.j;
+    // Streckenposition: mehr als 24 m neben der Strecke gilt die des nächsten Punkts, der eine hat
+    let i = -1; const kette = [...best.A.pts.reverse(), best, ...best.B.pts].map((p) => {
+      this.dist(p.x, p.z, Math.max(i, im - FAR + 1), im + FAR - 1, best.y); if (this.j >= 0) i = this.j;
       const t = W.topAt(p.x, p.z, p.y + 0.5);
-      return { x: p.x, z: p.z, y: Math.abs(t - p.y) < 0.6 ? t : p.y, i, quer: i < zone.a || i > zone.b, nx: 0, nz: 0 };
+      return { x: p.x, z: p.z, y: Math.abs(t - p.y) < 0.6 ? t : p.y, i, nx: 0, nz: 0 };
     });
+    const erst = kette.find((p) => p.i >= 0)?.i ?? im;
+    for (const p of kette) { if (p.i < 0) p.i = erst; p.quer = p.i < zone.a || p.i > zone.b; }
+    return kette;
+  }
+  // Kommt ein Auto von der Strecke bei m hinter den Bogen c, ohne mehr als 90 m Weg (längs + quer gezählt)?
+  umfahrbar(c, m, nx, nz, solide, feld) {
+    const W = this.world, zelle = (x, z) => Math.floor(x) * 8192 + Math.floor(z), wand = new Set();
+    for (const p of [...c.A.pts, c, ...c.B.pts]) for (const d of [0, -0.5, 0.5]) { wand.add(zelle(p.x + d, p.z)); wand.add(zelle(p.x, p.z + d)); }
+    const zx = Math.floor(c.x + nx * 3), zz = Math.floor(c.z + nz * 3), sx = Math.floor(m.x), sz = Math.floor(m.z), war = new Set([zelle(sx, sz)]);
+    let rand = [[sx, sz, m.y]];
+    for (let weg = 0; weg < 100 && rand.length; weg++) {
+      const neu = [];
+      for (const [x, z, y] of rand) for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        const px = x + a, pz = z + b, k = px * 8192 + pz; if (war.has(k)) continue; war.add(k); if (wand.has(k)) continue;
+        let h = feld.get(k);
+        if (h === undefined) {
+          const X = px + 0.5, Z = pz + 0.5, t = W.topAt(X, Z, y + 0.5);
+          h = Math.abs(t - y) > 1.1 || this.ufer(X, Z, y) ? null : t;
+          feld.set(k, h);
+        }
+        if (h === null) continue;
+        if (Math.abs(px - zx) + Math.abs(pz - zz) <= 1) return true;
+        neu.push([px, pz, h]);
+      }
+      rand = neu;
+    }
+    return false;
   }
   // Kette P als glattes Band spannen (Julius, 2026-12-25): Enden bleiben an der Hauswand, dazwischen zieht sie sich straff und
   // läuft gerade; rund ist sie nur in der Kurve selbst, dort RAUM Meter hinter dem Streckenrand. Sie weicht nur Häusern (Abstand 0,8 m) und der Strecke aus.
