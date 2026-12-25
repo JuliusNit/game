@@ -41,7 +41,7 @@ import { Intro } from './story/intro.js';
 import { Begleiter } from './story/begleiter.js';
 import { Lieferung } from './story/lieferung.js';
 import { Schlaf } from './schlaf.js';
-import { PARTS, RIM_COLORS, CALIPER_COLORS, TIRE_COLORS, TINTS, FILMS, TINT_KEYS, FINISHES, LIVERIES, tuneRanges, PAINTS, NEONS, DECOR, CARS, ENGINES, carById, switchCar, loadState, saveState, computeStats, fehlt, lagerPlus, repTitle, defaultState, partPrice, carPrice, carRating, engineOf, grantKit, withPart, unlockAll } from './tuning.js';
+import { PARTS, RIM_COLORS, CALIPER_COLORS, TIRE_COLORS, TINTS, FILMS, TINT_KEYS, FINISHES, LIVERIES, tuneRanges, PAINTS, NEONS, NEON_NAMES, DECOR, CARS, ENGINES, carById, switchCar, loadState, saveState, computeStats, fehlt, lagerPlus, repTitle, defaultState, partPrice, carPrice, carRating, engineOf, grantKit, withPart, unlockAll } from './tuning.js';
 import { switchGarage, carsIn, freeSlots, parkCar, unlockGarages, newGarage } from './tuning.js';
 import { GAR_TYPES, slotPrice, SLOT_LEVELS } from './garagenTypen.js';
 import { measure, BAR_SCALE } from './perf.js';
@@ -1043,7 +1043,7 @@ function setGv(st) {
 function gvItems(k) {
   const car = carById(state.car), ort = gv.state === 'shop' ? null : gidOf(curGarage());
   if (k === 'paint') return PAINTS.map((p, i) => ({ i, name: p.name, owned: state.paintsOwned.includes(i), inst: state.paint === i, price: p.price, swatch: p.color }));
-  if (k === 'neon') return NEONS.map((c, i) => ({ i, name: 'Neon ' + (i + 1), owned: true, inst: state.neon === i, price: 0, swatch: c }));
+  if (k === 'neon') return NEONS.map((c, i) => ({ i, name: NEON_NAMES[i], owned: true, inst: state.neon === i, price: 0, swatch: c }));
   if (k === 'rimColor') return RIM_COLORS.map((c, i) => ({ i, name: c.name, owned: true, inst: (state.rimColor || 0) === i, price: 0, swatch: c.color ?? undefined, desc: 'Farbe für die eingebaute Felge. Kostet nichts, wird in der Garage gewechselt.' }));
   if (k === 'tireColor') return TIRE_COLORS.map((c, i) => ({ i, name: c.name, owned: true, inst: (state.tireColor || 0) === i, price: 0, swatch: c.color, desc: 'Farbe der Flankenschrift auf den Semislicks. Kostet nichts, wird in der Garage gewechselt.' }));
   if (k === 'caliperColor') return CALIPER_COLORS.map((c, i) => ({ i, name: c.name, owned: true, inst: (state.caliperColor || 0) === i, price: 0, swatch: c.color ?? PARTS.brakes.items[state.installed.brakes].color, desc: 'Farbe für die eingebauten Bremssättel. Kostet nichts, wird in der Garage gewechselt.' }));
@@ -1527,7 +1527,7 @@ function renderUI() {
     h += `<div class="cat">Akzentfarbe (für Folien, kostenlos)</div><div class="chips">${PAINTS.map((p, i) => `<button class="chip sw ${state.accent === i ? 'on' : ''}" data-act="accent" data-i="${i}" title="${p.name}" style="background:#${p.color.toString(16).padStart(6, '0')}"></button>`).join('')}</div>`;
     h += `<div class="cat">Neon-Farbe (braucht LED + Unterboden-Neon)</div>`;
     NEONS.forEach((c, i) => {
-      h += `<div class="item ${state.neon === i ? 'inst' : ''}" data-kind="neon" data-i="${i}">${sw(c)}<div class="nm">Neon ${i + 1}</div>${state.neon === i ? '<button class="cur" disabled>Aktiv</button>' : '<button class="own" data-act="install">Wählen</button>'}</div>`;
+      h += `<div class="item ${state.neon === i ? 'inst' : ''}" data-kind="neon" data-i="${i}">${sw(c)}<div class="nm">${NEON_NAMES[i]}</div>${state.neon === i ? '<button class="cur" disabled>Aktiv</button>' : '<button class="own" data-act="install">Wählen</button>'}</div>`;
     });
   } else if (uiTab === 'kauf') {
     // Garage, die (noch) nicht dir gehört: ansehen und kaufen

@@ -323,7 +323,7 @@ function vee(g, eng, o) {
   const z0 = 3, z1 = z0 + L - 1, C = 2 * cx + 1, Z0 = 2 * z0, Z1 = 2 * z1 + 1, Zm = (Z0 + Z1 + 1) / 2;
   const cyl = (i) => 2 * (z0 + 2 + i * 2) + 1;
   const S = (s, x) => (s > 0 ? x : 2 * C - 1 - x);   // Spiegeln an der Mitte
-  const classic = eng.id === 'ford289';
+  const classic = eng.id === 'ford428';
   for (let z = Z0 + 2; z <= Z1 - 2; z++) for (let x = C - 5; x <= C + 4; x++) { g.fset(x, 1, z, P.PAN); g.fset(x, 0, z, (x - C) % 3 === 0 ? P.BLACK : P.PAN); }
   for (let y = 4; y <= 11; y++) { const w = 6 + Math.floor((y - 4) / 2); fb(g, C - w, y, Z0, C + w - 1, y, Z1, P.BLOCK); }
   for (const s of [-1, 1]) {

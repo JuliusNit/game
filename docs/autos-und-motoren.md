@@ -7,9 +7,9 @@ Serienwerte (recherchiert am 2026-12-08). Das Spiel misst die Fahrleistungen in 
 | Ford F-150 (Startauto) | 1976 | Ford 300 Six, 4.9 R6 OHV | 147 | 360 | 1850 | 12,5 s | 160 | 6.000 € |
 | Mazda MX-5 NA (Startauto) | 1995 | Mazda B6-ZE, 1.6 R4 DOHC | 115 | 135 | 990 | 8,8 s | 197 | 6.000 € |
 | Mercedes 190 E 2.3 | 1987 | Mercedes M102, 2.3 R4 | 136 | 205 | 1180 | 8,9 s* | 212* | ~7.500 € |
-| Ford Mustang Fastback | 1967 | Ford 289 V8 4V | 228 | 414 | 1350 | 7,9 s | 190 | ~9.500 € |
 | BMW 635 CSi (E24) | 1985 | BMW M30B34, 3.4 R6 | 218 | 310 | 1470 | 8,0 s | 225 | ~11.000 € |
 | Nissan Silvia S14 | 1997 | Nissan SR20DET, 2.0 R4 Turbo | 220 | 275 | 1240 | 6,6 s | 235 | ~21.000 € |
+| Shelby GT500 | 1968 | Ford 428 V8 Police Interceptor, 7.0 V8 | 365 | 569 | 1600 | 6,8 s | 212 | siehe `docs/preisliste.md` (53.000 €) |
 | Mazda RX-7 FD | 1993 | Mazda 13B-REW, Wankel Biturbo | 255 | 294 | 1280 | 5,5 s* | 250 | ~34.500 € |
 | Porsche 911 Turbo S (964) | 1992 | Porsche M30/69 SL, 3.3 Boxer-6 Turbo | 381 | 490 | 1290 | 4,7 s | 290 | siehe `docs/preisliste.md` (200.000 €) |
 | Nissan Skyline GT-R R34 | 1999 | Nissan RB26DETT, 2.6 R6 Biturbo | 280 | 392 | 1560 | 4,9 s | 265* | ~40.000 € |
@@ -41,6 +41,7 @@ Alle Autos, Motoren und Teile sind eigene Voxel-Modelle in 16 Voxel pro Meter (K
 - 635 CSi: https://www.auto-data.net/en/bmw-6-series-e24-635csi-218hp-9856
 - 190 E 2.3: https://www.adac.de/rund-ums-fahrzeug/autokatalog/marken-modelle/mercedes-benz/190/1generation/253143/
 - MX-5 NA 1.6: https://www.auto-data.net/en/mazda-mx-5-i-na-1.6-115hp-11261
-- Mustang 289: https://www.auto-data.net/en/ford-mustang-i-hardtop-facelift-1966-4.7-v8-225hp-57483
+- Shelby GT500 (1968): 360 hp und 420 lb-ft (365 PS, 569 Nm), 3.521 lb und 132 mph, 0–60 mph 6,5 s, daraus 6,8 s für 0–100 km/h. Quellen streuen (Gewicht 1.470–1.715 kg): https://www.supercars.net/blog/1968-shelby-gt500-fastback, https://www.encycarpedia.com/ford/68-shelby-cobra-gt500-fastback, https://www.conceptcarz.com/s1597/ford-mustang-gt500.aspx
+- Motorgewicht FE 428 (rund 625 lb): https://mustangforums.com/forum/classic-mustangs-tech/634962-289-vs-429-460-weight-2.html
 - NSX: https://www.adac.de/rund-ums-fahrzeug/autokatalog/marken-modelle/honda/nsx/1generation/324010
 - R34: https://en.wikipedia.com/wiki/BNR34
