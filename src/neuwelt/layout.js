@@ -219,7 +219,7 @@ export const ROADS = [
   S('F3', '', 'street', [[720, 275], [880, 275]]),
   S('F4', '', 'street', [[960, 175], [1060, 175]]),
   S('F5', 'Straße am Arm', 'street', [[831, 540], [1060, 540]]),
-  S('F6', 'Gasse', 'lane', [[831, 470], [880, 470], [905, 500], [905, 540]], { r: 30 }),
+  S('F6', 'Gasse', 'lane', [[866, 459.15], [905, 502], [905, 540]], { r: 30, ufer: true }),   // mündet schräg in die Uferstraße Nord (Julius, 2026-12-25; vorher 50 m als eigene Spur daneben bis Allee 10)
   S('F7', 'Gasse', 'lane', [[1000, 330], [1000, 456]]),
   S('F8', '', 'street', [[890, 700], [890, 875]]),
 

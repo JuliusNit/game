@@ -38,7 +38,7 @@ export const KLASSENRENNEN = [
 
   // ---------------- C
   race(1, 'c1', 'Tunnelblitz', 'Um den Block, rein in den Tunnel der Allee 16, am anderen Ende über den Fluss und durch die Gasse', ['kaya', 'yuki', 'jonas'],
-    [[660, 240], [640, 240], [640, 64], [560, 64], [560, 170], [602, 170], [831, 423], [831, 470], [880, 470], [905, 500], [905, 540], [1060, 540], [1060, 600]]),
+    [[660, 240], [640, 240], [640, 64], [560, 64], [560, 170], [602, 170], [831, 423], [831, 458], [866, 459], [905, 502], [905, 540], [1060, 540], [1060, 600]]),
   race(1, 'c2', 'Südstadt-Slalom', 'Links, rechts, links durch die Wohnblocks bis zum Highway', ['nina', 'tarek'],
     [[560, 545], [560, 655], [390, 655], [390, 760], [560, 760], [560, 875], [480, 875], [480, 980]]),
   race(1, 'c3', 'Unten durch, oben drüber', 'Durch die Galerie 31 und dann über die Stadt auf ihrem Dach zurück', ['zoe', 'emre', 'kaya'],

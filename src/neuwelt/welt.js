@@ -721,6 +721,16 @@ export class NeuWelt {
         }
       }
     }
+    // schräger Brückenkopf (spec.ufer): die Böschung daneben ausgleichen, sonst stehen Zacken, wo die Straße schräg übers Ufer läuft
+    for (const R of this.roads) if (R.spec.ufer) {
+      const near = new Set();
+      const i = R.type.indexOf(1);   // nur der erste Brückenkopf (Anfang der Straße)
+      if (i > 0) for (let dz = -16; dz <= 16; dz++) for (let dx = -16; dx <= 16; dx++) {
+        const c = this.c(R.x[i] + dx, R.z[i] + dz);
+        if (Math.hypot(dx, dz) <= 16 && !this.foot[c] && !this.wat[c]) near.add(c);
+      }
+      for (let q = 0; q < 40; q++) for (const c of near) this.th[c] = Math.max(this.base[c], (this.th[c - 1] + this.th[c + 1] + this.th[c - N] + this.th[c + N]) / 4);
+    }
     // schmale Lücken (≤ 9 m) zwischen zwei angehobenen Fahrbahnen (parallele Rampen): auffüllen statt V-Rinne mit Schotter
     const fill = new Float32Array(NN).fill(NaN), D = [[1, 0], [0, 1], [1, 1], [1, -1]];
     const side = (x, z, dx, dz, h0) => {

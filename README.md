@@ -117,6 +117,7 @@ Doku: [Kernidee](docs/kernidee.md) · [Sessions](docs/sessions/)
 
 ## Änderungen
 
+- 2026-12-25 – **Brücke mündet in die Uferstraße:** Die gebogene Gassenbrücke östlich von Allee 10 läuft nicht mehr 50 m als eigene Spur neben der Uferstraße Nord her, sondern mündet gleich nach dem Fluss schräg in sie ein. Die Böschung daneben ist geglättet, das Rennen „Tunnelblitz“ fährt die neue Einmündung.
 - 2026-12-25 – **Keine unsichtbare Wand mehr am Hügel:** Ab etwa 150 km/h prallte das Auto am Fuß steiler Straßen gegen nichts und blieb stehen. Die Autohöhe wächst jetzt beim Hochfahren sofort mit, das Auto sinkt nicht mehr in die Straße ein und schwebt am Hang weniger. Prüfskript: `scripts/fahrtest/huegel.js`.
 - 2026-12-25 – **Weniger Verfolgungsjagden in der Stadt:** Höchstens eine gleichzeitig statt dauernd zwei, danach 4–8 Minuten Ruhe. Die erste kommt frühestens 1,5 Minuten nach dem Start.
 - 2026-12-25 – **Bogenspoiler läuft vorn schräg aus:** Die Enden fallen von der Blattvorderkante in einer Schräge bis auf den Kofferraumdeckel, statt als Stufe zu enden.
