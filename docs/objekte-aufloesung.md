@@ -23,7 +23,7 @@ Stand: 2026-12-09 (Spielerautos 24, Motorteile 32, Felgen 48 Voxel/m).
 | E24: Karosserie samt Leuchten, Grill, Kennzeichen, Fugen | `src/e24Form.js` | 24 Voxel/m | 24 | Julius, 2026-12-24: Tuningteile 32, Räder 48 |
 | F-150: Karosserie samt Leuchten, Grill, Heckklappe, Ladefläche, Fugen | `src/f150Form.js` | 24 Voxel/m | 24 | Julius, 2026-12-24: Tuningteile 32, Räder 48 |
 | Corvette C5: Karosserie samt Leuchten, Gittern, Klappscheinwerfer-Gehäuse, Fugen | `src/c5Form.js` | 24 Voxel/m | 24 | wie RX-7: nur die Lampen in den Klappscheinwerfern 32, Räder 48 |
-| Mustang GT500: Karosserie samt Leuchten, Grill, Lufteinlässen, Fugen | `src/gt500Form.js` | 24 Voxel/m | 24 | Julius, 2026-12-24: Tuningteile 32, Räder und dünne Rohre 48 |
+| Shelby GT500: Karosserie samt Leuchten, Grill, Lufteinlässen, Fugen | `src/gt500Form.js` | 24 Voxel/m | 24 | Julius, 2026-12-24: Tuningteile 32, Räder und dünne Rohre 48 |
 | Supra: Karosserie samt Leuchten, Kühler, Kennzeichen, Emblemen, Fugen | `src/supraForm.js` | 24 Voxel/m | 24 | Julius, 2026-12-24: nur Tuningteile sind feiner |
 | Kulisse des Startbildschirms (Straße, Laternen, Hochbahn, Skyline) | `src/titel.js` | einfache Quader, Fassaden als Fenster-Textur ca. 0,75 m/px | 24 Voxel/m bzw. 16 px/m | nur Titelbild; Autos und Zug sind die echten Modelle aus dem Spiel. Kulisse liegt meist 25–170 m weg (Detailstufe), Straße/Laternen vorn sind noch grob |
 | Dünne Auspuffrohre (Hochrohre, Straight Pipe; Zoomies bleiben 32) | `src/carModel.js`, `src/partsModel.js` | **48 Voxel/m** | 32 (Teile) | bewusst feiner (2026-12-18): bei 32/m ist ein hohles Rohr mindestens 9 cm dick, Julius wollte sie dünner; 3 × 3 Voxel in 48/m = Ø 6 cm mit Loch |

@@ -233,6 +233,19 @@ Preise sind bei jedem Auto gleich. Leistungs- und Fahrwerksteile, Motoren und Au
 | Dunkelgrün | 500 € |
 | Bayside Blau | 600 € |
 | Super White (Creme) | 400 € |
+| Irischgrün | 700 € |
+| Sepiabraun | 700 € |
+| Sublime Green | 800 € |
+| Miamiblau | 800 € |
+| Gulfblau | 700 € |
+| Montego Blue | 700 € |
+| Nauticblau | 500 € |
+| Midnight Purple | 900 € |
+| Rubinsteinrot | 900 € |
+| Imolarot | 700 € |
+| Nardograu | 600 € |
+| Kreide | 600 € |
+| Rauchsilber | 500 € |
 
 ### Lackarten
 
@@ -268,9 +281,9 @@ Preise sind bei jedem Auto gleich. Leistungs- und Fahrwerksteile, Motoren und Au
 | Ford F-150 | 20.000 € |
 | Mazda MX-5 (NA) | 20.000 € |
 | Mercedes 190 E 2.3 | 21.000 € |
-| Ford Mustang Fastback | 25.000 € |
 | BMW 635 CSi (E24) | 29.000 € |
 | Nissan Silvia S14 | 50.000 € |
+| Shelby GT500 | 53.000 € |
 | Mazda RX-7 (FD) | 76.000 € |
 | Nissan Skyline GT-R (R34) | 86.000 € |
 | Honda NSX (NA1) | 91.000 € |
