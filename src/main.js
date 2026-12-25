@@ -57,6 +57,7 @@ import { POOL as NEU_POOL } from './neuwelt/strecken.js';
 import { buildMarkerIcon } from './markericon.js';
 import { avatarURL } from './avatar.js';
 import { KartenSeite } from './karteSeite.js';
+import { RennLinien } from './kartenLinien.js';
 import { Messung, initAbsturzSpur, phaseMerken } from './messung.js';
 import { buildTankModel, buildArmyTruckModel, buildHeliModel, TANK, ARMY, LOOKS } from './military.js';
 
@@ -818,6 +819,7 @@ function init() {
     get flagArt() { return ICON_ART.street; },
     avatar: (id) => avatarURL(renderer, id), pool: NEUWELT ? NEU_POOL : undefined });
   races.initOffers();
+  rennLinien = new RennLinien(races.pool);
   peds = new Pedestrians(city, world, NEUWELT ? 40 : 26);
   if (NEUWELT) peds.zug = train;
   // Spawnpunkte für Polizei überall im Straßennetz
@@ -2920,6 +2922,7 @@ function zoomMapAt(f, px, py) {
   mapView.cx += wx - nx; mapView.cz += wz - nz; clampView();
   drawBigMap();
 }
+let rennLinien;   // Verläufe aller Rennen auf der großen Karte
 function drawBigMap() {
   const cv = $('bigmap'), ctx = cv.getContext('2d');
   const S = cv.width, s = mapScale(), half = N / 2 / mapView.zoom;
@@ -2942,12 +2945,12 @@ function drawBigMap() {
   // ganze Gerätepixel je Kunst-Pixel, damit die Symbole scharf bleiben
   const dpr = S / (cv.clientWidth || S);
   const ip = (mapView.zoom >= 2 ? 30 : 24) * dpr; // Symbolgröße in Gerätepixeln (Julius 2026-12-20: kleiner)
-  // Verlauf der angetippten Strecke
+  // Verlauf aller sichtbaren Rennen (kartenLinien.js), der angetippte kräftig
   const sel = seite.m;
-  if (sel?.preview && !races.active) for (const [e, f] of [[Math.max(5, s * 5) + 2 * dpr, '#000'], [Math.max(5, s * 5), { street: '#2ecc71', drag: '#ff5a1a' }[sel.kind] || '#c98bff']]) {
-    ctx.strokeStyle = f; ctx.lineWidth = e; ctx.lineJoin = ctx.lineCap = 'round'; ctx.beginPath();
-    sel.preview.forEach((p, i) => ctx[i ? 'lineTo' : 'moveTo'](...toScreen(p.x, p.z)));
-    ctx.stroke();
+  if (!races.active && !(drag && drag.active)) {
+    const an = seite.linien();
+    rennLinien.setze(markers.filter((m) => m.spot && (an ? seite.sichtbar(m) : m === sel)), an && races.offen?.length > 0);
+    rennLinien.zeichne(ctx, s, mapView.cx - half, mapView.cz - half, sel);
   }
   // Symbole; Rennen, die sich überdecken würden, teilen sich eins mit Anzahl (antippen = Liste)
   mapHits = [];
@@ -3011,6 +3014,7 @@ const symbolURL = {};
 const seite = new KartenSeite({ el: $('map-seite'), box: $('map-box'), state,
   ort: (m) => { const cv = $('bigmap'), f = (cv.clientWidth || 1) / cv.width, h = mapHits.find((q) => q.list.includes(m)), [x, y] = h ? [h.x, h.y] : toScreen(m.x, m.z); return { x: cv.offsetLeft + cv.clientLeft + x * f, y: cv.offsetTop + cv.clientTop + y * f, r: 24 }; },
   save: () => saveState(state), fmt,
+  farbe: (p) => rennLinien.farbe.get(p),
   symbol: (k) => (symbolURL[k] ||= iconSprite(k, 2).toDataURL()),
   rennen: (p) => (p.kind === 'drag' ? drag.karte(p) : races.karte(p)), markers: () => markers, geaendert: () => drawBigMap(), zu: () => closeBigMap(),
   hinfahren: (m) => fahrHin(m, 'Route gesetzt'), teleport: (m) => teleportGarage(garVon(m)),

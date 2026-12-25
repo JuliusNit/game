@@ -97,7 +97,7 @@ npm run build:single # eine einzige HTML-Datei nach dist-single/
 | `src/audio.js` | Sounds: Motor und Turbo-Pfeifen aus echten Aufnahmen (`src/sounds/`), eigener Klang je Motor, Auspuff und Turbo (`ENGINE_SOUND`, `EXHAUSTS`, `TURBO_SOUND`); Knaller, Turbo-Flattern, Nitro-Rauschen, Schalten, Hupe, Zug, Reifen, Sirene synthetisch |
 | `src/music.js` | Prozedurale Musik im Stil der 2000er-Rennspiele ohne Gesang (Liquid DnB, Rollers, DnB, Nu-Metal, Big Beat), Szene und Tempo steuern Stück und Intensität |
 | `src/main.js` | Spielablauf, HUD, Jobs, Polizei, Minikarte |
-| `src/karteSeite.js`, `src/avatar.js` | Große Karte: Info-Kasten am Symbol und Ein-/Ausblenden; Porträts der Rennfahrer |
+| `src/karteSeite.js`, `src/kartenLinien.js`, `src/avatar.js` | Große Karte: Info-Kasten am Symbol und Ein-/Ausblenden, Verläufe aller Rennen; Porträts der Rennfahrer |
 | `src/neuwelt/karte.js` | Kartenbild der neuen Welt: Straßen als Linien nach Rang, Häuser mit echten Dachfarben |
 | `src/partsModel.js` | Motoren und Tuningteile als Voxel-Modelle (Turbos, Kompressoren, Luftfilter, Nitro-Flaschen, Auspuffe, Fahrwerk) |
 | `src/story/` | Intro (`intro.js`, `schiene.js`), Funkstimmen mit Untertitel (`funk.js`, Texte `zeilen.json`, Aufnahmen `stimmen/`), Radio-Begleiter (`begleiter.js`), Lieferungen für Voss (`lieferung.js`) |
@@ -119,6 +119,7 @@ Doku: [Kernidee](docs/kernidee.md) · [Sessions](docs/sessions/)
 
 ## Änderungen
 
+- 2026-12-25 – **Alle Rennlinien auf der großen Karte:** Jedes Rennen hat eine eigene Farbe, Straßenrennen durchgezogen, Drift gestrichelt, Drag gepunktet. Rennen auf derselben Straße liegen nebeneinander, die Karte darunter ist abgedunkelt. Rennen antippen hebt seine Linie hervor, die Farbe steht auch im Infokasten. Neuer Schalter „Rennlinien“; die anderen Schalter gelten auch für die Linien (`src/kartenLinien.js`). Übersichtsbild: `docs/karte-alle-rennen.png`.
 - 2026-12-25 – **Fußgängerzone zusammengelegt:** Die beiden Querstraßen in der Zone (Gasse 10 und Straße bei z 760, je zwischen Gasse 11 und Straße 29) sind weg, aus vier Plätzen sind zwei lange geworden, getrennt nur durch den Boulevard 12. Alle Poller sind weg, Autos können hineinfahren. „Südstadt-Karree“ und „Westkarree“ fahren jetzt über den Boulevard 12, die Drag-Strecke „Achtelmeile West“ liegt neu auf der Querstraße im Süden (z 1045).
 - 2026-12-25 – **Minimap zeigt nur passende Rennen:** Beim Fahren stehen dort nur noch Rennen, die das aktuelle Auto von der Klasse her fahren darf. Die große Karte zeigt weiter alle, andere Klassen blass.
 - 2026-12-25 – **Fußgängerzone in der Südstadt:** Die vier kleinen Häuserblöcke westlich vom großen Kreisel 4/5 sind weg, die Straßen dazwischen bleiben. Dafür gibt es ein Café mit Tischen und Sonnenschirmen, einen Baumplatz, einen Brunnenplatz und einen Markt mit Uhr. Poller halten Autos draußen, Fußgänger laufen auf den Plätzen, auf der Karte ist die Zone sandfarben. Prüfskript: `tools/fuzocheck.mjs`.

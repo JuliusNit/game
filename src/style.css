@@ -593,6 +593,8 @@ body.kino #verdacht { display: none; }
 .mk-karte.street { box-shadow: 0 0 0 3px #2ecc71; } .mk-karte.drag { box-shadow: 0 0 0 3px #ff8c1a; } .mk-karte.drift { box-shadow: 0 0 0 3px #b06bff; }
 .mk-kopf { display: flex; align-items: center; gap: 8px; } .mk-kopf > div { flex: 1; min-width: 0; } .mk-kopf > b { flex: 1; }
 .mk-kopf img, .mk-eins img, .mk-filter img { width: 24px; height: 24px; image-rendering: pixelated; flex: none; }
+.mk-linie { flex: none; display: block; width: 24px; height: 6px; border: 1px solid #000; } .mk-kopf .mk-linie { width: 100%; max-width: 90px; margin: 3px 0; }
+.mk-filter .mk-bunt { flex: none; width: 24px; height: 12px; opacity: 1; background: linear-gradient(#ff3b3b 0 33%, #ffe14d 33% 66%, #3d9bff 66%); }
 .mk-kopf small { display: block; opacity: 0.8; } .mk-kopf div > b { font-size: 16px; }
 .mk-kopf button { background: #2a2e35; border: 2px solid #0b0c0e; min-width: 32px; min-height: 32px; padding: 2px 8px; margin-left: 4px; }
 .mk-text { font-size: 13px; opacity: 0.9; }
