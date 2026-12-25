@@ -275,6 +275,88 @@ function tunLight() {
   return (TLc = [[geo, mat, 0], [wall(1), wallM, 1], [wall(-1), wallM, -1]]);
 }
 
+// ---------- Laternen, Palmen, Bäume, Tunnellichter ----------
+// Arten: 0 Laterne, 1/2 Palme, 3 Laubbaum, 4–6 Lichtfelder der Tunnellampen (Boden, zwei Wände);
+// 7/8 und 9/10: Palmen in 8 und 4 Voxeln/m für mittlere und ferne Kacheln (eine Palme in 16/m hat rund 21.000 Dreiecke)
+const ARTEN = 7, FELDER = 11;
+// Meshes einer Art: [Geometrie, Material, wirft Schatten, nur nachts, Leuchtfläche ohne Schatten]
+function artTeile(art) {
+  const stufe = art > 6 ? (art - 5) >> 1 : 0; if (stufe) art = 1 + (art - 7) % 2;
+  if (art > 3) { const [geo, mat] = tunLight()[art - 4]; return [[geo, mat, false, false, true]]; }
+  const geos = art === 3 ? treeGeos(0) : art ? palmGeos(art - 1, stufe) : lampGeos();
+  const T = Object.keys(geos).map((k) => [geos[k], MATERIALS[k], k !== 'glow', false, false]);
+  if (art === 0) for (const [geo, mat] of Object.values(lampLight())) T.push([geo, mat, false, true, true]);
+  return T;
+}
+function artMesh([geo, mat, wirft, nacht, licht], attr, n) {
+  const m = new THREE.InstancedMesh(geo, mat, 0);
+  m.instanceMatrix = attr; m.count = n;
+  m.userData.shared = true; m.userData.nacht = nacht; m.castShadow = wirft; m.receiveShadow = !licht; if (licht) m.renderOrder = 2;
+  m.frustumCulled = false;
+  return m;
+}
+// Lampenliste einer Kachel → je Art ein Feld mit Matrizen (oder null). tl: [x, y, z, Drehung, Breite, offene Seite] je Tunnellampe
+function dekoFelder({ lamps = [], tl = [] }) {
+  const F = Array.from({ length: ARTEN }, () => []), M = new THREE.Matrix4(), Q = new THREE.Quaternion(), P = new THREE.Vector3(), S = new THREE.Vector3(1, 1, 1), Y = new THREE.Vector3(0, 1, 0);
+  for (const l of lamps) F[l.k || 0].push(...M.compose(P.set(l.x, l.y, l.z), Q.setFromAxisAngle(Y, l.rot), S).elements);
+  for (let o = 0; o < tl.length; o += 6) for (let k = 0; k < 3; k++) {
+    const wl = [0, 1, -1][k], h = wl && tl[o + 5] === -wl ? 0 : 1;   // Galerie: offene Seite ohne Wandschein
+    F[4 + k].push(...M.compose(P.set(tl[o], tl[o + 1], tl[o + 2]), Q.setFromAxisAngle(Y, tl[o + 3]), S.set(tl[o + 4], h, h)).elements);
+  }
+  return F.map((f) => f.length ? new Float32Array(f) : null);
+}
+function dekoGruppe(g, F) {
+  F.forEach((f, art) => { if (f) { const attr = new THREE.InstancedBufferAttribute(f, 16); for (const T of artTeile(art)) g.add(artMesh(T, attr, f.length / 16)); } });
+}
+// Deko der ganzen Stadt: je Art nur ein Zeichenaufruf pro Mesh statt einer je Kachel; nur Kacheln im Blickfeld.
+// Lichtkegel der Laternen werden am Tag gar nicht erst gezeichnet.
+const dkF = new THREE.Frustum(), dkM = new THREE.Matrix4(), dkB = new THREE.Box3();
+export class DekoFeld {
+  constructor(group, W) { this.group = group; this.W = W; this.arten = Array(FELDER).fill(null); this.alt = []; this.altS = []; }
+  sicht(chunks, camera, schatten) {
+    camera.updateMatrixWorld();
+    dkF.setFromProjectionMatrix(dkM.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
+    const c = camera.position, L = [], S = [], [nah, fern] = this.W.lodAb;
+    for (const r of chunks.values()) {
+      if (!r.g) continue;
+      if (!r.deko) {
+        const F = r.deko = dekoFelder(r.g.userData.deko); let y0 = 1e9, y1 = -1e9;
+        for (const f of F) if (f) for (let o = 13; o < f.length; o += 16) { y0 = Math.min(y0, f[o]); y1 = Math.max(y1, f[o]); }
+        F.leer = y1 < y0; F.y0 = y0 - 1; F.y1 = y1 + 12;
+      }
+      const F = r.deko; if (F.leer) continue;
+      dkB.min.set(r.cx - 7, F.y0, r.cz - 7); dkB.max.set(r.cx + CH + 7, F.y1, r.cz + CH + 7);   // 7 m Rand: Kronen und Lichtflecke ragen über die Kachel
+      // mit Schatten bleiben nahe Kacheln auch hinter der Kamera drin (Schatten fällt ins Bild)
+      if (dkF.intersectsBox(dkB) || (schatten && dkB.distanceToPoint(c) < 70)) {
+        const d = Math.hypot(Math.max(r.cx - c.x, 0, c.x - r.cx - CH), Math.max(r.cz - c.z, 0, c.z - r.cz - CH));
+        L.push(F); S.push(d <= nah ? 0 : d <= fern ? 1 : 2);
+      }
+    }
+    const nachts = NEON.value > 0.004;
+    if (L.length !== this.alt.length || L.some((F, i) => F !== this.alt[i] || S[i] !== this.altS[i])) {
+      this.alt = L; this.altS = S;
+      for (let art = 0; art < FELDER; art++) {
+        const palme = art === 1 || art === 2 || art > 6, q = art > 6 ? 1 + (art - 7) % 2 : art, s = art > 6 ? (art - 5) >> 1 : 0;
+        this.fuelle(art, L.map((F, i) => !palme || S[i] === s ? F[q] : null));
+      }
+    }
+    for (const A of this.arten) if (A) for (const m of A.meshes) m.visible = m.count > 0 && (nachts || !m.userData.nacht);
+  }
+  fuelle(art, L) {
+    let n = 0; for (const f of L) if (f) n += f.length;
+    let A = this.arten[art];
+    if (!A) { if (!n) return; A = this.arten[art] = { attr: null, meshes: null }; }
+    if (!A.attr || A.attr.array.length < n) {
+      A.attr = new THREE.InstancedBufferAttribute(new Float32Array(Math.ceil(n / 16 * 1.5 + 16) * 16), 16); A.attr.setUsage(THREE.DynamicDrawUsage);
+      if (!A.meshes) { A.meshes = artTeile(art).map((T) => artMesh(T, A.attr, 0)); this.group.add(...A.meshes); }
+      for (const m of A.meshes) m.instanceMatrix = A.attr;
+    }
+    let o = 0; for (const f of L) if (f) { A.attr.array.set(f, o); o += f.length; }
+    A.attr.clearUpdateRanges(); if (n) { A.attr.addUpdateRange(0, n); A.attr.needsUpdate = true; }
+    for (const m of A.meshes) m.count = n / 16;
+  }
+}
+
 export class NeuWelt {
   constructor() {
     const t0 = performance.now();
@@ -289,6 +371,7 @@ export class NeuWelt {
     this.buckets();
     this.check();
     this.chunks = new Map();
+    this.lodAb = [64, 160];   // ab hier 8/m und 4/m (spiel.js: Handy früher)
     this.genMs = Math.round(performance.now() - t0);
   }
 
@@ -1010,7 +1093,8 @@ export class NeuWelt {
     const lamps = (this.lb.get(ci + NC * cj) || []).map((l) => ({ x: l.x, y: l.y, z: l.z, rot: l.rot, k: l.k || 0 }));
     return { ci, cj, V, b: [buf.data(), sbuf.data(), mbuf.data(), wbuf.data(), nbuf.data(), lbuf.data(), tbuf.data(), gbuf.data()], lamps, tl: C.tl || [] };
   }
-  chunkGroup(d) {
+  // deko = false (Stadt): Laternen, Bäume und Tunnellichter zeichnet DekoFeld für alle Kacheln zusammen
+  chunkGroup(d, deko = true) {
     const g = new THREE.Group();
     // Straßenflächen und Markierungen mit Tiefenversatz: liegen sie fast auf Höhe des Rasens, gewinnen trotzdem sie
     const RMt = roadMats(), mats = [MATERIALS.solid, RMt.surf, RMt.mark, MATERIALS.water, neonMat(), winMat(), tunMat(), glasMat()];
@@ -1018,33 +1102,11 @@ export class NeuWelt {
       if (!b) return;
       const m = new THREE.Mesh(geoFrom(b), mats[q]); m.receiveShadow = true; m.castShadow = q === 0 || q === 4 || q === 5; g.add(m);
     });
-    for (let kind = 0; kind < 4; kind++) {   // 0 Laterne, 1/2 Palme, 3 Laubbaum
-      const ls = d.lamps.filter((l) => (l.k || 0) === kind); if (!ls.length) continue;
-      const geos = kind === 3 ? treeGeos(0) : kind ? palmGeos(kind - 1) : lampGeos(), M = new THREE.Matrix4(), Q = new THREE.Quaternion(), Y = new THREE.Vector3(0, 1, 0), S1 = new THREE.Vector3(1, 1, 1);
-      for (const key of Object.keys(geos)) {
-        const m = new THREE.InstancedMesh(geos[key], MATERIALS[key], ls.length);
-        ls.forEach((l, q) => m.setMatrixAt(q, M.compose(new THREE.Vector3(l.x, l.y, l.z), Q.setFromAxisAngle(Y, l.rot), S1)));
-        m.userData.shared = true; m.castShadow = key !== 'glow'; m.receiveShadow = true;
-        if (m.computeBoundingSphere) m.computeBoundingSphere(); else m.frustumCulled = false;
-        g.add(m);
-      }
-      if (kind === 0) for (const [geo, mat] of Object.values(lampLight())) {
-        const m = new THREE.InstancedMesh(geo, mat, ls.length);
-        ls.forEach((l, q) => m.setMatrixAt(q, M.compose(new THREE.Vector3(l.x, l.y, l.z), Q.setFromAxisAngle(Y, l.rot), S1)));
-        m.userData.shared = true; m.renderOrder = 2; m.frustumCulled = false;
-        g.add(m);
-      }
-    }
-    if (d.tl && d.tl.length) {   // Lichtfelder der Tunnellampen: [x, y, z, Drehung, Breite, offene Seite] je Lampe
-      const n = d.tl.length / 6, M = new THREE.Matrix4(), Q = new THREE.Quaternion(), Y = new THREE.Vector3(0, 1, 0);
-      for (const [geo, mat, wl] of tunLight()) {
-        const m = new THREE.InstancedMesh(geo, mat, n);
-        for (let q = 0; q < n; q++) { const o = q * 6, h = wl && d.tl[o + 5] === -wl ? 0 : 1; m.setMatrixAt(q, M.compose(new THREE.Vector3(d.tl[o], d.tl[o + 1], d.tl[o + 2]), Q.setFromAxisAngle(Y, d.tl[o + 3]), new THREE.Vector3(d.tl[o + 4], h, h))); }   // Galerie: offene Seite ohne Wandschein
-        m.userData.shared = true; m.renderOrder = 2; m.frustumCulled = false; g.add(m);
-      }
-    }
+    if (deko) dekoGruppe(g, dekoFelder(d)); else g.userData.deko = { lamps: d.lamps, tl: d.tl };
     return g;
   }
+  // Kopie einer Stadt-Kachel (Garage) mit eigenen Laternen und Bäumen
+  kopie(g) { const c = g.clone(); if (g.userData.deko) dekoGruppe(c, dekoFelder(g.userData.deko)); return c; }
   buildChunk(ci, cj, V = VX) { return this.chunkGroup(this.chunkData(ci, cj, V)); }
 
   // ---------- Gelände fein (Höhen in 1/24 m) ----------
@@ -1755,13 +1817,13 @@ export class NeuWelt {
     const key = d.ci + NC * d.cj, rec = this.chunks.get(key);
     if (!rec || !this.group) return;
     if (rec.g) { this.group.remove(rec.g); disposeG(rec.g); }
-    rec.g = this.chunkGroup(d); rec.V = d.V; if (rec.req === d.V) rec.req = 0;
+    rec.g = this.chunkGroup(d, false); rec.deko = null; rec.V = d.V; if (rec.req === d.V) rec.req = 0;
     this.group.add(rec.g);
   }
   updateStreaming(group, x, z, r, budgetMs = 6) {
     this.group = group;
     const keep = r + 48, need = [];
-    const lod = (dd) => dd <= 64 ? VX : dd <= 160 ? 8 : 4;
+    const [nah, fern] = this.lodAb, lod = (dd) => dd <= nah ? VX : dd <= fern ? 8 : 4;
     const d = (cx, cz) => Math.hypot(Math.max(cx - x, 0, x - cx - CH), Math.max(cz - z, 0, z - cz - CH));
     for (const [k, c] of this.chunks) if (d(c.cx, c.cz) > keep) {
       if (c.g) { group.remove(c.g); disposeG(c.g); }

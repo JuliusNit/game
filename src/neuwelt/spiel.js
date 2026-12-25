@@ -6,7 +6,7 @@
 // Kollision aus Rastern mit 1 m: Boden (Gelände, Straßen, Höfe) bilinear, Hindernisse (Häuser, Pfeiler) als Säulen,
 // darüber bis zu 4 Ebenen je Zelle (Brückendecks, Highway, Rampen, Tunnel und Einschnitte) samt Geländer.
 import * as THREE from 'three';
-import { NeuWelt } from './welt.js';
+import { NeuWelt, DekoFeld } from './welt.js';
 import { buildHouses } from './haeuser.js';
 import * as L from './layout.js';
 import { riverwalkStep, riverwalkTops } from './promenade.js';
@@ -34,6 +34,7 @@ export class SpielWelt {
     // Jeder Worker hält eine eigene Kopie der Weltdaten (~100 MB) – auf dem Handy daher nur einer
     const touch = matchMedia('(pointer: coarse)').matches;
     W.initWorkers(() => new WeltWorker(), touch ? 1 : Math.max(1, Math.min(4, (navigator.hardwareConcurrency || 4) - 1)));
+    if (touch) W.lodAb = [40, 100];   // Handy: Detailstufen 8/m und 4/m früher (Julius, 2026-12-25), sonst ab 64 und 160 m
     const hs = this.hs = buildHouses(W);
     W.house = hs.mask; W.setTowers(hs.towers, hs.walk, hs.pave);
     this.N = N; this.G = G; this.neu = true;
@@ -418,6 +419,7 @@ export class SpielWelt {
   buildMeshes() {
     this.group = new THREE.Group();
     this.chunkGroup = new THREE.Group(); this.group.add(this.chunkGroup);
+    this.deko = new DekoFeld(this.group, this.W);
     this.group.add(this.hs.group);
     return this.group;
   }
@@ -426,6 +428,8 @@ export class SpielWelt {
     if (budgetMs === Infinity) { this.W.updateStreaming(this.chunkGroup, x, z, 70, 1e9); budgetMs = 4; }
     return this.W.updateStreaming(this.chunkGroup, x, z, Math.min(r, 520), budgetMs);
   }
+  // vor dem Zeichnen: Laternen, Bäume und Tunnellichter im Blickfeld einsammeln
+  sicht(camera, schatten) { this.deko.sicht(this.W.chunks, camera, schatten); }
   preload(x, z) { if (this.chunkGroup) this.W.updateStreaming(this.chunkGroup, x, z, 260, 2); }
   // Kartenbild mit mehreren Pixeln je Meter (karte.js); wird immer mit Zielgröße N × N gezeichnet
   minimapCanvas() { return (this.karte = new Karte(this.W, N, G)).canvas; }

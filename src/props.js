@@ -92,9 +92,23 @@ function lampModel() {
 
 // Palmen (16 Voxel/m) für die Strandpromenade: leicht geneigter Stamm mit Ringen, 9 hängende Wedel mit Fiedern, Kokosnüsse.
 // Fuß in der Mitte des Gitters bei (0, 0, 0); zwei Varianten (Höhe, Neigung).
+// stufe 0 = 16 Voxel/m, 1 = 8/m, 2 = 4/m (Ferne)
 const palmCache = [];
-export function palmGeos(v = 0) { return palmCache[v] || (palmCache[v] = palmModel(v)); }
-function palmModel(v) {
+export function palmGeos(v = 0, stufe = 0) { return palmCache[v + 2 * stufe] || (palmCache[v + 2 * stufe] = palmModel(v, stufe)); }
+// Gitter um Faktor f vergröbern: Zelle gefüllt ab min Voxeln, Farbe = häufigste
+function vergroebern(g, f, min) {
+  const o = new VoxGrid(Math.ceil(g.sx / f), Math.ceil(g.sy / f), Math.ceil(g.sz / f)), n = new Uint8Array(256);
+  for (let z = 0; z < o.sz; z++) for (let y = 0; y < o.sy; y++) for (let x = 0; x < o.sx; x++) {
+    n.fill(0); let sum = 0, best = 0;
+    for (let c = 0; c < f; c++) for (let b = 0; b < f; b++) for (let a = 0; a < f; a++) {
+      const v = g.get(x * f + a, y * f + b, z * f + c); if (!v) continue;
+      sum++; if (++n[v] > n[best] || !best) best = v;
+    }
+    if (sum >= min) o.set(x, y, z, best);
+  }
+  return o;
+}
+function palmModel(v, stufe = 0) {
   const H = v ? 124 : 108, lean = v ? 14 : 9, Lf = 50, S = 2 * (Lf + lean + 8), c = S / 2;
   const g = new VoxGrid(S, H + 24, S);
   const at = (y) => c + lean * (y / H) ** 2;          // Stamm-Mitte (Neigung nach +x)
@@ -123,6 +137,7 @@ function palmModel(v) {
       }
     }
   }
+  if (stufe) { const f = 2 ** stufe; return vergroebern(g, f, stufe === 1 ? 2 : 6).greedy(PAL, V16 * f, [-c * V16, 0, -c * V16]); }
   return g.greedy(PAL, V16, [-c * V16, 0, -c * V16]);
 }
 

@@ -1,7 +1,7 @@
 // Flug-Ansicht der neuen Welt (Regel 6: aus allen Winkeln ansehen). Frei fliegen, Sprungpunkte, Minikarte.
 import * as THREE from 'three';
 import '../src/textures.js';
-import { NeuWelt, NEON } from '../src/neuwelt/welt.js';
+import { NeuWelt, NEON, DekoFeld } from '../src/neuwelt/welt.js';
 import { VIEWS, SIZE } from '../src/neuwelt/layout.js';
 import { buildHouses } from '../src/neuwelt/haeuser.js';
 import WeltWorker from '../src/neuwelt/worker.js?worker&inline';
@@ -29,7 +29,7 @@ function resize() { renderer.setSize(innerWidth, innerHeight, false); camera.asp
 addEventListener('resize', resize); resize();
 
 // Welt erzeugen (nach dem ersten Bild, damit "lädt" sichtbar ist)
-let welt = null;
+let deko = null, welt = null;
 const cam = { x: 640, y: 420, z: 1250, yaw: 0, pitch: -0.5, speed: 40 };
 function look(v) {
   const [, x, y, z, tx, ty, tz] = v;
@@ -135,11 +135,12 @@ function frame(now) {
     info.textContent = `x ${cam.x | 0}  y ${cam.y | 0}  z ${cam.z | 0}  ·  ${fps | 0} fps  ·  ${welt.chunks.size} Kacheln${todo ? ` (+${todo})` : ''}  ·  Tempo ${cam.speed | 0}`;
     drawMini();
   }
+  if (welt) deko.sicht(welt.chunks, camera, true);
   renderer.render(scene, camera);
 }
 requestAnimationFrame(frame);
 setTimeout(() => {
-  welt = new NeuWelt();
+  welt = new NeuWelt(); deko = new DekoFeld(scene, welt);
   welt.initWorkers(() => new WeltWorker(), Math.max(1, Math.min(4, (navigator.hardwareConcurrency || 4) - 1)));
   const hs = buildHouses(welt); scene.add(hs.group); welt.house = hs.mask; window.haeuser = hs; welt.setTowers(hs.towers, hs.walk, hs.pave);
   console.log('Häuser', JSON.stringify(hs.stats));
@@ -171,6 +172,7 @@ window.shots = (list, cols = 2, w = 640, h = 400) => {
     welt.updateStreaming(group, x, z, 180, 1e9);
     cam2.position.set(x, y, z); cam2.lookAt(tx, ty, tz);
     sun.position.set(x + 80, y + 160, z + 50); sun.target.position.set(tx, ty, tz);
+    deko.sicht(welt.chunks, cam2, true);
     renderer.render(scene, cam2);
     ctx.drawImage(cv, (n % cols) * w, Math.floor(n / cols) * h);
     ctx.fillStyle = '#ff0'; ctx.font = '16px sans-serif'; ctx.fillText(v[6] || `${n}`, (n % cols) * w + 6, Math.floor(n / cols) * h + 18);
