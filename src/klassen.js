@@ -41,11 +41,11 @@ const BAU = [
   { perf: { engine: [0, 1, 2, 3, 4], intake: [0, 1, 2, 3], turbo: [0, 1, 2], exhaust: [0, 1, 2], gearbox: [0, 1, 2, 3], tires: [0, 1] },
     front: [1, 2], side: [1], rear: [0, 1], fender: [0, 1], wing: [0, 1, 1], hood: [0, 0, 3], rims: [2, 3, 5, 6, 7], suspension: [2, 3], brakes: [1], kit: [0.2, [1]], finish: [0, 1], livery: [0, 0, 1, 2], rimColor: [0, 1, 2, 3, 6] },
   { perf: { engine: [0, 1, 2, 3, 4], intake: [0, 1, 2, 3], turbo: [0, 1, 2], exhaust: [1, 2, 4], gearbox: [0, 1, 2, 3, 4], tires: [1, 1, 3] },
-    front: [2, 2, 3], side: [1, 2], rear: [1], fender: [1], wing: [1, 2], hood: [0, 2, 3, 6], rims: [2, 3, 5, 6, 7], suspension: [3, 4], brakes: [1, 2], kit: [0.35, [1, 2]], finish: [1, 1, 2], livery: [0, 0, 1, 2, 5], rimColor: [0, 2, 3, 5, 6] },
+    front: [2, 2, 3], side: [1, 2], rear: [1], fender: [1], wing: [1, 2, 5], hood: [0, 2, 3, 6], rims: [2, 3, 5, 6, 7], suspension: [3, 4], brakes: [1, 2], kit: [0.35, [1, 2]], finish: [1, 1, 2], livery: [0, 0, 1, 2, 5], rimColor: [0, 2, 3, 5, 6] },
   { perf: { engine: [1, 2, 3, 4], intake: [1, 2, 3, 4], turbo: [0, 1, 2, 5, 3], exhaust: [2, 4, 3], gearbox: [2, 3, 4, 5], tires: [1, 3] }, swap: true,
-    front: [3, 4], side: [2], rear: [1, 2], fender: [1, 2, 3], wing: [2, 3], hood: [2, 3, 4, 6, 7], rims: [3, 4, 5, 7, 8], suspension: [4, 5], brakes: [2], kit: [0.6, [2, 3, 6]], finish: [1, 2, 3, 4], livery: [0, 1, 4, 5, 8], rimColor: [0, 2, 3, 5, 6] },
+    front: [3, 4], side: [2], rear: [1, 2], fender: [1, 2, 3], wing: [2, 3, 5, 6, 7], hood: [2, 3, 4, 6, 7], rims: [3, 4, 5, 7, 8], suspension: [4, 5], brakes: [2], kit: [0.6, [2, 3, 6]], finish: [1, 2, 3, 4], livery: [0, 1, 4, 5, 8], rimColor: [0, 2, 3, 5, 6] },
   { perf: { engine: [4], intake: [2, 3, 4], turbo: [0, 1, 2, 9, 5, 3, 10, 4], exhaust: [3, 5, 7], gearbox: [3, 4, 5], tires: [3] }, swap: true,
-    front: [4], side: [2], rear: [2], fender: [3, 4], wing: [3, 4], hood: [2, 4, 7, 8], rims: [3, 4, 7, 8, 10], suspension: [5, 6], brakes: [3], kit: [0.85, [3, 4, 5, 6]], finish: [2, 3, 4, 5], livery: [1, 3, 4, 5, 6, 7], rimColor: [0, 3, 4, 5, 7] },
+    front: [4], side: [2], rear: [2], fender: [3, 4], wing: [3, 4, 6, 7, 8], hood: [2, 4, 7, 8], rims: [3, 4, 7, 8, 10], suspension: [5, 6], brakes: [3], kit: [0.85, [3, 4, 5, 6]], finish: [2, 3, 4, 5], livery: [1, 3, 4, 5, 6, 7], rimColor: [0, 3, 4, 5, 7] },
 ];
 const KIT_KEYS = ['front', 'side', 'rear', 'fender'], LOOK = [...KIT_KEYS, 'wing', 'hood', 'rims', 'suspension', 'brakes'];
 const SWAPS = PARTS.swap.items.map((x, i) => (x.swap ? i : -1)).filter((i) => i >= 0);

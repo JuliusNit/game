@@ -1,0 +1,20 @@
+# 2026-12-25 – Vier neue Heckflügel nach Fotos
+
+## Gewünscht (Julius, 4 Fotos)
+- „Baue daraus noch mehr Flügel-Varianten.“
+
+## Umgesetzt (`src/wings.js`, 24 Voxel/m)
+- **Geschwungener Carbon-Flügel (2.400 €):** Blatt in der Mitte hoch, außen tiefer und weiter vor, hinten hochgezogen; große schräge Endplatten, Stütze mit Strebe und Fußplatte.
+- **Alu-Doppeldecker (2.700 €):** zwei schwarze Blätter mit Spalt, schräge Endplatten mit vier Schrauben, Dreieck-Stützen mit Löchern auf Klemmfüßen.
+- **Clubsport-Flügel (3.300 €):** breites gerades Carbon-Blatt, nach hinten gezogene Schwertstützen, tief hängende Endplatten mit Langlöchern.
+- **Rahmen-Flügel / Time Attack (5.400 €):** hohes Blatt, Lochplatten hinter der Stoßstange, Stangen mit Kreuz, Querrohr und Streben auf die hinteren Kotflügel. Bleibt stehen, wenn Kofferraum oder Motordeckel aufgeht; die anderen drei klappen mit dem Deckel.
+- Füße suchen sich selbst Blech (F-150: Bordwand), Lochplatte sitzt unter dem Kennzeichen.
+- Die neuen Flügel werden erst nach den Karosserie-Details gebaut, damit Schriftzüge und Leuchten nicht am Flügel landen.
+- Gegner ab Klasse mit Flügeln können die neuen Varianten auch haben (`src/klassen.js`).
+
+## Geprüft
+- `node tools/wingcheck.mjs [auto,…]` (neu): 11 Autos × 4 Flügel × 3 Aufbauten, keine losen Voxel, tiefster Punkt über 3 cm.
+- Sichtprüfung mit `wingShots([5, 6, 7, 8], 's14')` in `tools/carview.html`: S14, Supra, F-150, 964, RX-7.
+
+## Offen
+- Urteil von Julius.

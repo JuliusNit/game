@@ -28,6 +28,7 @@ npm run build:single # eine einzige HTML-Datei nach dist-single/
 | `src/voxel.js` | Voxel-Mesher (Flächen-Culling, Ambient Occlusion, Farbrauschen) und Greedy-Mesher für feine Modelle |
 | `src/geo.js` | Grundmaße (Stadtniveau, Highway-Höhe, Fluss), Straßenklassen, Rauschen, Pfade |
 | `src/zielbogen.js` | Karierter Zielbogen mit Ziellinie (Straßenrennen, Straßen-Drift, Drag) |
+| `src/wings.js` | Heckflügel nach Fotos: Carbon geschwungen, Alu-Doppeldecker, Clubsport, Rahmen-Flügel |
 | `src/formTools.js` | Gemeinsame Werkzeuge für Autos mit eigener Form-Datei: Vertiefungen, Leuchtentöpfe, Blechfugen |
 | `src/nsxForm.js` | Honda NSX nach Fotos: Maße, Scheiben, Leuchten, Klappscheinwerfer, Vertiefungen, Fugen, Spoiler, Spiegel |
 | `src/mx5Form.js` | Mazda MX-5 NA nach Fotos: Maße, Hardtop, Leuchten als Bauteile, Kühlermaul, Klappscheinwerfer, Fugen, Spiegel |
@@ -102,6 +103,7 @@ npm run build:single # eine einzige HTML-Datei nach dist-single/
 | `tools/neuwelt.html` | Flug-Ansicht der neuen Welt (Einzeldatei: `npx vite build -c vite.neuwelt.config.js`) |
 | `tools/karteneditor.html` | Karten-Editor für die neue, 4× größere Karte (Straßen, Zug, Wasser zeichnen; speichert `docs/karte/layout.json`) |
 | `tools/hauscheck.mjs` | Misst Lücken in den mittelhohen Häuserzeilen, zeichnet eine Karte von oben: `node tools/hauscheck.mjs bild.png 150 160 820 940 1.7` |
+| `tools/wingcheck.mjs` | Prüft die Heckflügel auf jedem Auto (lose Voxel, Bodenfreiheit): `node tools/wingcheck.mjs supra` |
 | `tools/kitcheck.mjs` | Misst die Übergänge aller Bodykit-Teile (Stufen, Lücken): `node tools/kitcheck.mjs supra` |
 | `tools/carview.html` | Prüfansicht: Auto mit Teilen aus 6 Winkeln rendern (`setCar(car, teile, kofferraumOffen, zoom)` in der Konsole) |
 
@@ -110,6 +112,7 @@ Doku: [Kernidee](docs/kernidee.md) · [Sessions](docs/sessions/)
 ## Änderungen
 
 - 2026-12-25 – **Neues Auto: Chevrolet Corvette Z06 (C5), nach Fotos gebaut:** 4,57 m lang, festes Dach mit steiler Heckscheibe, Klappscheinwerfer im schwarzen Gehäuse, Kehle hinter dem Vorderrad, Bremsluft-Einlass vor dem Hinterrad, vier runde Rückleuchten, vier Endrohre in der Mitte, Z06-Felgen mit roten Sätteln. Neuer Motor GM LS6 (5,7 V8, 411 PS). 0–100 in 4,2 s, 275 km/h, Klasse A, 200.000 €.
+- 2026-12-25 – **Vier neue Heckflügel nach Fotos:** Geschwungener Carbon-Flügel, Alu-Doppeldecker, Clubsport-Flügel und Rahmen-Flügel (Time Attack) mit Stangen und Lochplatten. Alles echt in 3D, 24 Voxel/m, passt auf alle 11 Autos.
 - 2026-12-25 – **Scheiben und Leuchten tönen:** Neue Tasten in Garage → Tuning → Optik. „Scheiben“ tönt mit 25, 50, 75 oder 100 %. „Leuchten“ hat drei Optionen: Scheinwerfer tönen, farbige Scheinwerfer-Folie (8 Farben, färbt auch das Licht) und Rückleuchten tönen. Kostenlos, je Auto gespeichert.
 - 2026-12-25 – **Mustang heißt jetzt Shelby GT500 (1968):** 7,0-Liter-V8 (Ford 428) mit 365 PS und 569 Nm statt 289er mit 228 PS. 1600 kg, 0–100 in 6,8 s, 212 km/h. Autohauspreis steigt nach der Preiskurve von 25.000 auf 53.000 €. Gekaufte Mustangs bleiben im Spielstand und werden zum GT500.
 - 2026-12-25 – **Doppelt so viele Lackfarben, mehr Unterboden-Neon:** 26 statt 13 Lacke, die neuen nach echten Werkslacken: Irischgrün, Sepiabraun, Sublime Green, Miamiblau, Gulfblau, Montego Blue, Nauticblau, Midnight Purple, Rubinsteinrot, Imolarot, Nardograu, Kreide, Rauchsilber. Unterboden-Neon: 16 statt 5 Farben, jetzt mit Namen.

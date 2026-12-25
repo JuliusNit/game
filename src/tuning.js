@@ -200,6 +200,10 @@ export const PARTS = {
       { name: 'GT-Flügel', price: 1500, tool: 1, wing: 'gt', grip: 1.02, drag: 1.02, desc: 'Carbon-Blatt auf zwei Stützen.' },
       { name: 'Schwanenhals-Flügel', price: 3000, tool: 2, wing: 'swan', grip: 1.04, drag: 1.03, desc: 'Blatt hängt von oben an gebogenen Stützen – wie im Motorsport.' },
       { name: 'Hoher Doppeldecker-Flügel', price: 3600, tool: 3, wing: 'drift', grip: 1.05, drag: 1.05, desc: 'Zwei Blätter übereinander auf hohen Stützen. Nicht zu übersehen.' },
+      { name: 'Geschwungener Carbon-Flügel', price: 2400, tool: 2, ord: 2.3, wing: 'bogen', grip: 1.03, drag: 1.02, desc: 'Gebogenes Carbon-Blatt, außen tiefer gezogen, mit großen schrägen Endplatten.' },
+      { name: 'Alu-Doppeldecker', price: 2700, tool: 2, ord: 2.6, wing: 'alu', grip: 1.04, drag: 1.04, desc: 'Zwei schwarze Alu-Blätter mit Spalt, verschraubte Endplatten, Dreieck-Stützen.' },
+      { name: 'Clubsport-Flügel', price: 3300, tool: 2, ord: 3.5, wing: 'clubsport', grip: 1.04, drag: 1.03, desc: 'Breites, gerades Carbon-Blatt auf schwarzen Schwertstützen, gelochte Endplatten.' },
+      { name: 'Rahmen-Flügel (Time Attack)', price: 5400, tool: 3, wing: 'rahmen', grip: 1.06, drag: 1.06, desc: 'Riesiges hohes Blatt, mit Lochplatten und verstrebten Stangen direkt am Rahmen verschraubt.' },
     ],
   },
   hood: {

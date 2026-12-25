@@ -17,6 +17,7 @@ import { E24, E24_FORM } from './e24Form.js';
 import { GT500, GT500_FORM } from './gt500Form.js';
 import { F150, F150_FORM } from './f150Form.js';
 import { C5, C5_FORM } from './c5Form.js';
+import { buildWing } from './wings.js';
 import { S14, s14Cabin, s14Details, s14Grooves, s14Wing, s14Mirror } from './s14Form.js';
 
 export const VS = 1 / 24; // Spielerautos: 24 Voxel pro Meter (Karosserie, Bodykit, Spoiler …)
@@ -632,7 +633,9 @@ export function buildCarModel(st, opts = {}) {
   }
   const deckTop = b.bed ? topAt(b, 0.03) : topAt(b, 0.25);
   const wz = b.wingZ ?? (b.bed ? -0.16 : 0);           // Pickup: Flügel auf der Heckklappe
-  const ws = kit ? st.wingStyle || null : null;
+  const ws = kit ? st.wingStyle || null : null, wingStay = new Set();   // wingStay: Zellen des Rahmen-Flügels, bleiben beim Öffnen von Deckel/Haube stehen
+  const cl3 = (x, y, z) => [cell(x + GX * r / 2), cell(y), cell(z + PAD)];
+  const newWing = () => { for (const p of buildWing(ws, { put, at: (x, y, z) => { const q = cl3(x, y, z); return inG(...q) && !!reg[I(...q)]; }, deckTop, half: W2k, z0: b.bed ? 0.6 : z0, wz, C, id: (x, y, z) => { const q = cl3(x, y, z); return inG(...q) ? reg[I(...q)] - 100 : 0; } })) { if (ws === 'rahmen') wingStay.add(I(...cl3(...p))); } };
   if (ws === 'duck' || (!ws && b.spoiler === 'duck')) {
     boxM(0, b.W / 2 - 0.14, deckTop - 0.02, deckTop + (ws ? 0.08 : 0.06), 0.02, ws ? 0.16 : 0.12, upper);
   } else if (ws === 'gt' || (!ws && st.wing)) {
@@ -651,6 +654,8 @@ export function buildCarModel(st, opts = {}) {
     fillM(0, W2k - 0.04, deckTop + 0.38, deckTop + 0.42, -0.04 + wz, 0.26 + wz, carbon);
     fillM(0, W2k - 0.04, deckTop + 0.54, deckTop + 0.58, -0.1 + wz, 0.22 + wz, carbon);
     fillM(W2k - 0.05, W2k - 0.01, deckTop + 0.3, deckTop + 0.66, -0.12 + wz, 0.3 + wz, () => upper);
+  } else if (ws) {
+    // neue Flügel (wings.js): kommen erst nach den Karosserie-Details dran, siehe newWing() unten
   } else if (b.form) {
     if (b.form !== 'r34' || (!traffic && !police)) FORMS[b.form].wing({ put, pput: lput, r, C, upper });
   } else if (b.spoiler === 'pedestal') {
@@ -662,7 +667,7 @@ export function buildCarModel(st, opts = {}) {
   }
   // Heckmotor (964): Flügel sitzt auf dem Motordeckel – ohne Deckel ist auch er weg, sonst klappt er mit auf
   const onLidWing = (y, z) => !!b.lidWing && z < z0 - 0.02 && y > topAt(b, Math.max(0.12, z)) - r * 2.6 && y > 0.5;
-  if (st.noHood && b.lidWing) for (let iz = 0; Zp(iz) < z0; iz++) for (let iy = 0; iy < GY; iy++) for (let ix = 0; ix < GX; ix++) if (reg[I(ix, iy, iz)] >= 100 && onLidWing(Y(iy), Zp(iz))) reg[I(ix, iy, iz)] = 0;
+  if (st.noHood && b.lidWing) for (let iz = 0; Zp(iz) < z0; iz++) for (let iy = 0; iy < GY; iy++) for (let ix = 0; ix < GX; ix++) if (reg[I(ix, iy, iz)] >= 100 && !wingStay.has(I(ix, iy, iz)) && onLidWing(Y(iy), Zp(iz))) reg[I(ix, iy, iz)] = 0;
   // Echte Vertiefungen in der Front (Scheinwerfergehäuse, Lufteinlässe): ausgehöhlt statt aufgemalt
   const lampOn = !!b.lamp && !police && !traffic;
   const keep = [];   // Zellen fertiger Bauteile (Scheinwerfer R34), die der Motorraum nicht überschreiben darf
@@ -725,6 +730,8 @@ export function buildCarModel(st, opts = {}) {
       if (v === 1 || v === 100 + C.TRIM || v === 100 + C.HOUSING) reg[I(wx, wy, iz)] = 100 + (back !== C.INTAKE ? (deep >= 2 ? C.INTAKE : C.HOUSING) : deep >= 1 ? C.INTAKE : C.GAP);
     }
   }
+  // Neue Flügel erst jetzt: Leuchten, Schriftzüge und Kennzeichen sitzen am Blech statt am Flügel, Lochplatten stehen dahinter. 964 ohne Deckel: Flügel fehlt mit
+  if (['bogen', 'alu', 'clubsport', 'rahmen'].includes(ws) && !(st.noHood && b.lidWing && ws !== 'rahmen')) newWing();
   // Motorraum-Details (nur ohne Haube sichtbar): Kühler, Spritzwand, Bremskraftverstärker, Batterie, Behälter
   if (bay) {
     const sideZ = (zz) => topAt(b, zz);
@@ -1532,7 +1539,7 @@ export function buildCarModel(st, opts = {}) {
       return iy < lo; };
     for (let iz = 0; iz < GZ; iz++) for (let ix = 0; ix < GX; ix++) for (let iy = GY - 1; iy >= 0; iy--) {
       const k = I(ix, iy, iz), id = cl.g.get(ix, iy, iz), z = Zp(iz);
-      if (b.lampCell?.(Math.abs(X(ix)), Y(iy), z)) continue;
+      if (wingStay.has(k) || b.lampCell?.(Math.abs(X(ix)), Y(iy), z)) continue;
       if (!cl.reg[k] || (reg[k] && (reg[k] < 100 || Y(iy) < topAt(b, z) - 2 * r)) || !id || !inLid(Math.abs(X(ix)), z, bayKind)) continue;
       const exp = !CR(ix, iy + 1, iz) || !CR(ix + 1, iy, iz) || !CR(ix - 1, iy, iz) || !CR(ix, iy, iz + 1) || !CR(ix, iy, iz - 1);
       if (!exp) continue;
@@ -1564,7 +1571,7 @@ export function buildCarModel(st, opts = {}) {
       if (!fresh || shown) g.set(ix, iy, iz, cl.g.get(ix, iy, iz));
       if (b.lidClean && v === 1 && hg.get(ix, iy + 1, iz) && g.get(ix, iy, iz) === C.TRIM) g.set(ix, iy, iz, upper);   // Blech unter der Haube lackiert, keine dunklen Flecken
     }
-    if (b.lidWing) for (let iz = 0; Zp(iz) < z0; iz++) for (let iy = 0; iy < GY; iy++) for (let ix = 0; ix < GX; ix++) if (cl.reg[I(ix, iy, iz)] >= 100 && cl.g.get(ix, iy, iz) && onLidWing(Y(iy), Zp(iz))) { hg.set(ix, iy, iz, cl.g.get(ix, iy, iz)); g.set(ix, iy, iz, 0); }
+    if (b.lidWing) for (let iz = 0; Zp(iz) < z0; iz++) for (let iy = 0; iy < GY; iy++) for (let ix = 0; ix < GX; ix++) if (cl.reg[I(ix, iy, iz)] >= 100 && !wingStay.has(I(ix, iy, iz)) && cl.g.get(ix, iy, iz) && onLidWing(Y(iy), Zp(iz))) { hg.set(ix, iy, iz, cl.g.get(ix, iy, iz)); g.set(ix, iy, iz, 0); }
     if (n) { // Nichts darf schweben: lose Reste der Haube gehen an die Karosserie, lose Reste der Karosserie (Kanten über den Scheinwerfern) an die Haube – je nachdem, woran sie hängen
       const D = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]], izB = bayKind === 'front' ? Math.floor(GZ / 2) : 0, izE = bayKind === 'front' ? GZ : Math.ceil(GZ / 2);
       const parts = (G) => { const seen = new Uint8Array(GX * GY * GZ), out = [];
@@ -1607,7 +1614,7 @@ export function buildCarModel(st, opts = {}) {
       for (let iy = 0; iy < GY; iy++) for (let ix = 0; ix < GX; ix++) {
         const y = Y(iy), cur = g.get(ix, iy, iz), id = cl.g.get(ix, iy, iz);
         if (inT && !cur && id && y > t - 2.5 * r && inLid(Math.abs(X(ix)), z, trunkKind)) { tg.set(ix, iy, iz, id); n++; }                            // Deckel-Haut
-        else if (cur && y > t - 0.5 * r && (bayKind === 'front' || inLid(Math.abs(X(ix)), z, trunkKind))) { tg.set(ix, iy, iz, cur); g.set(ix, iy, iz, 0); }                  // ganzer Flügel/Spoiler auf dem Deckel
+        else if (cur && !wingStay.has(I(ix, iy, iz)) && y > t - 0.5 * r && (bayKind === 'front' || inLid(Math.abs(X(ix)), z, trunkKind))) { tg.set(ix, iy, iz, cur); g.set(ix, iy, iz, 0); }                  // ganzer Flügel/Spoiler auf dem Deckel
       }
     }
     if (n) {
