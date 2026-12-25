@@ -11,4 +11,6 @@
 
 **Geprüft:** alle 16 Autos × 10 Flügel mit Bodykits (`tools/wingcheck.mjs`), dazu Garage, ohne Haube und mit Nitro; alle drei Spoiler auf jedem Auto angesehen.
 
+**Nachtrag (Skizze von Julius):** Die Enden des Bogenspoilers laufen vorn in einer geraden Schräge bis aufs Blech aus (`lang`, `ks` in `lackWing`). NSX und Quattro haben davor wenig Platz (Motordeckel, Heckscheibe), dort ist die Schräge steiler.
+
 **Offen:** nichts bekannt.

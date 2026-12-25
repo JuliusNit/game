@@ -22,7 +22,10 @@ const BODIES = ['kompakt', 'limo', 'kompakt', 'van', 'kombi', 'limo'];
 const wrap = (a) => { while (a > Math.PI) a -= 2 * Math.PI; while (a < -Math.PI) a += 2 * Math.PI; return a; };
 const HW_LANES = [1.85, 5.5];
 // Verfolgungsjagden: 2–3 getunte Szene-Autos (szene.js) mit Streifenwagen dahinter, schnell und driftend
-const CHASES = 2;
+// Selten (Julius, 2026-12-25): höchstens eine zur gleichen Zeit, dazwischen Minuten Ruhe
+const CHASES = 1;
+const JAGD_ERSTE = [90, 180], JAGD_PAUSE = [240, 480]; // Sekunden bis zur ersten Jagd / zwischen zwei Jagden
+const zwischen = ([a, b]) => a + Math.random() * (b - a);
 let tieId = 0;
 const STOP_BACK = 6.6; // Wagenmitte bis Knotenrand beim Halten (Zebra 3,4 m + Haltelinie + halbe Wagenlänge)
 
@@ -186,26 +189,39 @@ export class Traffic {
     pm.st = cs; pm.opts = { police: true }; // nah: feines Modell wie die übrigen Verkehrsautos (updateLod)
     const n = i % 2 ? 2 : 3, racers = [];
     for (let k = 0; k < n; k++) {
-      const r = { model: null, mode: 'city', speed: 0, max: (k ? 34 : 27 + Math.random() * 3), wait: 0, wheel: 0, y: 0, racer: true, trail: [], lead: racers[k - 1] || null, uid: 'ch' + i + k };
+      const r = { model: null, mode: 'city', speed: 0, max: (k ? 34 : 27 + Math.random() * 3), wait: 0, wheel: 0, y: 0, racer: true, x: 0, z: 0, heading: 0, trail: [], lead: racers[k - 1] || null, uid: 'ch' + i + k };
       racers.push(r);
     }
-    const p = { model: pm, mode: 'city', speed: 0, max: 34, wait: 0, wheel: 0, y: 0, cop: true, lead: racers[n - 1], flash: i * 0.5, uid: 'cp' + i };
-    const ch = { racers, p, all: [...racers, p], members: [] };
+    const p = { model: pm, mode: 'city', speed: 0, max: 34, wait: 0, wheel: 0, y: 0, cop: true, x: 0, z: 0, heading: 0, lead: racers[n - 1], flash: i * 0.5, uid: 'cp' + i };
+    const ch = { racers, p, all: [...racers, p], members: [], pause: zwischen(JAGD_ERSTE) }; // pause > 0: keine Jagd unterwegs
     for (const c of ch.all) c.chase = ch;
+    pm.group.visible = false;
     this.chases.push(ch);
-    this.assignChase(ch);
+  }
+  startChase(ch, player) {
+    if (!this.assignChase(ch)) { ch.pause = 20; return; } // zu viele Szene-Autos an Treffpunkten: später nochmal
+    ch.pause = 0;
+    for (const c of ch.all) c.hidden = false;
     this.cars.push(...ch.all);
-    this.spawnChase(ch, null);
+    this.spawnChase(ch, player);
+  }
+  // Jagd ist außer Sicht: Autos weg, Szene-Autos wieder frei, Pause bis zur nächsten
+  endChase(ch) {
+    for (const c of ch.all) { c.hidden = true; c.sliding = false; c.knock = null; this.place(c, 0, false); }
+    this.cars = this.cars.filter((c) => c.chase !== ch);
+    freeSzene(ch.members); ch.members = [];
+    ch.pause = zwischen(JAGD_PAUSE);
   }
   // Szene-Autos der Kolonne (neu) auswählen: beim Neu-Einsetzen wechseln die Fahrer, damit man
   // die Autos von den Treffpunkten auch mal auf der Flucht sieht
   assignChase(ch) {
     const fresh = takeSzene(ch.racers.length, 'chase');
-    if (fresh.length < ch.racers.length) { freeSzene(fresh); if (ch.members.length) return; }
+    if (fresh.length < ch.racers.length) { freeSzene(fresh); return ch.members.length > 0; }
     freeSzene(ch.members);
     for (const m of fresh) m.busy = 'chase';
     ch.members = fresh;
     ch.racers.forEach((r, k) => { r.member = fresh[k % fresh.length]; r.model = szeneModel(r.member, this.scene); });
+    return true;
   }
   // Kolonne auf eine lange Stadtstraße setzen, Raser vorne, Polizei dahinter (in Sichtweite, aber nicht direkt beim Spieler)
   spawnChase(ch, player) {
@@ -235,12 +251,13 @@ export class Traffic {
   }
   updateChases(dt, player) {
     for (const ch of this.chases) {
+      if (ch.pause > 0) { ch.pause -= dt; if (ch.pause <= 0) this.startChase(ch, player); continue; }
       const dmin = Math.min(...ch.all.map((c) => Math.hypot(c.x - player.x, c.z - player.z)));
       let split = false;
       for (const c of ch.all) if (c.lost || (c.lead && Math.hypot(c.lead.x - c.x, c.lead.z - c.z) > 80)) split = true;
-      // weit weg (lange nicht zu sehen) oder auseinandergerissen: abseits vom Spieler neu einsetzen
+      // weit weg (lange nicht zu sehen) oder auseinandergerissen: Jagd ist vorbei
       ch.farT = dmin > 260 ? ch.farT + dt : 0;
-      if ((split && dmin > 90) || ch.farT > 20) this.spawnChase(ch, player);
+      if ((split && dmin > 90) || ch.farT > 20) this.endChase(ch);
     }
   }
   // Geparkte Autos (Treffpunkte der Straßenrennen): stehen still, man kann sie anschieben
@@ -258,7 +275,7 @@ export class Traffic {
   // Sirene der Streifenwagen: 0..1 je nach Abstand zum Spieler
   sirenNear(player) {
     let v = 0;
-    for (const { p } of this.chases) if (!p.hidden) v = Math.max(v, 1 - Math.hypot(p.x - player.x, p.z - player.z) / 90);
+    for (const { p, pause } of this.chases) if (!(pause > 0) && !p.hidden) v = Math.max(v, 1 - Math.hypot(p.x - player.x, p.z - player.z) / 90);
     return Math.max(0, v) * 0.8;
   }
 

@@ -135,7 +135,7 @@ function lackWing(kind, c, set0, cx, cy, cz0, n) {
   const surf = (i, k) => { const q = i * 100 + k; if (!memo.has(q)) { let j = 9; while (j > -15 && !c.at(cx(i), cy(j), cz(k))) j--; memo.set(q, j > -15 ? j : null); } return memo.get(q); };   // oberstes Blech
   const mid = (k) => { const v = [3, 5, 7].map((i) => surf(i, k) ?? -99).sort((a, b) => a - b)[1]; return v > -99 ? v : null; };   // Blechhöhe in der Heckmitte, neben dem Emblem
   const S6 = [0, 1, 2, 3, 4, 5].map((k) => mid(k) ?? -99); k0 = Math.max(0, S6.findIndex((s) => s >= Math.max(...S6) - 3)); memo.clear();
-  const kf = c.kf - k0; let F = 0; while (F < kf && mid(F + 1) != null && Math.abs(mid(F + 1) - mid(F)) <= 2) F++;   // so weit reicht das Deckelblech nach vorn
+  const kf = Math.min(9, c.kf - k0); let F = 0; while (F < kf && mid(F + 1) != null && Math.abs(mid(F + 1) - mid(F)) <= 2) F++;   // so weit reicht das Deckelblech nach vorn
   const k4 = Math.min(4, F); let m = n; while (m > 8 && (surf(m, k4) ?? -99) < mid(k4) - 4) m--;        // so breit trägt das Heck
   let B = -99; for (let k = 0; k <= k4; k++) B = Math.max(B, mid(k) ?? -99);
   // Spalten [unten, oben] sammeln; Stufen zu Nachbarn nach unten schließen, damit alles Fläche an Fläche hängt
@@ -163,11 +163,15 @@ function lackWing(kind, c, set0, cx, cy, cz0, n) {
     flush();
   } else if (kind === 'heck') {
     // Flacher Bügel: Mitte schwebt drei Voxel über dem Deckel, die Enden schwingen herunter und laufen nach vorn flach aus
-    const fall = [0, 0, 0, 1, 1, 2, 3, 4], e0 = m - 7;
-    for (let i = 0; i <= m; i++) { const q = i - e0, end = q >= 0, d = end ? fall[q] : 0, kv = end ? Math.min(F, 4 + Math.min(4, q)) : 4;
-      for (let k = i > m - 2 ? 0 : -1; k <= Math.max(kv, 3); k++) {
-        const front = Math.max(0, k - 2) * (end ? 0.6 : 0.5), s = surf(i, k), hi = Math.max(end && s != null ? s + 1 : -99, Math.round(B + 5 - d - front));
-        if (q >= 3) add(i, k, hi, 2); else if (end) add(i, k, hi, (k > 2 ? 1 : 2) + (q === 2 ? 1 : 0), false); else add(i, k, hi, k > 2 ? 1 : 2, false);
+    const fall = [0, 0, 0, 0, 0, 1, 1, 2, 3], e0 = m - 8;
+    const lang = Math.min(kf, 9), ks = lang < 7 ? 0 : 2;   // ks = Beginn der Schräge; wenig Platz (NSX vor dem Motordeckel): weiter hinten, Blatt kürzer
+    for (let i = 0; i <= m; i++) { const q = i - e0, d = q >= 0 ? fall[q] : 0, fuss = q >= 2, kv = fuss ? lang : ks + 2;
+      for (let k = i > m - 2 ? 0 : -1; k <= kv; k++) {
+        const s = surf(i, k), top = B + 5 - d;
+        if (!fuss) { add(i, k, Math.round(top - Math.max(0, k - 2) * 0.5), (k > 2 ? 1 : 2) + (q === 1 ? 1 : 0), false); continue; }
+        // Seitenansicht: ab der Blattvorderkante gerade Schräge nach vorn hinunter bis bündig aufs Blech
+        const hi = Math.round(top - Math.max(0, k - ks) * (top - B - 1) / (lang - ks));
+        if (s == null ? k < 3 : hi > s || k < 3) add(i, k, Math.max(hi, (s ?? -99) + 1), 2);
       } }
     flush((i, j, k) => (i <= 5 && k === -1 && j === B + 4 ? C.TAIL : P));   // dritte Bremsleuchte in der Hinterkante
   } else {
