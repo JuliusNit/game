@@ -16,6 +16,7 @@ Serienwerte (recherchiert am 2026-12-08). Das Spiel misst die Fahrleistungen in 
 | Porsche 911 Turbo S (964) | 1992 | Porsche M30/69 SL, 3.3 Boxer-6 Turbo | 381 | 490 | 1290 | 4,7 s | 290 | siehe `docs/preisliste.md` (200.000 €) |
 | Chevrolet Corvette Z06 (C5) | 2002 | GM LS6, 5.7 V8 OHV | 411 | 542 | 1414 | 4,2 s | 275 | siehe `docs/preisliste.md` (200.000 €) |
 | Nissan Skyline GT-R R34 | 1999 | Nissan RB26DETT, 2.6 R6 Biturbo | 280 | 392 | 1560 | 4,9 s | 265* | ~40.000 € |
+| Audi Sport Quattro | 1984 | Audi 2.1 20V Turbo, 2.1 R5 Turbo | 306 | 350 | 1298 | 4,9 s | 250 | siehe `docs/preisliste.md` (103.000 €) |
 | Honda NSX NA1 | 1991 | Honda C30A, 3.0 V6 VTEC | 280 | 284 | 1370 | 5,6 s | 270 | ~43.000 € |
 | Toyota Supra Turbo A80 | 1997 | Toyota 2JZ-GTE, 3.0 R6 Biturbo | 330 | 440 | 1570 | 4,7 s* | 275* | ~57.500 € |
 
@@ -50,3 +51,4 @@ Alle Autos, Motoren und Teile sind eigene Voxel-Modelle in 16 Voxel pro Meter (K
 - Motorgewicht FE 428 (rund 625 lb): https://mustangforums.com/forum/classic-mustangs-tech/634962-289-vs-429-460-weight-2.html
 - NSX: https://www.adac.de/rund-ums-fahrzeug/autokatalog/marken-modelle/honda/nsx/1generation/324010
 - R34: https://en.wikipedia.com/wiki/BNR34
+- Sport Quattro: https://de.wikipedia.org/wiki/Audi_quattro , https://www.supercars.net/blog/1984-audi-sport-quattro/ , https://www.ultimatespecs.com/car-specs/Audi/222/Audi-Quattro-Sport.html

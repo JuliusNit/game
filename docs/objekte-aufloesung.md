@@ -24,6 +24,7 @@ Stand: 2026-12-09 (Spielerautos 24, Motorteile 32, Felgen 48 Voxel/m).
 | F-150: Karosserie samt Leuchten, Grill, Heckklappe, Ladefläche, Fugen | `src/f150Form.js` | 24 Voxel/m | 24 | Julius, 2026-12-24: Tuningteile 32, Räder 48 |
 | Delta Integrale: Karosserie samt Leuchten, Grill, Haubenschlitzen, Fugen, Dachspoiler | `src/deltaForm.js` | 24 Voxel/m | 24 | Tuningteile 32, Räder 48 |
 | 180SX: Karosserie samt Leuchten, Kühleröffnung, Fugen, Spoiler | `src/sx180Form.js` | 24 Voxel/m | 24 | Lampen in den Klappscheinwerfern 32, Antenne und Räder 48 |
+| Audi Sport Quattro: Karosserie samt Leuchten, Grill, Ringen, Kennzeichen, Spoiler, Fugen | `src/quattroForm.js` | 24 Voxel/m | 24 | nur Tuningteile 32, Räder 48 |
 | Corvette C5: Karosserie samt Leuchten, Gittern, Klappscheinwerfer-Gehäuse, Fugen | `src/c5Form.js` | 24 Voxel/m | 24 | wie RX-7: nur die Lampen in den Klappscheinwerfern 32, Räder 48 |
 | Shelby GT500: Karosserie samt Leuchten, Grill, Lufteinlässen, Fugen | `src/gt500Form.js` | 24 Voxel/m | 24 | Julius, 2026-12-24: Tuningteile 32, Räder und dünne Rohre 48 |
 | Supra: Karosserie samt Leuchten, Kühler, Kennzeichen, Emblemen, Fugen | `src/supraForm.js` | 24 Voxel/m | 24 | Julius, 2026-12-24: nur Tuningteile sind feiner |
@@ -102,7 +103,7 @@ Innenausbau je Immobilie (Haus, Fabrik, Lagerhaus: Wände, Fenster, Türen, Lich
 
 | Objekt | Datei | Variiert im echten Leben |
 |---|---|---|
-| Spielerauto (0,0625 m), 14 echte Modelle | `src/carModel.js` | Felgen, Spoiler, Lack, Scheinwerfer, Kühlergrill, Motorhaube offen |
+| Spielerauto (0,0625 m), 15 echte Modelle | `src/carModel.js` | Felgen, Spoiler, Lack, Scheinwerfer, Kühlergrill, Motorhaube offen |
 | Motoren + Tuningteile (0,0625 m) | `src/partsModel.js` | 12 Motoren, Turbos, Kompressor, Auspuff, Getriebe – von Anfang an in 16 Voxel/m |
 | Verkehr / Polizei (0,125 m) | `src/carModel.js` | Modell, Farbe, Zustand (Dellen, Dreck) |
 | Laternen | `src/props.js` | Mast-Form, Ein-/Zweiarmig, Lampenkopf |
