@@ -6,6 +6,7 @@ import { PALETTE } from '../blocks.js';
 import { Cols } from './vox.js';
 import { towerVox } from './hochhaus.js';
 import { bankhausVox } from './bankhaus.js';
+import { fuzoKarte } from './fussgaengerzone.js';
 
 export const PX = 2;
 // Dünne Dachplatten sind bei 2 Voxeln/m oft 0 Voxel dick; ohne Mindestdicke sähe man streifenweise ins Haus
@@ -91,6 +92,7 @@ export class Karte {
       let col = PALETTE[W.surf[c]]?.color ?? 0x5fa83b, sh = 0.88 + (W.th[c] - G) * 0.015;
       if (W.wat[c]) { col = F.wasser; sh = 1; } else if (W.foot[c] || W.walk?.[c]) { col = F.gehweg; sh = 1; }
       if (hm === 4) { col = F.hof; sh = 1; } else if (hm) { col = F.haus; sh = 1; }
+      const fz = fuzoKarte((x + 0.5) / PX, (z + 0.5) / PX); if (fz >= 0) { col = fz; sh = 1; }   // Fußgängerzone
       // Dach nur, wo wirklich ein Haus steht (nicht Autos, Zäune, Lampen): Grundriss oder deutlich höher als der Boden
       if (id[k] && ((hm && hm !== 4) || hoch[k] / PX > W.th[c] + 2.5)) {
         col = PALETTE[id[k]]?.color ?? F.haus; sh = 1;

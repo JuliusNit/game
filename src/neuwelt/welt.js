@@ -12,6 +12,7 @@ import { hafenTeile, hafenVox } from './hafen.js';
 import { bankhausVox, BANKHAUS_TREE_Y } from './bankhaus.js';
 import { towerVox } from './hochhaus.js';
 import { riverwalkVox, riverwalkLamps } from './promenade.js';
+import { fuzoAt, fuzoBelag, fuzoVox, fuzoLampen } from './fussgaengerzone.js';
 
 const { SIZE: N, H, G, WATER_Y, HWY, RAIL_EL } = L;
 export const CH = 32;
@@ -283,7 +284,7 @@ export class NeuWelt {
     this.harmonize();
     this.stamp();
     this.supports();
-    this.lampSpots(); riverwalkLamps(this);
+    this.lampSpots(); riverwalkLamps(this); fuzoLampen(this);
     this.hafen = hafenTeile(this);
     this.buckets();
     this.check();
@@ -989,6 +990,7 @@ export class NeuWelt {
     this.terrainVox(C, wbuf, ci, cj, T, F);
     this.structures(C, ci, cj);
     bankhausVox(C);
+    fuzoVox(C);                                        // Fußgängerzone: Möbel, Brunnen, Markt
     if (this.tw) towerVox(C, this.tw.get(ci + NC * cj));
     C.mesh(buf, nbuf, lbuf, tbuf, gbuf);
     if (F) this.surface(sbuf, ci, cj, F, T);
@@ -1119,6 +1121,7 @@ export class NeuWelt {
   // Gelände darunter, daneben knapp unter der Bordsteinoberkante. So ist die Kante so glatt wie die Straßenfläche.
   terrainVox(C, wbuf, ci, cj, T, F) {
     const { n, V } = C, UPn = [0, 1, 0], GW = CH + 3;
+    const fz = L.FUZO.some(([a, b, c, d]) => a - 4 < (ci + 1) * CH && c + 4 > ci * CH && b - 4 < (cj + 1) * CH && d + 4 > cj * CH);
     const edgeCap = (px, pz) => {
       if (!F) return 1e9;
       const fx = px - T.x0, fz = pz - T.z0, gx = Math.floor(fx), gz = Math.floor(fz);
@@ -1149,6 +1152,7 @@ export class NeuWelt {
         C.top[k] = Math.max(1, Math.min(C.top[k], Math.floor(((S[q] * (1 - u) + S[q + 1] * u) * (1 - w) + (S[q + GW] * (1 - u) + S[q + GW + 1] * u) * w - 0.04) * V)));
       }
       C.surf[k] = this.quay[c] ? B.QUAY : isNaN(ay) ? this.surf[c] : this.paveLine(c, px, pz) ? B.LINE_W : B.ASPHALT;
+      if (fz && lift) { const q = fuzoAt(px, pz); if (q >= 0) C.surf[k] = fuzoBelag(q, px, pz); }   // Pflaster der Fußgängerzone
     }
     const cx = ci * CH, cz = cj * CH;
     for (let z = cz; z < cz + CH; z++) for (let x = cx; x < cx + CH; x++) {

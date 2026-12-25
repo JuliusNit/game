@@ -10,6 +10,7 @@ import { NeuWelt } from './welt.js';
 import { buildHouses } from './haeuser.js';
 import * as L from './layout.js';
 import { riverwalkStep, riverwalkTops } from './promenade.js';
+import { fuzoWaende, fuzoWege } from './fussgaengerzone.js';
 import { hallStep } from './lagerhalle.js';
 import { buildGraph } from '../citygen.js';
 import { finishPath, pathAt, slicePath, CLS as OLDCLS } from '../geo.js';
@@ -57,12 +58,12 @@ export class SpielWelt {
       water[c] = W.wat[c];
       if (W.gcnt[c]) { gnd[c] = W.gy[c]; road[c] = 1; continue; }
       const p = W.paveAt(c, x + 0.5, z + 0.5);
-      gnd[c] = !isNaN(p) ? p : W.yardH(x + 0.5, z + 0.5, W.th[c]) + ((W.foot[c] || W.pave?.wide[c]) && !W.wat[c] ? 0.15 : 0);   // Gehweg: Bordstein 15 cm
+      gnd[c] = !isNaN(p) ? p : W.yardH(x + 0.5, z + 0.5, W.th[c]) + ((W.foot[c] || W.pave?.wide[c]) && !W.wat[c] ? 0.15 : L.inFuzo(x + 0.5, z + 0.5) ? 0.12 : 0);   // Gehweg: Bordstein 15 cm
       if (!isNaN(p)) road[c] = 1;
     }
     // Häuser als Wände: Grundrisse auf einem 0,5-m-Raster (Mittelpunkt-Test), dazu das Bankhaus
     const F = this.fine = new Uint8Array(4 * NN), N2 = 2 * N;
-    const fill = (q) => {
+    const fill = (q, v = 1) => {   // v: 1 = Haus (Wand 30 m hoch), sonst Höhe in 0,1 m
       let x0 = 1e9, z0 = 1e9, x1 = -1e9, z1 = -1e9;
       for (const p of q) { x0 = Math.min(x0, p[0]); x1 = Math.max(x1, p[0]); z0 = Math.min(z0, p[1]); z1 = Math.max(z1, p[1]); }
       for (let j = Math.max(0, Math.floor(z0 * 2)); j <= Math.min(N2 - 1, Math.floor(z1 * 2)); j++) {
@@ -70,7 +71,7 @@ export class SpielWelt {
         for (let i = Math.max(0, Math.floor(x0 * 2)); i <= Math.min(N2 - 1, Math.floor(x1 * 2)); i++) {
           const px = (i + 0.5) / 2; let ins = false;
           for (let a = 0, b = q.length - 1; a < q.length; b = a++) if ((q[a][1] > pz) !== (q[b][1] > pz) && px < (q[b][0] - q[a][0]) * (pz - q[a][1]) / (q[b][1] - q[a][1]) + q[a][0]) ins = !ins;
-          if (ins) F[i + N2 * j] = 1;
+          if (ins) F[i + N2 * j] = v;
         }
       }
     };
@@ -86,6 +87,7 @@ export class SpielWelt {
       }
     }
     fill(L.BANKHAUS.poly);
+    for (const [q, h] of fuzoWaende()) fill(q, Math.round(h * 10));   // Fußgängerzone: Poller, Bänke, Brunnen, Stände
     // Container im Hafen (unterste Lage) als Wände, damit die Containergassen echte Gassen sind
     for (const h of W.hafen || []) if (h.t === 'cont' && h.y0 < G + 1) { const [x0, z0, x1, z1] = h.bb; fill([[x0, z0], [x1, z0], [x1, z1], [x0, z1]]); }
     // Ebenen: Decks, Tunnel, Einschnitte
@@ -228,13 +230,18 @@ export class SpielWelt {
     if (T) { const h = hallStep(T, x, z); if (h !== null) return isNaN(h) ? this.groundAt(x, z) : h; }
     return this.topAt(x, z, y);
   }
+  // Boden g samt Haus oder Hindernis an (x, z)
+  wandAt(x, z, g, c) {
+    const f = this.fine[Math.floor(x * 2) + 2 * N * Math.floor(z * 2)];
+    return f ? g + (f === 1 ? 30 : f / 10) : Math.max(g, this.obst[c]);
+  }
   // Fläche unter einem Auto in Höhe y; ohne y die oberste, mit sehr kleinem y die unterste
   topAt(x, z, y) {
     const xi = Math.floor(x), zi = Math.floor(z);
     if (xi < 0 || zi < 0 || xi >= N || zi >= N) return 999;
     const st = riverwalkStep(this.W, x, z);   // Promenaden-Treppe (massiv; das kurze Stück auf der Brücke nur von oben)
     if (st && (st.u >= 0 || y === undefined || st.y - UNDER <= y)) return st.y + (st.rail ? RAIL_H : 0);
-    const c = xi + N * zi, g = this.groundAt(x, z), gs = this.fine[Math.floor(x * 2) + 2 * N * Math.floor(z * 2)] ? g + 30 : Math.max(g, this.obst[c]);
+    const c = xi + N * zi, g = this.groundAt(x, z), gs = this.wandAt(x, z, g, c);
     const o = c * K;
     // offener Einschnitt in dieser Zelle: dort gibt es kein Gelände darüber
     let open = false; for (let k = 0; k < K; k++) { if (isNaN(this.dy[o + k])) break; if (this.dk[o + k] === 3) open = true; }
@@ -253,7 +260,7 @@ export class SpielWelt {
   // Ebene unter dem Auto: −1 Boden, sonst Index der Deck-Ebene
   layerAt(c, x, z, y) {
     const o = c * K; let open = false; for (let k = 0; k < K; k++) { if (isNaN(this.dy[o + k])) break; if (this.dk[o + k] === 3) open = true; }
-    const g = this.groundAt(x, z); let best = !open && (y === undefined || g - UNDER <= y) ? (this.fine[Math.floor(x * 2) + 2 * N * Math.floor(z * 2)] ? g + 30 : Math.max(g, this.obst[c])) : -1e9, L = -1;
+    const g = this.groundAt(x, z); let best = !open && (y === undefined || g - UNDER <= y) ? this.wandAt(x, z, g, c) : -1e9, L = -1;
     for (let k = 0; k < K; k++) {
       const e = this.dy[o + k]; if (isNaN(e)) break;
       if ((y === undefined || e - UNDER <= y) && (this.dk[o + k] === 2 ? e + RAIL_H : e) > best) { best = this.dk[o + k] === 2 ? e + RAIL_H : e; L = k; }
@@ -359,6 +366,8 @@ export class SpielWelt {
     }
   }
   spots() {
+    // Wege der Fußgängerzone für worldfx.js Pedestrians: wie Gehwegkanten, beidseits 1 m neben der Mittellinie
+    this.fussWege = fuzoWege().map((pts) => { const path = finishPath(pts.map(([x, z]) => ({ x, z, y: G })), false); return { cls: 'fuzo', path, len: path.len, half: -0.25, a: { clear: 0 }, b: { clear: 0 } }; });
     const g = this.graph;
     this.roadPoints = [];
     for (const e of g.edges) {

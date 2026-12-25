@@ -461,7 +461,7 @@ export class Pedestrians {
   }
   // Gehweg entlang einer Straßenkante nahe dem Spieler wählen
   place(p, px, pz) {
-    const near = this.world.graph.edges.filter((e) => { if (e.cls === 'country' || e.len < 16) return false; const m = pathAt(e.path, e.len / 2); return Math.hypot(m.x - px, m.z - pz) < 90; });
+    const near = [...this.world.graph.edges, ...(this.world.fussWege || [])].filter((e) => { if (e.cls === 'country' || e.len < 16) return false; const m = pathAt(e.path, e.len / 2); return Math.hypot(m.x - px, m.z - pz) < 90; });
     p.g.visible = false; p.e = null;
     for (let tries = 0; tries < 6 && near.length; tries++) {
       const e = near[Math.floor(Math.random() * near.length)];

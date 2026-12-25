@@ -114,6 +114,11 @@ export const inNeuSuedost = (x, z) => MIDZONE.slice(1).some(([x0, z0, x1, z1]) =
 export const inGassenZone = (x, z) => x > 835 && x < 1190 && z > 880 && z < 1100;
 export const inMidZone = (x, z) => MIDZONE.some(([x0, z0, x1, z1]) => x >= x0 && x <= x1 && z >= z0 && z <= z1);
 
+// Fußgängerzone (Julius, 2026-12-25; fussgaengerzone.js): vier Baublöcke zwischen Gasse 11 und Straße 29 ohne Häuser.
+// Rechteck je Block = Innenkante der Gehwege [x0, z0, x1, z1]
+export const FUZO = [[351, 618, 382, 649], [351, 662, 382, 686], [351, 715, 382, 752], [351, 768, 382, 799]];
+export const inFuzo = (x, z) => FUZO.some(([x0, z0, x1, z1]) => x >= x0 && x < x1 && z >= z0 && z < z1);
+
 export const ROADS = [
   // Highway (orange): kommt im Norden herein, läuft östlich herunter, im Süden nach Westen und verlässt die Karte im Südwesten
   S('H', 'Highway', 'highway', [[705, -20], [955, 300], [955, 940], [255, 940], [118, 1300]], { r: [0, 150, 120, 120, 0], style: 'concrete', fixedY: HWY }),
@@ -285,6 +290,7 @@ export const VIEWS = [
   ['Kreisel 7/5', 430, 50, 360, 484, 14, 290],
   ['Bahn am Fluss', 680, 30, 560, 620, 20, 470],
   ['Seitenarm', 860, 40, 860, 770, 10, 760],
+  ['Fußgängerzone', 410, 60, 800, 366, 14, 715],
   ['Südost-Viertel', 1030, 110, 1160, 1030, 14, 960],
   ['Felder', 1000, 80, 1250, 1050, 14, 1050],
 ];

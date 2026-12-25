@@ -860,6 +860,7 @@ export function buildHouses(W) {
       }
       continue;
     }
+    if (L.inFuzo(bl.sx / bl.n, bl.sz / bl.n)) { hb.add(bl.id); continue; }   // Fußgängerzone (fussgaengerzone.js): nur befestigter Boden
     stats.blocks++; curBl = bl.id;
     const cx = bl.sx / bl.n, cz = bl.sz / bl.n;
     const r = Math.hypot(cx - CENTER[0], cz - CENTER[1]) + (hsh(bl.id, 3) - 0.5) * 90;
