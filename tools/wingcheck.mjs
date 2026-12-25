@@ -5,7 +5,7 @@ import { CARS } from '../src/cars.js';
 import { buildCarModel } from '../src/carModel.js';
 const only = process.argv[2]?.split(','); let bad = 0;
 for (const c of CARS) { if (only && !only.includes(c.id)) continue;
-  PARTS.wing.items.forEach((it, wi) => { if (wi < 5) return; let L = 0, N = 1e9, low = 9;
+  PARTS.wing.items.forEach((it, wi) => { if (wi < (c.id === 'f150' ? 2 : 5)) return; let L = 0, N = 1e9, low = 9;
     for (const p of [{}, { rear: 1, exhaust: 2 }, { rear: 2, front: 3, side: 2, fender: 3, exhaust: 3, suspension: PARTS.suspension.items.length - 1 }]) {
       const make = (w) => { const s = defaultState(); s.car = c.id; s.cars = [c.id]; s.starterPending = false; Object.assign(s.installed, p, { wing: w }); const st = computeStats(s); return [st, buildCarModel(st, { _grid: true, _noPoke: true, _noBore: true, _weit: true })]; };
       const [st, { g, m }] = make(wi), [, { g: g0 }] = make(1), { GX, GY, GZ, r } = m, I = (x, y, z) => x + GX * (y + GY * z), seen = new Uint8Array(GX * GY * GZ), q = [];

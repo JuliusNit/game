@@ -638,25 +638,28 @@ export function buildCarModel(st, opts = {}) {
     for (const fx of fins) for (let z = zEnd; z <= 0.14; z += r) { const h = (race ? 0.2 : 0.12) * Math.min(1, (0.16 - z) / 0.12); boxM(fx, fx, 0.05, Math.max(0.06, h), z, z, C.CARBON); }
   }
   const deckTop = b.bed ? topAt(b, 0.03) : topAt(b, 0.25);
-  const wz = b.wingZ ?? (b.bed ? -0.16 : 0);           // Pickup: Flügel auf der Heckklappe
+  const inBed = !!b.bed && kit && ['gt', 'swan', 'drift'].includes(st.wingStyle);   // Pickup: Flügel stehen auf dem Boden der Ladefläche
+  const wz = inBed ? 4 / 24 : b.wingZ ?? (b.bed ? -0.16 : 0);           // Pickup: Flügel auf der Heckklappe
   const ws = kit ? st.wingStyle || null : null, wingStay = new Set();   // wingStay: Zellen des Rahmen-Flügels, bleiben beim Öffnen von Deckel/Haube stehen
   const cl3 = (x, y, z) => [cell(x + GX * r / 2), cell(y), cell(z + PAD)];
-  const newWing = () => { for (const p of buildWing(ws, { put, at: (x, y, z) => { const q = cl3(x, y, z); return inG(...q) && !!reg[I(...q)]; }, deckTop, half: W2k, z0: b.bed ? 0.6 : z0, wz, C, pad: PAD, id: (x, y, z) => { const q = cl3(x, y, z); return inG(...q) ? reg[I(...q)] - 100 : 0; } })) { if (ws === 'rahmen') wingStay.add(I(...cl3(...p))); } };
+  const newWing = () => { for (const p of buildWing(ws, { put, at: (x, y, z) => { const q = cl3(x, y, z); return inG(...q) && !!reg[I(...q)]; }, deckTop, half: W2k, z0: b.bed ? 0.6 : z0, bed: !!b.bed && ws !== 'rahmen', wz: b.bed && ws !== 'rahmen' ? 7 / 24 : wz, C, pad: PAD, id: (x, y, z) => { const q = cl3(x, y, z); return inG(...q) ? reg[I(...q)] - 100 : 0; } })) { if (ws === 'rahmen') wingStay.add(I(...cl3(...p))); } };
+  let legY = deckTop - 0.06; if (inBed) { const at = (y) => reg[I(cell(0.4 + GX * r / 2), cell(y), cell(b.bed[0] + 0.25 + PAD))]; legY = deckTop - 0.2; while (legY > 0.2 && !at(legY)) legY -= r; legY += r; }   // Unterkante der Stützen
+  const legFoot = (x, za, zb) => { if (inBed) boxM(x - r, x + 2 * r, legY, legY, za - r, zb + r, C.TRIM); };
   if (ws === 'duck' || (!ws && b.spoiler === 'duck')) {
     boxM(0, b.W / 2 - 0.14, deckTop - 0.02, deckTop + (ws ? 0.08 : 0.06), 0.02, ws ? 0.16 : 0.12, upper);
   } else if (ws === 'gt' || (!ws && st.wing)) {
-    boxM(0.38, 0.38 + r, deckTop - 0.06, deckTop + 0.27, 0.14 + wz, 0.24 + wz, C.TRIM);     // Stützen
+    legFoot(0.38, 0.14 + wz, 0.24 + wz); boxM(0.38, 0.38 + r, legY, deckTop + 0.27, 0.14 + wz, 0.24 + wz, C.TRIM);     // Stützen
     fillM(0, W2k - 0.06, deckTop + 0.27, deckTop + 0.31, -0.02 + wz, 0.3 + wz, carbon);   // Blatt
     fillM(W2k - 0.07, W2k - 0.03, deckTop + 0.14, deckTop + 0.38, -0.04 + wz, 0.34 + wz, () => upper); // Endplatten
   } else if (ws === 'swan') {
     // Schwanenhals: Stütze steigt vor dem Blatt auf, biegt nach hinten und hält das Blatt von oben
-    boxM(0.36, 0.36 + r, deckTop - 0.06, deckTop + 0.44, 0.27 + wz, 0.33 + wz, C.TRIM);
+    legFoot(0.36, 0.27 + wz, 0.33 + wz); boxM(0.36, 0.36 + r, legY, deckTop + 0.44, 0.27 + wz, 0.33 + wz, C.TRIM);
     boxM(0.36, 0.36 + r, deckTop + 0.4, deckTop + 0.44, 0.1 + wz, 0.33 + wz, C.TRIM);
     boxM(0.36, 0.36 + r, deckTop + 0.34, deckTop + 0.44, 0.1 + wz, 0.16 + wz, C.TRIM);
     fillM(0, W2k - 0.05, deckTop + 0.3, deckTop + 0.34, -0.06 + wz, 0.3 + wz, carbon);
     fillM(W2k - 0.06, W2k - 0.02, deckTop + 0.2, deckTop + 0.42, -0.08 + wz, 0.34 + wz, () => upper);
   } else if (ws === 'drift') {
-    boxM(0.4, 0.4 + r, deckTop - 0.06, deckTop + 0.56, 0.12 + wz, 0.2 + wz, C.TRIM);
+    legFoot(0.4, 0.12 + wz, 0.2 + wz); boxM(0.4, 0.4 + r, legY, deckTop + 0.56, 0.12 + wz, 0.2 + wz, C.TRIM);
     fillM(0, W2k - 0.04, deckTop + 0.38, deckTop + 0.42, -0.04 + wz, 0.26 + wz, carbon);
     fillM(0, W2k - 0.04, deckTop + 0.54, deckTop + 0.58, -0.1 + wz, 0.22 + wz, carbon);
     fillM(W2k - 0.05, W2k - 0.01, deckTop + 0.3, deckTop + 0.66, -0.12 + wz, 0.3 + wz, () => upper);
