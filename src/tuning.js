@@ -307,8 +307,24 @@ export const PAINTS = [
   { name: 'Dunkelgrün', color: 0x1f4a33, price: 500 },
   { name: 'Bayside Blau', color: 0x1d4fb8, price: 600 },
   { name: 'Super White (Creme)', color: 0xf2e7d8, price: 400 },
+  // Töne nach echten Werkslacken (Porsche, BMW, Mercedes, Audi, Nissan, Mazda, Dodge). Nur anhängen: der Spielstand merkt sich den Index.
+  { name: 'Irischgrün', color: 0x0f6b3a, price: 700 },
+  { name: 'Sepiabraun', color: 0x5f3a26, price: 700 },
+  { name: 'Sublime Green', color: 0x8fce00, price: 800 },
+  { name: 'Miamiblau', color: 0x1fa3c8, price: 800 },
+  { name: 'Gulfblau', color: 0x8fc3e6, price: 700 },
+  { name: 'Montego Blue', color: 0x145a6e, price: 700 },
+  { name: 'Nauticblau', color: 0x1b2a4a, price: 500 },
+  { name: 'Midnight Purple', color: 0x35204f, price: 900 },
+  { name: 'Rubinsteinrot', color: 0xc2185f, price: 900 },
+  { name: 'Imolarot', color: 0x8e1420, price: 700 },
+  { name: 'Nardograu', color: 0x7c8084, price: 600 },
+  { name: 'Kreide', color: 0xbdbcb2, price: 600 },
+  { name: 'Rauchsilber', color: 0xa8977a, price: 500 },
 ];
-export const NEONS = [0x00e5ff, 0xff2bd6, 0x39ff14, 0xff3b1f, 0x8a5cff];
+// Unterboden-Neon: auch hier nur anhängen (Index im Spielstand)
+export const NEONS = [0x00e5ff, 0xff2bd6, 0x39ff14, 0xff3b1f, 0x8a5cff, 0xf4f8ff, 0xffd9a0, 0x8fdcff, 0x1f5bff, 0x00ffb3, 0xb6ff00, 0xffe600, 0xff9a00, 0xff6a00, 0xff5fb0, 0xff1466];
+export const NEON_NAMES = ['Cyan', 'Pink', 'Giftgrün', 'Rot', 'Violett', 'Weiß', 'Warmweiß', 'Eisblau', 'Blau', 'Türkis', 'Limette', 'Gelb', 'Bernstein', 'Orange', 'Rosa', 'Himbeer'];
 
 // Beläge für den ganzen Raum: Stufe 0 = Start. Alles andere (Möbel, Werkzeug, Bühnen) sind Objekte aus garagenKatalog.js
 export const DECOR = {
