@@ -251,6 +251,7 @@ Preise sind bei jedem Auto gleich. Leistungs- und Fahrwerksteile, Motoren und Au
 | Kreide | 600 € |
 | Rauchsilber | 500 € |
 | Tornadorot | 400 € |
+| Sonic Blue | 700 € |
 
 ### Lackarten
 
@@ -294,6 +295,7 @@ Preise sind bei jedem Auto gleich. Leistungs- und Fahrwerksteile, Motoren und Au
 | Mazda RX-7 (FD) | 76.000 € |
 | Nissan Skyline GT-R (R34) | 86.000 € |
 | Honda NSX (NA1) | 91.000 € |
+| Subaru Impreza 22B STi | 97.000 € |
 | Audi Sport Quattro | 103.000 € |
 | Toyota Supra Turbo (A80) | 116.000 € |
 | Porsche 911 Turbo S (964) | 200.000 € |

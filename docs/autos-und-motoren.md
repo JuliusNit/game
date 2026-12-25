@@ -18,6 +18,7 @@ Serienwerte (recherchiert am 2026-12-08). Das Spiel misst die Fahrleistungen in 
 | Nissan Skyline GT-R R34 | 1999 | Nissan RB26DETT, 2.6 R6 Biturbo | 280 | 392 | 1560 | 4,9 s | 265* | ~40.000 € |
 | Audi Sport Quattro | 1984 | Audi 2.1 20V Turbo, 2.1 R5 Turbo | 306 | 350 | 1298 | 4,9 s | 250 | siehe `docs/preisliste.md` (103.000 €) |
 | Honda NSX NA1 | 1991 | Honda C30A, 3.0 V6 VTEC | 280 | 284 | 1370 | 5,6 s | 270 | ~43.000 € |
+| Subaru Impreza 22B STi | 1998 | Subaru EJ22G, 2.2 Boxer-4 Turbo | 280 | 363 | 1270 | 4,7 s | 248 | siehe `docs/preisliste.md` (97.000 €) |
 | Toyota Supra Turbo A80 | 1997 | Toyota 2JZ-GTE, 3.0 R6 Biturbo | 330 | 440 | 1570 | 4,7 s* | 275* | ~57.500 € |
 
 `*` = für die Dramaturgie leicht angepasst: 190 E etwas flotter (echt 9,5 s / 205 km/h), damit er über dem Startauto liegt; RX-7 etwas langsamer (echt 5,3 s), R34 ohne japanische Abregelung (echt 250/180 km/h), Supra als Endgegner etwas schneller (echt 5,1 s / 250 abgeregelt). JDM-Werte bei Silvia, RX-7, NSX, R34 (Japan-Versionen).
@@ -39,6 +40,7 @@ Alle Autos, Motoren und Teile sind eigene Voxel-Modelle in 16 Voxel pro Meter (K
 ## Quellen
 - Lancia Delta HF Integrale Evoluzione: https://www.ultimatespecs.com/car-specs/Lancia/132834/Lancia-Delta-Integrale-Evoluzione.html, https://zeperfs.com/en/fiche1324-lancia-delta-hf-integrale-evo-1.htm und https://supercarnostalgia.com/blog/lancia-delta-hf-integrale-evoluzione (210 PS, 300–304 Nm, 1300 kg, 5,7 s, 220 km/h, Radstand 2,48 m). Lage des Turbos (vorn am quer eingebauten Motor) ist nicht durch eine Quelle belegt.
 - Corvette Z06 (C5): https://www.auto-data.net/en/chevrolet-corvette-coupe-c5-5.7-i-v8-16v-z06-411hp-14528 und https://www.corvsport.com/2002-corvette-specifications/ (405 SAE-PS = 411 PS, 400 lb-ft, 1414 kg, 171 mph; 0–100 km/h aus 0–60 mph in 3,8–4,1 s geschätzt)
+- Impreza 22B STi: https://www.goo-net-exchange.com/catalog/SUBARU__IMPREZA/4501993, https://www.sti.jp/en/roadcars/1998/impreza-22b.html und https://www.carsales.com.au/research/subaru/impreza/1998/wrx-22b-sti/ (280 PS, 363 Nm, 1270 kg, 4365 × 1770 × 1390 mm, 235/40 R17). 0–100: Quellen 4,2–4,7 s, genommen 4,7 s. Spitze: 248–252 km/h, genommen 248. Allrad wie beim R34 nur über Grip und Traktion, keine eigene Allradphysik. Die rote Ansaugbrücke im Motormodell ist nicht durch eine Quelle belegt.
 - Supra A80: https://www.auto-data.net/en/toyota-supra-iv-a80-3.0i-24v-t-turbo-330hp-3454
 - 200SX/Silvia S14: https://www.auto-data.net/en/nissan-200-sx-s14-2.0-i-16v-turbo-200hp-380
 - F-150 4.9: https://auto-data.net/en/ford-f-series-f-150-ix-regular-cab-4.9-145hp-39672

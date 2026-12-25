@@ -387,6 +387,46 @@ function boxer(g, eng, o) {
   return { cx, z0, z1: z1 + 1, top: 10, intakeX: cx - 3, exX: cx + 8 };
 }
 
+// Boxer-Vierzylinder (Subaru EJ22 Turbo), wassergekühlt: flacher Block, je Seite ein breiter Kopf mit zwei Zylindern und schwarzem
+// Ventildeckel, rote Ansaugbrücke mit vier Armen, darüber hinten der Ladeluftkühler unter der Haubenhutze, Zahnriemendeckel vorn.
+function flat4(g, eng, o) {
+  const cx = 8, z0 = 3, z1 = z0 + 8, C = 2 * cx + 1, Z0 = 2 * z0, Z1 = 2 * z1 + 1, Zm = (Z0 + Z1 + 1) / 2;
+  const S = (s, x) => (s > 0 ? x : 2 * C - 1 - x), box = (s, xa, xb, ya, yb, za, zb, id) => fb(g, Math.min(S(s, xa), S(s, xb)), ya, za, Math.max(S(s, xa), S(s, xb)), yb, zb, id);
+  const cz = [Z0 + 4.5, Z1 - 3.5];
+  fb(g, C - 5, 1, Z0 + 1, C + 4, 1, Z1 - 2, P.PAN); for (let z = Z0 + 2; z <= Z1 - 3; z++) for (let x = C - 5; x <= C + 4; x += 3) g.fset(x, 0, z, P.BLACK);   // Ölwanne
+  fb(g, C - 5, 2, Z0, C + 4, 10, Z1, P.BLOCK);
+  for (let z = Z0 + 2; z <= Z1 - 2; z += 4) fb(g, C - 5, 11, z, C + 4, 11, z, P.BLOCK);          // Rippen oben auf dem Gehäuse
+  for (const s of [-1, 1]) {
+    box(s, C + 5, C + 7, 3, 9, Z0 + 1, Z1 - 1, P.BLOCK);                                         // Zylinderbank
+    box(s, C + 8, C + 8, 2, 10, Z0, Z1, P.STEEL);                                                // Kopfdichtung
+    box(s, C + 9, C + 11, 2, 10, Z0, Z1, P.BLOCK);                                               // Zylinderkopf
+    box(s, C + 12, C + 12, 2, 10, Z0, Z1, P.COVER); box(s, C + 13, C + 13, 3, 9, Z0 + 1, Z1 - 1, P.COVER);   // Ventildeckel
+    for (let z = Z0 + 2; z <= Z1 - 2; z += 4) for (const y of [3, 9]) g.fset(S(s, C + 13), y, z, P.CHROME);
+    for (const c of cz) {
+      fcyl(g, 'x', S(s, C + 13), S(s, C + 14), 6, c, 1.8, (d) => (d < 0.8 ? P.CHROME : P.BLACK));  // Zündspulen
+      ftube(g, [[S(s, C + 10) + 0.5, 10.5, c], [S(s, C + 9) + 0.5, 13, c], [S(s, C + 4) + 0.5, 14.5, c * 0.7 + Zm * 0.3 + 1]], 1.35, P.INTAKE);   // Ansaugarme
+      ftube(g, [[S(s, C + 9) + 0.5, 2, c], [S(s, C + 8) + 0.5, 0.8, c], [S(s, C + 6) + 0.5, 0.8, Zm]], 1.1, hdrCol(o.stage));                      // Krümmer unten
+    }
+    ftube(g, [[S(s, C + 8) + 0.5, 12, Z0 + 3], [S(s, C + 8) + 0.5, 12, Z1 - 3]], 0.6, P.STEEL);  // Einspritzleiste
+  }
+  fb(g, C - 4, 13, Zm - 4, C + 3, 15, Zm + 6, P.INTAKE); fb(g, C - 3, 16, Zm - 3, C + 2, 16, Zm + 5, P.INTAKE);   // Sammler
+  fcyl(g, 'z', Zm + 7, Zm + 8, C, 14.5, 1.9, (d, a, k) => (k === Zm + 8 && d < 1.1 ? P.BLACK : P.ALU));         // Drosselklappe
+  const tmic = !o.noStockTurbo && !o.comp;
+  if (tmic) { // Ladeluftkühler: Netz mit Lamellen zwischen zwei Endkästen, Schriftzug
+    const za = Z0 - 3, zb = Z0 + 5; for (let z = za; z <= zb; z++) for (let x = C - 9; x <= C + 8; x++) for (let y = 14; y <= 17; y++) { const end = x < C - 6 || x > C + 5; if (end && (z === za || z === zb) && y === 17) continue;
+      g.fset(x, y, z, end ? P.COVER2 : y === 17 ? (x % 2 ? P.ALU : P.SOOT) : (z === za || z === zb) && y % 2 ? P.SOOT : P.ALU); }
+    ftube(g, [[C + 7.5, 14, Z0 + 1], [C + 7.5, 11.5, Z0 - 1]], 1.4, P.RUBBER);
+    turboL(g, cx + 5, 5, z0 - 1, false);
+  } else for (let z = 0; z < 7; z++) if (z % 3 !== 2) g.fset(C, 17, Math.floor(Zm) + z - 2, P.TEXT);
+  // Zahnriemendeckel über beide Köpfe, davor der Riementrieb
+  for (let x = C - 12; x <= C + 11; x++) for (let y = 2; y <= 10; y++) { const u = Math.abs(x + 0.5 - C), e = u < 7 ? 0 : Math.hypot(u - 7, y + 0.5 - 6.5); if (e > 4.6) continue; g.fset(x, y, Z1 + 1, P.BLACK); if (e < 3.6 && y > 2 && y < 10) g.fset(x, y, Z1 + 2, P.BLACK); }
+  beltDrive(g, Z1 + 3, [[C, 5, 3.4], [C - 6, 13, 1.6], [C + 6, 13, 1.6]]);
+  alternator(g, C + 6, 13, Z1 - 3, Z1 + 3, 2.4);
+  fcyl(g, 'z', Z1 - 2, Z1 + 2, C - 6, 13, 2.2, P.ALU);                                            // Servopumpe
+  fcyl(g, 'z', Z0 - 1, Z0 - 1, C, 6.5, 6.4, (d, ang) => (d > 5.6 && Math.cos(ang * 8) > 0.85 ? P.CHROME : P.BLOCK));
+  return { cx, z0, z1: z1 + 1, top: 8, intakeX: cx - 3, exX: cx + 7 };
+}
+
 // Wankelmotor (13B-REW): Scheiben-Stapel aus Gehäusen (Alu) und Zwischenplatten (Guss) mit Zugankern, großer
 // Ansaugkrümmer oben mit Kanälen je Scheibe, Exzenterwellen-Scheibe vorn, Register-Biturbo.
 function rotary(g, eng, o) {
@@ -428,9 +468,9 @@ function intakeParts(g, eng, info, kind) {
     // unten im Schacht die dunkle Drosselklappe; darunter die Alu-Drosselkörper-Leiste mit Gestänge
     const n = L === 'I6' ? 6 : L === 'I5' ? 5 : L === 'V12' ? 12 : L === 'V10' ? 10 : L === 'V8' ? 8 : L === 'V6' ? 6 : L === 'ROT' ? 2 : 4;
     const C6 = info.cx * 2 + 1;                                                                   // Boxer: je Bank drei Trompeten über den Ansaugrohren
-    const rows = L === 'B6' ? [2 * C6 - 1 - (C6 + 9), C6 + 9] : (L === 'V8' || L === 'V6' ? [info.cx - 1, info.cx + 1] : [ix + 1]).map((xr) => xr * 2 + 1);
+    const rows = L === 'B6' || L === 'B4' ? [2 * C6 - 1 - (C6 + 9), C6 + 9] : (L === 'V8' || L === 'V6' ? [info.cx - 1, info.cx + 1] : [ix + 1]).map((xr) => xr * 2 + 1);
     const per = Math.ceil(n / rows.length), y0 = (top - 2) * 2, y1 = (top + 1) * 2 + 1 - (info.itbTrim || 0); // itbTrim: kürzer unter flachen Hauben
-    const zOf = (i) => (L === 'B6' ? Math.round(info.z0 * 2 + 3.5 + i * 7) : (info.z0 + 2 + i * 2) * 2 + 1);
+    const zOf = (i) => (L === 'B6' ? Math.round(info.z0 * 2 + 3.5 + i * 7) : L === 'B4' ? info.z0 * 2 + 4 + i * 10 : (info.z0 + 2 + i * 2) * 2 + 1);
     for (const cxF of rows) {
       const zA = zOf(0) - 1, zB = zOf(per - 1) + 1;
       fb(g, cxF - 2, y0 - 2, zA - 1, cxF + 1, y0 - 1, zB, P.ALU);                              // Drosselkörper-Leiste
@@ -493,9 +533,9 @@ export function prepareEngine(id, { stage = 0, turboKind = null, compKind = null
   const g = new FG(28, 20, 26);
   g.flat = true;
   const ik = intake || (stage >= 1 ? 'cone' : 'box');
-  const o = { stage, id, intake: ik, noStockTurbo: !!turboKind };
+  const o = { stage, id, intake: ik, noStockTurbo: !!turboKind, comp: !!compKind };
   const L = eng.layout;
-  const info = L === 'V8' || L === 'V6' || L === 'V10' || L === 'V12' ? vee(g, eng, o) : L === 'B6' ? boxer(g, eng, o) : L === 'ROT' ? rotary(g, eng, o) : inline(g, eng, o);
+  const info = L === 'V8' || L === 'V6' || L === 'V10' || L === 'V12' ? vee(g, eng, o) : L === 'B6' ? boxer(g, eng, o) : L === 'B4' ? flat4(g, eng, o) : L === 'ROT' ? rotary(g, eng, o) : inline(g, eng, o);
   // intakeShift [dx, dy, dz] (feine Voxel): Kasten/Filter versetzt, damit sie im Auto nicht im Rad oder Kühler stecken
   const gi = intakeShift ? Object.assign(Object.create(g), { fset: (x, y, z, v) => g.fset(x + intakeShift[0], y + intakeShift[1], z + intakeShift[2], v) }) : g;
   intakeParts(gi, eng, { ...info, itbTrim }, ik);

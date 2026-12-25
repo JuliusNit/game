@@ -53,6 +53,7 @@ export const ENGINE_SOUND = {
   ford300: { bank: 'i6', low: 6, tone: -3, toneF: 1300, toneQ: 0.9, high: -7, rasp: 0.08, lope: 0.15, synth: 0.3 }, // Pickup-Sechser: tief, dumpf
   m30: { bank: 'i6', low: 0, tone: 5, toneF: 1300, toneQ: 1, high: 3, rasp: 0, lope: 0.03, synth: 0.2 }, // seidiger, klarer BMW-Reihensechser
   m64: { bank: 'i6', low: 2, tone: 10, toneF: 420, toneQ: 2, high: -2, rasp: 0.32, lope: 0.4, lopeMul: 2, synth: 0.6, wave: 'square' }, // Boxer: hohl, blubbernd
+  ej22: { bank: 'i4', low: 6, tone: 9, toneF: 360, toneQ: 1.8, high: -3, rasp: 0.34, lope: 0.55, lopeMul: 1, synth: 0.5, wave: 'square' }, // Subaru-Boxer: tief, wummernd durch ungleich lange Krümmer
   c30a: { bank: 'i6', low: 2, tone: 0, toneF: 1600, toneQ: 1.2, high: -2, rasp: 0.05, lope: 0.03, synth: 0.3, vtec: 5800 }, // V6: brav, ab 5800 VTEC scharf
   rb26: { bank: 'i6', low: -1, tone: 8, toneF: 1900, toneQ: 2.2, high: 5, rasp: 0.45, lope: 0.05, synth: 0.35 }, // heiser, metallisch
   jz2: { bank: 'i6', low: 6, tone: 5, toneF: 620, toneQ: 1.2, high: -3, rasp: 0.15, lope: 0.04, synth: 0.3 }, // voll und tief

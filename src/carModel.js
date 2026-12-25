@@ -20,6 +20,7 @@ import { SX180, SX180_FORM } from './sx180Form.js';
 import { DELTA, DELTA_FORM } from './deltaForm.js';
 import { QUATTRO, QUATTRO_FORM } from './quattroForm.js';
 import { C5, C5_FORM } from './c5Form.js';
+import { IMPREZA, IMPREZA_FORM } from './imprezaForm.js';
 import { buildWing } from './wings.js';
 import { S14, s14Cabin, s14Details, s14Grooves, s14Wing, s14Mirror } from './s14Form.js';
 
@@ -53,6 +54,7 @@ export const BODY = {
   r34: R34, // nach Fotos ausgemessen, eigene Datei
   supra: SUPRA, // nach Fotos ausgemessen, eigene Datei
   c5: C5, // nach Fotos ausgemessen, eigene Datei
+  impreza: IMPREZA, // nach Fotos ausgemessen, eigene Datei
 };
 
 // Bodykit-Sets (Julius 2026-12-09): ganze Sätze aus Front, Schwellern, Heck, Kotflügeln und Flügel, die sich in der
@@ -68,6 +70,7 @@ export const BODY = {
 const FORMS = {
   supra: SUPRA_FORM, r34: R34_FORM, nsx: NSX_FORM, rx7: RX7_FORM, mx5: MX5_FORM, e24: E24_FORM, w201: W201_FORM, f150: F150_FORM, gt500: GT500_FORM, p964: P964_FORM, c5: C5_FORM, sx180: SX180_FORM, delta: DELTA_FORM,
   quattro: QUATTRO_FORM,
+  impreza: IMPREZA_FORM,
   s14: { cabin: s14Cabin, details: s14Details, grooves: s14Grooves, wing: s14Wing, mirror: s14Mirror },
 };
 export const KIT_SETS = {
@@ -126,7 +129,7 @@ export const KIT_SETS = {
 const C = { PAINT: 1, TRIM: 2, GLASS: 3, HEAD: 4, TAIL: 5, GRILLE: 6, CHROME: 7, WHITE: 8, BLUE: 9, RED: 10,
   TIRE: 11, RIM: 12, HUB: 13, PAINT2: 14, BLINK: 15, PLATE: 16, INTERIOR: 17, TAIL2: 18, CARBON: 19, SEAT: 40, DASH: 41, HOUSING: 42, INTAKE: 43, LENSG: 44,
   GAP: 20, DISC: 21, CALIPER: 22, LED: 23, NEON: 24, TIRE2: 25, LENS: 26, PLATETXT: 27, REVERSE: 28, TITAN: 29, TITAN2: 30, CANVAS: 31,
-  SPRING: 45, AIRBAG: 46, IC: 47, LIV: 48, LIV2: 49, BOTTLE: 50, LABEL: 51, GOLD: 52, HEATER: 53, CARBON2: 54, DAMPER: 55, BLOWER: 56, FILTER: 57, HOSE: 58, TURBC: 59, TURBH: 60, LAMPL: 61, CALS: 62, CALT: 63, TIRELET: 64, TLENS: 65, BLENS: 66 };
+  SPRING: 45, AIRBAG: 46, IC: 47, LIV: 48, LIV2: 49, BOTTLE: 50, LABEL: 51, GOLD: 52, HEATER: 53, CARBON2: 54, DAMPER: 55, BLOWER: 56, FILTER: 57, HOSE: 58, TURBC: 59, TURBH: 60, LAMPL: 61, CALS: 62, CALT: 63, TIRELET: 64, TLENS: 65, BLENS: 66, PINK: 67 };
 
 function shade(hex, f) { const c = new THREE.Color(hex); c.multiplyScalar(f); return c.getHex(); }
 const lerp = (a, b, t) => a + (b - a) * t;
@@ -229,6 +232,7 @@ export function buildCarModel(st, opts = {}) {
   pal[C.TAIL2] = { color: 0x7a0f12, jitter: 0.05 };
   pal[C.REVERSE] = { color: 0xe8e8e8, jitter: 0.02 };
   pal[C.BLINK] = { color: 0xff9a1f, group: 'lamp', jitter: 0 };
+  pal[C.PINK] = { color: 0xd0206e, jitter: 0.03 };                                  // Subaru-Emblem der STi-Modelle
   pal[C.GRILLE] = { color: 0x0e0f10, jitter: 0.06 };
   pal[C.CHROME] = { color: 0xc8ccd2, jitter: 0.06, group: police || traffic ? undefined : 'chrome' };
   pal[C.WHITE] = { color: opts.swat ? 0x2a2d32 : 0xf2f2f2, jitter: 0.03 };
@@ -973,8 +977,8 @@ export function buildCarModel(st, opts = {}) {
   }
   if (tipStyle === 'zoomies' && !opts._noPoke) {
     // Je Zylinder ein Rohr: senkrecht durch die Haube, dann Knick nach außen, offen mit Ruß. Haube hat je Rohr ein Loch.
-    const nPer = engL === 'I6' ? 6 : engL === 'I5' ? 5 : engL === 'V8' ? 4 : engL === 'V6' || engL === 'B6' ? 3 : engL === 'ROT' ? 2 : 4;
-    const sides = engL === 'V8' || engL === 'V6' || engL === 'B6' ? [1, -1] : [1];
+    const nPer = engL === 'I6' ? 6 : engL === 'I5' ? 5 : engL === 'V8' ? 4 : engL === 'V6' || engL === 'B6' ? 3 : engL === 'ROT' || engL === 'B4' ? 2 : 4;
+    const sides = engL === 'V8' || engL === 'V6' || engL === 'B6' || engL === 'B4' ? [1, -1] : [1];
     const span = Math.min(engZ[1] - engZ[0] - 0.1, nPer * 0.12);
     for (const sx of sides) for (let i = 0; i < nPer; i++) {
       // Zoomies in Teile-Auflösung 32 Voxel/m (Julius): 3 × 3 Voxel, Mitte hohl
@@ -1747,6 +1751,9 @@ export function buildCarModel(st, opts = {}) {
     // Corvette Z06: fünf Paare schmaler Speichen, die nach außen leicht auseinanderlaufen; große Nabe mit Emblem
     z06: (dd, a, R) => { const w = 2 * Math.PI / 5, q = ((a + w / 2) % w + w) % w - w / 2, u = dd * Math.cos(q), v = Math.abs(dd * Math.sin(q));
       return [dd < 0.022 ? C.CALIPER : Math.abs(dd - 0.055) < 0.012 && Math.cos(5 * a) < -0.55 ? C.HUB : dd < 0.075 || dd > R - 0.032 || Math.abs(v - 0.03 - u * 0.12) < 0.0185 ? C.RIM : 0, null]; },
+    // Impreza 22B (BBS): acht Speichen, die sich zum Rand gabeln, große Nabe mit fünf Muttern
+    bbs22: (dd, a, R) => { const w = Math.PI / 4, q = ((a + w / 2) % w + w) % w - w / 2, off = Math.max(0, (dd - 0.09) / (R - 0.09)) ** 0.7 * w * 0.32;
+      return [dd < 0.025 ? C.PINK : Math.abs(dd - 0.07) < 0.018 && Math.cos(5 * a) > 0.6 ? C.HUB : dd < 0.1 || dd > R - 0.03 || Math.abs(Math.abs(q) - off) * dd < 0.017 ? C.RIM : 0, null]; },
     gulli: (dd, a, R) => [dd < 0.045 ? C.HUB : dd > R - 0.03 ? C.CHROME : dd > 0.185 && dd < 0.235 && Math.cos(12 * a) < 0 ? 0 : C.RIM, null],   // 190 E 2.3-16: Kranz aus Löchern
     // Porsche Cup (964 Turbo S), dreiteilig: polierter Rand mit Schraubenkranz, Stern mit fünf runden Fenstern sitzt tiefer
     cup: (dd, a, R, lip) => { if (dd > lip - 0.02) return [C.CHROME, null]; if (dd > lip - 0.045) return [Math.cos(20 * a) > 0.5 ? C.HUB : C.CHROME, null];
