@@ -160,6 +160,9 @@ function planHW(b, z, boost = 0) {
 // ---------------------------------------------------------------------------
 const INTAKE_SHIFT = new Map(); // Versatz der Ansaugteile je Auto/Motor/Filter (Suche ist teuer)
 const ENG_MOUNT = new Map();   // feste Motor-Einbauhöhe je Auto (Cache)
+// Tönung (Stufe 0–4 = 0/25/50/75/100 %) und farbige Folie auf Leuchten: Deckkraft wie MATERIALS.glassT1–T4 in voxel.js
+const TINT_A = [0, 0.45, 0.65, 0.84, 0.93], TINT_DARK = 0x08090b, FILM_LVL = 2;
+const mixHex = (a, b, t) => new THREE.Color(a).lerp(new THREE.Color(b), t).getHex();
 export function buildCarModel(st, opts = {}) {
   const { police = false, traffic = false, res, _grid = false, showcase = false, glowLight = true } = opts;
   // hinge: Haube als eigenes, aufklappbares Teil (Garage). Motorraum ist dann ausgeschnitten, die Haube deckt ihn zu.
@@ -195,7 +198,9 @@ export function buildCarModel(st, opts = {}) {
   pal[C.GAP] = { color: shade(paint, 0.42), jitter: 0.02 };
   pal[C.TRIM] = { color: 0x1b1d20, jitter: 0.05 };
   pal[C.CARBON] = { color: 0x26282c, jitter: 0.16 };
-  pal[C.GLASS] = { color: b.glass ?? 0x1d3349, jitter: 0.06, group: 'glass' };
+  const winT = police || traffic ? 0 : st.tint || 0;   // Scheibentönung: 100 % = schwarz und undurchsichtig
+  pal[C.GLASS] = winT ? { color: winT === 4 ? TINT_DARK : mixHex(b.glass ?? 0x1d3349, TINT_DARK, 0.4 + winT * 0.18), jitter: 0.02, group: winT === 4 ? 'shiny' : 'glassT' + winT }
+    : { color: b.glass ?? 0x1d3349, jitter: 0.06, group: 'glass' };
   pal[C.HOUSING] = { color: 0x333438, jitter: 0.04 };
   pal[C.LENSG] = { color: 0xa2a3a5, jitter: 0.03 }; // Scheinwerferlinse hellgrau wie Vorlage
   pal[C.INTAKE] = { color: 0x1d1e20, jitter: 0.05 };
@@ -1452,6 +1457,46 @@ export function buildCarModel(st, opts = {}) {
       }
     }
   }
+  // Leuchten tönen / Folie: Leuchten-Voxel vorn und hinten bekommen eigene Farben. Glas wird dunkler und dichter; Lampen ohne
+  // Glas davor werden selbst abgedunkelt, damit es bei jedem Auto gleich wirkt.
+  // Vor der Raster-Ausgabe (_grid), weil Haube und Kofferraumdeckel in der Garage daraus gebaut werden.
+  const headT = police || traffic ? 0 : st.headTint || 0, tailT = police || traffic ? 0 : st.tailTint || 0, film = police || traffic ? null : st.headFilm ?? null;
+  if (headT || tailT || film != null) {
+    const GL = [C.LENS, C.TLENS, C.BLENS], IDS = [...GL, C.HEAD, C.LAMPL, C.LED, C.LENSG, C.TAIL, C.TAIL2, C.REVERSE, C.BLINK, C.PLATE, C.CHROME, C.GOLD];   // die letzten drei nur dort, wo sie zur Leuchte gehören (siehe refl)
+    const isGl = (v) => GL.includes(v);
+    const mk = (base, t, f) => { if (!t && f == null) return;
+      const lvl = Math.max(t, f != null ? FILM_LVL : 0), tone = f == null ? TINT_DARK : mixHex(f, TINT_DARK, t * 0.23);
+      IDS.forEach((id, i) => { const p = pal[id];
+        pal[base + i] = isGl(id) ? { ...p, color: f != null ? tone : mixHex(p.color, tone, 0.4 + t * 0.15), group: 'glassT' + lvl } : { ...p, color: mixHex(p.color, tone, f != null ? 0.85 : TINT_A[lvl]) }; }); };
+    mk(160, headT, film); mk(180, tailT, null);
+    // Alle Voxel eines Rasters umfärben. Außenluft wird vom Rand her geflutet: Nur Lampen-Voxel, die sie berühren, werden selbst
+    // dunkler; was hinter Glas liegt, dunkelt schon das Glas ab.
+    const refl = (v, x, front, lamp) => (v === C.GOLD ? b.form === 'w201' && !front : (v !== C.PLATE && v !== C.CHROME) || lamp || (front && b.form === 'nsx' && Math.abs(x) * r > 0.35));
+    const recolor = (parts, zOf, lamp = false) => {   // parts = [{ list: [x, y, z, id, …], set(x, y, z, id) }], alle im selben Raster
+      const lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9];
+      for (const { list } of parts) for (let i = 0; i < list.length; i += 4) for (let d = 0; d < 3; d++) { lo[d] = Math.min(lo[d], list[i + d] - 1); hi[d] = Math.max(hi[d], list[i + d] + 1); }
+      const nx = hi[0] - lo[0] + 1, ny = hi[1] - lo[1] + 1, nz = hi[2] - lo[2] + 1, at = (x, y, z) => x - lo[0] + nx * (y - lo[1] + ny * (z - lo[2]));
+      const cell = new Uint8Array(nx * ny * nz), D = [1, -1, nx, -nx, nx * ny, -nx * ny];   // 1 = voll, 2 = Außenluft
+      for (const { list } of parts) for (let i = 0; i < list.length; i += 4) cell[at(list[i], list[i + 1], list[i + 2])] = 1;
+      const st2 = [0]; cell[0] = 2;
+      while (st2.length) { const q = st2.pop(); for (const d of D) { const n = q + d; if (n >= 0 && n < cell.length && !cell[n]) { cell[n] = 2; st2.push(n); } } }
+      for (const { list, set } of parts) for (let i = 0; i < list.length; i += 4) {
+        const v = list[i + 3], k = IDS.indexOf(v); if (k < 0) continue;
+        const zm = zOf(list[i + 2]), base = zm > b.L - 0.95 ? 160 : zm < 0.8 ? 180 : 0;
+        if (!base || !pal[base] || !refl(v, list[i], base === 160, lamp)) continue;
+        const q = at(list[i], list[i + 1], list[i + 2]);
+        if (isGl(v) || D.some((d) => cell[q + d] === 2)) set(list[i], list[i + 1], list[i + 2], base + k);
+      }
+    };
+    const ofMap = (m) => { const list = []; for (const [k, v] of m) list.push(...k.split(',').map(Number), v); return { list, set: (x, y, z, v) => m.set(x + ',' + y + ',' + z, v) }; };
+    const gl = []; for (let iz = 0; iz < GZ; iz++) for (let iy = 0; iy < GY; iy++) for (let ix = 0; ix < GX; ix++) { const v = g.get(ix, iy, iz); if (v) gl.push(ix - GX / 2, iy, iz, v); }
+    const gp = { list: gl, set: (x, y, z, v) => g.set(x + GX / 2, y, z, v) }, zg = (e) => (e + 0.5) * r - PAD, zl = (e) => (e + 0.5) * LP - PAD;
+    if (LP === r) recolor([gp, ofMap(fineL)], zg); else { recolor([gp], zg); if (fineL.size) recolor([ofMap(fineL)], zl); }
+    if (pop) { for (const m of [pop.skin, pop.unit]) if (m.size) recolor([ofMap(m)], zl); if (pop.lamp.size) recolor([ofMap(pop.lamp)], () => b.L, true); }
+  }
+  // Licht wird durch Folie gefärbt und durch Tönung schwächer
+  const headK = 1 - headT * 0.15, tailK = 1 - tailT * 0.17;
+  const headCol = film == null ? st.light?.color : mixHex(st.light.color, film, 0.75);
   if (_grid) return { g, reg, m: { tail: (y) => (b.tailKit ? prof(tailP, y) + r : 0), nose: (y) => (b.noseKit && noseP === b.noseIn && prof(noseP, y) > 0.2 ? b.L - prof(noseP, y) - 0.35 : b.L), GX, GY, GZ, r, PAD, yc, WR, L: b.L, lampBot, archEdge, open: (z, y) => Math.min(archEdge(z, y), cutEdge(z, y)) < 0.01 } };
   // Nur ausgewählte Voxel (Hologramm, z. B. Scheinwerfer): opts._pick(id, x, y, z, b) entscheidet je Voxel
   if (opts._pick) {
@@ -1830,7 +1875,7 @@ export function buildCarModel(st, opts = {}) {
   let headlight;
   if (!traffic) {
     headlight = new THREE.Group();
-    const col = police ? 0xfff3d6 : st.light.color, inten = (police ? 60 : st.light.intensity) * 1.3, range = police ? 60 : st.light.range;
+    const col = police ? 0xfff3d6 : headCol, inten = (police ? 60 : st.light.intensity) * 1.3 * headK, range = police ? 60 : st.light.range;
     for (const s of [-1, 1]) {
       const sp = new THREE.SpotLight(col, inten, range, 0.3, 0.4, 1.2);
       sp.position.set(s * hx, 0.6, front - 0.1);
@@ -1842,11 +1887,11 @@ export function buildCarModel(st, opts = {}) {
       const n = tailSum[3], tx = n ? tailSum[0] / n : b.W / 2 - 0.25, ty = n ? tailSum[1] / n : b.deck - 0.15, tz = Math.min(n ? tailSum[2] / n - zc : rear, rear + 0.04); // nie im Auto (rundes Heck)
       const tails = [];
       for (const s of [-1, 1]) {
-        const tl = new THREE.PointLight(0xff2a1a, 1.1, 5, 1.8);
+        const tl = new THREE.PointLight(0xff2a1a, 1.1 * tailK, 5, 1.8);
         tl.position.set(s * tx, ty, tz - 0.08);   // direkt vor der Leuchte: zwei Lichtflecken statt roter Heckwand
         headlight.add(tl); tails.push(tl);
       }
-      headlight.userData.tail = { set intensity(v) { for (const l of tails) l.intensity = v / 2; }, lights: tails };
+      headlight.userData.tail = { set intensity(v) { for (const l of tails) l.intensity = v / 2 * tailK; }, lights: tails };
     }
     body.add(headlight);
   } else headlight = new THREE.Object3D();
@@ -1918,11 +1963,12 @@ export function buildCarModel(st, opts = {}) {
   }
 
   // Lichtkegel am Boden nur beim Verkehr (Spieler und Polizei haben echte Scheinwerfer), Rücklicht-Schein bei allen
-  const beam = vehicleLightPlanes({ hx, front, rear, color: police || traffic ? 0xfff3d6 : st.light.color, beamOpacity: traffic ? 0.3 : 0.16 });
+  const beam = vehicleLightPlanes({ hx, front, rear, color: police || traffic ? 0xfff3d6 : headCol, beamOpacity: traffic ? 0.3 : 0.16 * headK });
+  beam.userData.tailMat.opacity *= tailK;
   beam.visible = false;
   group.add(beam);
 
-  return { group, body, hood, trunk, popup, wheels, steerVis, headlight, underglow, lightbar, beam, tailMat: beam.userData.tailMat, tailLight: headlight.userData?.tail, exOut: exOut.map(([x, y, z, ...d]) => [x, y + rideH, z - zc, ...d]), nitroAt: nitroAt && [nitroAt[0], nitroAt[1], nitroAt[2] - zc], trunkAt: trunkAt && [trunkAt[0], trunkAt[1], trunkAt[2] - zc, trunkAt[3], trunkAt[4]], dims: { L: b.L, W: b.W, rear: -zc, front: b.L - zc } };
+  return { group, body, hood, trunk, popup, wheels, steerVis, headlight, underglow, lightbar, beam, tailMat: beam.userData.tailMat, tailK, tailLight: headlight.userData?.tail, exOut: exOut.map(([x, y, z, ...d]) => [x, y + rideH, z - zc, ...d]), nitroAt: nitroAt && [nitroAt[0], nitroAt[1], nitroAt[2] - zc], trunkAt: trunkAt && [trunkAt[0], trunkAt[1], trunkAt[2] - zc, trunkAt[3], trunkAt[4]], dims: { L: b.L, W: b.W, rear: -zc, front: b.L - zc } };
 }
 
 // Lichtschein am Boden, aus den Röhren gerechnet: Helligkeit fällt mit dem Abstand zur nächsten Röhre ab (Röhre 14 cm
@@ -1975,6 +2021,12 @@ function flankTexture(neon) {
 // das vordere Stück der Leiste) – genau die Voxel vom Auto (24 Voxel/m)
 export function buildCarLampModel(st) {
   return buildCarModel(st, { _noPoke: true, _pick: (v, x, y, z, b) => x > 0.05 && z > b.L - 0.6 && y > 0.02 });
+}
+// Hologramme der Tönung: Scheiben = ganze Kabine, Rückleuchten = linke hintere Ecke
+export function buildCarTintModel(st, k) {
+  if (k === 'tint') return buildCarModel(st, { _noPoke: true, _pick: (v, x, y, z, b) => z > b.cab[0] - 0.1 && z < b.cab[3] + 0.1 && y > b.belt });
+  if (k === 'tailTint') return buildCarModel(st, { _noPoke: true, _pick: (v, x, y, z) => x > 0.05 && z < 0.5 && y > 0.02 });
+  return buildCarLampModel(st);
 }
 export function buildCarPartModel(stA, stB) {
   const B = buildCarModel(stB, { _grid: true, _noPoke: true });

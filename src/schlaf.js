@@ -21,7 +21,7 @@ export class Schlaf {
   get muede() { return !this.c.state.starterPending && this.wach >= MUEDE; }
   // Kurzform von allem, was man kaufen oder umbauen kann: ändert sie sich, hat man heute etwas gemacht
   besitz() {
-    const s = this.c.state, t = JSON.stringify([s.installed, s.owned, s.paint, s.finish, s.livery, s.accent, s.rimColor, s.caliperColor, s.tireColor, s.neon, s.tune, s.car, s.cars, s.garages, s.homes, s.char]);
+    const s = this.c.state, t = JSON.stringify([s.installed, s.owned, s.paint, s.finish, s.livery, s.accent, s.rimColor, s.caliperColor, s.tireColor, s.tint, s.headTint, s.headFilm, s.tailTint, s.neon, s.tune, s.car, s.cars, s.garages, s.homes, s.char]);
     let h = 0; for (let i = 0; i < t.length; i++) h = (h * 31 + t.charCodeAt(i)) | 0;
     return h;
   }

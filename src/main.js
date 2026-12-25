@@ -24,7 +24,7 @@ import { Interior, buildPerson, animatePerson } from './interior.js';
 import { buildSpieler, setLook, defaultLook } from './charakter.js';
 import { CharakterEditor } from './charakterEditor.js';
 import { IMMO, immoBySize } from './immobilien.js';
-import { buildCarModel, buildCarPartModel, buildCarLampModel } from './carModel.js';
+import { buildCarModel, buildCarPartModel, buildCarLampModel, buildCarTintModel } from './carModel.js';
 import { Car } from './car.js';
 import { boxContact, resolve, carBody, writeCar, knock, rayBox } from './physics.js';
 import { Explosions } from './explosion.js';
@@ -41,7 +41,7 @@ import { Intro } from './story/intro.js';
 import { Begleiter } from './story/begleiter.js';
 import { Lieferung } from './story/lieferung.js';
 import { Schlaf } from './schlaf.js';
-import { PARTS, RIM_COLORS, CALIPER_COLORS, TIRE_COLORS, FINISHES, LIVERIES, tuneRanges, PAINTS, NEONS, DECOR, CARS, ENGINES, carById, switchCar, loadState, saveState, computeStats, fehlt, lagerPlus, repTitle, defaultState, partPrice, carPrice, carRating, engineOf, grantKit, withPart, unlockAll } from './tuning.js';
+import { PARTS, RIM_COLORS, CALIPER_COLORS, TIRE_COLORS, TINTS, FILMS, TINT_KEYS, FINISHES, LIVERIES, tuneRanges, PAINTS, NEONS, DECOR, CARS, ENGINES, carById, switchCar, loadState, saveState, computeStats, fehlt, lagerPlus, repTitle, defaultState, partPrice, carPrice, carRating, engineOf, grantKit, withPart, unlockAll } from './tuning.js';
 import { switchGarage, carsIn, freeSlots, parkCar, unlockGarages, newGarage } from './tuning.js';
 import { GAR_TYPES, slotPrice, SLOT_LEVELS } from './garagenTypen.js';
 import { measure, BAR_SCALE } from './perf.js';
@@ -994,21 +994,25 @@ function leaveGarage(first = false) {
 const TUNE = [
   { id: 'perf', name: 'Leistung', icon: 'perf', subs: [['engine', 'Motorteile & Chip', 'chip', 'engine'], ['swap', 'Neuer Motor', 'engine', 'engine'], ['intake', 'Luftfilter', 'intake', 'engine'], ['turbo', 'Aufladung', 'boost', 'engine'], ['nitro', 'Nitro', 'nitro', 'trunk'], ['exhaust', 'Auspuff', 'exhaust', 'rear'], ['gearbox', 'Getriebe', 'gearbox', 'under']] },
   { id: 'chassis', name: 'Fahrwerk', icon: 'chassis', subs: [['suspension', 'Federung', 'suspension', 'side'], ['arms', 'Achse', 'arms', 'wheel'], ['tires', 'Reifen', 'tires', 'wheel'], ['tireColor', 'Reifenfarbe', 'tireColor', 'wheel'], ['rims', 'Felgen', 'rims', 'wheel'], ['rimColor', 'Felgenfarbe', 'rimColor', 'wheel'], ['brakes', 'Bremsen', 'brakes', 'wheel'], ['caliperColor', 'Sattelfarbe', 'caliperColor', 'wheel']] },
-  { id: 'look', name: 'Optik', icon: 'look', subs: [['paint', 'Lack', 'paint', 'over'], ['finish', 'Lackart', 'finish', 'over'], ['livery', 'Folie', 'livery', 'over'], ['accent', 'Akzentfarbe', 'accent', 'over'], ['kit', 'Bodykit-Set', 'kit', 'over'], ['front', 'Front', 'front', 'front'], ['side', 'Schweller', 'side', 'side'], ['rear', 'Heck', 'rear', 'rear'], ['fender', 'Kotflügel', 'fender', 'wheel'], ['wing', 'Flügel', 'bodykit', 'rear'], ['hood', 'Motorhaube', 'hood', 'front'], ['lights', 'Licht', 'lights', 'front'], ['neon', 'Neon-Farbe', 'neon', 'under']] },
+  { id: 'look', name: 'Optik', icon: 'look', subs: [['paint', 'Lack', 'paint', 'over'], ['finish', 'Lackart', 'finish', 'over'], ['livery', 'Folie', 'livery', 'over'], ['accent', 'Akzentfarbe', 'accent', 'over'], ['kit', 'Bodykit-Set', 'kit', 'over'], ['front', 'Front', 'front', 'front'], ['side', 'Schweller', 'side', 'side'], ['rear', 'Heck', 'rear', 'rear'], ['fender', 'Kotflügel', 'fender', 'wheel'], ['wing', 'Flügel', 'bodykit', 'rear'], ['hood', 'Motorhaube', 'hood', 'front'], ['lights', 'Licht', 'lights', 'front'], ['neon', 'Neon-Farbe', 'neon', 'under'],
+    ['tint', 'Scheiben', 'tint', 'side'], ['leuchten', 'Leuchten', 'leuchten', 'front'], // 'leuchten' = Ordner, 5. Eintrag = liegt in diesem Ordner
+    ['headTint', 'Scheinwerfer tönen', 'headTint', 'front', 'leuchten'], ['headFilm', 'Scheinwerfer-Folie', 'headFilm', 'front', 'leuchten'], ['tailTint', 'Rückleuchten tönen', 'tailTint', 'rear', 'leuchten']] },
 ];
-const gv = { state: 'off', cat: null, sub: null, sel: null };
+const inOrdner = (s) => (s[4] || null) === (gv.ordner || null);
+const gv = { state: 'off', cat: null, ordner: null, sub: null, sel: null };
 const subOn = ([k]) => k !== 'tireColor' || PARTS.tires.items[state.installed.tires]?.look === 'semi'; // Reifenfarbe nur mit Semislicks
-const COSMETIC = ['finish', 'livery', 'accent', 'rimColor', 'caliperColor', 'tireColor']; // Lack-Einträge, die direkt im Spielstand stehen (nicht in installed)
+const COSMETIC = ['finish', 'livery', 'accent', 'rimColor', 'caliperColor', 'tireColor', ...TINT_KEYS]; // Lack-Einträge, die direkt im Spielstand stehen (nicht in installed)
 // Was das Hologramm zeigt: Lack-Sachen als Sprühdose in Lack- bzw. Akzentfarbe
-const holoOf = (k, i) => k === 'paint' || k === 'neon' ? [k, i] : k === 'accent' ? ['paint', i] : k === 'rimColor' ? ['rims', PARTS.rims.items[state.installed.rims]] : k === 'caliperColor' ? ['brakes', PARTS.brakes.items[state.installed.brakes]] : k === 'tireColor' ? ['tires', PARTS.tires.items[state.installed.tires]] : COSMETIC.includes(k) ? ['paint', state.paint] : [k, PARTS[k].items[i]];
+const holoOf = (k, i) => TINT_KEYS.includes(k) ? ['tint', null] : k === 'paint' || k === 'neon' ? [k, i] : k === 'accent' ? ['paint', i] : k === 'rimColor' ? ['rims', PARTS.rims.items[state.installed.rims]] : k === 'caliperColor' ? ['brakes', PARTS.brakes.items[state.installed.brakes]] : k === 'tireColor' ? ['tires', PARTS.tires.items[state.installed.tires]] : COSMETIC.includes(k) ? ['paint', state.paint] : [k, PARTS[k].items[i]];
 const holo = new Holo();
 // Karosserie-Teile im Hologramm: genau die Voxel, die das Teil am Auto ändert (gleiche Auflösung wie am Auto)
 const BODY_PARTS = ['front', 'side', 'rear', 'fender', 'wing'];
 // Garagen-Kamera zielt bei diesen Teilen auf die echte Stelle am Auto (Felgenmitte, Nitro-Flaschen, Endrohre – auch an der Haube)
-const CAM_FOCUS = { rims: 'wheel', rimColor: 'wheel', tires: 'wheel', tireColor: 'wheel', brakes: 'wheel', caliperColor: 'wheel', arms: 'wheel', fender: 'fender', nitro: 'nitro', exhaust: 'exhaust' };
+const CAM_FOCUS = { rims: 'wheel', rimColor: 'wheel', tires: 'wheel', tireColor: 'wheel', brakes: 'wheel', caliperColor: 'wheel', arms: 'wheel', fender: 'fender', nitro: 'nitro', exhaust: 'exhaust', tailTint: 'tail' };
 function holoModel(k, i, st2) {
   if (BODY_PARTS.includes(k)) return i ? buildCarPartModel(st2, computeStats(withPart(state, k, 0))) : null;
   if (k === 'lights') return buildCarLampModel(st2);
+  if (TINT_KEYS.includes(k)) return buildCarTintModel(st2, k);
   return ['rims', 'tires', 'tireColor', 'brakes', 'caliperColor', 'hood', 'rimColor', 'kit'].includes(k) ? buildCarModel(st2, { hinge: true }) : null;
 }
 $('gv-back').innerHTML = icon('back');
@@ -1026,6 +1030,7 @@ function setGv(st) {
   el.classList.toggle('shop', st === 'shop');
   el.classList.toggle('anim', st === 'anim');
   $('gv-load').classList.toggle('hidden', st !== 'anim');
+  if (st === 'idle' || st === 'off') gv.ordner = null;
   if (st === 'idle') { gv.cat = gv.sub = gv.sel = null; garage.liftT = 0; garage.hoodT = 0; garage.trunkT = 0; garage.shiftT = 0; garage.setView('home'); }
   if (st === 'tune') garage.liftT = 1;
   if (st === 'gar') { garage.liftT = 0; garage.shiftT = 0; garage.setView('home'); }
@@ -1042,6 +1047,8 @@ function gvItems(k) {
   if (k === 'rimColor') return RIM_COLORS.map((c, i) => ({ i, name: c.name, owned: true, inst: (state.rimColor || 0) === i, price: 0, swatch: c.color ?? undefined, desc: 'Farbe für die eingebaute Felge. Kostet nichts, wird in der Garage gewechselt.' }));
   if (k === 'tireColor') return TIRE_COLORS.map((c, i) => ({ i, name: c.name, owned: true, inst: (state.tireColor || 0) === i, price: 0, swatch: c.color, desc: 'Farbe der Flankenschrift auf den Semislicks. Kostet nichts, wird in der Garage gewechselt.' }));
   if (k === 'caliperColor') return CALIPER_COLORS.map((c, i) => ({ i, name: c.name, owned: true, inst: (state.caliperColor || 0) === i, price: 0, swatch: c.color ?? PARTS.brakes.items[state.installed.brakes].color, desc: 'Farbe für die eingebauten Bremssättel. Kostet nichts, wird in der Garage gewechselt.' }));
+  if (k === 'headFilm') return FILMS.map((c, i) => ({ i, name: c.name, owned: true, inst: (state.headFilm || 0) === i, price: 0, swatch: c.color ?? undefined, desc: 'Farbige Folie auf den Scheinwerfern, färbt auch das Licht. Lässt sich zusätzlich tönen. Kostet nichts.' }));
+  if (TINT_KEYS.includes(k)) return TINTS.map((c, i) => ({ i, name: c.name, owned: true, inst: (state[k] || 0) === i, price: 0, swatch: c.color, desc: k === 'tint' ? 'Tönung für alle Scheiben. Bei 100 % sieht man nicht mehr hinein. Kostet nichts.' : (k === 'headTint' ? 'Dunkle Folie auf den Scheinwerfern' : 'Dunkle Folie auf den Rückleuchten') + '. Je dunkler, desto schwächer das Licht. Kostet nichts.' }));
   if (k === 'accent') return PAINTS.map((p, i) => ({ i, name: p.name, owned: true, inst: state.accent === i, price: 0, swatch: p.color, desc: 'Zweite Farbe für Folien (Streifen, Flammen, zweifarbig, Tarnung).' }));
   if (k === 'finish' || k === 'livery') { const list = k === 'finish' ? FINISHES : LIVERIES, own = state[k === 'finish' ? 'finishesOwned' : 'liveriesOwned']; return list.map((f, i) => ({ i, name: f.name, desc: f.desc, owned: own.includes(i), inst: state[k] === i, price: f.price })); }
   return PARTS[k].items.map((it, i) => ({ i, it, name: i === 0 && k === 'swap' ? `Serie (${ENGINES[car.engine].name})` : it.name, desc: it.desc, owned: state.owned[k].includes(i), inst: state.installed[k] === i, price: partPrice(state, k, i), braucht: bedarfText(k, it), tool: fehlt(state, k, it, ort).join(' + ') })).sort((a, b) => (a.it.ord ?? a.i) - (b.it.ord ?? b.i)) // ord: Anzeige-Reihenfolge, Index bleibt (Spielstände)
@@ -1093,11 +1100,11 @@ function renderGv() {
   const inShop = gv.state === 'shop', inTune = gv.state === 'tune' || inShop;
   const cat = TUNE.find((c) => c.id === gv.cat);
   const sub = inShop ? (gv.sub && TUNE.flatMap((c) => c.subs).find((s) => s[0] === gv.sub)) : cat && cat.subs.find((s) => s[0] === gv.sub);
-  $('gv-title').textContent = inShop ? (sub ? sub[1] : 'Tuning-Shop') : !inTune ? (ownsGar(curGarage()) ? curGarage().name : curGarage().name + ' – zu verkaufen') : sub ? sub[1] : cat ? cat.name : 'Tuning';
+  $('gv-title').textContent = inShop ? (sub ? sub[1] : gv.ordner ? 'Leuchten' : 'Tuning-Shop') : !inTune ? (ownsGar(curGarage()) ? curGarage().name : curGarage().name + ' – zu verkaufen') : sub ? sub[1] : gv.ordner ? 'Leuchten' : cat ? cat.name : 'Tuning';
   let h = '';
-  if (inShop && !sub) h = TUNE.flatMap((c) => c.subs).filter(subOn).filter(([k]) => k !== 'setup' && k !== 'neon').map(([k, n, ic]) => `<button class="pxbtn tile" data-sub="${k}">${icon(ic)}${n}</button>`).join('');
+  if (inShop && !sub) h = TUNE.flatMap((c) => c.subs).filter(subOn).filter(inOrdner).filter(([k]) => k !== 'setup' && k !== 'neon').map(([k, n, ic]) => `<button class="pxbtn tile" data-sub="${k}">${icon(ic)}${n}</button>`).join('');
   else if (inTune && !cat && !inShop) h = TUNE.map((c) => `<button class="pxbtn tile" data-cat="${c.id}">${icon(c.icon)}${c.name}</button>`).join('');
-  else if (inTune && !sub && !inShop) h = cat.subs.filter(subOn).filter(([k]) => !PARTS[k]?.buyOnly).map(([k, n, ic]) => `<button class="pxbtn tile" data-sub="${k}">${icon(ic)}${n}</button>`).join('')
+  else if (inTune && !sub && !inShop) h = cat.subs.filter(subOn).filter(inOrdner).filter(([k]) => !PARTS[k]?.buyOnly).map(([k, n, ic]) => `<button class="pxbtn tile" data-sub="${k}">${icon(ic)}${n}</button>`).join('')
     + (cat.id === 'chassis' ? `<button class="pxbtn tile" data-setup="1">${icon('setup')}Einstellen</button>` : '');
   else if (inTune) {
     for (const x of gvItems(gv.sub)) {
@@ -1141,7 +1148,7 @@ function gvSelect(i) {
     renderGv(); return;
   }
   const { st2, m: m0 } = gvShowCar();
-  const m = BODY_PARTS.includes(gv.sub) || gv.sub === 'lights' ? holoModel(gv.sub, i, st2) : m0;
+  const m = BODY_PARTS.includes(gv.sub) || gv.sub === 'lights' || TINT_KEYS.includes(gv.sub) ? holoModel(gv.sub, i, st2) : m0;
   const [hk, item] = holoOf(gv.sub, i);
   try { holo.set(buildHoloPart(hk, item, { ...st2, neonIdx: state.neon }, m), hk); } catch (e) { console.error(e); holo.set(null); }
   renderGv();
@@ -1166,7 +1173,7 @@ function gvShopOpen(k) {
   gvSelect(cur ? cur.i : items[0].i);
 }
 function gvBack() {
-  if (gv.state === 'shop') { if (gv.sub) gvShopOpen(null); else closeShop(); return; }
+  if (gv.state === 'shop') { if (gv.sub) gvShopOpen(null); else if (gv.ordner) { gv.ordner = null; renderGv(); } else closeShop(); return; }
   if (gv.state === 'anim') { garage.skipAnim(); return; }
   if (gv.state === 'panel') { if (gv.setupFromTune) { gv.setupFromTune = false; setGv('tune'); garage.setView('over'); } else if (gv.ausGarage) { gv.ausGarage = false; setGv('gar'); } else setGv('idle'); return; }
   if (gv.state === 'idle') { audio.start(); schlaf.raus(() => { setGv('anim'); $('gv-load').classList.add('hidden'); garage.playLeave(() => leaveGarage()); }); return; }
@@ -1178,6 +1185,7 @@ function gvBack() {
   }
   if (gv.state !== 'tune') return;
   if (gv.sub) { gv.sub = null; gv.sel = null; garage.hoodT = 0; garage.trunkT = 0; garage.setView('over'); garage.shiftT = 0; gvShowCar(); holo.set(null); renderGv(); return; }
+  if (gv.ordner) { gv.ordner = null; renderGv(); return; }
   if (gv.cat) { gv.cat = null; renderGv(); return; }
   setGv('idle');
 }
@@ -1198,6 +1206,7 @@ $('gv-bar').addEventListener('click', (e) => {
   if (gv.state === 'gar') { audio.start(); anpassen.klick(t); return; }
   if (t.dataset.setup) { gv.setupFromTune = true; uiTab = 'setup'; setGv('panel'); return; }
   if (t.dataset.cat) { gv.cat = t.dataset.cat; renderGv(); }
+  else if (t.dataset.sub === 'leuchten') { gv.ordner = 'leuchten'; renderGv(); }
   else if (t.dataset.sub) { if (gv.state === 'shop') gvShopOpen(t.dataset.sub); else gvOpenSub(t.dataset.sub); }
   else if (t.dataset.item != null) gvSelect(+t.dataset.item);
 });
@@ -3119,7 +3128,7 @@ function updateCity(dt, t) {
   if (mode === 'city') player.syncModel(playerModel); // nicht ans Garagen-Auto, falls enterGarage() in diesem Frame lief (sonst steht es schräg)
   // Bremslicht: Rücklicht-Schein hinten heller, solange man bremst
   const braking = !game.foot && controls.brake > 0 && player.speed > 0.5;
-  if (playerModel.tailMat) playerModel.tailMat.opacity = braking ? 1 : 0.55;
+  if (playerModel.tailMat) playerModel.tailMat.opacity = (braking ? 1 : 0.55) * (playerModel.tailK ?? 1);
   if (playerModel.tailLight) playerModel.tailLight.intensity = braking ? 5 : 2.2;
   // Unterboden-Neon flackert leicht
   if (playerModel.underglow) { playerModel.underglow.light.intensity = night ? 10 : 3; playerModel.underglow.setGlow((night ? 0.95 : 0.55) * (0.9 + Math.sin(t * 3) * 0.1)); }
@@ -3510,7 +3519,7 @@ function frame(now) {
     if (NEUWELT && world.places.length) { const gp = curGarage(); world.preload(gp.x, gp.z); }
   } else if (mode === 'garage') {
     garageLauf(); garage.update(dt); anpassen.update();
-    garage.model?.popup?.zu(dt, gv.sub === 'lights'); // Klappscheinwerfer: eingefahren, im Menü „Licht“ zum Ansehen oben
+    garage.model?.popup?.zu(dt, gv.sub === 'lights' || gv.sub === 'headTint' || gv.sub === 'headFilm'); // Klappscheinwerfer: eingefahren, im Menü „Licht“ zum Ansehen oben
     player.rpm += ((900 + Math.max(0, Math.sin(t * 0.7)) * 0) - player.rpm) * dt * 3;
     player.throttle = 0; player.boost = 0;
     audio.update(player, { garage: true, muted });

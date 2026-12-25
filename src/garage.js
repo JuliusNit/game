@@ -562,6 +562,11 @@ export class Garage {
       const c = this.toSlot(m.body.localToWorld(V3(...m.nitroAt))), back = Math.sign(c.z - CAR_Z) || -1;
       return { pos: V3(c.x + 0.9, c.y + 2.0, c.z + back * 1.25), look: c };
     }
+    if (this.focus === 'tail') {   // Rückleuchten tönen: von schräg hinten, leicht von oben auf die Leuchten
+      const l = m.tailLight?.lights?.[0]; if (!l) return null;
+      const look = this.toSlot(m.body.localToWorld(V3(0, l.position.y, l.position.z))), back = Math.sign(look.z - CAR_Z) || -1;
+      return { pos: V3(look.x + 1.2, look.y + 0.45, look.z + back * 2.3), look };
+    }
     if (this.focus === 'exhaust') {
       const t = m.exOut; if (!t || !t.length) return null;
       const c = V3(0, 0, 0), d = V3(0, 0, 0);
