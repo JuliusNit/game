@@ -27,7 +27,7 @@ export const TEILNEHMER = {
 export const KLASSENRENNEN = [
   // ---------------- D: kurz und eckig, viele Gassen
   race(0, 'd1', 'Südstadt-Karree', 'Zwei Runden um die Häuserblocks der Südstadt', ['ben', 'mira'],
-    [[298, 655], [298, 610], [390, 610], [390, 760], [298, 760], [298, 660]], { laps: 2 }),
+    [[298, 655], [298, 610], [390, 610], [390, 700], [344, 700], [344, 760], [298, 760], [298, 660]], { laps: 2 }),
   race(0, 'd2', 'Gassen-Zickzack', 'Durch die engen Gassen im Nordwesten, Ecke an Ecke', ['yuki', 'ben', 'lars'],
     [[235, 20], [235, 75], [298, 75], [298, 220], [235, 220], [235, 268], [390, 268], [390, 330]]),
   race(0, 'd3', 'Plateau-Haken', 'Hoch auf die erhöhte Stadt, über das Galeriedach und durch die Gasse zurück', ['nina', 'mira', 'emre'],
@@ -35,7 +35,7 @@ export const KLASSENRENNEN = [
   race(0, 'd4', 'Nordgassen', 'Vom Boulevard 17 im Zickzack bis in die Gasse 5', ['lars', 'yuki'],
     [[500, 64], [640, 64], [640, 240], [560, 240], [560, 330], [680, 330], [680, 400], [600, 400]]),
   race(0, 'd5', 'Westkarree', 'Küstengasse, Boulevard 6 und die Höfe rund um die Allee 9', ['emre', 'nina'],
-    [[228, 740], [228, 790], [142, 790], [133, 850], [228, 850], [360, 850], [360, 875], [422, 875], [422, 810], [390, 810], [390, 760], [344, 760], [344, 670]]),
+    [[228, 740], [228, 790], [142, 790], [133, 850], [228, 850], [360, 850], [360, 875], [422, 875], [422, 810], [390, 810], [390, 700], [344, 700], [344, 640]]),
   race(0, 'd6', 'Oststadt-Gassen', 'Gassen und kurze Ecken im Osten', ['mira', 'lars', 'ben'],
     [[1000, 345], [1000, 440], [1060, 450], [1060, 395], [1115, 395], [1115, 300], [1115, 246], [1158, 252], [1170, 320]]),
 

@@ -19,3 +19,11 @@ Julius (Kartenausschnitt, vier Blöcke westlich von Kreisel 4/5 grün markiert):
 - Auf dem Handy nicht gemessen.
 - Die Leute gehen nur spazieren, niemand sitzt im Café oder kauft am Markt ein.
 - Brunnenwasser ist nicht animiert.
+
+## Nachtrag (gleicher Tag): Querstraßen und Poller weg
+Julius (zwei Querstraßen gelb markiert): „entferne die gelbmarkierten straßen und mach die autoabhaltenden sachen weg“.
+- `layout.js`: G10 und S760 enden an Gasse 11 und gehen ab Straße 29 als G10o / S760o weiter; `FUZO` sind jetzt zwei Rechtecke. Boulevard 12 bleibt.
+- Pflaster geht durch, an der Stelle der Straßen stehen Beete, Bäume, Bänke und Laternen. Alle Poller entfernt; Bänke, Kübel, Brunnen und Stände bleiben fest.
+- Umgelegt: k-d1 (485 m) und k-d5 (839 m) über Boulevard 12, Drag `n-drag-760` ersetzt durch `n-drag-1045` (alte Bestzeit dort entfällt).
+- Geprüft: Häuser und Orte unverändert, alle Strecken und Drag-Strecken frei, Fußwege frei, beide Plätze mit dem Auto erreichbar.
+- Der Abschnitt oben zu Straßen und Pollern gilt damit nicht mehr.

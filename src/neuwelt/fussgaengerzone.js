@@ -1,5 +1,5 @@
-// Fußgängerzone Südstadt (Julius, 2026-12-25): vier kleine Baublöcke zwischen Gasse 11 und Straße 29 ohne Häuser,
-// die Straßen dazwischen bleiben. Von Nord nach Süd: Café, Baumplatz, Brunnenplatz, Markt. Alles in 24 Voxeln/m.
+// Fußgängerzone Südstadt (Julius, 2026-12-25): zwei lange Plätze zwischen Gasse 11 und Straße 29 ohne Häuser,
+// getrennt durch Boulevard 12. Von Nord nach Süd: Café, Baumplatz | Brunnenplatz, Markt. Ohne Poller: Autos kommen hinein. Alles in 24 Voxeln/m.
 // Die Lage steht fest (layout.js FUZO), darum rechnet jeder Worker sie selbst aus. Hier entstehen Pflaster, Möbel,
 // Bäume und Laternen, die Hindernisse für die Kollision (spiel.js), die Wege der Fußgänger und die Farben der Karte.
 import { B, PALETTE } from '../blocks.js';
@@ -19,27 +19,34 @@ const WARE = [B.CONT_RED, B.CONT_ORANGE, B.CONT_YELLOW, B.CONT_GREEN];
 const plan = [];
 const add = (t, x, z, r = 0, o = {}) => plan.push({ t, x, z, r, ...o });
 const wege = [], lampen = [], baeume = [];
-for (const [q, [x0, z0, x1, z1]] of L.FUZO.entries()) {
+// Abschnitte [x0, z0, x1, z1, Nordkante offen, Südkante offen]; an offenen Kanten geht der Platz ohne Straße weiter
+const TEILE = [[351, 618, 382, 649, 0, 1], [351, 662, 382, 686, 1, 0], [351, 715, 382, 752, 0, 1], [351, 768, 382, 799, 1, 0]];
+for (const [q, [x0, z0, x1, z1, offenN, offenS]] of TEILE.entries()) {
   const xm = (x0 + x1) / 2, zm = (z0 + z1) / 2, W = x1 - x0, D = z1 - z0;
-  // Poller rundum, 1,7 m Abstand (Autos passen nicht durch), an den runden Blockecken einer auf dem Bogen
-  const reihe = (len) => { const n = Math.round((len - 5.6) / 1.7); return Array.from({ length: n + 1 }, (_, i) => 2.8 + (len - 5.6) * i / n); };
-  for (const s of reihe(W)) { add('poller', x0 + s, z0 + 0.3); add('poller', x0 + s, z1 - 0.3); }
-  for (const s of reihe(D)) { add('poller', x0 + 0.3, z0 + s); add('poller', x1 - 0.3, z0 + s); }
-  for (const a of [x0 + 1.4, x1 - 1.4]) for (const b of [z0 + 1.4, z1 - 1.4]) add('poller', a, b);
   // Randstreifen: Bäume in Kübeln, dazwischen Bänke mit Blick auf den Platz; die Mitte jeder Seite bleibt als Eingang frei
   const rand = (x, z) => { add('kuebel', x, z); baeume.push([x, z]); };
   for (const sg of [-1, 1]) {
     const zr = sg < 0 ? z0 + 1.6 : z1 - 1.6, xr = sg < 0 ? x0 + 1.6 : x1 - 1.6, rz = sg < 0 ? 0 : 2, rx = sg < 0 ? 1 : 3;
     for (const e of [-1, 1]) {
-      rand(xm + e * W * 0.36, zr); rand(xr, zm + e * D * 0.3);
-      add('bank', xm + e * W * 0.24, zr, rz); lampen.push([xm + e * W * 0.15, zr, rz]);
+      rand(xr, zm + e * D * 0.3);
+      if (!(sg < 0 ? offenN : offenS)) { rand(xm + e * W * 0.36, zr); add('bank', xm + e * W * 0.24, zr, rz); lampen.push([xm + e * W * 0.15, zr, rz]); }
       if (D > 30) add('bank', xr, zm + e * D * 0.17, rx);
     }
-    add('eimer', xm + sg * W * 0.3, zr);
+    if (!(sg < 0 ? offenN : offenS)) add('eimer', xm + sg * W * 0.3, zr);
   }
   // Spazierweg rund um die Mitte (Fußgänger gehen je 1 m links oder rechts davon)
   const i = 4.1;
   for (const [a, b] of [[[x0 + i, z0 + i], [x1 - i, z0 + i]], [[x1 - i, z0 + i], [x1 - i, z1 - i]], [[x1 - i, z1 - i], [x0 + i, z1 - i]], [[x0 + i, z1 - i], [x0 + i, z0 + i]]]) wege.push([a, b]);
+  if (offenS) {   // wo früher die Straße war: Beete, Bäume und Bänke in der Mitte, Wege und Randbäume laufen durch
+    const zs = (z1 + TEILE[q + 1][1]) / 2;
+    for (const e of [-1, 1]) {
+      add('beet', xm + e * 4.5, zs, 0, { w: 4.4, d: 2.2 }); rand(xm + e * 8.6, zs);
+      add('bank', xm + e * 4.5, zs - 1.7, 2); add('bank', xm + e * 4.5, zs + 1.7, 0);
+      lampen.push([xm + e * 1.4, zs, e < 0 ? 0 : 2]);
+      rand(e < 0 ? x0 + 1.6 : x1 - 1.6, zs);
+      const x = e < 0 ? x0 + i : x1 - i; wege.push([[x, z1 - i], [x, TEILE[q + 1][1] + i]]);
+    }
+  }
   if (q === 0) {
     add('pavillon', xm, z0 + 7.6, 0);
     for (let j = 0; j < 3; j++) for (let k = 0; k < 4; k++) if (j < 2 || k % 3) add('cafe', xm - 7.8 + k * 5.2, z0 + 14.4 + j * 5, 0, { k: (j + k) % 4 });
@@ -67,7 +74,6 @@ const beetTop = (x, z, y, P) => {
   if (h < 0.3) { P(y, y + 0.14, GRUEN); P(y + 0.14, y + 0.24, BLUETEN[Math.floor(hash3(Math.floor(x * 1.4), 3, Math.floor(z * 1.4)) * 4) & 3]); } else P(y, y + 0.08 + h * 0.1, GRUEN);
 };
 const TEIL = {
-  poller: { r: 0.12, h: 1.2, f(u, w, P) { const d = Math.hypot(u, w); if (d < Math.max(0.09, H)) { P(0, 0.72, EISEN); P(0.72, 0.8, WEISS); P(0.8, 0.92, EISEN); } } },
   eimer: { r: 0.3, h: 1.2, f(u, w, P) {
     const d = Math.hypot(u, w); if (d > 0.27) return;
     if (d < 0.22) { P(0.08, 0.85, d > 0.17 ? GRUEN_LACK : EISEN); if (d < 0.17) P(0.6, 0.85, 0); } else P(0.78, 0.86, STAHL);
@@ -186,11 +192,11 @@ for (const T of plan) T.bb = [T.x - TEIL[T.t].r, T.z - TEIL[T.t].r, T.x + TEIL[T
 const RAND = 3.5;   // Flächen reichen unter den glatten Gehweg
 export function fuzoAt(x, z) { return L.FUZO.findIndex(([x0, z0, x1, z1]) => x > x0 - RAND && x < x1 + RAND && z > z0 - RAND && z < z1 + RAND); }
 export function fuzoBelag(q, x, z) {
-  const [x0, z0, x1, z1] = L.FUZO[q], e = Math.min(x - x0, x1 - x, z - z0, z1 - z), xm = (x0 + x1) / 2, zm = (z0 + z1) / 2;
+  const [x0, z0, x1, z1] = L.FUZO[q], e = Math.min(x - x0, x1 - x, z - z0, z1 - z), xm = (x0 + x1) / 2, zm = q === 1 ? 733.5 : (z0 + z1) / 2;   // Muster des Südplatzes um den Brunnen
   if (e < 0.75) return B.COBBLE;                                                         // Band an der Bordkante
   if (e > 2.85 && e < 3.05) return B.COBBLE;                                             // Kante zwischen Möbelstreifen und Weg
   const d = Math.hypot(x - xm, z - zm);
-  if (q === 2 && d < 8) return d > 7.5 || (d > 5.6 && d < 5.9) ? B.COBBLE : STEIN;       // Ringe um den Brunnen
+  if (q === 1 && d < 8) return d > 7.5 || (d > 5.6 && d < 5.9) ? B.COBBLE : STEIN;       // Ringe um den Brunnen
   if (e > 5.3 && (Math.abs((x - xm) % 5.2) < 0.1 || Math.abs((z - zm) % 5.2) < 0.1)) return B.COBBLE;
   return B.PLAZA;
 }
@@ -223,7 +229,6 @@ export function fuzoWaende() {
   for (const T of plan) {
     const D = TEIL[T.t], h = T.r % 2;
     let a = T.w || D.bw || (D.hr || D.r) * 2, b = T.d || D.bd || (D.hr || D.r) * 2; if (h) [a, b] = [b, a];
-    if (a < 0.55) { const x = Math.floor(T.x * 2) / 2, z = Math.floor(T.z * 2) / 2; out.push([[[x, z], [x + 0.5, z], [x + 0.5, z + 0.5], [x, z + 0.5]], D.h]); continue; }   // Poller: genau eine Rasterzelle
     if (T.t === 'brunnen' || T.t === 'rondell' || T.t === 'cafe') { out.push([Array.from({ length: 16 }, (_, i) => [T.x + Math.cos(i * Math.PI / 8) * a / 2, T.z + Math.sin(i * Math.PI / 8) * a / 2]), D.h]); continue; }
     out.push([[[T.x - a / 2, T.z - b / 2], [T.x + a / 2, T.z - b / 2], [T.x + a / 2, T.z + b / 2], [T.x - a / 2, T.z + b / 2]], D.h]);
   }

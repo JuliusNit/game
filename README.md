@@ -49,7 +49,7 @@ npm run build:single # eine einzige HTML-Datei nach dist-single/
 | `src/world.js` | Prozedurale Welt (640 × 640 m) auf zwei Ebenen (Boden + Highway-Deck): Gelände, Fluss, Brücken, Wüste, Bahn-Viadukt |
 | `src/dragstrip.js` | Drag-Strecke (Leitwände, Tribünen, Start-/Zielbrücke, Drag-Club-Halle) und Baumarkt |
 | `src/streetrace.js` | Straßenrennen (grüne Kreise, 3–4 Autos, Route durch die Stadt) und Drift-Strecken (lila Kreise) |
-| `src/neuwelt/fussgaengerzone.js` | Fußgängerzone Südstadt: Pflaster, Café, Brunnen, Markt, Poller, Wege und Kartenfarben |
+| `src/neuwelt/fussgaengerzone.js` | Fußgängerzone Südstadt: Pflaster, Café, Brunnen, Markt, Wege und Kartenfarben |
 | `src/neuwelt/strecken.js` | Strecken-Pool der neuen Welt: Klassenrennen, 7 Drag- und 16 Drift-Strecken (Highway mit Rampen, Tunnel, Galerie, Containergassen-Parcours, 6 Kreisel) |
 | `src/neuwelt/klassenrennen.js` | 36 Straßenrennen, sechs je Leistungsklasse, durch Häuserblocks und Tunnel |
 | `src/gegner.js`, `src/rennlinie.js` | Gegner im Straßenrennen (18 Fahrer mit Stil, blocken, drängeln, driften, passen sich an) und die Strecke dazu (Breite, Ideallinie, Kurven) |
@@ -119,6 +119,7 @@ Doku: [Kernidee](docs/kernidee.md) · [Sessions](docs/sessions/)
 
 ## Änderungen
 
+- 2026-12-25 – **Fußgängerzone zusammengelegt:** Die beiden Querstraßen in der Zone (Gasse 10 und Straße bei z 760, je zwischen Gasse 11 und Straße 29) sind weg, aus vier Plätzen sind zwei lange geworden, getrennt nur durch den Boulevard 12. Alle Poller sind weg, Autos können hineinfahren. „Südstadt-Karree“ und „Westkarree“ fahren jetzt über den Boulevard 12, die Drag-Strecke „Achtelmeile West“ liegt neu auf der Querstraße im Süden (z 1045).
 - 2026-12-25 – **Minimap zeigt nur passende Rennen:** Beim Fahren stehen dort nur noch Rennen, die das aktuelle Auto von der Klasse her fahren darf. Die große Karte zeigt weiter alle, andere Klassen blass.
 - 2026-12-25 – **Fußgängerzone in der Südstadt:** Die vier kleinen Häuserblöcke westlich vom großen Kreisel 4/5 sind weg, die Straßen dazwischen bleiben. Dafür gibt es ein Café mit Tischen und Sonnenschirmen, einen Baumplatz, einen Brunnenplatz und einen Markt mit Uhr. Poller halten Autos draußen, Fußgänger laufen auf den Plätzen, auf der Karte ist die Zone sandfarben. Prüfskript: `tools/fuzocheck.mjs`.
 - 2026-12-25 – **Brücke mündet in die Uferstraße:** Die gebogene Gassenbrücke östlich von Allee 10 läuft nicht mehr 50 m als eigene Spur neben der Uferstraße Nord her, sondern mündet gleich nach dem Fluss schräg in sie ein. Die Böschung daneben ist geglättet, das Rennen „Tunnelblitz“ fährt die neue Einmündung.

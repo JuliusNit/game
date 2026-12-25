@@ -1,5 +1,5 @@
 // Prüft die Fußgängerzone: node --import ./scripts/strecken/hook.mjs tools/fuzocheck.mjs
-// 1) Fußwege frei  2) kein Auto kommt zwischen den Pollern hinein  3) zu Fuß kommt man hinein  4) Straßen rundum frei
+// 1) Fußwege frei  2) Autos kommen hinein (keine Poller)  3) zu Fuß kommt man hinein  4) Straßen rundum frei
 import { SpielWelt } from '../src/neuwelt/spiel.js';
 import { pathAt } from '../src/geo.js';
 import { FUZO, inFuzo, G } from '../src/neuwelt/layout.js';

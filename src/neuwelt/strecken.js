@@ -51,7 +51,7 @@ export const POOL = [
   { id: 'n-drag-13', kind: 'drag', name: 'Brücken-Drag', desc: 'Straße 13 nach Süden, Ziel auf der Flussbrücke', a: [720, 290], dir: [0, 1], len: 201 },
   { id: 'n-drag-8', kind: 'drag', name: 'Kleeblatt-Achtel', desc: 'Boulevard 8 unter dem Kleeblatt 8 durch', a: [760, 700], dir: [1, 0], len: 201 },
   { id: 'n-drag-19', kind: 'drag', name: 'Highway-Unterführung', desc: 'Boulevard 19 nach Süden unter dem Highway durch', a: [642, 745], dir: [0, 1], len: 201 },
-  { id: 'n-drag-760', kind: 'drag', name: 'Achtelmeile West', desc: 'Die lange Gerade zwischen Hafenstraße und Boulevard 19', a: [250, 760], dir: [1, 0], len: 201 },
+  { id: 'n-drag-1045', kind: 'drag', name: 'Achtelmeile West', desc: 'Querstraße im Süden, von Boulevard 6 Richtung Boulevard 19', a: [250, 1045], dir: [1, 0], len: 201 },
 
   // ---------------- Drift-Strecken auf der Straße
   { id: 'n-d-trompete', kind: 'drift', name: 'Trompete 6', desc: 'Die Schleife der Trompete 6 hoch, kurz Highway und am Kleeblatt 26 wieder runter',

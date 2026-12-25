@@ -116,9 +116,9 @@ export const inNeuSuedost = (x, z) => MIDZONE.slice(1).some(([x0, z0, x1, z1]) =
 export const inGassenZone = (x, z) => x > 835 && x < 1190 && z > 880 && z < 1100;
 export const inMidZone = (x, z) => MIDZONE.some(([x0, z0, x1, z1]) => x >= x0 && x <= x1 && z >= z0 && z <= z1);
 
-// Fußgängerzone (Julius, 2026-12-25; fussgaengerzone.js): vier Baublöcke zwischen Gasse 11 und Straße 29 ohne Häuser.
-// Rechteck je Block = Innenkante der Gehwege [x0, z0, x1, z1]
-export const FUZO = [[351, 618, 382, 649], [351, 662, 382, 686], [351, 715, 382, 752], [351, 768, 382, 799]];
+// Fußgängerzone (Julius, 2026-12-25; fussgaengerzone.js): zwei lange Plätze zwischen Gasse 11 und Straße 29 ohne Häuser,
+// getrennt nur durch Boulevard 12 (Gasse 10 und S760 enden hier beidseits). Rechteck je Platz = Innenkante der Gehwege [x0, z0, x1, z1]
+export const FUZO = [[351, 618, 382, 686], [351, 715, 382, 799]];
 export const inFuzo = (x, z) => FUZO.some(([x0, z0, x1, z1]) => x >= x0 && x < x1 && z >= z0 && z < z1);
 
 export const ROADS = [
@@ -183,7 +183,8 @@ export const ROADS = [
   S('25', 'Straße 25', 'street', [[298, 610], [831, 610]]),
   S('S560', '', 'street', [[560, 520], [560, 875]]),
   S('29', 'Straße 29', 'street', [[390, 610], [390, 810]]),
-  S('S760', '', 'street', [[228, 760], [642, 760]]),
+  S('S760', '', 'street', [[228, 760], [344, 760]]),                 // dazwischen Fußgängerzone (Julius, 2026-12-25)
+  S('S760o', '', 'street', [[390, 760], [642, 760]]),
   S('21', 'Straße 21', 'street', [[480, 875], [1060, 875]], { style: 'beam', lattice: true }),
   S('22', 'Straße 22', 'street', [[1060, 520], [1060, 875]]),
   S('S620', '', 'street', [[1060, 620], [1170, 620]]),
@@ -214,7 +215,8 @@ export const ROADS = [
   S('G7', 'Gasse', 'lane', [[893, 330], [893, 458]]),
   S('G8', 'Gasse', 'lane', [[1115, 240], [1115, 456]]),
   S('G9', 'Gasse', 'lane', [[1060, 395], [1170, 395]]),
-  S('G10', 'Gasse', 'lane', [[298, 655], [720, 655]]),
+  S('G10', 'Gasse', 'lane', [[298, 655], [344, 655]]),               // dazwischen Fußgängerzone (Julius, 2026-12-25)
+  S('G10o', 'Gasse', 'lane', [[390, 655], [720, 655]]),
   S('G11', 'Gasse', 'lane', [[344, 610], [344, 810]]),
   S('G12', 'Gasse', 'lane', [[142, 790], [228, 790]]),
 

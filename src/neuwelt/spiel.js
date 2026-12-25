@@ -87,7 +87,7 @@ export class SpielWelt {
       }
     }
     fill(L.BANKHAUS.poly);
-    for (const [q, h] of fuzoWaende()) fill(q, Math.round(h * 10));   // Fußgängerzone: Poller, Bänke, Brunnen, Stände
+    for (const [q, h] of fuzoWaende()) fill(q, Math.round(h * 10));   // Fußgängerzone: Bänke, Brunnen, Stände
     // Container im Hafen (unterste Lage) als Wände, damit die Containergassen echte Gassen sind
     for (const h of W.hafen || []) if (h.t === 'cont' && h.y0 < G + 1) { const [x0, z0, x1, z1] = h.bb; fill([[x0, z0], [x1, z0], [x1, z1], [x0, z1]]); }
     // Ebenen: Decks, Tunnel, Einschnitte

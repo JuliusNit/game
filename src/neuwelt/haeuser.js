@@ -281,7 +281,7 @@ export function buildHouses(W) {
   let hno = 0;   // laufende Hausnummer (Zufallswerte je Haus)
   {
     const alt = new Map(), neu = new Int32Array(blocks.length);
-    for (const [x, z, n, id, h0] of BLOCKNUMMERN) { const l = lab[x + N * z]; if (l >= 0 && !alt.has(l) && Math.abs(blocks[l].n - n) < n * 0.2) alt.set(l, [id, h0]); }
+    for (const [x, z, n, id, h0] of BLOCKNUMMERN) { const l = lab[x + N * z]; if (l >= 0 && !alt.has(l) && (Math.abs(blocks[l].n - n) < n * 0.2 || L.inFuzo(x, z))) alt.set(l, [id, h0]); }
     let k = NEU_ID;
     for (const bl of blocks) {
       bl.neu = L.inNeuSuedost(bl.sx / bl.n, bl.sz / bl.n);
