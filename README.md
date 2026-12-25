@@ -38,7 +38,10 @@ npm run build:single # eine einzige HTML-Datei nach dist-single/
 | `src/f150Form.js` | Ford F-150 nach Fotos: Maße, Seitenrille, Leuchten, Grill, Heckklappe, Ladefläche, Fugen, Spiegel |
 | `src/gt500Form.js` | Ford Mustang als Shelby GT500 nach Fotos: Maße, Leuchten, Grill, Lufteinlässe, Haubenschächte, Fugen, Bürzel, Spiegel |
 | `src/r34Form.js` | Nissan Skyline R34 nach Fotos: Maße, Scheiben, Scheinwerfer, Leuchten, Vertiefungen, Fugen, Flügel, Spiegel |
+| `src/deltaForm.js` | Lancia Delta HF Integrale Evoluzione nach Fotos und Maßzeichnung: Maße, Backen, Doppelscheinwerfer, Grill, Haubenschlitze, Steilheck, Dachspoiler, Fugen, Spiegel |
 | `src/sx180Form.js` | Nissan 180SX nach Fotos: Maße, Scheiben, Klappscheinwerfer, Leuchten, Kühleröffnung, Fugen, Spoiler, Spiegel |
+| `src/quattroForm.js` | Audi Sport Quattro nach Fotos: Maße, Scheiben, Grill mit Ringen, Leuchten, Einlässe, Kotflügel, Fugen, Spoiler, Spiegel |
+| `src/imprezaForm.js` | Subaru Impreza 22B STi nach Fotos: Maße, Scheiben, Scheinwerfer, Kühlergrill, STi-Abdeckungen, Haubenhutze, Rückleuchten, Fugen, Flügel, Spiegel |
 | `src/s14Form.js` | Nissan Silvia S14 nach Fotos: Maße, Scheiben, Leuchten, Vertiefungen, Blechfugen, Spoiler, Spiegel |
 | `src/supraForm.js` | Toyota Supra nach Fotos: Maße, Scheiben, Leuchten, Vertiefungen, Blechfugen, Flügel, Spiegel |
 | `src/citygen.js` | Straßennetz (Hierarchie, Ring, Diagonale, Kreisverkehre), Straßengraph, Stelzen-Highway mit Rampen |
@@ -112,6 +115,9 @@ Doku: [Kernidee](docs/kernidee.md) · [Sessions](docs/sessions/)
 
 ## Änderungen
 
+- 2026-12-25 – **Neues Auto: Lancia Delta HF Integrale Evoluzione, nach Fotos und Maßzeichnung gebaut:** Kantiger Fünftürer mit Steilheck, ausgestellten Kotflügeln, vier runden Scheinwerfern, Lancia-Grill, echten Haubenschlitzen, Dachspoiler und Vielspeichenfelgen. Neuer quer eingebauter 2.0 16V Turbo mit eigenem Klang; 210 PS, 5,7 s auf 100, 220 km/h, 47.000 € (`src/deltaForm.js`).
+- 2026-12-25 – **Neues Auto: Subaru Impreza 22B STi (1998), nach Fotos gebaut:** zweitüriges Coupé mit breiten Kotflügeln, offener Haubenhutze und Luftauslässen, breiten Scheinwerfern hinter Glas, runden STi-Abdeckungen in der Stoßstange, großem Heckflügel und goldenen Felgen mit acht Gabelspeichen (Felge `bbs22`). Neuer Boxermotor EJ22G mit eigenem Motormodell und Klang, 280 PS, 4,7 s auf 100, 248 km/h, 97.000 €. Neue Farbe Sonic Blue als Serienlack (`src/imprezaForm.js`).
+- 2026-12-25 – **Neues Auto: Audi Sport Quattro (1984), nach Fotos gebaut:** kurzes, kantiges Coupé mit breiten Kotflügeln, tiefem Grill mit vier Ringen, hohlen Scheinwerfern, Einlässen mit Stegen, Haubenschlitzen, schwarzem Spoiler, dunklem Leuchtenband und weißen 15-Speichen-Felgen. Neuer 2.1 20V Turbo als Reihenfünfzylinder mit eigenem Motormodell und Fünfzylinder-Klang. 306 PS, 4,9 s auf 100, 250 km/h, 103.000 €. Neuer Lack „Tornadorot“ (`src/quattroForm.js`).
 - 2026-12-25 – **F-150: Heckflügel stehen in der Ladefläche:** Die Füße stehen hinten auf dem Ladeboden, die Stützen sind entsprechend länger. Der Rahmen-Flügel bleibt an der Stoßstange.
 - 2026-12-25 – **Rahmen-Flügel nach Skizze umgebaut:** Die Lochplatten stehen jetzt längs, kommen als gebogene Haken hinten aus der Stoßstange und tragen das Blatt; die Löcher sieht man von der Seite.
 - 2026-12-25 – **Neues Auto: Nissan 180SX (Serie), nach Fotos gebaut:** Fließheck mit Klappscheinwerfern, tiefer Kühleröffnung, Blinkern hinter Glas, durchgehendem Leuchtenband, flachem Spoiler und Serienfelgen mit sieben Speichen. Zierlinie, Fugen, Griffe und Kennzeichenmulde sind echte Vertiefungen. SR20DET mit 205 PS, 7,0 s auf 100, 228 km/h, 44.000 € (`src/sx180Form.js`).
@@ -562,7 +568,7 @@ Neueste oben. Jede Session trägt hier ein, was sich geändert hat (Details in [
 - Wände: Abprall am Kontaktpunkt, schräg treffen = an der Wand entlangrutschen, Ecke treffen = wegdrehen.
 
 ### 2026-12-08 – Echte Autos, echte Motoren, Upgrades
-- 13 echte Autos: Chevrolet Corvette Z06 (C5), Ford F-150 und Mazda MX-5 (Startauto zur Wahl), Mercedes 190 E, Shelby GT500 1968, BMW 635 CSi, Nissan Silvia S14, Nissan 180SX, Mazda RX-7, Nissan Skyline R34, Honda NSX, Toyota Supra, Porsche 911 Turbo S (964). Alle als eigene Voxel-Modelle (16 Voxel/m) nach echten Maßen.
+- 16 echte Autos: Audi Sport Quattro, Chevrolet Corvette Z06 (C5), Ford F-150 und Mazda MX-5 (Startauto zur Wahl), Mercedes 190 E, Shelby GT500 1968, BMW 635 CSi, Nissan Silvia S14, Nissan 180SX, Lancia Delta HF Integrale Evoluzione, Subaru Impreza 22B STi, Mazda RX-7, Nissan Skyline R34, Honda NSX, Toyota Supra, Porsche 911 Turbo S (964). Alle als eigene Voxel-Modelle (16 Voxel/m) nach echten Maßen.
 - Serienwerte recherchiert (PS, Nm, Gewicht, 0–100, Spitze), die Fahrphysik ist pro Auto so abgestimmt, dass die Werte im Spiel stimmen (`docs/autos-und-motoren.md`).
 - Autohaus sortiert von schwach nach stark, mit Balkendiagramm im Vergleich zum eigenen Auto. Preis nach Gesamtwertung.
 - Jeder Serienmotor als Voxel-Modell in echten Farben (2JZ, RB26, SR20, 13B, C30A, M64, M30, M102, 289, 300 Six, B6) plus LS3-Swap. In der Garage ist die Haube offen, im Tuning-Shop steht das Teil auf einem Ständer.

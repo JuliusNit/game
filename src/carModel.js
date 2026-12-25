@@ -18,7 +18,10 @@ import { E24, E24_FORM } from './e24Form.js';
 import { GT500, GT500_FORM } from './gt500Form.js';
 import { F150, F150_FORM } from './f150Form.js';
 import { SX180, SX180_FORM } from './sx180Form.js';
+import { DELTA, DELTA_FORM } from './deltaForm.js';
+import { QUATTRO, QUATTRO_FORM } from './quattroForm.js';
 import { C5, C5_FORM } from './c5Form.js';
+import { IMPREZA, IMPREZA_FORM } from './imprezaForm.js';
 import { buildWing } from './wings.js';
 import { S14, s14Cabin, s14Details, s14Grooves, s14Wing, s14Mirror } from './s14Form.js';
 
@@ -43,6 +46,8 @@ export const BODY = {
   e24: E24, // nach Fotos ausgemessen, eigene Datei
   mustang: GT500, // nach Fotos ausgemessen, eigene Datei
   sx180: SX180, // nach Fotos ausgemessen, eigene Datei
+  delta: DELTA, // nach Fotos und Zeichnung ausgemessen, eigene Datei
+  quattro: QUATTRO, // nach Fotos ausgemessen, eigene Datei
   s14: S14, // nach Fotos ausgemessen, eigene Datei
   rx7: RX7, // nach Fotos ausgemessen, eigene Datei
   p964: P964, // nach Fotos ausgemessen, eigene Datei
@@ -50,6 +55,7 @@ export const BODY = {
   r34: R34, // nach Fotos ausgemessen, eigene Datei
   supra: SUPRA, // nach Fotos ausgemessen, eigene Datei
   c5: C5, // nach Fotos ausgemessen, eigene Datei
+  impreza: IMPREZA, // nach Fotos ausgemessen, eigene Datei
 };
 
 // Bodykit-Sets (Julius 2026-12-09): ganze Sätze aus Front, Schwellern, Heck, Kotflügeln und Flügel, die sich in der
@@ -63,7 +69,9 @@ export const BODY = {
 // dem Hinterrad; gills = Kiemen hinter dem Vorderrad; flare/box/bolt = Kotflügel; wing = Flügel, wenn keiner gewählt ist.
 // Autos mit eigener Form-Datei (b.form): Kabinenfarben, Einsätze/Vertiefungen, Fugen, Serienflügel, Spiegel
 const FORMS = {
-  supra: SUPRA_FORM, r34: R34_FORM, nsx: NSX_FORM, rx7: RX7_FORM, mx5: MX5_FORM, e24: E24_FORM, w201: W201_FORM, f150: F150_FORM, gt500: GT500_FORM, p964: P964_FORM, c5: C5_FORM, sx180: SX180_FORM,
+  supra: SUPRA_FORM, r34: R34_FORM, nsx: NSX_FORM, rx7: RX7_FORM, mx5: MX5_FORM, e24: E24_FORM, w201: W201_FORM, f150: F150_FORM, gt500: GT500_FORM, p964: P964_FORM, c5: C5_FORM, sx180: SX180_FORM, delta: DELTA_FORM,
+  quattro: QUATTRO_FORM,
+  impreza: IMPREZA_FORM,
   s14: { cabin: s14Cabin, details: s14Details, grooves: s14Grooves, wing: s14Wing, mirror: s14Mirror },
 };
 export const KIT_SETS = {
@@ -122,7 +130,7 @@ export const KIT_SETS = {
 const C = { PAINT: 1, TRIM: 2, GLASS: 3, HEAD: 4, TAIL: 5, GRILLE: 6, CHROME: 7, WHITE: 8, BLUE: 9, RED: 10,
   TIRE: 11, RIM: 12, HUB: 13, PAINT2: 14, BLINK: 15, PLATE: 16, INTERIOR: 17, TAIL2: 18, CARBON: 19, SEAT: 40, DASH: 41, HOUSING: 42, INTAKE: 43, LENSG: 44,
   GAP: 20, DISC: 21, CALIPER: 22, LED: 23, NEON: 24, TIRE2: 25, LENS: 26, PLATETXT: 27, REVERSE: 28, TITAN: 29, TITAN2: 30, CANVAS: 31,
-  SPRING: 45, AIRBAG: 46, IC: 47, LIV: 48, LIV2: 49, BOTTLE: 50, LABEL: 51, GOLD: 52, HEATER: 53, CARBON2: 54, DAMPER: 55, BLOWER: 56, FILTER: 57, HOSE: 58, TURBC: 59, TURBH: 60, LAMPL: 61, CALS: 62, CALT: 63, TIRELET: 64, TLENS: 65, BLENS: 66 };
+  SPRING: 45, AIRBAG: 46, IC: 47, LIV: 48, LIV2: 49, BOTTLE: 50, LABEL: 51, GOLD: 52, HEATER: 53, CARBON2: 54, DAMPER: 55, BLOWER: 56, FILTER: 57, HOSE: 58, TURBC: 59, TURBH: 60, LAMPL: 61, CALS: 62, CALT: 63, TIRELET: 64, TLENS: 65, BLENS: 66, PINK: 67 };
 
 function shade(hex, f) { const c = new THREE.Color(hex); c.multiplyScalar(f); return c.getHex(); }
 const lerp = (a, b, t) => a + (b - a) * t;
@@ -225,6 +233,7 @@ export function buildCarModel(st, opts = {}) {
   pal[C.TAIL2] = { color: 0x7a0f12, jitter: 0.05 };
   pal[C.REVERSE] = { color: 0xe8e8e8, jitter: 0.02 };
   pal[C.BLINK] = { color: 0xff9a1f, group: 'lamp', jitter: 0 };
+  pal[C.PINK] = { color: 0xd0206e, jitter: 0.03 };                                  // Subaru-Emblem der STi-Modelle
   pal[C.GRILLE] = { color: 0x0e0f10, jitter: 0.06 };
   pal[C.CHROME] = { color: 0xc8ccd2, jitter: 0.06, group: police || traffic ? undefined : 'chrome' };
   pal[C.WHITE] = { color: opts.swat ? 0x2a2d32 : 0xf2f2f2, jitter: 0.03 };
@@ -447,7 +456,7 @@ export function buildCarModel(st, opts = {}) {
     const c = Math.max(0, W2k - ax), rc0 = b.rcF ?? b.rc;
     const rnd = (rc) => (c < rc ? rc - Math.sqrt(Math.max(0, rc * rc - (rc - c) ** 2)) : 0);
     const k = F.corner === 'chamfer' ? Math.max(0, F.ch - c) : rnd(F.corner === 'square' ? 0.07 : F.rc);
-    return lerp(k, rnd(rc0), smooth(0.72, 1, t));
+    return Math.min(b.cutMax ?? 9, lerp(k, rnd(rc0), smooth(0.72, 1, t)));   // cutMax: kurze Überhänge (Delta), sonst reicht die Eckrundung bis in den Radlauf
   };
   const lampBot = b.lamp ? b.lamp.bot ?? b.lamp.top - b.lamp.grid.length * 0.0625 : 9;
   const yTF = clamp(b.lamp ? lampBot + 0.03 : b.hoodF - 0.14, 0.24, 0.45); // Oberkante Stoßstange vorn (unter den Scheinwerfern)
@@ -635,12 +644,12 @@ export function buildCarModel(st, opts = {}) {
     const fins = st.exhaust === 'center' ? [0.2, 0.32] : [0.06, 0.2, 0.32];
     for (const fx of fins) for (let z = zEnd; z <= 0.14; z += r) { const h = (race ? 0.2 : 0.12) * Math.min(1, (0.16 - z) / 0.12); boxM(fx, fx, 0.05, Math.max(0.06, h), z, z, C.CARBON); }
   }
-  const deckTop = b.bed ? topAt(b, 0.03) : topAt(b, 0.25);
+  const deckTop = b.wingY ?? (b.bed ? topAt(b, 0.03) : topAt(b, 0.25)); // Steilheck: Dachkante
   const inBed = !!b.bed && kit && ['gt', 'swan', 'drift'].includes(st.wingStyle);   // Pickup: Flügel stehen auf dem Boden der Ladefläche
   const wz = inBed ? 4 / 24 : b.wingZ ?? (b.bed ? -0.16 : 0);           // Pickup: Flügel auf der Heckklappe
   const ws = kit ? st.wingStyle || null : null, wingStay = new Set();   // wingStay: Zellen des Rahmen-Flügels, bleiben beim Öffnen von Deckel/Haube stehen
   const cl3 = (x, y, z) => [cell(x + GX * r / 2), cell(y), cell(z + PAD)];
-  const newWing = () => { for (const p of buildWing(ws, { put, at: (x, y, z) => { const q = cl3(x, y, z); return inG(...q) && !!reg[I(...q)]; }, deckTop, half: W2k, z0: b.bed ? 0.6 : z0, bed: !!b.bed && ws !== 'rahmen', wz: b.bed && ws !== 'rahmen' ? 7 / 24 : wz, C, pad: PAD, id: (x, y, z) => { const q = cl3(x, y, z); return inG(...q) ? reg[I(...q)] - 100 : 0; } })) { if (ws === 'rahmen') wingStay.add(I(...cl3(...p))); } };
+  const newWing = () => { for (const p of buildWing(ws, { put, at: (x, y, z) => { const q = cl3(x, y, z); return inG(...q) && !!reg[I(...q)]; }, deckTop, half: W2k, z0: b.bed || b.hatch ? 0.6 : z0, bed: !!b.bed && ws !== 'rahmen', wz: b.bed && ws !== 'rahmen' ? 7 / 24 : wz, C, pad: PAD, id: (x, y, z) => { const q = cl3(x, y, z); return inG(...q) ? reg[I(...q)] - 100 : 0; } })) { if (ws === 'rahmen') wingStay.add(I(...cl3(...p))); } };
   let legY = deckTop - 0.06; if (inBed) { const at = (y) => reg[I(cell(0.4 + GX * r / 2), cell(y), cell(b.bed[0] + 0.25 + PAD))]; legY = deckTop - 0.2; while (legY > 0.2 && !at(legY)) legY -= r; legY += r; }   // Unterkante der Stützen
   const legFoot = (x, za, zb) => { if (inBed) boxM(x - r, x + 2 * r, legY, legY, za - r, zb + r, C.TRIM); };
   if (ws === 'duck' || (!ws && b.spoiler === 'duck')) {
@@ -974,8 +983,8 @@ export function buildCarModel(st, opts = {}) {
   }
   if (tipStyle === 'zoomies' && !opts._noPoke) {
     // Je Zylinder ein Rohr: senkrecht durch die Haube, dann Knick nach außen, offen mit Ruß. Haube hat je Rohr ein Loch.
-    const nPer = engL === 'I6' ? 6 : engL === 'V8' ? 4 : engL === 'V6' || engL === 'B6' ? 3 : engL === 'ROT' ? 2 : 4;
-    const sides = engL === 'V8' || engL === 'V6' || engL === 'B6' ? [1, -1] : [1];
+    const nPer = engL === 'I6' ? 6 : engL === 'I5' ? 5 : engL === 'V8' ? 4 : engL === 'V6' || engL === 'B6' ? 3 : engL === 'ROT' || engL === 'B4' ? 2 : 4;
+    const sides = engL === 'V8' || engL === 'V6' || engL === 'B6' || engL === 'B4' ? [1, -1] : [1];
     const span = Math.min(engZ[1] - engZ[0] - 0.1, nPer * 0.12);
     for (const sx of sides) for (let i = 0; i < nPer; i++) {
       // Zoomies in Teile-Auflösung 32 Voxel/m (Julius): 3 × 3 Voxel, Mitte hohl
@@ -1033,11 +1042,11 @@ export function buildCarModel(st, opts = {}) {
   const hoodHole = new Set();
   if ((bay || pokeOnly) && !_grid) {
     const bayZ = bay || (bayKind === 'front' ? [z3 + 0.12, b.L] : bayKind === 'mid' ? [0.3, z0 - 0.02] : [0, z0 - 0.04]);
-    const front = bayKind === 'front', rot = bayKind === 'mid' ? Math.PI / 2 : bayKind === 'rear' ? Math.PI : 0;
+    const front = bayKind === 'front', rot = b.quer ? -Math.PI / 2 : bayKind === 'mid' ? Math.PI / 2 : bayKind === 'rear' ? Math.PI : 0;
     const eOpt = { stage: st.engineStage, turboKind: st.turboKind, compKind: st.compKind, intake: st.intake };
     let em = prepareEngine(st.engineId, eOpt);
     const cs = Math.round(Math.cos(rot)), sn = Math.round(Math.sin(rot));
-    const eb = front ? [bayZ[0] - 0.2, b.L - 0.43] : bayKind === 'rear' ? [0.3, bayZ[1]] : bayZ; // vorn darf der Motor ein Stück unter das Windlauf-Blech
+    const eb = front ? [bayZ[0] - (b.quer ? 0.26 : 0.2), b.L - 0.43] : bayKind === 'rear' ? [0.3, bayZ[1]] : bayZ; // vorn darf der Motor ein Stück unter das Windlauf-Blech
     const lenZ = rot ? em.size.x : em.size.z;
     const hoodT = st.noHood ? 0.01 : 2 * r + 0.015;                            // Haube 2 Auto-Voxel dick + Luft
     const hoodIn = (x, z) => topAt(b, z) - (z > z3 || z < z0 ? (b.crown ?? 0.035) * (x / (b.W / 2)) ** 2 : 0) - hoodT;
@@ -1291,8 +1300,8 @@ export function buildCarModel(st, opts = {}) {
   const wsZ = (y) => { let lo = z2, hi = z3; for (let k = 0; k < 14; k++) { const m = (lo + hi) / 2; if (roofAt(b, m) > y) lo = m; else hi = m; } return lo; };
   // Innenraum: Bereich unter Dach/Scheiben, der ausgehöhlt wird
   const floorY = Math.max(0.24, yc - 0.02), mid = (z1 + z2) / 2;
-  const cabinIn = (ax, y, z, v) => (!b.bed || b.form) && z > z0 + 0.05 && z < z3 && y > floorY && (v === 2 || (y > floorY && ax < planHW(b, z) - 0.12 && z > z0 + 0.1 && z < z3 - 0.06));
-  const seatZ = z1 - 0.05 + Math.min(0.35, (z2 - z1) * 0.25); // Vorderkante der Rückenlehne
+  const cabinIn = (ax, y, z, v) => (!b.bed || b.form) && z > (b.hatch && v === 2 ? 0.1 : z0 + 0.05) && z < z3 && y > floorY && (v === 2 || (y > floorY && ax < planHW(b, z) - 0.12 && z > z0 + 0.1 && z < z3 - 0.06));
+  const seatZ = b.seatZ ?? z1 - 0.05 + Math.min(0.35, (z2 - z1) * 0.25); // Vorderkante der Rückenlehne
   const interiorAt = (x, y, z) => {
     const ax = Math.abs(x);
     // Vordersitze
@@ -1639,7 +1648,7 @@ export function buildCarModel(st, opts = {}) {
     if (n) {
       const rearTrunk = bayKind === 'front', zh = rearTrunk ? trunkTr[1] : trunkTr[0];
       const pivot = new THREE.Group();
-      pivot.position.set(0, topAt(b, zh) + r, zh - zc);
+      pivot.position.set(0, b.hatch ? b.hatch.y : topAt(b, zh) + r, (b.hatch ? b.hatch.z : zh) - zc);
       const m = geometriesToGroup(tg.mesh(pal, r, offset, true, [0.38, 0.6, 0.8, 1.0]), { receiveShadow: false });
       m.position.set(0, -pivot.position.y, -pivot.position.z);
       pivot.add(m); body.add(pivot);
@@ -1740,9 +1749,13 @@ export function buildCarModel(st, opts = {}) {
     steel: (dd, a) => [dd < 0.07 ? C.CHROME : dd > 0.15 && dd < 0.2 && Math.cos(6 * a) > 0.2 ? 0 : C.RIM, null],
     five: (dd, a, R) => [dd < 0.06 ? C.HUB : dd > R - 0.035 || sp(a, dd, 5, 0.075) ? C.RIM : 0, null],
     daisy: (dd, a, R) => [dd < 0.02 ? C.HUB : dd < 0.092 || dd > R - 0.035 || sp(a, dd, 7, 0.062) ? C.RIM : 0, null],   // MX-5 NA: sieben runde Speichen, große Nabenkappe
+    // Lancia Delta Evoluzione: Kranz aus 16 schmalen Speichen, glatte Schüssel mit fünf Schrauben, roter Nabendeckel
+    delta: (dd, a, R) => [dd < 0.024 ? C.CALIPER : Math.abs(dd - 0.058) < 0.012 && Math.cos(5 * a) < -0.6 ? C.HUB : dd < 0.092 || dd > R - 0.03 || sp(a, dd, 16, 0.024) ? C.RIM : 0, null],
     // 180SX Typ II: sieben breite Speichen, dazwischen tropfenförmige Löcher, vier Radmuttern
     sx7: (dd, a, R) => { const w = 2 * Math.PI / 7, q = ((a % w) + w) % w - w / 2, u = (dd - 0.185) / 0.062, v = dd * q / (0.05 + (dd - 0.185) * 0.25);
       return [u * u + v * v < 1 ? 0 : dd < 0.03 || (Math.abs(dd - 0.074) < 0.016 && Math.cos(4 * a) < -0.75) ? C.HUB : C.RIM, null]; },
+    // Sport Quattro (Ronal): 15 schmale Speichen bis dicht an den breiten Rand, fünf Radmuttern, schwarze Nabenkappe
+    ronal15: (dd, a, R) => [dd < 0.034 || (Math.abs(dd - 0.068) < 0.014 && Math.cos(5 * a) < -0.6) ? C.HUB : dd < 0.098 || dd > R - 0.045 || sp(a, dd, 15, 0.034) ? C.RIM : 0, null],
     six: (dd, a, R) => [dd < 0.03 ? C.CHROME : dd < 0.065 ? C.HUB : dd > R - 0.03 || sp(a, dd, 6, 0.085) ? C.RIM : 0, null],
     y10: (dd, a, R) => [dd < 0.06 ? C.HUB : dd > R - 0.03 || (dd < 0.15 ? sp(a, dd, 5, 0.085) : sp(a, dd, 10, 0.045)) ? C.RIM : 0, null],
     multi: (dd, a, R) => [dd < 0.05 ? C.HUB : dd < 0.085 ? C.CHROME : dd > R - 0.03 || sp(a, dd, 12, 0.035) ? C.RIM : 0, null],
@@ -1752,6 +1765,9 @@ export function buildCarModel(st, opts = {}) {
     // Corvette Z06: fünf Paare schmaler Speichen, die nach außen leicht auseinanderlaufen; große Nabe mit Emblem
     z06: (dd, a, R) => { const w = 2 * Math.PI / 5, q = ((a + w / 2) % w + w) % w - w / 2, u = dd * Math.cos(q), v = Math.abs(dd * Math.sin(q));
       return [dd < 0.022 ? C.CALIPER : Math.abs(dd - 0.055) < 0.012 && Math.cos(5 * a) < -0.55 ? C.HUB : dd < 0.075 || dd > R - 0.032 || Math.abs(v - 0.03 - u * 0.12) < 0.0185 ? C.RIM : 0, null]; },
+    // Impreza 22B (BBS): acht Speichen, die sich zum Rand gabeln, große Nabe mit fünf Muttern
+    bbs22: (dd, a, R) => { const w = Math.PI / 4, q = ((a + w / 2) % w + w) % w - w / 2, off = Math.max(0, (dd - 0.09) / (R - 0.09)) ** 0.7 * w * 0.32;
+      return [dd < 0.025 ? C.PINK : Math.abs(dd - 0.07) < 0.018 && Math.cos(5 * a) > 0.6 ? C.HUB : dd < 0.1 || dd > R - 0.03 || Math.abs(Math.abs(q) - off) * dd < 0.017 ? C.RIM : 0, null]; },
     gulli: (dd, a, R) => [dd < 0.045 ? C.HUB : dd > R - 0.03 ? C.CHROME : dd > 0.185 && dd < 0.235 && Math.cos(12 * a) < 0 ? 0 : C.RIM, null],   // 190 E 2.3-16: Kranz aus Löchern
     // Porsche Cup (964 Turbo S), dreiteilig: polierter Rand mit Schraubenkranz, Stern mit fünf runden Fenstern sitzt tiefer
     cup: (dd, a, R, lip) => { if (dd > lip - 0.02) return [C.CHROME, null]; if (dd > lip - 0.045) return [Math.cos(20 * a) > 0.5 ? C.HUB : C.CHROME, null];

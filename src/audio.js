@@ -24,6 +24,8 @@ import werkstattUrl from "./assets/sounds/werkstatt.mp3?url";
 export const ENGINE_BANKS = {
   i4: [{ url: s_i4_low, rpm: 885 }, { url: s_i4_high, rpm: 4800 }],
   i6: [{ url: s_i6_low, rpm: 660 }, { url: s_i6_high, rpm: 2600 }],
+  // Fünfzylinder: Vierzylinder-Aufnahme so umgestimmt, dass die Zündfrequenz stimmt (2,5 statt 2 Zündungen je Umdrehung)
+  i5: [{ url: s_i4_low, rpm: 708 }, { url: s_i4_high, rpm: 3840 }],
   v8: [{ url: s_v8_low, rpm: 705 }, { url: s_v8_high, rpm: 5850 }],
   v10: [{ url: s_v10_low, rpm: 816 }, { url: s_v10_mid, rpm: 2020 }, { url: s_v10_high, rpm: 4116 }],
   v12: [{ url: s_v12_low, rpm: 660 }, { url: s_v12_mid, rpm: 2480 }],
@@ -31,6 +33,7 @@ export const ENGINE_BANKS = {
 export function bankFor(st) {
   const c = st.cyl || 4;
   if (st.layout === 'ROT' || c <= 4) return 'i4';
+  if (c === 5) return 'i5';
   return c >= 12 ? 'v12' : c >= 10 ? 'v10' : c >= 8 ? 'v8' : 'i6';
 }
 // Eigener Klang je Motor (Schlüssel = Motor-Id aus cars.js). Jeder Motor nutzt die Aufnahmen seiner
@@ -44,10 +47,13 @@ export const ENGINE_SOUND = {
   m102: { bank: 'i4', low: 3, tone: -4, toneF: 1800, toneQ: 0.8, high: -6, rasp: 0, lope: 0.08, synth: 0.2 }, // weich, gedämpft
   sr20r: { bank: 'i4', low: 3, tone: 8, toneF: 720, toneQ: 1.6, high: -1, rasp: 0.4, lope: 0.07, synth: 0.35 }, // SR20 Red Top (180SX), etwas heller
   sr20: { bank: 'i4', low: 3, tone: 8, toneF: 700, toneQ: 1.6, high: -1, rasp: 0.42, lope: 0.07, synth: 0.35 }, // tiefer, rauer Turbo-Vierer
+  lampredi: { bank: 'i4', low: 2, tone: 6, toneF: 1050, toneQ: 1.5, high: 1, rasp: 0.48, lope: 0.1, synth: 0.36 }, // Delta Integrale: kehliger, rauer Rallye-Vierer mit Turbo
+  audi5: { bank: 'i5', low: 3, tone: 9, toneF: 560, toneQ: 1.7, high: 1, rasp: 0.38, lope: 0.35, synth: 0.5 }, // Fünfzylinder: kehliges, unrundes Trompeten
   r13b: { bank: 'i4', low: -2, tone: 7, toneF: 1700, toneQ: 2.2, high: 5, rasp: 0.5, lope: 0.4, lopeMul: 1.5, synth: 0.55, wave: 'square' }, // Wankel: „Brapp“, sägt
   ford300: { bank: 'i6', low: 6, tone: -3, toneF: 1300, toneQ: 0.9, high: -7, rasp: 0.08, lope: 0.15, synth: 0.3 }, // Pickup-Sechser: tief, dumpf
   m30: { bank: 'i6', low: 0, tone: 5, toneF: 1300, toneQ: 1, high: 3, rasp: 0, lope: 0.03, synth: 0.2 }, // seidiger, klarer BMW-Reihensechser
   m64: { bank: 'i6', low: 2, tone: 10, toneF: 420, toneQ: 2, high: -2, rasp: 0.32, lope: 0.4, lopeMul: 2, synth: 0.6, wave: 'square' }, // Boxer: hohl, blubbernd
+  ej22: { bank: 'i4', low: 6, tone: 9, toneF: 360, toneQ: 1.8, high: -3, rasp: 0.34, lope: 0.55, lopeMul: 1, synth: 0.5, wave: 'square' }, // Subaru-Boxer: tief, wummernd durch ungleich lange Krümmer
   c30a: { bank: 'i6', low: 2, tone: 0, toneF: 1600, toneQ: 1.2, high: -2, rasp: 0.05, lope: 0.03, synth: 0.3, vtec: 5800 }, // V6: brav, ab 5800 VTEC scharf
   rb26: { bank: 'i6', low: -1, tone: 8, toneF: 1900, toneQ: 2.2, high: 5, rasp: 0.45, lope: 0.05, synth: 0.35 }, // heiser, metallisch
   jz2: { bank: 'i6', low: 6, tone: 5, toneF: 620, toneQ: 1.2, high: -3, rasp: 0.15, lope: 0.04, synth: 0.3 }, // voll und tief
