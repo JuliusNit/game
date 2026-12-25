@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { haubeVon } from './hauben.js';
 import { VoxGrid, geometriesToGroup } from './voxel.js';
 import { vehicleLightPlanes } from './effects.js';
-import { prepareEngine, nitroBottleMesh, strutMesh, gearboxMesh } from './partsModel.js';
+import { prepareEngine, nitroBottleMesh, strutMesh, gearboxMesh, wishboneMesh } from './partsModel.js';
 import { ENGINES } from './cars.js';
 import { SUPRA, SUPRA_FORM } from './supraForm.js';
 import { NSX, NSX_FORM } from './nsxForm.js';
@@ -1035,6 +1035,8 @@ export function buildCarModel(st, opts = {}) {
       if (yTop - yA < 0.12) continue;
       const so = { air: st.airRide, adj: st.susAdj, stiff: st.susStiff, spring: st.springColor };
       for (const sx of [cxS, -cxS]) partMeshes.push([strutMesh(so, yTop - yA), sx, b.strutLow ? Math.min(yA, yTop - 11 / 32) : yA, czS]); // Mindesthöhe 10 Zellen + Bolzen: flache Kotflügel senken das ganze Bein
+      // Rennachse: rote Querlenker unten und oben (um das Federbein herum), gleiche Bau-Funktion wie im Hologramm
+      if (st.raceAxle) for (const s of [1, -1]) for (const up of [0, 1]) partMeshes.push([wishboneMesh(0.3, s, !!up), s * (inner + 0.03), yW + (up ? 0.12 : -0.08), czS]);
     }
   }
   if (police) { boxM(0.35, 0.42, 0.1, 0.5, b.L + 0.02, b.L + 0.1, C.TRIM); boxM(0, 0.42, 0.42, 0.48, b.L + 0.02, b.L + 0.1, C.TRIM); }

@@ -106,6 +106,7 @@ Preise sind bei jedem Auto gleich. Leistungs- und Fahrwerksteile, Motoren und Au
 | Spurplatten + Sturzstreben | 1.350 € |
 | Drift-Lenkwinkel-Kit | 2.650 € |
 | Pro-Drift-Achse | 5.200 € |
+| Rennachse (Doppelquerlenker) | 10.000 € |
 
 ### Reifen
 
