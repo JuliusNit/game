@@ -1,8 +1,7 @@
-// Baut die V12-Schleifen v12_mid (2480 U/min) und v12_high (3900 U/min): Tonhöhe begradigen, Motortöne
+// Baut die V12-Schleifen des getunten V12, v12t_mid (2480 U/min) und v12t_high (3900 U/min): Tonhöhe begradigen, Motortöne
 // gleichmäßig laut machen, Restgeräusch zufällig mischen, 4 s lang -> kein Jaulen, kein Flattern beim Hochstimmen.
-// v12_high = V8-Aufnahme (390 Hz) + 0,75 x Sechszylinder-Aufnahme (195 Hz je Bank, ein V12 = zwei R6).
+// v12t_high = V8-Aufnahme (390 Hz) + 0,75 x Sechszylinder-Aufnahme (195 Hz je Bank, ein V12 = zwei R6).
 // Aufruf: node scripts/sounds/v12.mjs <Ordner mit v12_mid, v8_high, i6_high> <Zielordner>
-// Achtung: v12_mid muss die ALTE geschnittene Aufnahme sein (Commit 7a428a9 oder extract.mjs), nicht die Ausgabe hier.
 import fs from 'fs';
 const D=process.argv[2]+'/',OUT=process.argv[3]+'/',SR=44100;
 function rd(f){const w=fs.readFileSync(D+f+'.wav');const sr=w.readUInt32LE(24);let o=12;while(w.toString('latin1',o,o+4)!='data')o+=8+w.readUInt32LE(o+4);const n=w.readUInt32LE(o+4)/2,x=new Float64Array(n);for(let i=0;i<n;i++)x[i]=w.readInt16LE(o+8+2*i)/32768;return{x,sr}}
@@ -31,6 +30,6 @@ function steady(z,f0,sub,rest){const LEN=4*SR,W=Math.round(SR*12/f0)*2,out=new F
 // auf 22050 Hz halbieren (Tiefpass 10 kHz, ringförmig, damit die Schleife nahtlos bleibt)
 function half(x){const T=48,h=[];let sum=0;for(let i=-T;i<=T;i++){const w=.5+.5*Math.cos(Math.PI*i/(T+1)),a=2*Math.PI*10000/SR;const v=w*(i?Math.sin(a*i)/(Math.PI*i):a/Math.PI);h.push(v);sum+=v}
  return Float64Array.from({length:x.length>>1},(_,n)=>{let v=0;for(let i=-T;i<=T;i++)v+=x[(2*n+i+x.length)%x.length]*h[i+T];return v/sum})}
-const mid=steady(flat('v12_mid',245,248,6),248,2,.8);wr(OUT+'v12_mid.wav',nrm(half(mid)));
+const mid=steady(flat('v12_mid',245,248,6),248,2,.8);wr(OUT+'v12t_mid.wav',nrm(half(mid)));
 const v8=steady(flat('v8_high',391,390,6),390,2,.8),six=steady(flat('i6_high',130,195,3,.04),195,2,.8);
-wr(OUT+'v12_high.wav',nrm(half(v8.map((v,i)=>v+.75*six[i]))));
+wr(OUT+'v12t_high.wav',nrm(half(v8.map((v,i)=>v+.75*six[i]))));
