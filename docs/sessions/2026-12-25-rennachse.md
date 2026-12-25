@@ -3,7 +3,7 @@
 **Wunsch (Julius):** Eine Rennachse, die am besten ist, um bei hohen Geschwindigkeiten in Kurven nicht zu driften, sondern gut herumzukommen.
 
 **Umgesetzt:**
-- Neues Teil „Rennachse (Doppelquerlenker)“ unter Tuning → Fahrwerk → Achse, 10.000 €, Einbau wie Pro-Drift-Achse. Sturz und Spur verstellbar, normaler Lenkeinschlag. Die Preise der anderen Achsen sind gleich geblieben.
+- Neues Teil „Rennachse (Doppelquerlenker)“ unter Tuning → Fahrwerk → Achse, 10.000 €, Einbau wie Pro-Drift-Achse (Bühne Stufe 4 + Werkzeugwagen). Sturz und Spur verstellbar, normaler Lenkeinschlag. Die Preise der anderen Achsen sind gleich geblieben.
 - Physik (`src/car.js`, `RACE_AXLE`): Ab 36 km/h wächst der Seitenhalt, voll ab 108 km/h (vorn +16 %, hinten +26 %), die Räder sind steifer geführt (weniger Schräglauf), das Heck wird früher eingefangen. Beschleunigen und Bremsen sind unverändert. Im Drift und mit Handbremse wirkt sie nicht.
 - Grip-Balken im Tuning rechnet die Achse mit ein (Grip bei 144 km/h).
 - 3D (32 Voxel/m): Hologramm mit Hilfsrahmen, roten Querlenkern, Radträgern, Spurstangen und blauem Stabilisator. Am Auto sitzen rote Querlenker in allen vier Radhäusern (`wishboneMesh`).
