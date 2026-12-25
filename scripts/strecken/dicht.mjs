@@ -24,7 +24,7 @@ for (const p of KLASSENRENNEN) {
     for (let i = Math.max(0, z.a - 25); i <= Math.min(B.M.length - 1, z.b + 25); i++) { const m = B.M[i], a = Math.floor((m.x - x0) / S), b = Math.floor((m.z - z0) / S); if (a > 0 && b > 0 && a < n && b < n) add(b * n + a, 1e9, m.y); }
     for (let h = 0; h < Q.length; h++) { const k = Q[h], a = k % n, b = Math.floor(k / n); if (a > 0) add(k - 1, k, Y[k]); if (a < n - 1) add(k + 1, k, Y[k]); if (b > 0) add(k - n, k, Y[k]); if (b < n - 1) add(k + n, k, Y[k]); }
     // Fläche hinter der Bande in der Kurve
-    const t = B.items.wall.find((q) => !q.quer && q.i >= z.a + 6 && q.i <= z.b - 6 && Math.hypot(q.x - c.x, q.z - c.z) < R - 4 && [1.6, 2].some((d) => { const a = Math.floor((q.x + q.nx / (q.len ||= Math.hypot(q.nx, q.nz) || 1) * d - x0) / S), b = Math.floor((q.z + q.nz / q.len * d - z0) / S); return seen[b * n + a] >= 0; }));
+    const t = B.items.wall.find((q) => !q.quer && q.i >= z.a + 6 && q.i <= z.b - 6 && Math.hypot(q.x - c.x, q.z - c.z) < R - 4 && [1.6, 2].some((d) => { const a = Math.floor((q.x + q.nx / (q.len ||= Math.hypot(q.nx, q.nz) || 1) * d - x0) / S), b = Math.floor((q.z + q.nz / q.len * d - z0) / S); return seen[b * n + a] >= 0 && Math.abs(Y[b * n + a] - q.y) < 1.2; }));
     summe++;
     if (t) { leck++; let k = Math.floor((t.z + t.nz / t.len * 2 - z0) / S) * n + Math.floor((t.x + t.nx / t.len * 2 - x0) / S), weg = 0, fern = 0, wo = ''; while (k < 1e9 && k >= 0 && weg++ < 9999) { const x = x0 + (k % n + 0.5) * S, zz = z0 + (Math.floor(k / n) + 0.5) * S, d = Math.hypot(x - t.x, zz - t.z); if (d > fern) { fern = d; wo = `${x.toFixed(0)},${zz.toFixed(0)}`; } k = seen[k]; } raus.push(`${im}@${t.x.toFixed(0)},${t.z.toFixed(0)}(über ${wo}, ${(weg * S).toFixed(0)} m)`); }
   }

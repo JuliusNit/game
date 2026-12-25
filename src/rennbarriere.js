@@ -1,7 +1,7 @@
 // Absperrung der Straßenrennen (Julius, 2026-12-23): steht nur während des Rennens und nur in den Kurven.
 // Seit 2026-12-25 nur noch am äußeren Kurvenrand (innen offen), dafür von Hauswand zu Hauswand:
 //   Bande      rot-weiße Leitwand am äußeren Rand der Kurve, auch quer vor Seitenstraßen
-//   Abschluss  an beiden Enden läuft die Bande im Bogen über den Gehweg bis an Haus, Mauer oder Geländer (abschluss())
+//   Abschluss  an beiden Enden bis an Haus, Mauer oder Geländer (abschluss()), dazwischen ein großer glatter Bogen (spannen())
 //   Pfeile     leuchtende Winkel (nur die zwei Striche, kein Schaft) auf der Bande, in Fahrtrichtung
 //   Reifen     Stapel hinter der Bande überall dort, wo die Straße weiterginge
 // Der Rand der Strecke ist ein Schlauch um die Fahrbahn-Mitte der Rennlinie (rennlinie.js): links al[i], rechts ar[i] Meter.
@@ -27,6 +27,8 @@ const KURVE = [10, 8];   // so viele Meter vor und nach der Kurve steht die Band
 const DICK = 0.25, REIF = 1.45; // halbe Dicke der Bande bzw. Außenseite der Reifen, ab Mitte der Bande
 const SUCH = 45;         // so viele Meter darf die Bande länger werden, bis neben ihr ein Haus zum Anschließen steht
 const FREI = 10;         // Länge des Abschlusses, wo weit und breit kein Haus steht
+const BOGEN = 17;        // Radius, mit dem sich die Bande nach außen wölbt
+const WEIT = 8;          // so weit darf sie dabei höchstens hinter dem Streckenrand stehen
 const QUER = 110;        // längster Abschluss von der Strecke bis zur Hauswand
 
 // Streckengrenze quer zur Mitte: Bordstein bis Bordstein (Mittelstreifen bis 3 m zählt mit, feste Wände nicht);
@@ -263,10 +265,56 @@ export class Rennbarriere {
       P.push(...B.weg);
       if (!B.fest) this.offen.push(P[P.length - 1]);
       this.enden.push({ ...P[P.length - 1], len: B.weg.length / 2 });
+      P = this.spannen(P, sg);
       for (const p of P) if (!p.quer) this.zu[p.i] |= sg < 0 ? 1 : 2;
       dress(P, sg);
     }
     return { wall, arrow, tire: tire.filter((t) => !t.hoch), tireH: tire.filter((t) => t.hoch) };
+  }
+  // Kette P als glattes Band spannen (Julius, 2026-12-25): Enden bleiben an der Hauswand, dazwischen zieht sie sich straff und
+  // wölbt sich nach außen, höchstens WEIT Meter hinter den Streckenrand. Sie weicht nur Häusern (Abstand 0,8 m) und der Strecke aus.
+  spannen(P, sg) {
+    const W = this.world, H = 2, cum = [0]; for (let k = 1; k < P.length; k++) cum.push(cum[k - 1] + Math.hypot(P[k].x - P[k - 1].x, P[k].z - P[k - 1].z));
+    const total = cum[cum.length - 1], n = Math.round(total / H); if (n < 4) return P;
+    const Q = []; for (let k = 0, h = 1; k <= n; k++) { const t = total * k / n; while (h < P.length - 1 && cum[h] < t) h++; const f = Math.max(0, Math.min(1, (t - cum[h - 1]) / Math.max(1e-6, cum[h] - cum[h - 1]))), a = P[h - 1], b = P[h]; Q.push({ x: a.x + (b.x - a.x) * f, z: a.z + (b.z - a.z) * f, y: a.y + (b.y - a.y) * f, i: a.i + (b.i - a.i) * f, quer: !!(a.quer && b.quer) }); }
+    // fest = Haus, Mauer, Abgrund, Wasser oder ein anderer Durchgang der Strecke; je Halbmeterfeld gemerkt
+    const merk = new Map(), fest = (x, z, y) => {
+      const k = Math.floor(x * 2) * 16384 + Math.floor(z * 2); let v = merk.get(k);
+      if (v === undefined) { const t = W.topAt(x, z, y + 0.5); v = t > y + 1.1 || t < y - 1.2 || !!(W.isWater?.(x, z) && t < y + 0.5 && !W.isRoad(x, z, y + 0.3)); merk.set(k, v); }
+      return v;
+    };
+    const eng = (x, z, y) => fest(x, z, y) || fest(x + 0.8, z, y) || fest(x - 0.8, z, y) || fest(x, z + 0.8, y) || fest(x, z - 0.8, y);
+    const rand = (q, x, z) => this.dist(x, z, Math.round(q.i) - FAR + 1, Math.round(q.i) + FAR - 1, q.y);
+    let erste = Q.findIndex((q) => !q.quer), letzte = Q.findLastIndex((q) => !q.quer); if (erste < 0) { erste = n; letzte = 0; }   // davor und danach: Abschlüsse, dazwischen quer: Insel
+    for (const q of Q) { q.frei = !eng(q.x, q.z, q.y); q.drin = this.aufStrecke(q.x, q.z, q.y); q.max = Math.max(WEIT, rand(q, q.x, q.z)); }
+    // Kreisverkehr (Verbindung tief über die Insel): dort bleibt die Bande, wo sie ist, sonst rutscht sie von der Insel herunter
+    if (Q.some((q, k) => k > erste && k < letzte && q.quer && rand(q, q.x, q.z) > 2.5)) for (let k = erste; k <= letzte; k++) Q[k].insel = true;
+    const D = H * H / 2 / Math.max(BOGEN, total * 0.3);   // lange Banden über freie Flächen bleiben fast gerade
+    for (let it = 0; it < 700; it++) {
+      for (let k = 1; k < n; k++) {
+        if (Q[k].insel) continue;
+        const a = Q[k - 1], q = Q[k], b = Q[k + 1], L = Math.hypot(b.x - a.x, b.z - a.z) || 1, d = D * Math.min(1, L / 2 / H) ** 2;
+        let x = q.x + ((a.x + b.x) / 2 - q.x - (b.z - a.z) / L * sg * d) * 0.8, z = q.z + ((a.z + b.z) / 2 - q.z + (b.x - a.x) / L * sg * d) * 0.8;
+        const o = rand(q, x, z);
+        if (o < PUSH) {   // zurück an den Streckenrand
+          const m = this.M[this.j], w = Math.hypot(x - m.x, z - m.z) || 1; x += (x - m.x) / w * (PUSH - o); z += (z - m.z) / w * (PUSH - o);
+        } else if (o > q.max && o < 40) {   // zu weit draußen
+          const m = this.M[this.j], w = Math.hypot(x - m.x, z - m.z) || 1; x -= (x - m.x) / w * (o - q.max); z -= (z - m.z) / w * (o - q.max);
+        }
+        if (!q.drin && this.aufStrecke(x, z, q.y) && rand(q, x, z) > PUSH + 0.5) continue;   // anderer Durchgang
+        if (eng(x, z, q.y)) { if (q.frei) continue; } else q.frei = true;
+        const t = W.topAt(x, z, q.y + 0.5); if (Math.abs(t - q.y) < 1.1) q.y = t;
+        q.x = x; q.z = z;
+      }
+    }
+    // fein abtasten (Catmull-Rom), damit die Bande rund läuft
+    const out = [], c = (p, q, r, s, t) => q + 0.5 * t * (r - p + t * (2 * p - 5 * q + 4 * r - s + t * (3 * (q - r) + s - p)));
+    for (let k = 0; k < n; k++) for (let u = 0; u < 8; u++) {
+      const a = Q[Math.max(0, k - 1)], b = Q[k], d = Q[k + 1], e = Q[Math.min(n, k + 2)], t = u / 8, x = c(a.x, b.x, d.x, e.x, t), z = c(a.z, b.z, d.z, e.z, t), y0 = b.y + (d.y - b.y) * t, y = W.topAt(x, z, y0 + 0.5);
+      out.push({ x, z, y: Math.abs(y - y0) < 0.6 ? y : y0, i: Math.round(b.i + (d.i - b.i) * t), quer: b.quer && d.quer, nx: 0, nz: 0 });
+    }
+    out.push({ ...Q[n], i: Math.round(Q[n].i), nx: 0, nz: 0 });
+    return out;
   }
   // gerade Verbindung vom Ende der Bande A zum Anfang der Bande B (über die Insel eines Kreisverkehrs oder an einer kurzen Geraden
   // entlang), wenn sie die Strecke nicht schneidet und kürzer ist als zwei Abschlüsse; sonst null

@@ -120,6 +120,7 @@ Doku: [Kernidee](docs/kernidee.md) · [Sessions](docs/sessions/)
 
 ## Änderungen
 
+- 2026-12-25 – **Leitplanke als großer Bogen:** Die äußere Leitplanke folgt in Kurven nicht mehr dem Bordstein, sondern zieht sich in einem glatten Bogen von Haus zu Haus, bis 8 m hinter dem Straßenrand. Mehr Platz zum Rausdriften. An Kreisverkehren bleibt sie an der Insel.
 - 2026-12-25 – **Café-Platz statt orangem Eckhaus:** In der Oststadt (x 812, z 677) steht jetzt ein Platz mit Baum und Rundbank, Tischen, Stühlen und Sonnenschirmen. In der freien Wand des rosa Hauses ist ein offenes Café, in das man hineingehen kann. 21 Leute sitzen, bestellen oder bedienen, nachts leuchtet es innen.
 - 2026-12-25 – **Leitplanke im Rennen nur noch außen:** Die innere Leitplanke in den Kurven ist weg. Die äußere reicht jetzt über den Gehweg von Hauswand zu Hauswand, man kommt nicht mehr daran vorbei. An Kreisverkehren geht sie quer über die Insel.
 - 2026-12-25 – **Alle Rennlinien auf der großen Karte:** Jedes Rennen hat eine eigene Farbe, Straßenrennen durchgezogen, Drift gestrichelt, Drag gepunktet. Rennen auf derselben Straße liegen nebeneinander, die Karte darunter ist abgedunkelt. Rennen antippen hebt seine Linie hervor, die Farbe steht auch im Infokasten. Neuer Schalter „Rennlinien“; die anderen Schalter gelten auch für die Linien (`src/kartenLinien.js`). Übersichtsbild: `docs/karte-alle-rennen.png`.

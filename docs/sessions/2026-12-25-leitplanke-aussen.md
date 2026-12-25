@@ -15,6 +15,14 @@
 - `rennsim.mjs` je Rennen 1 Lauf, vorher → nachher: Resets 51 → 25, harte Stöße in jeder Klasse weniger.
 - Im Spiel auf k-b1 drei Kurven aus drei Winkeln.
 
+## Nachtrag: großer Bogen statt Welle
+
+**Gewünscht (Julius, mit grüner Linie im Bild von oben):** „lieber so“: ein glatter Bogen von Haus zu Haus statt der Welle am Bordstein.
+
+**Umgesetzt:** `spannen()` in `src/rennbarriere.js` behandelt die Planke wie ein gespanntes Band: Enden fest an der Hauswand, dazwischen glatt und nach außen gewölbt (`BOGEN` = 17 m Radius), höchstens `WEIT` = 8 m hinter dem Streckenrand, 0,8 m Abstand zu Häusern. An Kreisverkehren bleibt die Verbindung über die Insel stehen. Verkehr wartet im Rennen 18 statt 13 m neben der Strecke (`traffic.js`), damit niemand in der Planke steht.
+
+**Geprüft:** 13 von 535 Kurven nur über Umwege ab 72 m zu umfahren, 0 von 6251 Rammversuchen durch, harte Stöße je Rennen 1,0 bis 4,6 (vor dem Bogen 3,0 bis 18,5), Resets 15 (vorher 25). Höchste Klasse mit drei Läufen je Rennen: Test-Bot gewinnt 6 von 24.
+
 ![Außen zu, innen frei](bilder/2026-12-25-leitplanke-aussen.jpg)
 
 **Offen:** k-d1, zweite Runde bei 365,681: ein Ende steht frei auf dem Platz der Fußgängerzone.

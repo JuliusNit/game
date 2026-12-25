@@ -635,13 +635,13 @@ export class Traffic {
       const L = Math.hypot(b.x - a.x, b.z - a.z);
       if (L < 0.01) continue;
       const sg = { ax: a.x, az: a.z, tx: (b.x - a.x) / L, tz: (b.z - a.z) / L, L, y: a.y != null && b.y != null ? (a.y + b.y) / 2 : null };
-      const r = sperre ? 14 : 10;
+      const r = sperre ? 19 : 10;
       for (let gx = Math.floor((Math.min(a.x, b.x) - r) / G); gx <= Math.floor((Math.max(a.x, b.x) + r) / G); gx++)
         for (let gz = Math.floor((Math.min(a.z, b.z) - r) / G); gz <= Math.floor((Math.max(a.z, b.z) + r) / G); gz++) {
           const k = gx * 4096 + gz; if (!cells.has(k)) cells.set(k, []); cells.get(k).push(sg);
         }
     }
-    this.clear = { G, cells, beide, sperre, r2: sperre ? 169 : 81, nodes: new Map() };
+    this.clear = { G, cells, beide, sperre, r2: sperre ? 324 : 81, nodes: new Map() };
     const pl = this.player || { x: route[0].x, z: route[0].z };
     for (const c of this.cars) if (!c.dead && !c.hidden && this.onRoute(c.x, c.z, c.y, c.heading)) this.relocate(c, pl);
   }
