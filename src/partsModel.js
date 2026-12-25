@@ -126,7 +126,8 @@ function turboL(g, x, y, z, size, opt) {
 // Schraubenreihen, vorn Deckel, Antriebsnase, Riemenscheibe mit Riemen. Oben je Größe:
 // 4-71 schwarze Hutze, 6-71 Chrom-Hutze mit zwei Drosselklappen, 8-71 zwei Vergaser mit je vier offenen Bohrungen.
 // Hutzen und Vergaser sind echt hohl: Wand 1 Voxel, man schaut in einen Schacht, unten dunkel der Laderzugang.
-function roots(g, cx, y, z0, len, kind = 'r671', belt = true) {
+// vorn: 0 = Hutze zeigt zur Riemenseite (+z), ±1 = Motor sitzt quer, Hutze um 90° nach ±x gedreht (im Auto: Fahrtrichtung)
+function roots(g, cx, y, z0, len, kind = 'r671', belt = true, vorn = 0) {
   const hw = kind === 'r871' ? 4 : 3, cxF = 2 * cx + 1;
   const xa = 2 * (cx - hw), xb = 2 * (cx + hw) + 1, ya = 2 * y, za = 2 * z0, zb = 2 * (z0 + len) - 1, yT = ya + 7;
   fb(g, xa - 1, ya, za, xb + 1, ya, zb, P.ALU);                                                   // Adapterplatte
@@ -157,22 +158,26 @@ function roots(g, cx, y, z0, len, kind = 'r671', belt = true) {
   // Hutze: Boden = Laderzugang (dunkel), Wand 1 Voxel, vorn offen mit Unterlippe, Oberseite steigt nach vorn
   const big = kind === 'r671', hS = big ? 5 : 3, Ls = big ? 10 : 7, hB = big ? 5 : 4, hF = big ? 9 : 6;
   const zs0 = Math.round(zc - Ls / 2), zs1 = zs0 + Ls, shell = big ? P.CHROME : P.BLACK;
-  fb(g, cxF - hS - 1, yS, zs0 - 1, cxF + hS, yS, zs1, P.ALU);                                   // Fußflansch
+  // (Breite a um die Mitte, Länge z) → Raster; bei Quermotor liegt die Länge auf x
+  const zq = Math.round(zc), xq = cxF - Math.round(Ls / 2) - zs0;
+  const hp = !vorn ? (a, yy, z, id) => g.fset(cxF + a, yy, z, id) : (a, yy, z, id) => g.fset(vorn > 0 ? xq + z : 2 * cxF - 1 - xq - z, yy, zq + a, id);
+  for (let z = zs0 - 1; z <= zs1; z++) for (let a = -hS - 1; a <= hS; a++) hp(a, yS, z, P.ALU);    // Fußflansch
   for (let z = zs0; z <= zs1; z++) {
     const h = Math.round(hB + (hF - hB) * (z - zs0) / Ls);
-    for (let yy = yS; yy <= yS + h; yy++) for (let x = cxF - hS; x <= cxF + hS - 1; x++) {
-      const side = x === cxF - hS || x === cxF + hS - 1, roof = yy === yS + h, back = z === zs0, front = z === zs1;
+    for (let yy = yS; yy <= yS + h; yy++) for (let a = -hS; a <= hS - 1; a++) {
+      const side = a === -hS || a === hS - 1, roof = yy === yS + h, back = z === zs0, front = z === zs1;
       let id = 0;
       if (side || roof || back) id = front ? P.CHROME : shell;
       else if (front) id = yy <= yS + 2 ? P.CHROME : 0;                                         // Unterlippe, darüber offen
       else if (yy === yS) id = P.SOOT;                                                          // tief unten: Zugang zum Lader
-      else if (big && Math.abs((yy - yS - 3) - (z - (zs0 + zs1) / 2) * 0.7) < 0.5 && x !== cxF - 1 && x !== cxF) id = P.ALU; // zwei schräge Drosselklappen
-      if (id) g.fset(x, yy, z, id);
+      else if (big && Math.abs((yy - yS - 3) - (z - (zs0 + zs1) / 2) * 0.7) < 0.5 && a !== -1 && a !== 0) id = P.ALU; // zwei schräge Drosselklappen
+      if (id) hp(a, yy, z, id);
     }
   }
 }
 // Schraubenlader fein: schwarzes Gehäuse mit Längsrippen, Schriftzug, vorn Riemenscheibe, hinten Drosselklappe mit offener Bohrung
-function screw(g, cx, y, z0, len) {
+// (vorn = ±1: Motor quer, die Drosselklappe sitzt seitlich am Gehäuse und zeigt nach ±x = Fahrtrichtung)
+function screw(g, cx, y, z0, len, vorn = 0) {
   const cxF = 2 * cx + 1, xa = cxF - 6, xb = cxF + 5, ya = 2 * y, za = 2 * z0, zb = 2 * (z0 + len) - 1;
   for (let z = za; z <= zb; z++) for (let yy = ya; yy <= ya + 5; yy++) for (let x = xa; x <= xb; x++) {
     const e = Math.min(x - xa, xb - x);
@@ -183,14 +188,22 @@ function screw(g, cx, y, z0, len) {
   fcyl(g, 'z', zb + 1, zb + 2, cxF, ya + 2, 1.3, P.ALU);
   fcyl(g, 'z', zb + 3, zb + 4, cxF, ya + 2, 2.2, pulleyFn(2.2));
   // Drosselklappe hinten: Alu-Rohr, Wand 1 Voxel, innen hohl, tief drin die Klappe (Stahl) vor dunklem Schacht
-  fcyl(g, 'z', za - 4, za - 1, cxF, ya + 3, 2.6, (d, a, k) => (d >= 1.6 ? (k === za - 4 ? P.CHROME : P.ALU) : k === za - 1 ? (Math.abs(Math.cos(a)) * d < 0.6 ? P.STEEL : P.SOOT) : -1));
+  const ka = vorn > 0 ? xb + 4 : vorn < 0 ? xa - 4 : za - 4, ki = vorn > 0 ? xb + 1 : vorn < 0 ? xa - 1 : za - 1; // Mündung, Gehäuseseite
+  if (vorn < 0) g.poke = 0; // Mittelmotor: die Klappe zeigt zur Heckscheibe und darf nicht hindurchragen
+  fcyl(g, vorn ? 'x' : 'z', ka, ki, vorn ? ya + 3 : cxF, vorn ? Math.round((za + zb) / 2) : ya + 3, 2.6, (d, a, k) => (d >= 1.6 ? (k === ka ? P.CHROME : P.ALU) : k === ki ? (Math.abs(Math.cos(a)) * d < 0.6 ? P.STEEL : P.SOOT) : -1));
 }
 // Zentrifugal-Lader vorn am Motor (Achse längs): Schneckengehäuse, vorn offener Ansaugmund mit Verdichterrad in der Tiefe,
 // Getriebe, Riemenscheibe, Druckrohr aus Alu mit schwarzen Gummimuffen
-function centri(g, x, y, z) {
+// vorn = ±1 (Motor quer): Rohrbogen auf dem Ansaugmund, Öffnung zeigt nach ±x = Fahrtrichtung
+function centri(g, x, y, z, vorn = 0) {
   fineDisc(g, 'z', z, z + 1, x, y, 3.7, (d, ang) => { const a = (ang + Math.PI * 2) % (Math.PI * 2); return d <= 2.2 || (d <= 2.6 + a / 6 && a > 0.4) ? P.COMP : 0; });
   fineDisc(g, 'z', z + 1, z + 1, x, y, 1.3, (d, a, fa) => (fa === 2 * (z + 1) + 1 ? (d < 0.35 ? P.CHROME : Math.cos(6 * (a + d)) > 0 ? P.ALU : P.SOOT) : 0));
   fineDisc(g, 'z', z + 2, z + 3, x, y, 2.1, (d, a, fa) => (d >= 1.45 ? (fa === 2 * (z + 3) + 1 ? P.CHROME : P.COMP) : -1)); // Ansaugmund: Rohr, innen hohl
+  if (vorn) {
+    const cx = 2 * x + 1, cy = 2 * y + 1, zm = 2 * z + 11, xe = vorn > 0 ? cx + 4 : cx - 8;     // Bogenmitte, Zelle der Mündung (vorn kurz: Kühler)
+    fcyl(g, 'z', zm - 3, zm + 1, cx, cy, 3.6, P.ALU);
+    fcyl(g, 'x', vorn > 0 ? cx - 2 : cx + 1, xe, cy, zm, 3.6, (d, a, k) => (d >= 2.5 ? (k === xe ? P.CHROME : P.ALU) : Math.abs(k - xe) > 3 ? P.SOOT : -1)); // innen hohl, tief drin dunkel
+  }
   cylZ(g, x, y, 1, z - 2, z - 1, P.ALU);           // Getriebegehäuse
   cylZ(g, x, y, 1, z - 3, z - 3, P.PULLEY);        // Riemenscheibe hinten am Getriebe
   for (let yy = y - 4; yy <= y - 1; yy++) g.set(x, yy, z - 3, P.BELT);
@@ -528,7 +541,7 @@ export function buildEngineModel(id, opts = {}) {
 // Wie buildEngineModel, aber in zwei Schritten: erst bauen und vermessen (size, each), dann einzelne
 // Voxel entfernen (drop, z. B. was durch Haube/Karosserie/Reifen ragen würde) und erst dann vernetzen (finish).
 // each(fn): fn(x, y, z, poke, k) mit x/y/z in Metern relativ zum Ursprung (Mitte unten), k = Index für drop.
-export function prepareEngine(id, { stage = 0, turboKind = null, compKind = null, intake = null, intakeShift = null, itbTrim = 0 } = {}) {
+export function prepareEngine(id, { stage = 0, turboKind = null, compKind = null, intake = null, intakeShift = null, itbTrim = 0, vorn = 0 } = {}) {
   const eng = { ...ENGINES[id], id };
   const g = new FG(28, 20, 26);
   g.flat = true;
@@ -553,10 +566,10 @@ export function prepareEngine(id, { stage = 0, turboKind = null, compKind = null
   // Kompressoren (Roots/Schraube sitzen oben auf dem Motor und dürfen durch die Haube ragen)
   const len = Math.max(6, info.z1 - info.z0 - 1);
   g.poke = 1;
-  if (compKind === 'r471' || compKind === 'r671' || compKind === 'r871') roots(g, info.cx, info.top, info.z0 + 1, compKind === 'r471' ? Math.max(5, len - 3) : compKind === 'r671' ? len : len + 1, compKind);
-  else if (compKind === 'screw') screw(g, info.cx, info.top, info.z0 + 1, len);
+  if (compKind === 'r471' || compKind === 'r671' || compKind === 'r871') roots(g, info.cx, info.top, info.z0 + 1, compKind === 'r471' ? Math.max(5, len - 3) : compKind === 'r671' ? len : len + 1, compKind, true, vorn);
+  else if (compKind === 'screw') screw(g, info.cx, info.top, info.z0 + 1, len, vorn);
   g.poke = 0;
-  if (compKind === 'centri') centri(g, info.exX - 1, 4, info.z1 - 2); // vorn seitlich unten am Block (wie echte Kits), nicht vor dem Kühler
+  if (compKind === 'centri') centri(g, info.exX - 1, 4, info.z1 - 2, vorn); // vorn seitlich unten am Block (wie echte Kits), nicht vor dem Kühler
   const pal = palette(eng.col, { stage });
   return finishFine(g, pal, 12, 13, info.cx + 0.5); // Motorblock mittig (nicht die Hüllbox), damit Lader mittig sitzen
 }
