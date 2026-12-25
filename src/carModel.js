@@ -17,6 +17,7 @@ import { E24, E24_FORM } from './e24Form.js';
 import { GT500, GT500_FORM } from './gt500Form.js';
 import { F150, F150_FORM } from './f150Form.js';
 import { SX180, SX180_FORM } from './sx180Form.js';
+import { DELTA, DELTA_FORM } from './deltaForm.js';
 import { C5, C5_FORM } from './c5Form.js';
 import { buildWing } from './wings.js';
 import { S14, s14Cabin, s14Details, s14Grooves, s14Wing, s14Mirror } from './s14Form.js';
@@ -42,6 +43,7 @@ export const BODY = {
   e24: E24, // nach Fotos ausgemessen, eigene Datei
   mustang: GT500, // nach Fotos ausgemessen, eigene Datei
   sx180: SX180, // nach Fotos ausgemessen, eigene Datei
+  delta: DELTA, // nach Fotos und Zeichnung ausgemessen, eigene Datei
   s14: S14, // nach Fotos ausgemessen, eigene Datei
   rx7: RX7, // nach Fotos ausgemessen, eigene Datei
   p964: P964, // nach Fotos ausgemessen, eigene Datei
@@ -62,7 +64,7 @@ export const BODY = {
 // dem Hinterrad; gills = Kiemen hinter dem Vorderrad; flare/box/bolt = Kotflügel; wing = Flügel, wenn keiner gewählt ist.
 // Autos mit eigener Form-Datei (b.form): Kabinenfarben, Einsätze/Vertiefungen, Fugen, Serienflügel, Spiegel
 const FORMS = {
-  supra: SUPRA_FORM, r34: R34_FORM, nsx: NSX_FORM, rx7: RX7_FORM, mx5: MX5_FORM, e24: E24_FORM, w201: W201_FORM, f150: F150_FORM, gt500: GT500_FORM, p964: P964_FORM, c5: C5_FORM, sx180: SX180_FORM,
+  supra: SUPRA_FORM, r34: R34_FORM, nsx: NSX_FORM, rx7: RX7_FORM, mx5: MX5_FORM, e24: E24_FORM, w201: W201_FORM, f150: F150_FORM, gt500: GT500_FORM, p964: P964_FORM, c5: C5_FORM, sx180: SX180_FORM, delta: DELTA_FORM,
   s14: { cabin: s14Cabin, details: s14Details, grooves: s14Grooves, wing: s14Wing, mirror: s14Mirror },
 };
 export const KIT_SETS = {
@@ -445,7 +447,7 @@ export function buildCarModel(st, opts = {}) {
     const c = Math.max(0, W2k - ax), rc0 = b.rcF ?? b.rc;
     const rnd = (rc) => (c < rc ? rc - Math.sqrt(Math.max(0, rc * rc - (rc - c) ** 2)) : 0);
     const k = F.corner === 'chamfer' ? Math.max(0, F.ch - c) : rnd(F.corner === 'square' ? 0.07 : F.rc);
-    return lerp(k, rnd(rc0), smooth(0.72, 1, t));
+    return Math.min(b.cutMax ?? 9, lerp(k, rnd(rc0), smooth(0.72, 1, t)));   // cutMax: kurze Überhänge (Delta), sonst reicht die Eckrundung bis in den Radlauf
   };
   const lampBot = b.lamp ? b.lamp.bot ?? b.lamp.top - b.lamp.grid.length * 0.0625 : 9;
   const yTF = clamp(b.lamp ? lampBot + 0.03 : b.hoodF - 0.14, 0.24, 0.45); // Oberkante Stoßstange vorn (unter den Scheinwerfern)
@@ -633,11 +635,11 @@ export function buildCarModel(st, opts = {}) {
     const fins = st.exhaust === 'center' ? [0.2, 0.32] : [0.06, 0.2, 0.32];
     for (const fx of fins) for (let z = zEnd; z <= 0.14; z += r) { const h = (race ? 0.2 : 0.12) * Math.min(1, (0.16 - z) / 0.12); boxM(fx, fx, 0.05, Math.max(0.06, h), z, z, C.CARBON); }
   }
-  const deckTop = b.bed ? topAt(b, 0.03) : topAt(b, 0.25);
+  const deckTop = b.wingY ?? (b.bed ? topAt(b, 0.03) : topAt(b, 0.25)); // Steilheck: Dachkante
   const wz = b.wingZ ?? (b.bed ? -0.16 : 0);           // Pickup: Flügel auf der Heckklappe
   const ws = kit ? st.wingStyle || null : null, wingStay = new Set();   // wingStay: Zellen des Rahmen-Flügels, bleiben beim Öffnen von Deckel/Haube stehen
   const cl3 = (x, y, z) => [cell(x + GX * r / 2), cell(y), cell(z + PAD)];
-  const newWing = () => { for (const p of buildWing(ws, { put, at: (x, y, z) => { const q = cl3(x, y, z); return inG(...q) && !!reg[I(...q)]; }, deckTop, half: W2k, z0: b.bed ? 0.6 : z0, wz, C, pad: PAD, id: (x, y, z) => { const q = cl3(x, y, z); return inG(...q) ? reg[I(...q)] - 100 : 0; } })) { if (ws === 'rahmen') wingStay.add(I(...cl3(...p))); } };
+  const newWing = () => { for (const p of buildWing(ws, { put, at: (x, y, z) => { const q = cl3(x, y, z); return inG(...q) && !!reg[I(...q)]; }, deckTop, half: W2k, z0: b.bed || b.hatch ? 0.6 : z0, wz, C, pad: PAD, id: (x, y, z) => { const q = cl3(x, y, z); return inG(...q) ? reg[I(...q)] - 100 : 0; } })) { if (ws === 'rahmen') wingStay.add(I(...cl3(...p))); } };
   if (ws === 'duck' || (!ws && b.spoiler === 'duck')) {
     boxM(0, b.W / 2 - 0.14, deckTop - 0.02, deckTop + (ws ? 0.08 : 0.06), 0.02, ws ? 0.16 : 0.12, upper);
   } else if (ws === 'gt' || (!ws && st.wing)) {
@@ -1024,11 +1026,11 @@ export function buildCarModel(st, opts = {}) {
   const hoodHole = new Set();
   if ((bay || pokeOnly) && !_grid) {
     const bayZ = bay || (bayKind === 'front' ? [z3 + 0.12, b.L] : bayKind === 'mid' ? [0.3, z0 - 0.02] : [0, z0 - 0.04]);
-    const front = bayKind === 'front', rot = bayKind === 'mid' ? Math.PI / 2 : bayKind === 'rear' ? Math.PI : 0;
+    const front = bayKind === 'front', rot = b.quer ? -Math.PI / 2 : bayKind === 'mid' ? Math.PI / 2 : bayKind === 'rear' ? Math.PI : 0;
     const eOpt = { stage: st.engineStage, turboKind: st.turboKind, compKind: st.compKind, intake: st.intake };
     let em = prepareEngine(st.engineId, eOpt);
     const cs = Math.round(Math.cos(rot)), sn = Math.round(Math.sin(rot));
-    const eb = front ? [bayZ[0] - 0.2, b.L - 0.43] : bayKind === 'rear' ? [0.3, bayZ[1]] : bayZ; // vorn darf der Motor ein Stück unter das Windlauf-Blech
+    const eb = front ? [bayZ[0] - (b.quer ? 0.26 : 0.2), b.L - 0.43] : bayKind === 'rear' ? [0.3, bayZ[1]] : bayZ; // vorn darf der Motor ein Stück unter das Windlauf-Blech
     const lenZ = rot ? em.size.x : em.size.z;
     const hoodT = st.noHood ? 0.01 : 2 * r + 0.015;                            // Haube 2 Auto-Voxel dick + Luft
     const hoodIn = (x, z) => topAt(b, z) - (z > z3 || z < z0 ? (b.crown ?? 0.035) * (x / (b.W / 2)) ** 2 : 0) - hoodT;
@@ -1282,8 +1284,8 @@ export function buildCarModel(st, opts = {}) {
   const wsZ = (y) => { let lo = z2, hi = z3; for (let k = 0; k < 14; k++) { const m = (lo + hi) / 2; if (roofAt(b, m) > y) lo = m; else hi = m; } return lo; };
   // Innenraum: Bereich unter Dach/Scheiben, der ausgehöhlt wird
   const floorY = Math.max(0.24, yc - 0.02), mid = (z1 + z2) / 2;
-  const cabinIn = (ax, y, z, v) => (!b.bed || b.form) && z > z0 + 0.05 && z < z3 && y > floorY && (v === 2 || (y > floorY && ax < planHW(b, z) - 0.12 && z > z0 + 0.1 && z < z3 - 0.06));
-  const seatZ = z1 - 0.05 + Math.min(0.35, (z2 - z1) * 0.25); // Vorderkante der Rückenlehne
+  const cabinIn = (ax, y, z, v) => (!b.bed || b.form) && z > (b.hatch && v === 2 ? 0.1 : z0 + 0.05) && z < z3 && y > floorY && (v === 2 || (y > floorY && ax < planHW(b, z) - 0.12 && z > z0 + 0.1 && z < z3 - 0.06));
+  const seatZ = b.seatZ ?? z1 - 0.05 + Math.min(0.35, (z2 - z1) * 0.25); // Vorderkante der Rückenlehne
   const interiorAt = (x, y, z) => {
     const ax = Math.abs(x);
     // Vordersitze
@@ -1622,7 +1624,7 @@ export function buildCarModel(st, opts = {}) {
     if (n) {
       const rearTrunk = bayKind === 'front', zh = rearTrunk ? trunkTr[1] : trunkTr[0];
       const pivot = new THREE.Group();
-      pivot.position.set(0, topAt(b, zh) + r, zh - zc);
+      pivot.position.set(0, b.hatch ? b.hatch.y : topAt(b, zh) + r, (b.hatch ? b.hatch.z : zh) - zc);
       const m = geometriesToGroup(tg.mesh(pal, r, offset, true, [0.38, 0.6, 0.8, 1.0]), { receiveShadow: false });
       m.position.set(0, -pivot.position.y, -pivot.position.z);
       pivot.add(m); body.add(pivot);
@@ -1723,6 +1725,8 @@ export function buildCarModel(st, opts = {}) {
     steel: (dd, a) => [dd < 0.07 ? C.CHROME : dd > 0.15 && dd < 0.2 && Math.cos(6 * a) > 0.2 ? 0 : C.RIM, null],
     five: (dd, a, R) => [dd < 0.06 ? C.HUB : dd > R - 0.035 || sp(a, dd, 5, 0.075) ? C.RIM : 0, null],
     daisy: (dd, a, R) => [dd < 0.02 ? C.HUB : dd < 0.092 || dd > R - 0.035 || sp(a, dd, 7, 0.062) ? C.RIM : 0, null],   // MX-5 NA: sieben runde Speichen, große Nabenkappe
+    // Lancia Delta Evoluzione: Kranz aus 16 schmalen Speichen, glatte Schüssel mit fünf Schrauben, roter Nabendeckel
+    delta: (dd, a, R) => [dd < 0.024 ? C.CALIPER : Math.abs(dd - 0.058) < 0.012 && Math.cos(5 * a) < -0.6 ? C.HUB : dd < 0.092 || dd > R - 0.03 || sp(a, dd, 16, 0.024) ? C.RIM : 0, null],
     // 180SX Typ II: sieben breite Speichen, dazwischen tropfenförmige Löcher, vier Radmuttern
     sx7: (dd, a, R) => { const w = 2 * Math.PI / 7, q = ((a % w) + w) % w - w / 2, u = (dd - 0.185) / 0.062, v = dd * q / (0.05 + (dd - 0.185) * 0.25);
       return [u * u + v * v < 1 ? 0 : dd < 0.03 || (Math.abs(dd - 0.074) < 0.016 && Math.cos(4 * a) < -0.75) ? C.HUB : C.RIM, null]; },
