@@ -1,13 +1,14 @@
-// Messskript Klassenrennen: node --import ./scripts/strecken/hook.mjs scripts/strecken/klassen.mjs [id]
+// Messskript Klassenrennen: node --import ./scripts/strecken/hook.mjs scripts/strecken/klassen.mjs [id|ci …]
 // Länge, Kurven, längste Gerade, Tunnelanteil; prüft Fahrbahn, Höhensprünge und Wände entlang der Ideallinie.
 import { SpielWelt } from '../../src/neuwelt/spiel.js';
 import { Nav } from '../../src/nav.js';
 import { KLASSENRENNEN } from '../../src/neuwelt/klassenrennen.js';
 import { buildRoute } from '../../src/racepool.js';
 import { buildLine } from '../../src/rennlinie.js';
-const w = new SpielWelt(), nav = new Nav(w), only = process.argv[2];
+import { breitAnteil } from './breit.mjs';
+const w = new SpielWelt(), nav = new Nav(w), only = process.argv.slice(2);
 for (const p of KLASSENRENNEN) {
-  if (only && p.id !== only) continue;
+  if (only.length && !only.includes(p.id) && !only.includes(String(p.ci))) continue;
   const r = buildRoute(nav, p.wp, w, p.laps);
   if (!r) { console.log(p.id, 'GEHT NICHT'); continue; }
   const t0 = performance.now(), L = buildLine(r, w), ms = performance.now() - t0;
@@ -21,6 +22,6 @@ for (const p of KLASSENRENNEN) {
     if (w.topAt(q.x, q.z, 99) > y + 3) roof++;
     run = Math.abs(L.k[i]) < 1 / 80 ? run + 1 : 0; straight = Math.max(straight, run);
   });
-  console.log(p.id, p.name.padEnd(24), `${Math.round(L.total)} m`.padStart(7), 'Kurven', String(L.turns.length).padStart(2), 'Rmin', Math.min(...L.turns.map((t) => t.R)).toFixed(0), 'Gerade', String(straight).padStart(3), 'Tunnel', String(roof).padStart(3),
+  console.log(p.id, p.name.padEnd(24), `${Math.round(L.total)} m`.padStart(7), 'Kurven', String(L.turns.length).padStart(2), 'Rmin', Math.min(...L.turns.map((t) => t.R)).toFixed(0), 'Gerade', String(straight).padStart(3), 'Tunnel', String(roof).padStart(3), 'breit', String(Math.round(breitAnteil(L, w) * 100)).padStart(3) + '%', p.laps ? p.laps + ' Runden' : '',
     '| neben', off, 'Wand', wall, 'Stufe', jump, 'eng', narrow, first || '', `${ms.toFixed(0)} ms`);
 }

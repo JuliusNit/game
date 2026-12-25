@@ -45,7 +45,7 @@ export function fahrerfeld(opp, n, ci) {
 // Startplatz k (0 = ganz vorn) von n: Zweierreihen, 9 m Abstand; der letzte steht 5 m nach dem Streckenanfang rechts
 export function startplatz(line, k, n) {
   const i = Math.min(line.pts.length - 1, 5 + 9 * (Math.ceil(n / 2) - 1 - (k >> 1))), q = line.pts[i];
-  const half = (q.wl + q.wr) / 2, l = (q.wr - q.wl) / 2 + (k % 2 ? 1 : -1) * Math.min(1.5, half);
+  const half = (q.wl + q.wr) / 2, l = (q.wr - q.wl) / 2 + (k % 2 ? 1 : -1) * Math.min(half > 7 ? 3.6 : half > 5 ? 1.75 : 1.5, half);   // vierspurig: Spurmitte; Boulevard: links und rechts vom Mittelstreifen
   return { i, x: q.x - q.dz * l, z: q.z + q.dx * l, h: Math.atan2(q.dx, q.dz), y: q.y };
 }
 

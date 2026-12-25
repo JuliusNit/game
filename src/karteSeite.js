@@ -84,7 +84,7 @@ export class KartenSeite {
   rennKarte(m) {
     const { c } = this, p = m.spot, R = c.rennen(p), km = p.len >= 1000 ? (p.len / 1000).toFixed(1).replace('.', ',') + ' km' : p.len + ' m';
     const arm = !c.state.infinite && c.state.money < R.einsatz;
-    return `<div class="mk-karte ${m.kind}">` + this.kopf(m, `${ART[m.kind]} · ${km}${p.laps > 1 ? ` · ${p.laps} Runden` : ''}`)
+    return `<div class="mk-karte ${m.kind}">` + this.kopf(m, `${m.kind === 'street' && p.laps > 1 ? 'Rundenrennen' : ART[m.kind]} · ${km}${p.laps > 1 ? ` · ${p.laps} Runden` : ''}`)
       + `<div class="mk-klasse${m.fremd ? ' falsch' : ''}"><span>Benötigt</span>${p.ci != null ? classBadge(p.ci) : '<b>alle</b>'}<span class="r">Du</span>${classBadge(R.meine)}</div>
       <div class="mk-geld"><span>Start <b${arm ? ' class="arm"' : ''}>${R.einsatz ? c.fmt(R.einsatz) + (R.bis ? ' bis ' + c.fmt(R.bis) : '') : 'gratis'}</b></span><span>${m.kind === 'drift' ? 'Gold' : 'Sieg'} <b class="plus">+${c.fmt(R.gewinn)}</b></span></div>`
       + (R.n ? `<div class="mk-autos"><b>${R.n} Teilnehmer</b>${R.autos ? '<br>' + R.autos : ''}</div>` : '')
