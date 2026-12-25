@@ -8,6 +8,7 @@ Serienwerte (recherchiert am 2026-12-08). Das Spiel misst die Fahrleistungen in 
 | Mazda MX-5 NA (Startauto) | 1995 | Mazda B6-ZE, 1.6 R4 DOHC | 115 | 135 | 990 | 8,8 s | 197 | 6.000 € |
 | Mercedes 190 E 2.3 | 1987 | Mercedes M102, 2.3 R4 | 136 | 205 | 1180 | 8,9 s* | 212* | ~7.500 € |
 | BMW 635 CSi (E24) | 1985 | BMW M30B34, 3.4 R6 | 218 | 310 | 1470 | 8,0 s | 225 | ~11.000 € |
+| Nissan 180SX | 1992 | Nissan SR20DET Red Top, 2.0 R4 Turbo | 205 | 274 | 1190 | 7,0 s | 228 | siehe `docs/preisliste.md` (44.000 €) |
 | Nissan Silvia S14 | 1997 | Nissan SR20DET, 2.0 R4 Turbo | 220 | 275 | 1240 | 6,6 s | 235 | ~21.000 € |
 | Shelby GT500 | 1968 | Ford 428 V8 Police Interceptor, 7.0 V8 | 365 | 569 | 1600 | 6,8 s | 212 | siehe `docs/preisliste.md` (53.000 €) |
 | Mazda RX-7 FD | 1993 | Mazda 13B-REW, Wankel Biturbo | 255 | 294 | 1280 | 5,5 s* | 250 | ~34.500 € |
