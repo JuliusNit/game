@@ -233,6 +233,19 @@ Preise sind bei jedem Auto gleich. Leistungs- und Fahrwerksteile, Motoren und Au
 | Dunkelgrün | 500 € |
 | Bayside Blau | 600 € |
 | Super White (Creme) | 400 € |
+| Irischgrün | 700 € |
+| Sepiabraun | 700 € |
+| Sublime Green | 800 € |
+| Miamiblau | 800 € |
+| Gulfblau | 700 € |
+| Montego Blue | 700 € |
+| Nauticblau | 500 € |
+| Midnight Purple | 900 € |
+| Rubinsteinrot | 900 € |
+| Imolarot | 700 € |
+| Nardograu | 600 € |
+| Kreide | 600 € |
+| Rauchsilber | 500 € |
 
 ### Lackarten
 
