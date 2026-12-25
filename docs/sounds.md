@@ -21,7 +21,8 @@ Zündfrequenz); beide brauchen `npm i --no-save mpg123-decoder` und die MP3s in 
 | v10_mid | V10 mittlere Drehzahl | 6,6–9,9 s | 168 Hz = 2020 U/min | [Mean - Lamborghini](https://pixabay.com/de/sound-effects/mean-lamborghinimp3-452474/) – u_Logan |
 | v10_high | V10 hohe Drehzahl (seit 2026-12-09) | 45,6–46,1 s | 343 Hz = 4116 U/min | [Lambo idle and rev](https://pixabay.com/de/sound-effects/stadt-lambo-idle-and-rev-33484/) – freesound_community. Vorher „lambo rev“ 2,6–4,4 s: nur 15 % Motor-Obertöne, Rest Rauschen (klang nach Wind), jetzt 82 % |
 | v12_low | V12 Leerlauf (seit 2026-12-09) | 13,1–16,1 s | 66 Hz = 660 U/min | [Lambo Start Up Sound](https://pixabay.com/de/sound-effects/technology-lambo-start-up-sound-26364/) – freesound_community. 70 % Motor-Obertöne, 1 % Zischen (vorher Ferrari 612: 28 % / 20 %) |
-| v12_mid | V12 mittlere bis hohe Drehzahl (seit 2026-12-09) | 6,2–7,0 s | 248 Hz = 2480 U/min | [Lamborghini Aventador SVJ Racing Sound effect](https://pixabay.com/de/sound-effects/film-special-effects-lamborghini-aventador-svj-racing-sound-effect-161994/) – mizanstock. Das Stück bei 4900 U/min (5,3–6,2 s) wurde verworfen: leise im Original und mit einem Knackser, der in der Schleife alle 0,7 s kam |
+| v12_mid | V12 mittlere bis hohe Drehzahl (seit 2026-12-09) | 6,2–7,0 s | 248 Hz = 2480 U/min | [Lamborghini Aventador SVJ Racing Sound effect](https://pixabay.com/de/sound-effects/film-special-effects-lamborghini-aventador-svj-racing-sound-effect-161994/) – mizanstock. Das Stück bei 4900 U/min (5,3–6,2 s) wurde verworfen: leise im Original und mit einem Knackser, der in der Schleife alle 0,7 s kam. **Seit 2026-12-25 bearbeitet** (`scripts/sounds/v12.mjs`): Der Ton stieg im Stück von 228 auf 261 Hz und sprang bei jeder Wiederholung zurück (Jaulen); jetzt gleichmäßig 248 Hz, 4 s lang |
+| v12_high | V12 hohe Drehzahl (seit 2026-12-25) | 4 s, gebaut | 390 Hz = 3900 U/min | Gebaut mit `scripts/sounds/v12.mjs` aus v8_high und i6_high (195 Hz je Bank, ein V12 = zwei Reihensechser); Quellen siehe dort |
 | turbo_whistle | Turbo-Pfeifen (Schleife) | 0,05–1,05 s | Spitze 2,5 kHz | [Car Turbo Loop](https://pixabay.com/de/sound-effects/film-spezialeffekte-car-turbo-loop-288859/) – Audley_Fergine |
 | turbo_flutter | Flattern beim Gaswegnehmen (großer Turbo) | 1,15–3,2 s | – | [Turbo flutter](https://pixabay.com/de/sound-effects/film-spezialeffekte-turbo-flutter-336362/) – spinopel |
 | pop1 | Fehlzündungs-Knall | 0–0,7 s | – | [BACKFIRE](https://pixabay.com/de/sound-effects/film-spezialeffekte-backfire-87805/) – freesound_community |
@@ -79,7 +80,8 @@ Stücken; daraus folgt die Drehzahl der Aufnahme. Im Spiel wird jede Schleife mi
 - Der Klang wurde gemessen (Tonhöhe, Pegel, Spektrum), aber nicht angehört; Feinabstimmung nach Gehör offen.
   Werte zum Nachstellen stehen oben in `src/audio.js` (`ENGINE_SOUND`, `EXHAUSTS`, `TURBO_SOUND`).
 - Turbo-Flattern ist jetzt synthetisch; eine echte Aufnahme je Turbo gibt es nicht.
-- V12 hat nur zwei Aufnahmen (660 und 2480 U/min); oben wird die zweite bis 3-fach hochgestimmt.
+- V12 oben (v12_high) ist aus V8- und Sechszylinder-Aufnahme gebaut, keine echte V12-Aufnahme bei hoher Drehzahl; mit Stage 4 wird sie 2,2-fach hochgestimmt.
+- **Neue Schleifen prüfen:** Tonhöhe UND Lautstärke über die Schleife messen; schwankt eines davon, jault oder flattert es beim Hochstimmen.
   Ob das Lambo-Start-Stück ein V10 oder V12 ist, sagt die Quelle nicht.
 - Für den 4-Zylinder gibt es bei Pixabay keine bessere Aufnahme (geprüft: Honda-, Civic-, Accord-,
   Audi-A5-Aufnahmen; keine gleichmäßigen Stücke bzw. ein 500-Hz-Piepen darin).

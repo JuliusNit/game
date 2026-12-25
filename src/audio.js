@@ -17,6 +17,7 @@ import s_v10_mid from './sounds/v10_mid.wav?url';
 import s_v10_high from './sounds/v10_high.wav?url';
 import s_v12_low from './sounds/v12_low.wav?url';
 import s_v12_mid from './sounds/v12_mid.wav?url';
+import s_v12_high from './sounds/v12_high.wav?url';
 import s_turbo from './sounds/turbo_whistle.wav?url';
 import werkstattUrl from "./assets/sounds/werkstatt.mp3?url";
 
@@ -28,7 +29,7 @@ export const ENGINE_BANKS = {
   i5: [{ url: s_i4_low, rpm: 708 }, { url: s_i4_high, rpm: 3840 }],
   v8: [{ url: s_v8_low, rpm: 705 }, { url: s_v8_high, rpm: 5850 }],
   v10: [{ url: s_v10_low, rpm: 816 }, { url: s_v10_mid, rpm: 2020 }, { url: s_v10_high, rpm: 4116 }],
-  v12: [{ url: s_v12_low, rpm: 660 }, { url: s_v12_mid, rpm: 2480 }],
+  v12: [{ url: s_v12_low, rpm: 660 }, { url: s_v12_mid, rpm: 2480 }, { url: s_v12_high, rpm: 3900 }],
 };
 export function bankFor(st) {
   const c = st.cyl || 4;
