@@ -43,7 +43,7 @@ function details(K) {
   const J = (iy) => col(Y(iy)), full = Math.abs(r - V) < 1e-6;
   const lamp = lampLayers(K, V);
   const pocket = pocketTool(K, T);
-  closeSheet(K, 14.5 * V, 2.9, 4.19, 0.58);
+  closeSheet(K, 14.5 * V, 2.5, 4.19, 0.58);
 
   if (!KF) {
     const f0 = new Map(); for (let iy = 3; iy < 8; iy++) for (let ix = 0; ix < GX; ix++) f0.set(ix + ',' + iy, front(ix, iy));
@@ -130,7 +130,7 @@ function grooves(K) {
     if (!tank && !LINES.some((P) => segD(P, z, y) < r * 0.5)) continue;
     const ix = outer(iy, iz, s); if (ix >= 0 && Math.abs(X(ix)) > 0.5 && !(z > 3 && inPop(col(X(ix)), z))) groove(ix, iy, iz, [-s, 0, 0]); }
   // Haube und Heckklappe
-  if (!lidOpen) rim((x, z) => inLid(Math.abs(x), z), 2.9, 4.19);
+  if (!lidOpen) rim((x, z) => inLid(Math.abs(x), z), 2.4, 4.19);
   rim((x) => Math.abs(x) < 0.62, 0.08, 0.5);
   // Emblem auf der Nase, Scheibenwischer flach auf der Scheibe
   const nose = Math.floor((4.14 + PAD) / r); for (const ix of [GX / 2 - 1, GX / 2]) { const iy = topOf(ix, nose); if (iy > 0) g.set(ix, iy, nose, C.CHROME); }

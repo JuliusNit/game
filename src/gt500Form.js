@@ -180,7 +180,7 @@ function details(K) {
     if ([[1, 0], [-1, 0], [0, 1], [0, -1]].filter(([a, c]) => reg[I(ix + s, iy + a, iz + c)]).length > 2) set(ix + s, iy, iz, upper); }
 
   // Fugengrund der Haube: über den Radhäusern ist das Blech nur eine Lage dick, dort kommt eine zweite darunter
-  for (let iz = 1; iz < GZ - 1; iz++) if (Zp(iz) > 3.15 && Zp(iz) < 4.62) for (let ix = 2; ix < GX - 2; ix++) { const x = X(ix), z = Zp(iz), lid = (a, c) => K.inLid(Math.abs(a), c);
+  for (let iz = 1; iz < GZ - 1; iz++) if (Zp(iz) > 3.0 && Zp(iz) < 4.62) for (let ix = 2; ix < GX - 2; ix++) { const x = X(ix), z = Zp(iz), lid = (a, c) => K.inLid(Math.abs(a), c);
     if (lid(x, z) || ![-2, -1, 0, 1, 2].some((a) => [-2, -1, 0, 1, 2].some((c) => lid(x + a * r, z + c * r)))) continue;
     const q = top(ix, iz); for (const d of [1, 2]) if (q > 2 && !reg[I(ix, q - d, iz)] && Y(q - d) > 0.585) reg[I(ix, q - d, iz)] = 1; }
 

@@ -45,7 +45,7 @@ function details(K) {
   const { reg, I, X, Y, Zp, GX, GY, GZ, r, C, KF, KR, sideKit, upper, plain } = K, T = formTools(K), { mapF, mapB, back } = T;
   const J = (iy) => col(Y(iy)), full = Math.abs(r - V) < 1e-6;
   const lamp = lampLayers(K, V), pocket = pocketTool(K, T);
-  closeSheet(K, 15.5 * V, 3.0, 4.26, 0.5);
+  closeSheet(K, 15.5 * V, 2.5, 4.26, 0.5);
 
   if (!KF) {
     // Zwei flache Einlässe neben der Nummernschild-Blende, dahinter Gitter; kleine Öffnung unter dem Blinker
@@ -123,7 +123,7 @@ function grooves(K) {
   const chip = (za, zb, y, id) => { for (const s of [1, -1]) for (let iz = 0; iz < GZ; iz++) if (Zp(iz) > za && Zp(iz) < zb) { const iy = Math.floor(y / r), ix = outer(iy, iz, s); if (ix >= 0 && K.bodyIds.has(g.get(ix, iy, iz))) { if (id === C.GAP) { groove(ix, iy, iz, [-s, 0, 0], C.PAINT2); } else g.set(ix, iy, iz, id); } } };
   chip(1.52, 1.69, 0.6, C.GAP); chip(2.96, 3.0, 0.52, C.CALIPER); chip(3.0, 3.08, 0.52, C.CHROME);
   // Haube und Kofferraumdeckel
-  if (!lidOpen) rim((x, z) => inLid(Math.abs(x), z), 3.0, 4.26);
+  if (!lidOpen) rim((x, z) => inLid(Math.abs(x), z), 2.4, 4.26);
   rim((x) => Math.abs(x) < 0.68, 0.12, 0.84);
   // Blende mit rundem Rahmen in der Mitte der Schürze
   if (!KF) for (let iy = 1; iy < GY; iy++) for (let ix = 0; ix < GX; ix++) { const c = col(X(ix)), j = J(iy); if (c > 5 || j < 3 || j > 7 || !((c === 5) !== (j === 3 || j === 7))) continue;

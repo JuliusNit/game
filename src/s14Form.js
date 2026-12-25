@@ -147,7 +147,7 @@ export function s14Grooves(K) {
   // Haube und Heckklappe
   const rim = (lid, z0, z1) => { for (let iz = 1; iz < GZ - 1; iz++) for (let ix = 1; ix < GX - 1; ix++) { const x = X(ix), z = Zp(iz); if (z < z0 || z > z1 || lid(x, z) || !(lid(x + r, z) || lid(x - r, z) || lid(x, z + r) || lid(x, z - r))) continue;
     const iy = topOf(ix, iz); if (iy > 0) groove(ix, iy, iz, [0, -1, 0]); } };
-  if (!lidOpen) rim((x, z) => inLid(Math.abs(x), z), 2.9, 4.4);
+  if (!lidOpen) rim((x, z) => inLid(Math.abs(x), z), 2.6, 4.4);
   rim((x, z) => Math.abs(x) < 0.655 && z < 0.6, 0.05, 0.7);
   // Scheibenwischer: dunkle Linie auf der Scheibe
   const arm = (xa, za, xb, zb) => { for (let i = 0; i <= 40; i++) { const ix = Math.floor((xa + (xb - xa) * i / 40) / r + GX / 2), iz = Math.floor((za + (zb - za) * i / 40 + PAD) / r), iy = topOf(ix, iz); if (iy > 0 && g.get(ix, iy, iz) === C.GLASS) g.set(ix, iy, iz, C.HEATER); } };

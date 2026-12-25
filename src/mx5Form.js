@@ -50,7 +50,7 @@ function details(K) {
   // … und Stufen im dünnen Blech bis zur tieferen Nachbarsäule hinunter schließen
   { const t = new Int16Array(GX * GZ); for (let iz = 0; iz < GZ; iz++) for (let ix = 0; ix < GX; ix++) t[ix + GX * iz] = oben(ix, iz);
     for (let iz = 1; iz < GZ - 1; iz++) for (let ix = 1; ix < GX - 1; ix++) { const h = t[ix + GX * iz]; if (!h) continue; for (const [a, c] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const n = t[ix + a + GX * (iz + c)]; if (n && h - n < 6) for (let q = n + 1; q < h; q++) if (!reg[I(ix, q, iz)]) reg[I(ix, q, iz)] = 1; } } }
-  closeSheet(K, 12.5 * V, 2.55, 3.74, 0.42);
+  closeSheet(K, 12.5 * V, 2.2, 3.74, 0.42);
 
   // --- Front: das „Lächeln“, 5 Voxel tief, hinten der Kühler mit Lamellen ---
   if (!KF) pocket(mapF, (c, j) => (j >= 3 && j <= 6 && c <= [6, 8, 8, 7][j - 3] ? [c % 2 ? C.IC : C.HUB, 5] : null));
@@ -112,7 +112,7 @@ function grooves(K) {
   if (!KR) face(10, 0.8, -1);
   face(15, 0.56, -1);
   // Haube und Kofferraumdeckel
-  if (!lidOpen) rim((x, z) => inLid(Math.abs(x), z), 2.5, 3.8);
+  if (!lidOpen) rim((x, z) => inLid(Math.abs(x), z), 2.1, 3.8);
   rim((x) => Math.abs(x) < 0.54, 0.1, 0.72); rim((x, z) => Math.abs(x) < 0.54 && z < 0.72, 0.6, 0.76);
   // Emblem auf der Nase, Scheibenwischer flach auf der Scheibe
   const nose = Math.floor((3.86 + PAD) / r); for (const ix of [GX / 2 - 1, GX / 2]) { const iy = topOf(ix, nose); if (iy > 0) g.set(ix, iy, nose, C.CHROME); }

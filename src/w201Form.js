@@ -10,7 +10,7 @@ export const W201 = {
   head: 'none', tail: 'none', grille: 'none', lamp: { x0: 0.25, x1: 0.85, top: 0.5417, bot: 0.375 }, rim: 'gulli', tips: 'single', tipSet: [[[0.4, 0.062], [0.55, 0.062]], [1]], tipY: 0.0625, tipZ: 0.05, tipEnd: 0.2, spoiler: 'form', bay: 'front', lens: 0xc6d2da, tailLens: 0x8a1216, glass: 0x27323a, seat: 0x24262a,
   archTrim: 0, sill: 0.02, round: 0.06, crown: 0.035, cornerBoost: 0.03, dome: DOME, rcF: 0.2, roofCrown: 0.032, endR: 0.1, endRr: 0.1, hoodNose: 0.14,
   // Bug mit Grill und Scheinwerfern bleibt beim Öffnen der Haube an der Karosserie
-  lampCell: (ax, y, z) => y > 0.37 && (z > 4.18 || (z > 4.08 && (ax < 0.3 || y < 0.55))), frontRecess: true,
+  lampCell: (ax, y, z) => y > 0.37 && z > 4.08 && (ax < 0.3 || y < 0.5417), frontRecess: true,
   plan: [[0, 0.862], [4.42, 0.862]],
   // Drei Stufen wie am Blech: Beplankung unten (bis 0,33), Tür, darüber die eingezogene Schulter über der Lichtkante (0,625)
   sect: [[0, 0], [0.333, 0], [0.334, 0.042], [0.625, 0.042], [0.626, 0.084], [0.9, 0.095]],
@@ -64,7 +64,7 @@ function details(K) {
 
   // Fugengrund der Haube: wo das Blech über den Radhäusern nur eine Lage dick ist, kommt eine zweite darunter
   const top = (ix, iz) => { let q = GY - 1; while (q > 0 && !reg[I(ix, q, iz)]) q--; return J(q) > 8 ? q : 0; };
-  for (let iz = 1; iz < GZ - 1; iz++) if (Zp(iz) > 3.1 && Zp(iz) < 4.27) for (let ix = 1; ix < GX - 1; ix++) { const x = X(ix), z = Zp(iz);
+  for (let iz = 1; iz < GZ - 1; iz++) if (Zp(iz) > 2.9 && Zp(iz) < 4.27) for (let ix = 1; ix < GX - 1; ix++) { const x = X(ix), z = Zp(iz);
     if (K.inLid(Math.abs(x), z) || ![-2, -1, 0, 1, 2].some((a) => [-2, -1, 0, 1, 2].some((c) => K.inLid(Math.abs(x + a * r), z + c * r)))) continue;
     const q = top(ix, iz); for (const d of [1, 2]) if (q > 2 && !reg[I(ix, q - d, iz)] && Y(q - d) > 0.54) reg[I(ix, q - d, iz)] = 1; }
 
@@ -170,7 +170,7 @@ function grooves(K) {
   // Haube und Kofferraumdeckel
   const rim = (lid, z0, z1) => { for (let iz = 1; iz < GZ - 1; iz++) for (let ix = 1; ix < GX - 1; ix++) { const x = X(ix), z = Zp(iz); if (z < z0 || z > z1 || lid(x, z) || !(lid(x + r, z) || lid(x - r, z) || lid(x, z + r) || lid(x, z - r))) continue;
     const iy = topOf(ix, iz); if (iy > 0) groove(ix, iy, iz, [0, -1, 0], C.PAINT2, true); } };
-  if (!lidOpen) rim((x, z) => inLid(Math.abs(x), z), 3.1, 4.17);
+  if (!lidOpen) rim((x, z) => inLid(Math.abs(x), z), 2.8, 4.17);
   rim((x) => Math.abs(x) < 0.71, 0.1, 0.62);
   for (let iy = 13; iy < 18; iy++) for (let ix = 1; ix < GX - 1; ix++) { if (!full || col(X(ix)) !== 17) continue; for (let iz = 0; iz < 20; iz++) if (g.get(ix, iy, iz)) { groove(ix, iy, iz, [0, 0, 1]); break; } }   // Deckelfuge läuft am Heck herunter
   // Stern auf dem Grillrahmen

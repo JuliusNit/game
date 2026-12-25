@@ -179,7 +179,7 @@ function grooves(K) {
     g.set(ix + s, 21, iz, C.CHROME); if (i > 0 && i < 4 && reg[I(q, 20, iz)] === 1) { g.set(q, 20, iz, 0); g.set(q - s, 20, iz, C.TRIM); } }
   // Haubenfuge
   const lid = (x, z) => inLid(Math.abs(x), z);
-  if (!lidOpen) for (let iz = 1; iz < GZ - 1; iz++) for (let ix = 1; ix < GX - 1; ix++) { const x = X(ix), z = Zp(iz); if (z < 3.6 || lid(x, z) || !(lid(x + r, z) || lid(x - r, z) || lid(x, z + r) || lid(x, z - r))) continue;
+  if (!lidOpen) for (let iz = 1; iz < GZ - 1; iz++) for (let ix = 1; ix < GX - 1; ix++) { const x = X(ix), z = Zp(iz); if (z < 3.3 || lid(x, z) || !(lid(x + r, z) || lid(x - r, z) || lid(x, z + r) || lid(x, z - r))) continue;
     const iy = topOf(ix, iz); if (iy > 0) groove(ix, iy, iz, [0, -1, 0]); }
   // Zwei Wischer, flach auf der Scheibe
   const arm = (xa, za, xb, zb) => { for (let i = 0; i <= 60; i++) { const ix = Math.floor((xa + (xb - xa) * i / 60) / r + GX / 2), iz = Math.floor((za + (zb - za) * i / 60 + PAD) / r), iy = topOf(ix, iz); if (iy > 0 && g.get(ix, iy, iz) === C.GLASS) g.set(ix, iy, iz, C.HEATER); } };

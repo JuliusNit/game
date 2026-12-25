@@ -175,7 +175,7 @@ function grooves(K) {
   // Hauben: Fuge rundum, Tankdeckel oben auf dem linken Kotflügel
   const rim = (lid, z0, z1, back = C.PAINT2) => { for (let iz = 1; iz < GZ - 1; iz++) for (let ix = 1; ix < GX - 1; ix++) { const x = X(ix), z = Zp(iz); if (z < z0 || z > z1 || lid(x, z) || !(lid(x + r, z) || lid(x - r, z) || lid(x, z + r) || lid(x, z - r))) continue;
     const iy = topOf(ix, iz); if (iy > 0) groove(ix, iy, iz, [0, -1, 0], back); } };
-  rim((x, z) => inLid(Math.abs(x), z), 2.88, 4.16);
+  rim((x, z) => inLid(Math.abs(x), z), 2.6, 4.16);
   if (!lidOpen) rim((x, z) => inLid(Math.abs(x), z, 'rear'), 0.1, 0.7);
   rim((x, z) => x > 0.6 && x < 0.71 && z > 2.97 && z < 3.1, 2.8, 3.2);
   // Schwarzes Lüftungsgitter vor der Scheibe, eingelassen

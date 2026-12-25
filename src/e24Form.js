@@ -124,7 +124,7 @@ function details(K) {
 
   // Fugengrund der Haube: über den Radhäusern ist das Blech nur eine Lage dick, dort kommt eine zweite darunter
   const topOf = (ix, iz) => { let q = GY - 1; while (q > 0 && !reg[I(ix, q, iz)]) q--; return q; };
-  for (let iz = 1; iz < GZ - 1; iz++) if (Zp(iz) > 3.3 && Zp(iz) < 4.6) for (let ix = 2; ix < GX - 2; ix++) { const x = X(ix), z = Zp(iz), lid = (a, c) => K.inLid(Math.abs(a), c);
+  for (let iz = 1; iz < GZ - 1; iz++) if (Zp(iz) > 3.1 && Zp(iz) < 4.6) for (let ix = 2; ix < GX - 2; ix++) { const x = X(ix), z = Zp(iz), lid = (a, c) => K.inLid(Math.abs(a), c);
     if (lid(x, z) || ![-2, -1, 0, 1, 2].some((a) => [-2, -1, 0, 1, 2].some((c) => lid(x + a * r, z + c * r)))) continue;
     const q = topOf(ix, iz); for (const d of [1, 2]) if (q > 2 && !reg[I(ix, q - d, iz)] && Y(q - d) > 0.58) reg[I(ix, q - d, iz)] = 1; }
 

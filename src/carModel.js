@@ -2,6 +2,7 @@
 // in beliebiger Auflösung voxelisiert – Spielerauto 0,0625 m (16 Voxel pro Meter),
 // Verkehr/Polizei 0,125 m. Mehrere Karosserien (Autohaus), Tuning ändert die Optik.
 import * as THREE from 'three';
+import { haubeVon } from './hauben.js';
 import { VoxGrid, geometriesToGroup } from './voxel.js';
 import { vehicleLightPlanes } from './effects.js';
 import { prepareEngine, nitroBottleMesh, strutMesh, gearboxMesh } from './partsModel.js';
@@ -306,7 +307,8 @@ export function buildCarModel(st, opts = {}) {
   // hinten an der Scheibenfuge, vorne vor der Nasenrundung (Bug, Grill und Scheinwerfer bleiben Karosserie),
   // bei Klappscheinwerfern zwischen den Deckeln. kind: 'front' = Fronthaube, 'rear'/'mid' = Motordeckel hinten.
   const lidHW = (z) => { if (b.lid) return prof(b.lid, z); let h = planHW(b, z, b.cornerBoost ?? 0.22) - (b.hoodSide ?? 0.15); if (b.head === 'popup' && z > b.L - 0.66) h = Math.min(h, b.W / 2 - 0.5); return h; };
-  const inLid = (ax, z, kind = 'front') => ax < lidHW(z) && (kind === 'front'
+  const haube = b.form ? haubeVon(b.form) : null;   // echter Umriss: biegt sich um die Scheibe, Klappscheinwerfer ausgeschnitten
+  const inLid = (ax, z, kind = 'front') => kind === 'front' && haube ? haube.innen(ax, z) : ax < lidHW(z) && (kind === 'front'
     ? z > z3 + 0.07 + r * 0.5 && z < b.L - (b.endR ?? 0.1) - (b.hoodNose ?? 0.03)
     : z < z0 - 0.06 - r * 0.5 && z > (kind === 'mid' ? 0.3 : (b.endRr ?? b.endR ?? 0.1) + 0.04));
   const trunkKind = bayKind === 'front' ? 'rear' : 'front';
@@ -403,7 +405,7 @@ export function buildCarModel(st, opts = {}) {
           const tub = ad < WR + AIR + 0.04 && ax > wellX - Math.max(0, ad - WR) * 0.6; // runde Radhausschale
           const apron = ax > wellX - 0.06 && y < topX - 0.1 && y > yc + WR - 0.05 && Math.abs(z - zA) < WR + 0.35; // Federbein-Blech
           const floor = y <= 0.12 + Math.max(0, ax - (hw - 0.5)) * 0.4;        // Boden mit runder Kante
-          const lip = !st.noHood && y > topX - 2 * r - 0.015 && !inLid(ax, z, bayKind);  // Kotflügel-/Bugkante neben der Haube bleibt
+          const lip = y > topX - 2 * r - 0.015 && !inLid(ax, z, bayKind);  // Kotflügel-/Bugkante neben der Haube bleibt
           if (floor) v = 100 + C.TRIM;
           else if (!(tower || tub || apron || lip)) v = 0;
         }
@@ -677,6 +679,10 @@ export function buildCarModel(st, opts = {}) {
   const lampOn = !!b.lamp && !police && !traffic;
   const keep = [];   // Zellen fertiger Bauteile (Scheinwerfer R34), die der Motorraum nicht überschreiben darf
   if (b.form && !police && !traffic) FORMS[b.form].details({ F: b.vox24 ? LP : undefined, keep, inLid, bay, reg, I, X, Y, Zp, GX, GY, GZ, r, C, b, KF, KR, KFe, sideKit, upper, pput: lput, st, PAD, archEdge, plain: opts._noBore });
+  // Fugengrund der Haube: über den Radhäusern ist das Blech nur eine Lage dick, ohne zweite Lage würde die Fuge dort unterbrochen
+  if (haube && !police && !traffic) for (let iz = 1; iz < GZ - 1; iz++) for (let ix = 1; ix < GX - 1; ix++) { const ax = Math.abs(X(ix)), z = Zp(iz);
+    if (z < z3 - 0.5 || inLid(ax, z) || !(inLid(ax - r, z) || inLid(ax + r, z) || inLid(ax, z - r) || inLid(ax, z + r))) continue;
+    let iy = GY - 1; while (iy > 2 && !reg[I(ix, iy, iz)]) iy--; if (iy > 2 && reg[I(ix, iy, iz)] === 1 && !reg[I(ix, iy - 1, iz)]) reg[I(ix, iy - 1, iz)] = 1; }
   else if (lampOn) {
     // Scheinwerfer Voxel für Voxel als Raster (b.lamp.grid, Spalte 0 = außen, Zeile 0 = oben), echt eingelassen:
     //   G Glas vor dunklem Gehäuse, H dunkles Gehäuse, L Linse (hellgrau, steht vor), R Chrom-Reflektor,
@@ -812,7 +818,7 @@ export function buildCarModel(st, opts = {}) {
   // Weitere Haubenformen: Lufteinlässe (Cowl-Induction, NACA, Doppelhutze) und Luftauslässe (GT-Entlüfter)
   const hz0 = z3 + 0.12, hz1 = b.L - 0.32;                                         // Haubenbereich (vorn bis Schlossträger)
   const carve = (x, z, depth, bottomId) => {                                         // Haubenhaut an (x, z) um depth Voxel vertiefen
-    const ix = IXc(x), iz = IZc(z), iy = topCell(ix, iz); if (iy < 3) return;
+    const ix = IXc(x), iz = IZc(z), iy = topCell(ix, iz); if (iy < 3 || !inLid(Math.abs(X(ix)), Zp(iz))) return;
     for (let k = 0; k < depth; k++) reg[I(ix, iy - k, iz)] = 0;
     reg[I(ix, iy - depth, iz)] = 100 + bottomId;
   };
@@ -1179,7 +1185,7 @@ export function buildCarModel(st, opts = {}) {
     if (L === 'side') return v === 1 && eS && !eT && y > top * 0.42 && y < top * 0.42 + 0.11 && z > 0.25 && z < b.L - 0.3 ? C.LIV : 0;
     if (L === 'twotone') return v === 1 && !eT && y < top * 0.5 ? C.LIV : 0;
     if (L === 'camo') { const h = hash3(Math.floor(x / 0.25), Math.floor(y / 0.25), Math.floor(z / 0.25)); return h < 0.4 ? 0 : h < 0.75 ? C.LIV : C.LIV2; }
-    if (L === 'checker') return v === 1 && eT && z > z3 + 0.08 ? ((Math.floor(x / 0.125) + Math.floor(z / 0.125)) % 2 ? C.LIV2 : C.LABEL) : 0;
+    if (L === 'checker') return v === 1 && y > top - 0.2 && inLid(ax, z) ? ((Math.floor(x / 0.125) + Math.floor(z / 0.125)) % 2 ? C.LIV2 : C.LABEL) : 0;
     if (L === 'carbonroof') return v === 2 && eT && z > z1 - 0.02 && z < z2 + 0.02 ? ((cell(x) + cell(z)) % 2 ? C.CARBON : C.CARBON2) : 0;
     if (L === 'flames') {
       // Flammenzungen laufen von der Front nach hinten: außen Akzentfarbe, innen Gelb
@@ -1532,49 +1538,54 @@ export function buildCarModel(st, opts = {}) {
   }
   // Aufklappbare Haube: Außenhaut des geschlossenen Autos über dem Motorraum (+ 1 Lage darunter) wird ein eigenes Teil mit Scharnier an der Kabinenseite
   let hood = null;
-  if (hinge && bay) {
-    const cl = buildCarModel(st, { res: r, _grid: true, _noPoke: true });
+  if ((hinge || st.noHood) && bay) {
+    const cl = buildCarModel(st.noHood ? { ...st, noHood: false } : st, { res: r, _grid: true, _noPoke: true });
     const hg = new VoxGrid(GX, GY, GZ), CR = (ix, iy, iz) => (inG(ix, iy, iz) ? cl.reg[I(ix, iy, iz)] : 0);
     let n = 0;
-    // Haube = nur die oberen 2 Lagen; tiefer nur so weit, wie die Nachbarspalte der Haube tiefer liegt (sonst hängen Fugenwände als Zacken herunter)
-    const topC = new Int16Array(GX * GZ).fill(-1);
-    for (let iz = 0; iz < GZ; iz++) for (let ix = 0; ix < GX; ix++) for (let iy = GY - 1; iy >= 0; iy--) if (cl.g.get(ix, iy, iz) && !(cl.reg[I(ix, iy, iz)] >= 100 && onLidWing(Y(iy), Zp(iz)))) { topC[ix + iz * GX] = iy; break; }   // Flügel auf dem Deckel zählt nicht als Deckelhaut
-    const hangs = (ix, iy, iz) => { const t0 = topC[ix + iz * GX]; let lo = t0 - 1;
-      for (const [a, c] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const t = topC[ix + a + (iz + c) * GX]; if (t >= 0 && t0 - t <= 4 && inLid(Math.abs(X(ix + a)), Zp(iz + c), bayKind)) lo = Math.min(lo, t); }
-      return iy < lo; };
-    for (let iz = 0; iz < GZ; iz++) for (let ix = 0; ix < GX; ix++) for (let iy = GY - 1; iy >= 0; iy--) {
-      const k = I(ix, iy, iz), id = cl.g.get(ix, iy, iz), z = Zp(iz);
-      if (wingStay.has(k) || b.lampCell?.(Math.abs(X(ix)), Y(iy), z)) continue;
-      if (!cl.reg[k] || (reg[k] && (reg[k] < 100 || Y(iy) < topAt(b, z) - 2 * r)) || !id || !inLid(Math.abs(X(ix)), z, bayKind)) continue;
-      const exp = !CR(ix, iy + 1, iz) || !CR(ix + 1, iy, iz) || !CR(ix - 1, iy, iz) || !CR(ix, iy, iz + 1) || !CR(ix, iy, iz - 1);
-      if (!exp) continue;
-      if (CR(ix, iy + 1, iz) && Y(iy) < topAt(b, z) - 0.2) continue;               // nur die Haut oben, nicht die Seitenwände
-      if (hangs(ix, iy, iz)) continue;
-      if (hoodHole.has(ix + ',' + iz)) { g.set(ix, iy, iz, 0); continue; }   // Loch für den Lader
-      hg.set(ix, iy, iz, id); g.set(ix, iy, iz, 0); n++;
-      if (iy > 0 && !b.lampCell?.(Math.abs(X(ix)), Y(iy - 1), z) && cl.reg[I(ix, iy - 1, iz)] && !(reg[I(ix, iy - 1, iz)] && reg[I(ix, iy - 1, iz)] < 100) && !hg.get(ix, iy - 1, iz)) { hg.set(ix, iy - 1, iz, C.PAINT2); g.set(ix, iy - 1, iz, 0); }
+    // Haube = nur das Blech: je Spalte das oberste Voxel des geschlossenen Autos. An Stufen reicht es bis zur tieferen Nachbarspalte, damit keine Lücken bleiben.
+    const LAMPE = new Set([C.LENS, C.LENSG, C.LAMPL, C.LED, C.BLINK, C.BLENS, C.REVERSE, C.HOUSING, C.CHROME, C.TAIL, C.TLENS]);   // Scheinwerfer bleiben am Auto
+    const topC = new Int16Array(GX * GZ).fill(-1), blech = new Uint8Array(GX * GZ), unten = new Int16Array(GX * GZ);
+    for (let iz = 0; iz < GZ; iz++) for (let ix = 0; ix < GX; ix++) for (let iy = GY - 1; iy >= 0; iy--) { const k = I(ix, iy, iz);
+      if (!cl.g.get(ix, iy, iz) || (cl.reg[k] >= 100 && onLidWing(Y(iy), Zp(iz)))) continue;   // Flügel auf dem Deckel zählt nicht als Deckelhaut
+      topC[ix + iz * GX] = iy;
+      if (inLid(Math.abs(X(ix)), Zp(iz), bayKind) && cl.reg[k] !== 2 && !LAMPE.has(cl.reg[k] - 100) && !(bayKind === 'front' && Zp(iz) > b.L - 0.3 && [C.TRIM, C.GRILLE, C.INTAKE].includes(cl.reg[k] - 100)) && !wingStay.has(k) && !b.lampCell?.(Math.abs(X(ix)), Y(iy), Zp(iz))) blech[ix + iz * GX] = 1;
+      break; }
+    const D4 = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+    for (let iz = 1; iz < GZ - 1; iz++) for (let ix = 1; ix < GX - 1; ix++) { const q = ix + iz * GX, t = topC[q]; if (!blech[q]) continue;
+      let lo = t; for (const [a, c] of D4) { const m = q + a + c * GX; if (blech[m] && t - topC[m] <= 6) lo = Math.min(lo, topC[m]); }
+      for (let iy = t + 1; iy < GY; iy++) if (reg[I(ix, iy, iz)] !== 2 && !wingStay.has(I(ix, iy, iz)) && !(b.lidWing && onLidWing(Y(iy), Zp(iz)))) g.set(ix, iy, iz, 0);
+      for (let iy = lo; iy <= t; iy++) { const id = cl.g.get(ix, iy, iz); g.set(ix, iy, iz, 0); if (id && !hoodHole.has(ix + ',' + iz)) { hg.set(ix, iy, iz, iy === lo && lo < t ? cl.g.get(ix, t, iz) : id); n++; } }
+      unten[q] = lo;
+      // Darunter: Blech der Karosserie lackiert; über den Rädern (dort war nur eine Lage) bleibt eine Radhausschale
+      if (lo > 1) { const k = I(ix, lo - 1, iz);
+        if (reg[k] === 1 || (reg[k] && cl.reg[k] === 1 && bayKind === 'front' && Zp(iz) < bay[0])) g.set(ix, lo - 1, iz, C.PAINT2); else if (!reg[k] && !cl.reg[k] && Math.abs(X(ix)) > 0.4) g.set(ix, lo - 1, iz, C.TRIM); }
     }
+    // Einzelne Voxel, die unter der Haube frei in der Luft hingen, weg
+    for (let iz = 1; iz < GZ - 1; iz++) for (let ix = 1; ix < GX - 1; ix++) { const q = ix + iz * GX, iy = unten[q] - 1; if (!blech[q] || iy < 1 || !g.get(ix, iy, iz)) continue;
+      if (!g.get(ix + 1, iy, iz) && !g.get(ix - 1, iy, iz) && !g.get(ix, iy - 1, iz) && !g.get(ix, iy, iz + 1) && !g.get(ix, iy, iz - 1)) g.set(ix, iy, iz, 0); }
+    // Kühlergrill an der Haube (Mercedes, BMW) klappt mit hoch
+    const grill = bayKind === 'front' && haube?.grill ? (ix, iy, iz) => haube.grill(Math.abs(X(ix)), Y(iy), Zp(iz)) : null;
+    if (grill) for (let iz = 0; iz < GZ; iz++) for (let iy = 0; iy < GY; iy++) for (let ix = 0; ix < GX; ix++) { if (!grill(ix, iy, iz) || hg.get(ix, iy, iz)) continue;
+      const id = cl.reg[I(ix, iy, iz)] !== 1 && cl.g.get(ix, iy, iz); if (id) { g.set(ix, iy, iz, 0); hg.set(ix, iy, iz, id); n++; } }
+    // Rand neben der Haube (Fuge und Kante der Kotflügel) genau wie geschlossen
+    const rand = new Set();
+    for (let iz = 1; iz < GZ - 1; iz++) for (let ix = 1; ix < GX - 1; ix++) { const q = ix + iz * GX, t = topC[q]; if (t < 3 || blech[q] || !D4.some(([a, c]) => blech[q + a + c * GX])) continue;
+      for (let iy = t - 1; iy <= t + 1; iy++) { const k = I(ix, iy, iz); if (cl.reg[k] === 2 || grill?.(ix, iy, iz)) continue; g.set(ix, iy, iz, cl.g.get(ix, iy, iz)); rand.add(k); } }
     // Rest der Karosserie wie beim geschlossenen Auto (Scheinwerfer, Kanten bleiben exakt gleich); nur neu freigelegte Zellen (Motorraum-Wände) und Anbauteile aus dem offenen Bau
-    const cut = (ix, iy, iz) => inG(ix, iy, iz) && cl.reg[I(ix, iy, iz)] && !(reg[I(ix, iy, iz)] && reg[I(ix, iy, iz)] < 100) && !hg.get(ix, iy, iz);
-    // Wände der Haubenfuge: Zellen neben einer Rille (Karosserie, aber herausgenommen) wie geschlossen, sonst schaut man durch die Fuge in den Motorraum
-    const rille = (ix, iy, iz) => inG(ix, iy, iz) && cl.reg[I(ix, iy, iz)] === 1 && !cl.g.get(ix, iy, iz), wand = new Set();
-    if (b.fugeWand) for (let iz = 1; iz < GZ - 1; iz++) { const z = Zp(iz); if (z < bay[0] - 0.1 || z > bay[1]) continue;
-      for (let ix = 1; ix < GX - 1; ix++) for (let iy = 1; iy < GY - 1; iy++) { const k = I(ix, iy, iz);
-        if (cl.reg[k] !== 1 || !cl.g.get(ix, iy, iz) || hg.get(ix, iy, iz) || (reg[k] >= 100 && inLid(Math.abs(X(ix)), z, bayKind)) || Y(iy) < topAt(b, z) - 5 * r) continue;
-        if (!(rille(ix + 1, iy, iz) || rille(ix - 1, iy, iz) || rille(ix, iy + 1, iz) || rille(ix, iy, iz + 1) || rille(ix, iy, iz - 1))) continue;
-        wand.add(k); if (!reg[k] && inLid(Math.abs(X(ix)), z, bayKind)) { hg.set(ix, iy, iz, cl.g.get(ix, iy, iz)); g.set(ix, iy, iz, 0); } else g.set(ix, iy, iz, cl.g.get(ix, iy, iz)); } }
+    const cut = (ix, iy, iz) => inG(ix, iy, iz) && cl.reg[I(ix, iy, iz)] && !(reg[I(ix, iy, iz)] && reg[I(ix, iy, iz)] < 100);
+    const rille = (ix, iy, iz) => inG(ix, iy, iz) && cl.reg[I(ix, iy, iz)] === 1 && !cl.g.get(ix, iy, iz);
     for (let iz = 0; iz < GZ; iz++) for (let iy = 0; iy < GY; iy++) for (let ix = 0; ix < GX; ix++) {
-      const k = I(ix, iy, iz), v = reg[k];
-      if (wand.has(k)) continue;
+      const k = I(ix, iy, iz), v = reg[k], q = ix + iz * GX;
+      if (rand.has(k) || hg.get(ix, iy, iz) || (blech[q] && iy >= unten[q] - 1) || grill?.(ix, iy, iz)) continue;
+      const lampe = b.lampCell?.(Math.abs(X(ix)), Y(iy), Zp(iz));
       if (v >= 100 && !cl.reg[k] && Y(iy) > topAt(b, Zp(iz)) - 3 * r && !hoodHole.has(ix + ',' + iz)) { g.set(ix, iy, iz, 0); continue; } // Motorraum-Teile, die über die geschlossene Haube ragen
-      if (cl.reg[k] && !v && !hg.get(ix, iy, iz) && b.lampCell?.(Math.abs(X(ix)), Y(iy), Zp(iz))) { g.set(ix, iy, iz, cl.g.get(ix, iy, iz)); continue; } // Scheinwerfer vollständig wie geschlossen
-      if (v && !cl.reg[k] && b.lampCell?.(Math.abs(X(ix)), Y(iy), Zp(iz))) { g.set(ix, iy, iz, 0); continue; } // bei geschlossener Haube ist hier Luft (z. B. Frontträger im Scheinwerfer)
-      if (!v || !cl.reg[k] || hg.get(ix, iy, iz)) continue;
-      if (v >= 100) { if (cl.reg[k] >= 100 || (b.fugeWand && (rille(ix, iy, iz) || rille(ix, iy + 1, iz)))) g.set(ix, iy, iz, cl.g.get(ix, iy, iz)); continue; } // Anbauteile wie Leuchten: wie geschlossen
+      if (cl.reg[k] && !v && lampe) { g.set(ix, iy, iz, cl.g.get(ix, iy, iz)); continue; } // Scheinwerfer vollständig wie geschlossen
+      if (v && !cl.reg[k] && lampe) { g.set(ix, iy, iz, 0); continue; } // bei geschlossener Haube ist hier Luft (z. B. Frontträger im Scheinwerfer)
+      if (!v || !cl.reg[k]) continue;
+      const shown = !CR(ix + 1, iy, iz) || !CR(ix - 1, iy, iz) || !CR(ix, iy + 1, iz) || !CR(ix, iy - 1, iz) || !CR(ix, iy, iz + 1) || !CR(ix, iy, iz - 1);   // beim geschlossenen Auto von außen sichtbar
+      if (v >= 100) { if (shown || cl.reg[k] >= 100 || (b.fugeWand && (rille(ix, iy, iz) || rille(ix, iy + 1, iz)))) g.set(ix, iy, iz, cl.g.get(ix, iy, iz)); continue; } // Anbauteile wie Leuchten: wie geschlossen
       const fresh = cut(ix + 1, iy, iz) || cut(ix - 1, iy, iz) || cut(ix, iy + 1, iz) || cut(ix, iy - 1, iz) || cut(ix, iy, iz + 1) || cut(ix, iy, iz - 1);
-      const shown = !CR(ix + 1, iy, iz) || !CR(ix - 1, iy, iz) || !CR(ix, iy + 1, iz) || !CR(ix, iy - 1, iz) || !CR(ix, iy, iz + 1) || !CR(ix, iy, iz - 1);
       if (!fresh || shown) g.set(ix, iy, iz, cl.g.get(ix, iy, iz));
-      if (b.lidClean && v === 1 && hg.get(ix, iy + 1, iz) && g.get(ix, iy, iz) === C.TRIM) g.set(ix, iy, iz, upper);   // Blech unter der Haube lackiert, keine dunklen Flecken
     }
     if (b.lidWing) for (let iz = 0; Zp(iz) < z0; iz++) for (let iy = 0; iy < GY; iy++) for (let ix = 0; ix < GX; ix++) if (cl.reg[I(ix, iy, iz)] >= 100 && !wingStay.has(I(ix, iy, iz)) && cl.g.get(ix, iy, iz) && onLidWing(Y(iy), Zp(iz))) { hg.set(ix, iy, iz, cl.g.get(ix, iy, iz)); g.set(ix, iy, iz, 0); }
     if (n) { // Nichts darf schweben: lose Reste der Haube gehen an die Karosserie, lose Reste der Karosserie (Kanten über den Scheinwerfern) an die Haube – je nachdem, woran sie hängen
@@ -1591,19 +1602,22 @@ export function buildCarModel(st, opts = {}) {
         for (const q of parts(hg)) { if ((pass && !touch(g, q)) || (b.lidWing && q.length > 40)) continue;   // 964: Deckelhaut und Flügel sind beides große Stücke des Deckels
           for (const [x, y, w] of q) { g.set(x, y, w, cl.g.get(x, y, w) || hg.get(x, y, w)); hg.set(x, y, w, 0); } moved++; }
         for (const q of parts(g)) { if (q.length > 14 || !q.every(([x, y, w]) => cl.reg[I(x, y, w)] && Y(y) > topAt(b, Zp(w)) - 0.25)) continue;
-          const t = touch(hg, q); if (!t && pass < 3) continue;
+          const t = touch(hg, q) && !q.every(([x, y, w]) => blech[x + w * GX] && y < unten[x + w * GX]); if (!t && pass < 3) continue;
           for (const [x, y, w] of q) { if (t) hg.set(x, y, w, g.get(x, y, w)); g.set(x, y, w, 0); } moved++; }
         if (!moved && pass < 3) pass = 2;
       }
     }
     if (n) {
-      const front = bayKind === 'front', zh = front ? bay[0] : bay[1];
+      if (opts._haube) return { hg, g, cl, reg, C, m: { GX, GY, GZ, r, PAD, L: b.L } };   // tools/haubecheck.mjs
+      // Scharnier an den hinteren Ecken (Motordeckel: vordere Kante), damit beim Öffnen nichts in die Karosserie taucht
+      const front = bayKind === 'front'; let zh = front ? 99 : -99, yh = 0;
+      for (let iz = 0; iz < GZ; iz++) for (let iy = 0; iy < GY; iy++) for (let ix = 0; ix < GX; ix++) if (hg.get(ix, iy, iz) && !(b.lidWing && onLidWing(Y(iy), Zp(iz)))) { const z = Zp(iz); if (front ? z < zh : z > zh) { zh = z; yh = 0; } if (z === zh) yh = Math.max(yh, Y(iy)); }
       const pivot = new THREE.Group();
-      pivot.position.set(0, topAt(b, zh) + r, zh - zc);
+      pivot.position.set(0, yh, zh - zc);
       const m = geometriesToGroup(hg.mesh(pal, r, offset, true, [0.38, 0.6, 0.8, 1.0]), { receiveShadow: false });
       m.position.set(0, -pivot.position.y, -pivot.position.z);
-      pivot.add(m); body.add(pivot);
-      hood = { pivot, dir: front ? -1 : 1, max: front ? 1.15 : 1.0, set(t) { pivot.rotation.x = this.dir * this.max * t; } };
+      pivot.add(m); if (!st.noHood) body.add(pivot);
+      if (!st.noHood) hood = { pivot, dir: front ? -1 : 1, max: front ? 1.15 : 1.0, set(t) { pivot.rotation.x = this.dir * this.max * t; } };
     }
   }
   // Aufklappbarer Kofferraumdeckel (Garage, Nitro eingebaut): Außenhaut des geschlossenen Autos über dem Kofferraum
