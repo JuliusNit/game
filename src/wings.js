@@ -37,17 +37,17 @@ export function buildWing(kind, c) {
     set(...p, id);
     for (let s = 0; s < S; s++) { let m = -1, best = 9; for (let x = 0; x < 3; x++) if (t[x] < N[x] && (t[x] + 0.5) / N[x] < best) { best = (t[x] + 0.5) / N[x]; m = x; } p[m] += Math.sign(d[m]); t[m]++; set(...p, id); }
   };
-  const body = (i, k) => { for (let j = 5; j > -9; j--) if (c.at(cx(i), cy(j), cz(k))) return j; return null; };
+  const body = (i, k) => { for (let j = c.bed ? -4 : 5; j > (c.bed ? -D : -9); j--) if (c.at(cx(i), cy(j), cz(k))) return j; return null; };
   const kMax = Math.max(5, Math.min(10, Math.floor((c.z0 - 0.12) / Q) - 1));    // Füße enden vor der Heckscheibe
   // Platz für einen 3 Voxel breiten Fuß suchen: [i, k hinten, k vorn], überall Blech darunter, möglichst nah an der Wunschstelle
-  // (hinten abgerundetes Heck: Fuß beginnt weiter vorn; Pickup: Bordwand statt Ladefläche)
+  // (hinten abgerundetes Heck: Fuß beginnt weiter vorn; Pickup: Boden der Ladefläche hinter der Heckklappe)
   const seat = (want) => {
-    let best = [want, 2, kMax], bl = 0;
+    let best = [want, 2, kMax, 0], bl = 0;   // letzte Zahl: Höhe der Fußplatte (0 = auf dem Deckel, Pickup: Boden der Ladefläche)
     for (let d = 0; d < 16 && bl < 6; d++) for (const i of d ? [want - d, want + d] : [want]) {
       if (i < 4 || i > n - 1 || bl >= 6) continue;
       const t = []; for (let k = 0; k <= kMax; k++) t.push(Math.min(...[i - 1, i, i + 1].map((q) => body(q, k) ?? -99)));
-      const ref = Math.max(...t); if (ref < -5) continue;
-      for (let k = 0, k0 = 0; k <= kMax; k++) { if (t[k] < ref - 4) { k0 = k + 1; continue; } if (k - k0 + 1 > bl) { bl = k - k0 + 1; best = [i, k0, k]; } }
+      const ref = Math.max(...t); if (ref < (c.bed ? -90 : -5)) continue;
+      for (let k = 0, k0 = 0; k <= kMax; k++) { if (t[k] < ref - 4) { k0 = k + 1; continue; } if (k - k0 + 1 > bl) { bl = k - k0 + 1; best = [i, k0, k, c.bed ? ref + 1 : 0]; } }
     }
     return best;
   };
@@ -60,10 +60,10 @@ export function buildWing(kind, c) {
     blade(n, () => -2, kf, (i, k) => arch(i) + [3, 2, 1, 1, 0, 0, 0][k + 2 > 6 ? 6 : k + 2] - (k > 6 ? 1 : 0), twill);
     const e = arch(n);
     plate(n + 1, [[-3, e], [9, e - 4], [11, e - 4], [11, e], [-1, e + 6], [-3, e + 6]], twill);
-    const [i0, kr, kv] = seat(9);
-    for (let i = i0 - 1; i <= i0 + 1; i++) for (let k = kr; k <= kv; k++) foot(i, k, 0, C.CARBON);   // Fußplatte
-    for (let j = 1; j < arch(i0); j++) { set(i0, j, kr + 1, C.CARBON); set(i0, j, kr + 2, C.CARBON); }         // senkrechte Stütze
-    rod([i0, arch(i0) - 2, kr + 3], [i0, 1, kv], C.CARBON); rod([i0, arch(i0) - 3, kr + 3], [i0, 1, kv - 1], C.CARBON);   // Strebe nach vorn
+    const [i0, kr, kv, f] = seat(9);
+    for (let i = i0 - 1; i <= i0 + 1; i++) for (let k = kr; k <= kv; k++) foot(i, k, f, C.CARBON);   // Fußplatte
+    for (let j = f + 1; j < arch(i0); j++) { set(i0, j, kr + 1, C.CARBON); set(i0, j, kr + 2, C.CARBON); }         // senkrechte Stütze
+    rod([i0, arch(i0) - 2, kr + 3], [i0, f + 1, kv], C.CARBON); rod([i0, arch(i0) - 3, kr + 3], [i0, f + 1, kv - 1], C.CARBON);   // Strebe nach vorn
     set(i0 + 1, arch(i0) - 2, kr + 2, C.CHROME); set(i0 - 1, arch(i0) - 2, kr + 2, C.CHROME);                   // Schraube
   } else if (kind === 'alu') {
     const J = 8, low = [2, 2, 1, 1, 0, 0, 0, 0, 0], up = [3, 2, 1, 1, 0];
@@ -71,22 +71,22 @@ export function buildWing(kind, c) {
     blade(n, () => -6, () => -2, (i, k) => J + 4 + up[k + 6], trim);                                       // zweites Blatt dahinter und höher, mit Spalt
     plate(n + 1, [[-7, J + 1], [7, J - 3], [10, J - 3], [10, J + 1], [-4, J + 9], [-7, J + 9]], trim);
     for (const [k, j] of [[-5, J + 6], [-3, J + 4], [2, J + 1], [7, J]]) set(n + 2, j, k, C.CHROME);        // Schrauben außen
-    const [i0, kr, kv] = seat(10), t = J - 1;
-    for (const k of [kr, kr + 1, kv - 1, kv]) for (let i = i0 - 1; i <= i0 + 1; i++) foot(i, k, i === i0 ? 1 : 0, C.TRIM);   // zwei Klemmfüße
+    const [i0, kr, kv, f] = seat(10), t = J - 1;
+    for (const k of [kr, kr + 1, kv - 1, kv]) for (let i = i0 - 1; i <= i0 + 1; i++) foot(i, k, f + (i === i0 ? 1 : 0), C.TRIM);   // zwei Klemmfüße
     for (let k = 2; k <= 6; k++) set(i0, t, k, C.TRIM);                                                    // Kopf unter dem Blatt
     const km = Math.round((kr + kv) / 2) - 1;
-    rod([i0, t - 1, 2], [i0, 1, kr], C.TRIM); rod([i0, t - 1, 3], [i0, 1, km], C.TRIM); rod([i0, t - 1, 5], [i0, 1, kv], C.TRIM); rod([i0, t - 1, 6], [i0, 2, kv], C.TRIM);
-    for (let k = kr; k <= kv; k++) set(i0, 1, k, C.TRIM);                                                  // Steg unten
-    for (const k of [kr, kv]) set(i0 + 1, 1, k, C.CHROME);
+    rod([i0, t - 1, 2], [i0, f + 1, kr], C.TRIM); rod([i0, t - 1, 3], [i0, f + 1, km], C.TRIM); rod([i0, t - 1, 5], [i0, f + 1, kv], C.TRIM); rod([i0, t - 1, 6], [i0, f + 2, kv], C.TRIM);
+    for (let k = kr; k <= kv; k++) set(i0, f + 1, k, C.TRIM);                                                  // Steg unten
+    for (const k of [kr, kv]) set(i0 + 1, f + 1, k, C.CHROME);
     set(i0 + 1, t, 4, C.CHROME);
   } else if (kind === 'clubsport') {
     const J = 11;
     blade(n, () => -4, () => 5, (i, k) => J + (k < -3 ? 2 : k < -1 ? 1 : 0), twill);
     plate(n + 1, [[-5, J - 5], [7, J - 5], [7, J + 1], [5, J + 3], [-5, J + 3]], twill, (k, j) => j === J - 3 && k > -4 && k < 6 && (k + 4) % 3 !== 0);   // Langlöcher
-    const [i0, , kv] = seat(9);
-    for (let k = kv - 4; k <= kv; k++) for (let i = i0 - 1; i <= i0 + 1; i++) foot(i, k, i === i0 ? 1 : 0, C.TRIM);
+    const [i0, , kv, f] = seat(9);
+    for (let k = kv - 4; k <= kv; k++) for (let i = i0 - 1; i <= i0 + 1; i++) foot(i, k, f + (i === i0 ? 1 : 0), C.TRIM);
     // Schwert-Stützen: unten vorn auf dem Deckel, nach hinten oben unters Blatt gezogen
-    for (let j = 1; j < J; j++) { const k = Math.round(kv - 3 - (kv - 3) * j / (J - 1)); for (let q = 0; q < 4; q++) set(i0, j, k + q, C.TRIM); }
+    for (let j = f + 1; j < J; j++) { const k = Math.round(kv - 3 - (kv - 3) * (j - f) / (J - 1 - f)); for (let q = 0; q < 4; q++) set(i0, j, k + q, C.TRIM); }
   } else if (kind === 'rahmen') {
     // Nach Skizze (Julius, 2026-12-25): zwei Lochplatten längs zum Auto. Sie kommen hinten aus der Stoßstange, biegen sich als
     // Haken nach hinten und oben und tragen das Blatt; die Löcher gehen quer durch, man sieht sie von der Seite.
