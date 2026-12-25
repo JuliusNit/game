@@ -240,3 +240,14 @@ export function closeSheet(K, yMin, z0, z1, yLid, V = 1 / 24) {
     if (lid(x, z) || ![-2, -1, 0, 1, 2].some((a) => [-2, -1, 0, 1, 2].some((c) => lid(x + a * r, z + c * r)))) continue;   // 2 Voxel breit, damit der Grund an der Karosserie hängt
     const q = top(ix, iz); for (const d of [1, 2]) if (q > 2 && !reg[I(ix, q - d, iz)] && Y(q - d) > yLid) reg[I(ix, q - d, iz)] = 1; }
 }
+
+// Von den Fugen angeschnittenes Innenblech, das man von oben oder außen sieht: Wagenfarbe statt schwarzer Flecken (nicht zwischen z0 und z1 = Kabine, nur über yMin)
+export function innenblech(K, POP, { z0, z1, yMin }, V = 1 / 24) {
+  const { g, reg, I, X, Y, Zp, GX, GY, GZ, C } = K, col = (x) => Math.floor(Math.abs(x) / V + 1e-6);
+  const frei = (ix, iy, iz, a, c, e = 0) => { do { ix += a; iy += c; iz += e; if (ix < 0 || ix >= GX || iy >= GY || iz < 0 || iz >= GZ) return true; } while (!g.get(ix, iy, iz)); return false; };
+  const schacht = (ix, iz) => { const c = col(X(ix)), z = Zp(iz); return c > POP.c0 && c < POP.c1 && z > POP.z0 + V && z < POP.z1 - V; };
+  const rille = (ix, iy, iz) => !schacht(ix, iz) && [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, 0, 1], [0, 0, -1]].some(([a, c, d]) => reg[I(ix + a, iy + c, iz + d)] === 1 && !g.get(ix + a, iy + c, iz + d) && !schacht(ix + a, iz + d));   // Wände der Fugen
+  const sicht = (ix, iy, iz) => !g.get(ix, iy, iz) && !schacht(ix, iz) && (frei(ix, iy, iz, 0, 1) || frei(ix, iy, iz, X(ix) > 0 ? 1 : -1, 0) || frei(ix, iy, iz, 0, 0, 1) || frei(ix, iy, iz, 0, 0, -1));   // Luft, in die man von außen hineinsieht
+  for (let iz = 1; iz < GZ - 1; iz++) { const z = Zp(iz); if (z > z0 && z < z1) continue; for (let iy = 0; iy < GY; iy++) if (Y(iy) > yMin) for (let ix = 0; ix < GX; ix++) { const v = g.get(ix, iy, iz);
+    if (reg[I(ix, iy, iz)] === 1 && (v === C.TRIM || v === C.INTERIOR) && (rille(ix, iy, iz) || [[0, 1, 0], [X(ix) > 0 ? 1 : -1, 0, 0], [0, 0, 1], [0, 0, -1]].some(([a, c, d]) => sicht(ix + a, iy + c, iz + d)))) g.set(ix, iy, iz, C.PAINT2); } }
+}

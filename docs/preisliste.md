@@ -270,6 +270,7 @@ Preise sind bei jedem Auto gleich. Leistungs- und Fahrwerksteile, Motoren und Au
 | Mercedes 190 E 2.3 | 21.000 € |
 | Ford Mustang Fastback | 25.000 € |
 | BMW 635 CSi (E24) | 29.000 € |
+| Nissan 180SX | 44.000 € |
 | Nissan Silvia S14 | 50.000 € |
 | Mazda RX-7 (FD) | 76.000 € |
 | Nissan Skyline GT-R (R34) | 86.000 € |

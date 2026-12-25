@@ -16,6 +16,7 @@ import { R34, R34_FORM } from './r34Form.js';
 import { E24, E24_FORM } from './e24Form.js';
 import { GT500, GT500_FORM } from './gt500Form.js';
 import { F150, F150_FORM } from './f150Form.js';
+import { SX180, SX180_FORM } from './sx180Form.js';
 import { S14, s14Cabin, s14Details, s14Grooves, s14Wing, s14Mirror } from './s14Form.js';
 
 export const VS = 1 / 24; // Spielerautos: 24 Voxel pro Meter (Karosserie, Bodykit, Spoiler …)
@@ -38,6 +39,7 @@ export const BODY = {
   w201: W201, // nach Fotos ausgemessen, eigene Datei
   e24: E24, // nach Fotos ausgemessen, eigene Datei
   mustang: GT500, // nach Fotos ausgemessen, eigene Datei
+  sx180: SX180, // nach Fotos ausgemessen, eigene Datei
   s14: S14, // nach Fotos ausgemessen, eigene Datei
   rx7: RX7, // nach Fotos ausgemessen, eigene Datei
   p964: P964, // nach Fotos ausgemessen, eigene Datei
@@ -57,7 +59,7 @@ export const BODY = {
 // dem Hinterrad; gills = Kiemen hinter dem Vorderrad; flare/box/bolt = Kotflügel; wing = Flügel, wenn keiner gewählt ist.
 // Autos mit eigener Form-Datei (b.form): Kabinenfarben, Einsätze/Vertiefungen, Fugen, Serienflügel, Spiegel
 const FORMS = {
-  supra: SUPRA_FORM, r34: R34_FORM, nsx: NSX_FORM, rx7: RX7_FORM, mx5: MX5_FORM, e24: E24_FORM, w201: W201_FORM, f150: F150_FORM, gt500: GT500_FORM, p964: P964_FORM,
+  supra: SUPRA_FORM, r34: R34_FORM, nsx: NSX_FORM, rx7: RX7_FORM, mx5: MX5_FORM, e24: E24_FORM, w201: W201_FORM, f150: F150_FORM, gt500: GT500_FORM, p964: P964_FORM, sx180: SX180_FORM,
   s14: { cabin: s14Cabin, details: s14Details, grooves: s14Grooves, wing: s14Wing, mirror: s14Mirror },
 };
 export const KIT_SETS = {
@@ -1667,6 +1669,9 @@ export function buildCarModel(st, opts = {}) {
     steel: (dd, a) => [dd < 0.07 ? C.CHROME : dd > 0.15 && dd < 0.2 && Math.cos(6 * a) > 0.2 ? 0 : C.RIM, null],
     five: (dd, a, R) => [dd < 0.06 ? C.HUB : dd > R - 0.035 || sp(a, dd, 5, 0.075) ? C.RIM : 0, null],
     daisy: (dd, a, R) => [dd < 0.02 ? C.HUB : dd < 0.092 || dd > R - 0.035 || sp(a, dd, 7, 0.062) ? C.RIM : 0, null],   // MX-5 NA: sieben runde Speichen, große Nabenkappe
+    // 180SX Typ II: sieben breite Speichen, dazwischen tropfenförmige Löcher, vier Radmuttern
+    sx7: (dd, a, R) => { const w = 2 * Math.PI / 7, q = ((a % w) + w) % w - w / 2, u = (dd - 0.185) / 0.062, v = dd * q / (0.05 + (dd - 0.185) * 0.25);
+      return [u * u + v * v < 1 ? 0 : dd < 0.03 || (Math.abs(dd - 0.074) < 0.016 && Math.cos(4 * a) < -0.75) ? C.HUB : C.RIM, null]; },
     six: (dd, a, R) => [dd < 0.03 ? C.CHROME : dd < 0.065 ? C.HUB : dd > R - 0.03 || sp(a, dd, 6, 0.085) ? C.RIM : 0, null],
     y10: (dd, a, R) => [dd < 0.06 ? C.HUB : dd > R - 0.03 || (dd < 0.15 ? sp(a, dd, 5, 0.085) : sp(a, dd, 10, 0.045)) ? C.RIM : 0, null],
     multi: (dd, a, R) => [dd < 0.05 ? C.HUB : dd < 0.085 ? C.CHROME : dd > R - 0.03 || sp(a, dd, 12, 0.035) ? C.RIM : 0, null],

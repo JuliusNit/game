@@ -42,6 +42,7 @@ export function bankFor(st) {
 export const ENGINE_SOUND = {
   b6: { bank: 'i4', low: -4, tone: 5, toneF: 2100, toneQ: 1.4, high: 5, rasp: 0.04, lope: 0.05, synth: 0.3 }, // kleiner, heller, sirrender Sauger
   m102: { bank: 'i4', low: 3, tone: -4, toneF: 1800, toneQ: 0.8, high: -6, rasp: 0, lope: 0.08, synth: 0.2 }, // weich, gedämpft
+  sr20r: { bank: 'i4', low: 3, tone: 8, toneF: 720, toneQ: 1.6, high: -1, rasp: 0.4, lope: 0.07, synth: 0.35 }, // SR20 Red Top (180SX), etwas heller
   sr20: { bank: 'i4', low: 3, tone: 8, toneF: 700, toneQ: 1.6, high: -1, rasp: 0.42, lope: 0.07, synth: 0.35 }, // tiefer, rauer Turbo-Vierer
   r13b: { bank: 'i4', low: -2, tone: 7, toneF: 1700, toneQ: 2.2, high: 5, rasp: 0.5, lope: 0.4, lopeMul: 1.5, synth: 0.55, wave: 'square' }, // Wankel: „Brapp“, sägt
   ford300: { bank: 'i6', low: 6, tone: -3, toneF: 1300, toneQ: 0.9, high: -7, rasp: 0.08, lope: 0.15, synth: 0.3 }, // Pickup-Sechser: tief, dumpf

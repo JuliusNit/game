@@ -1,6 +1,6 @@
 // Mazda MX-5 NA mit Hardtop nach Fotos (Julius, 2026-12-24): Form in Metern, Höhen ab Unterkante Karosserie, z = 0 Heck … 3,97 Bug.
 // Seitenlinie aus dem Seitenfoto gemessen (Radmitten als Maßstab). Karosserie, Leuchten und Fugen 24 Voxel/m, Leuchte im Klappscheinwerfer 32, Antenne 48.
-import { inPoly, segD, formTools, lampLayers, seamTools, popLids, pocketTool, closeSheet } from './formTools.js';
+import { inPoly, segD, formTools, lampLayers, seamTools, popLids, pocketTool, closeSheet, innenblech } from './formTools.js';
 
 const V = 1 / 24, DOME = 0.18;
 const col = (x) => Math.floor(Math.abs(x) / V + 1e-6);   // Voxel-Nummer ab Fahrzeugmitte bzw. ab Unterkante
@@ -125,13 +125,7 @@ function grooves(K) {
     if (light === 'led') return j % 2 ? [C.INTAKE, 1] : [C.LED, 0];
     if (light === 'xenon') return d < 1.2 ? [C.LED, 0] : [d > 1.9 ? C.CHROME : C.INTAKE, d > 1.9 ? 0 : 1];
     return d > 1.9 ? [C.CHROME, 0] : d < 1 ? [C.LED, 0] : [C.LAMPL, 1]; } });
-  // Von den Fugen angeschnittenes Innenblech, das man von oben oder außen sieht: Wagenfarbe statt schwarzer Flecken
-  const frei = (ix, iy, iz, a, c, e = 0) => { do { ix += a; iy += c; iz += e; if (ix < 0 || ix >= GX || iy >= GY || iz < 0 || iz >= GZ) return true; } while (!g.get(ix, iy, iz)); return false; };
-  const schacht = (ix, iz) => { const c = col(X(ix)), z = Zp(iz); return c > POP.c0 && c < POP.c1 && z > POP.z0 + V && z < POP.z1 - V; };
-  const rille = (ix, iy, iz) => !schacht(ix, iz) && [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, 0, 1], [0, 0, -1]].some(([a, c, d]) => reg[I(ix + a, iy + c, iz + d)] === 1 && !g.get(ix + a, iy + c, iz + d) && !schacht(ix + a, iz + d));   // Wände der Fugen
-  const sicht = (ix, iy, iz) => !g.get(ix, iy, iz) && !schacht(ix, iz) && (frei(ix, iy, iz, 0, 1) || frei(ix, iy, iz, X(ix) > 0 ? 1 : -1, 0) || frei(ix, iy, iz, 0, 0, 1) || frei(ix, iy, iz, 0, 0, -1));   // Luft, in die man von außen hineinsieht
-  for (let iz = 1; iz < GZ - 1; iz++) { const z = Zp(iz); if (z > 0.78 && z < 2.53) continue; for (let iy = 0; iy < GY; iy++) if (Y(iy) > 0.46) for (let ix = 0; ix < GX; ix++) { const v = g.get(ix, iy, iz);
-    if (reg[I(ix, iy, iz)] === 1 && (v === C.TRIM || v === C.INTERIOR) && (rille(ix, iy, iz) || [[0, 1, 0], [X(ix) > 0 ? 1 : -1, 0, 0], [0, 0, 1], [0, 0, -1]].some(([a, c, d]) => sicht(ix + a, iy + c, iz + d)))) g.set(ix, iy, iz, C.PAINT2); } }
+  innenblech(K, POP, { z0: 0.78, z1: 2.53, yMin: 0.46 });
   // Stabantenne rechts hinten auf dem Kotflügel
   if (K.pop) { const xa = -0.635, za = 0.655, y0 = (topOf(Math.floor(xa / r + GX / 2), Math.floor((za + PAD) / r)) + 1) * r; for (let y = y0 + 1 / 96; y < y0 + 0.54; y += 1 / 48) fein(xa, y, za, y < y0 + 0.03 ? C.TRIM : C.CHROME); }
 }
