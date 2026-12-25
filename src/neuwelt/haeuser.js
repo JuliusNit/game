@@ -42,6 +42,7 @@ const ZONE = {
 // Breiter Gehweg (Julius, 2026-12-23): Häuserzeilen rücken bis zu INSET m von der Gehwegkante in den Block, der Innenhof wird
 // entsprechend kleiner. Nur so weit, dass in der Mitte mindestens 2 × HOF_MIN m Hof bleiben.
 const INSET = 3, HOF_MIN = 4;
+const HAUS_GARAGEN = [[1051, 585], [139, 1039]];   // feste Plätze der kaufbaren Häuser mit Garage
 const hsh = (a, b, c = 0) => { let h = (a * 374761393 + b * 668265263 + c * 2147483647) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
 const ru = (a, b, r) => Math.max(r, Math.min(a, b)) - Math.hypot(Math.max(r - a, 0), Math.max(r - b, 0));
 
@@ -382,8 +383,7 @@ export function buildHouses(W) {
     const u = hsh(id, s, 9), rr = Math.hypot(p[0] - CENTER[0], p[1] - CENTER[1]);
     if (zone === 'high') return 30 + Math.round((u * u * 24 + Math.max(0, 1 - rr / 210) * 21) / 3) * 3;   // Hochhäuser 30–75 m (hochhaus.js)
     if (zone === 'mid') return 11 + Math.round(u * 4) * 3.2;
-    if (zone === 'mix') return u < 0.5 ? 11 + Math.round(u * 2) * 3.2 : 4 + Math.round((u - 0.5) * 4) * 2.5;   // Wohnviertel an der Küste: mittelgroße (3–4 Geschosse) und kleine Häuser
-    return hwNear ? 4 + Math.round(u) * 2.5 : 4 + Math.round(u * 2) * 2.5;
+    return 11 + Math.round(u) * 3.2;   // Häuser an Wohngassen im Blockinneren: 3–4 Geschosse (keine kleinen Häuser mehr, Julius 2026-12-25)
   };
   // konvexe Hülle (kleine Reststücke mit dem Nachbarhaus verschmelzen)
   const hull = (P) => {
@@ -447,7 +447,7 @@ export function buildHouses(W) {
     for (const p of samples(q)) { const t = thAt(p[0], p[1]); y0 = Math.min(y0, t); y1 = Math.max(y1, t); }
     let top = y1 + ht;
     if (ht >= 11) pend.push({ q, yb: y1, yg: y0, ht, id: hno + 1 });   // Hochhaus (hochhaus.js) bzw. mittelhohes Haus (mittelhaus.js) aus Voxeln
-    else { const T = planKlein(q, fe, y1, y0, ht, hno + 1); towers.push(T); top = y1 + T.ymax; stats.klein[T.st]++; if (T.gar && curBl < NEU_ID) kleinGar.push(T); }   // kleines Haus aus Voxeln (kleinhaus.js), fe = Kante zur Straße
+    else { const T = planKlein(q, fe, y1, y0, ht, hno + 1); towers.push(T); top = y1 + T.ymax; stats.klein[T.st]++; }   // kleines Haus aus Voxeln (kleinhaus.js), fe = Kante zur Straße
     placed.push({ q, b: bbOf(q), top });
     markPoly(q, ht >= 26 ? 3 : ht >= 11 ? 2 : 1);
     stats.houses++; hno++; stats[ht >= 26 ? 'high' : ht >= 11 ? 'mid' : 'low']++;
@@ -640,7 +640,7 @@ export function buildHouses(W) {
     }
     chamfer(dS, N, N); chamfer(dO, N, N);
     for (const p of W.piers) {   // Pfeiler: quer über die ganze Brückenbreite, ±(w/2 + 0,8) m längs
-      const R = p.R, k = p.k, tx = R.tx[k], tz = R.tz[k], Wd = R.half + R.walk + 1;
+      const R = p.R, k = p.k, tx = R.tx[k], tz = R.tz[k], Wd = Math.max(R.half + R.walk + 1, ...(p.cols || []).map((o) => Math.abs(o) + 2));
       for (let a = -(p.w / 2 + 0.8); a <= p.w / 2 + 0.8; a += 0.5) for (let off = -Wd; off <= Wd; off += 0.5) {
         const x = Math.floor(R.x[k] + tx * a - tz * off), z = Math.floor(R.z[k] + tz * a + tx * off);
         if (x >= 0 && z >= 0 && x < N && z < N) pier[x + N * z] = 1;
@@ -827,10 +827,10 @@ export function buildHouses(W) {
       const T = p.ht >= 26 ? planTower(p.q, p.yb, p.yg, p.ht, p.id, info) : planMid(p.q, p.yb, p.yg, p.ht, p.id, info);
       towers.push(T);
       downFacade(T, p, info);
-      if (T.mid && curBl < NEU_ID) T.E.forEach((e, i) => {   // Straßenkanten der Mittelhäuser: mögliche Läden im Erdgeschoss (orte.js)
+      if (T.mid) T.E.forEach((e, i) => {   // Straßenkanten der Mittelhäuser: mögliche Läden im Erdgeschoss (orte.js)
         if (!e.street || !e.open || e.L < 8.5) return;
         let dep = 0; for (const f of T.E) dep = Math.max(dep, (f.px - e.px) * e.nx + (f.pz - e.pz) * e.nz);
-        shopCand.push({ T, ei: i, L: e.L, dep, x: e.px + e.tx * e.L / 2, z: e.pz + e.tz * e.L / 2, style: T.style });
+        shopCand.push({ T, ei: i, neu: curBl >= NEU_ID, L: e.L, dep, x: e.px + e.tx * e.L / 2, z: e.pz + e.tz * e.L / 2, style: T.style });
       });
     }
   };
@@ -867,7 +867,9 @@ export function buildHouses(W) {
     if (bl.hw < 70) zone = 'low';
     else if (bl.hw < 140 && zone === 'high') zone = 'mid';
     if (L.inMidZone(cx, cz)) zone = 'mid';   // Wohnviertel mit mittelgroßen Häusern statt Gewerbe (Julius, 2026-12-17)
-    if (bl.prom && zone === 'low') zone = 'mid';   // Strandpromenade: geschlossene Häuserzeile direkt an der Café-Fläche, keine Vorgärten
+    // Julius, 2026-12-25: alle Gebiete mit kleinen Häusern werden Mittelhaus-Zeilen; Gewerbehöfe und Wohngassen im Inneren bleiben
+    const warLow = zone === 'low' && !bl.prom;
+    if (zone === 'low') zone = 'mid';
     const fz = bl.zv >= 0 ? L.ZONEN[bl.zv].zone : null, gStr = fz === 'gewStr';   // feste Zone (layout.js ZONEN)
     if (fz) zone = gStr ? 'low' : fz;
     if (gStr) hb.add(bl.id);   // Rand zwischen Zaun und Gehweg befestigt statt Gras
@@ -883,8 +885,8 @@ export function buildHouses(W) {
       if (F0[c] <= ins + 0.6 && dA[c] <= ins + 2) pv.wide[c] = 1;   // Streifen vor den Häusern: glatter Gehweg (welt.js strip)
       F[c] = Math.min(ru(dA[c], dB[c], 4) - ins, bad[c] - 0.7, dH[c] < 30 ? dH[c] - 30 : 99);
     }
-    // an der Küste kein Gewerbe (Julius, 2026-12-17): Wohnviertel aus mittelgroßen und kleinen Häusern
-    const kueste = zone === 'low' && cx - L.coastX(cz) < 150, hz = kueste ? 'mix' : zone;
+    // an der Küste kein Gewerbe (Julius, 2026-12-17)
+    const kueste = warLow && cx - L.coastX(cz) < 150, hz = zone;
     const { ox, oz, w, h } = win(bl);
     const placed = [], later = [];
     // an der Grenze einer festen Zone (layout.js ZONEN) zählt die Blockkante wie eine Straße: Häuserzeile schließt den Block
@@ -915,7 +917,7 @@ export function buildHouses(W) {
     let tDom = [1, 0], lDom = 0;
     for (const lp of loops) for (let i = 0; i < lp.length; i++) { const p0 = lp[i], p1 = lp[(i + 1) % lp.length], l = Math.hypot(p1[0] - p0[0], p1[1] - p0[1]); if (l > lDom && atRoad((p0[0] + p1[0]) / 2, (p0[1] + p1[1]) / 2)) { lDom = l; tDom = [(p1[0] - p0[0]) / l, (p1[1] - p0[1]) / l]; } }
     curT = tDom;
-    const gassen = zone === 'mid' && L.inGassenZone(cx, cz);
+    const gassen = zone === 'mid' && (L.inGassenZone(cx, cz) || (warLow && !fz && bl.maxF >= 30));   // große Blöcke: Wohngassen bzw. Gewerbehof statt leerem Hof
     if (zone === 'low' || gassen) {
       const yardT = gStr ? 0.3 : Z.D + Z.set;   // Gewerbe bis an die Straße: Hof reicht bis an den Gehweg
       const yv = winField(bl, ox, oz, w, h, yardT);
@@ -924,7 +926,7 @@ export function buildHouses(W) {
       for (const Y of yl) {
         const A = area(Y); if (Math.abs(A) < (gStr ? 150 : 500)) continue;
         // große Innenflächen außen / an der Autobahn: Gewerbe; sonst (stadtnah, kleinere Flächen) Wohngassen
-        const kind = gStr || (!gassen && Math.abs(A) >= 2500 && (hwNear || r > 560) && !kueste) ? 'gew' : 'wohn';
+        const kind = gStr || (warLow && !L.inGassenZone(cx, cz) && Math.abs(A) >= 2300 && (hwNear || r > 560) && !kueste) ? 'gew' : 'wohn';
         if (yl.some((o) => o !== Y && inside(o, Y[0][0], Y[0][1]))) continue;   // Loch, kein Hof
         const a = Y[0], t = tDom, n = [-t[1], t[0]];
         let u0 = 1e9, u1 = -1e9, v0 = 1e9, v1 = -1e9;
@@ -1056,7 +1058,7 @@ export function buildHouses(W) {
                 const k = hsh(bl.id, Math.round(u), Math.round(v * side)), len = 9 + Math.round(k * 3), dep = 8 + Math.round(k * 2);
                 const vA = v + side * (laneW / 2 + 2.5), vB = v + side * (laneW / 2 + 2.5 + dep);
                 const q2 = rect(a, t, n, u, u + len, Math.min(vA, vB), Math.max(vA, vB));
-                if (okIn(q2, bl.id, Z.set + 1) && free(placed, q2)) { house(q2, heightOf(kueste || gassen ? 'mix' : 'low', bl.id, s++, q2[0], false), placed, side > 0 ? 0 : 2); u += len + 2; }   // 2 m statt 4 m Abstand (dichter)
+                if (okIn(q2, bl.id, Z.set + 1) && free(placed, q2)) { house(q2, heightOf('gasse', bl.id, s++, q2[0], false), placed, side > 0 ? 0 : 2); u += len + 2; }   // 2 m statt 4 m Abstand (dichter)
                 else u += 2;
               }
             } });
@@ -1073,7 +1075,7 @@ export function buildHouses(W) {
     const segsAll = [];
     const denseLoop = (lp, E, m, corners, nrm) => {
       for (const k of corners) {
-        k.ok = k.convex && k.alpha < 1.85 && k.alpha > 1.3; k.p0 = Math.max(Z.D * 0.6, Math.min(Z.D * 1.6, Z.D / Math.tan(k.alpha / 2)));
+        k.ok = k.convex && !k.rund && k.alpha < 1.85 && k.alpha > 1.3; k.p0 = Math.max(Z.D * 0.6, Math.min(Z.D * 1.6, Z.D / Math.tan(k.alpha / 2)));
         const bis = [k.b[0] - k.a[0], k.b[1] - k.a[1]], l = Math.hypot(...bis) || 1; k.bis = [bis[0] / l, bis[1] / l]; k.push = -1; k.pa = k.pb = k.p0;
         if (k.ok && (!atRoad(k.C[0] - k.a[0] * 4, k.C[1] - k.a[1] * 4) || !atRoad(k.C[0] + k.b[0] * 4, k.C[1] + k.b[1] * 4))) k.ok = false;
         if (k.ok) { for (let push = 0; push <= 4; push += 0.25) if (cornerOk(k, push)) { k.push = push; break; } if (k.push < 0) k.ok = false; }
@@ -1082,7 +1084,7 @@ export function buildHouses(W) {
       const inG = new Int16Array(m).fill(-1);
       corners.forEach((k, c) => { for (let i = k.i; ; i = (i + 1) % m) { inG[i] = c; if (i === k.j) break; } });
       const V = [];
-      for (let i = 0; i < m; i++) { if (inG[i] < 0) V.push({ p: lp[i] }); else if (corners[inG[i]].i === i) V.push({ p: corners[inG[i]].C, k: corners[inG[i]] }); }
+      for (let i = 0; i < m; i++) { if (inG[i] < 0 || corners[inG[i]].rund) V.push({ p: lp[i] }); else if (corners[inG[i]].i === i) V.push({ p: corners[inG[i]].C, k: corners[inG[i]] }); }
       const ext = (k, side) => (side === 'b' ? k.pb + k.push * (k.bis[0] * k.b[0] + k.bis[1] * k.b[1]) : k.pa - k.push * (k.bis[0] * k.a[0] + k.bis[1] * k.a[1])) + 0.02;
       let runs;
       for (let pass = 0; pass < 6; pass++) {
@@ -1125,7 +1127,8 @@ export function buildHouses(W) {
           const n = P.length, i1 = (bi + 1) % n;
           if (!closed && (bi === 0 || i1 === n - 1)) { if (bl2 < 3) P.splice(bi === 0 ? 1 : bi, 1); else fest.add(P[bi]); continue; }
           const a0 = P[(bi - 1 + n) % n], a = P[bi], b = P[i1], b1 = P[(i1 + 1) % n], ux = a[0] - a0[0], uz = a[1] - a0[1], wx = b[0] - b1[0], wz = b[1] - b1[1], den = ux * wz - uz * wx;
-          let X = bl2 < 3 ? [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2] : null;
+          const la = Math.hypot(ux, uz), lb = Math.hypot(wx, wz);   // neben einer langen Kante bleibt deren Ende stehen (Mittelpunkt würde die ganze Front schief ziehen)
+          let X = bl2 < 3 ? (Math.max(la, lb) > 20 ? (la > lb ? a : b).slice() : [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]) : null;
           if (Math.abs(den) > 0.12 * Math.hypot(ux, uz) * Math.hypot(wx, wz)) { const f = ((b[0] - a[0]) * wz - (b[1] - a[1]) * wx) / den, Y = [a[0] + ux * f, a[1] + uz * f]; if (f > 0 && dist2(Y, a) < 6 && dist2(Y, b) < 6) X = Y; }
           if (!X) { fest.add(a); continue; }   // kurze Kante bleibt (schmales Haus) statt die Fronten schief zu ziehen
           P[bi] = X; P.splice(i1, 1);
@@ -1135,7 +1138,9 @@ export function buildHouses(W) {
           const a = P[i], b = P[(i + 1) % n], l = dist2(a, b); if (l < 0.5) continue;
           const t = [(b[0] - a[0]) / l, (b[1] - a[1]) / l], nn = nrm(t);
           // Front nicht in den Gehweg (Kreisel wölben sich in den Block): Kante nach innen schieben; an der Zonengrenze 0,7 m
-          let mn = 1e9; const e0 = Math.min(3, l * 0.3); for (let f = e0; f <= l - e0; f += 1) mn = Math.min(mn, Fs(a[0] + t[0] * f, a[1] + t[1] * f));
+          const fv = [], e0 = Math.min(3, l * 0.3); for (let f = e0; f <= l - e0; f += 1) fv.push(Fs(a[0] + t[0] * f, a[1] + t[1] * f));
+          // lange Kante: eine Engstelle an einem Ende (Tunnelportal, Rampe) rückt nicht die ganze Front ein, dort wird nur das einzelne Haus zugeschnitten
+          fv.sort((p, q) => p - q); const mn = fv.length ? (l > 30 && fv[0] < Z.set - 1 ? fv[Math.floor(fv.length * 0.2)] : fv[0]) : 1e9;
           const mx = (a[0] + b[0]) / 2, mz = (a[1] + b[1]) / 2;
           const sh = Math.min(4, Math.max(0, Z.set - mn + 0.05)) + (labAt(mx + nn[0] * 0.05, mz + nn[1] * 0.05) !== bl.id ? 0.7 : 0);
           S.push({ a: [a[0] + nn[0] * sh, a[1] + nn[1] * sh], b: [b[0] + nn[0] * sh, b[1] + nn[1] * sh], t, n: nn, l, road: atRoad(mx, mz) });
@@ -1276,10 +1281,10 @@ export function buildHouses(W) {
         if (E[jb].l >= 4) pb = lp[jb]; else jb = j;
         const a = E[ia].t, b = E[jb].t;
         const den = a[0] * b[1] - a[1] * b[0];
-        let C;
+        let C, rund = false;   // rund: Schnittpunkt zu weit weg (weiter Bogen, schräge Kappe) – alle Punkte behalten, kein Eckhaus
         if (Math.abs(den) > 0.25) { const tt = ((pb[0] - pa[0]) * b[1] - (pb[1] - pa[1]) * b[0]) / den; C = [pa[0] + a[0] * tt, pa[1] + a[1] * tt]; }
-        if (!C || Math.hypot(C[0] - pa[0], C[1] - pa[1]) > 9 || Math.hypot(C[0] - pb[0], C[1] - pb[1]) > 9) C = lp[(i + Math.floor(((j - i + m) % m) / 2)) % m];
-        corners.push({ i, j, C, a, b, na: nrm(a), nb: nrm(b), convex: sum > 0, alpha: Math.PI - Math.abs(sum) });
+        if (!C || Math.hypot(C[0] - pa[0], C[1] - pa[1]) > 9 || Math.hypot(C[0] - pb[0], C[1] - pb[1]) > 9) { rund = i !== j; C = lp[(i + Math.floor(((j - i + m) % m) / 2)) % m]; }
+        corners.push({ i, j, C, rund, a, b, na: nrm(a), nb: nrm(b), convex: sum > 0, alpha: Math.PI - Math.abs(sum) });
       }
       corners.sort((x, y) => x.i - y.i);
       if (zone === 'mid') { if (bl.maxF >= 7) denseLoop(lp, E, m, corners, nrm); continue; }
@@ -1515,7 +1520,7 @@ export function buildHouses(W) {
       Q.pend.splice(Q.pend.indexOf(p), 1); Q.placed.splice(Q.placed.indexOf(o), 1);
       const fi = footprints.findIndex((f) => f[0] === p.q); footprints.splice(fi, 1);
       markCells(p.q, (c) => { mask[c] = 0; });
-      for (const [q, v] of footprints) { const b = bbOf(q); if (!(b[2] < o.b[0] - 1 || b[0] > o.b[2] + 1 || b[3] < o.b[1] - 1 || b[1] > o.b[3] + 1)) markCells(q, (c) => { mask[c] = v; }); }
+      for (const [q, v] of footprints) { const b = bbOf(q); if (!(b[2] < o.b[0] - 1 || b[0] > o.b[2] + 1 || b[3] < o.b[1] - 1 || b[1] > o.b[3] + 1)) markCells(q, (c) => { const x = c % N, z = (c / N) | 0; if (x >= o.b[0] - 1 && x <= o.b[2] + 1 && z >= o.b[1] - 1 && z <= o.b[3] + 1) mask[c] = v; }); }   // nur an der Lücke neu malen (sonst deckt der Hof-Asphalt die Hallen zu)
       stats[p.ht >= 26 ? 'high' : 'mid']--; removed++;
       for (const c of Y.core) coreMap[c] = -1;
       curT = Q.t; Object.assign(Y, flatYard(Q.bl, Q.Z));   // Hof mit neuer Einfahrt: Höhe und Lage neu
@@ -1598,6 +1603,17 @@ export function buildHouses(W) {
       break;
     }
   }
+  // Die zwei kaufbaren „Häuser mit Garage“ (Immobilien) bleiben als einzige kleine Häuser stehen: das nächste passende Haus der Zeile
+  for (const [fx, fz] of HAUS_GARAGEN) {
+    const cand = rows.flatMap((Q) => Q.pend.map((p) => ({ Q, p, d: Math.hypot((p.q[0][0] + p.q[1][0]) / 2 - fx, (p.q[0][1] + p.q[1][1]) / 2 - fz) }))).filter((c) => c.d < 60 && c.p.ht < 26 && c.p.q.length === 4).sort((a, b) => a.d - b.d);
+    for (const { Q, p } of cand) {
+      const T = planKlein(p.q, 0, p.yb, p.yg, 6.5, p.id);
+      if (!T.gar || T.gar.dw > 3) continue;
+      Q.pend.splice(Q.pend.indexOf(p), 1); towers.push(T); kleinGar.push(T); stats.klein[T.st]++; stats.mid--; stats.low++;
+      Q.placed.find((o) => o.q === p.q).top = p.yb + T.ymax; footprints.find((f) => f[0] === p.q)[1] = 1; markCells(p.q, (c) => { mask[c] = 1; });
+      break;
+    }
+  }
   // Jetzt stehen die Hofeinfahrten fest: Häuserzeilen planen (Fenster und Vorsprünge auch zur neuen Lücke hin)
   for (const Q of rows) { curBl = Q.bl.id; if (Q.Y) for (const p of Q.pend) p.yg = Math.min(p.yg, Q.Y.y - 0.15); planPend(Q.placed, Q.pend, Q.Z.set + Q.ins); }
   const shopOrte = [];
@@ -1614,7 +1630,7 @@ export function buildHouses(W) {
         let v = picks.length ? Math.min(...picks.map((p) => dist(p, c))) : 300 - rr;
         if (picks.some((p) => p.style === c.style)) v -= 40;
         v += hsh(c.T.id, c.ei, 77) * 10;
-        const df = Math.hypot(c.x - fx, c.z - fz); if (df < 40) v = 1e4 - df;
+        const df = Math.hypot(c.x - fx, c.z - fz); if (df < 40) v = 1e4 - df; else if (c.neu) continue;   // neue Blöcke nur für die festen Plätze
         if (v > bv) { bv = v; best = c; }
       }
       if (!best) continue;
@@ -1628,7 +1644,7 @@ export function buildHouses(W) {
   orte.splice(nOrte, 0, ...shopOrte);   // Reihenfolge wie bisher: Läden vor den Hofgaragen
   // Einfamilienhäuser mit offener Garage (Immobilie): Tor auf, Auto drin
   // feste Plätze wie bei den Läden: zuerst die Häuser an den bisherigen Stellen, sonst irgendeines
-  const fest = (K) => Math.min(...[[1051, 585], [139, 1039]].map(([x, z]) => Math.hypot(K.o[0] - x, K.o[1] - z)));
+  const fest = (K) => Math.min(...HAUS_GARAGEN.map(([x, z]) => Math.hypot(K.o[0] - x, K.o[1] - z)));
   const rang = (K) => { const d = fest(K); return d < 40 ? d - 100 : hsh(K.id, 3); };
   for (const K of kleinGar.slice().sort((a, b) => rang(a) - rang(b))) {
     if (orte.filter((o) => o.size === 'haus').length >= 2) break;

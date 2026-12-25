@@ -125,7 +125,8 @@ export const ROADS = [
   S('12', 'Boulevard 12', 'boulevard', [[228, 700], [484, 700]]),
   S('4', 'Boulevard 4', 'boulevard', [[484, 700], [642, 700]]),
   S('8', 'Boulevard 8', 'boulevard', [[642, 700], [1170, 700]]),
-  S('6', 'Boulevard 6', 'boulevard', [[228, 700], [228, 850], [360, 850], [360, 987.5]]),
+  S('6', 'Boulevard 6', 'boulevard', [[228, 700], [228, 1100]]),       // gerade weiter bis Straße 20 (Julius, 2026-12-25)
+  S('6o', 'Boulevard 6', 'boulevard', [[228, 850], [360, 850], [360, 987.5]]),
   S('19', 'Boulevard 19/26', 'boulevard', [[642, 700], [642, 1170]]),
 
   // Alleen (gelb)
@@ -169,7 +170,7 @@ export const ROADS = [
   S('N240', '', 'street', [[568, 240], [720, 240]]),
   S('N330', '', 'avenue', [[560, 330], [1170, 330]]),
   S('23', 'Straße 23', 'street', [[930, 0], [1060, 110], [1060, 240], [1170, 240], [1170, 700]], { r: 40 }),
-  S('N1060', '', 'street', [[1060, 240], [1060, 456]]),
+  S('N1060', '', 'street', [[1060, 203], [1060, 456]]),   // bis in die Kurve der Straße 23 (vorher 30 m Lücke)
 
   // Süden Mitte
   S('25', 'Straße 25', 'street', [[298, 610], [831, 610]]),
@@ -190,7 +191,11 @@ export const ROADS = [
   S('21w', 'Straße 21', 'street', [[360, 875], [480, 875]]),
   S('S422', '', 'street', [[422, 810], [422, 875]]),
   S('28', 'Straße 28', 'street', [[745, 875], [745, 1100]]),
-  S('S1045', '', 'street', [[390, 1045], [642, 1045]]),
+  S('S1045', '', 'street', [[228, 1045], [642, 1045]]),               // nach Westen bis Boulevard 6 (Julius, 2026-12-25)
+  // neue Alleen im Südwesten (Julius' grüne Linien, 2026-12-25): Küstenstraße – Boulevard 6 – Auffahrt Trompete 6, dazu quer nach Süden
+  S('39', 'Allee 39', 'avenue', [[94, 973], [360, 973]]),
+  S('40', 'Allee 40', 'avenue', [[160, 973], [160, 1100]]),
+  S('13s', 'Straße 13', 'street', [[720, 700], [745, 875]]),          // verbindet Straße 13 mit Straße 28
   S('20', 'Straße 20/27', 'street', [[95, 1100], [766, 1100]]),
 
   // Gassen zwischen den großen Straßen (Blöcke bleiben mindestens 2 × 2 Häuser groß)

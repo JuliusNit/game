@@ -178,10 +178,10 @@ export class SpielWelt {
     }
     // Pfeiler unter Decks
     for (const p of W.piers || []) {
-      const R = p.R, k = p.k, top = R.y[k] - 1, r = (p.w || 2) / 2;
-      for (let dz = -Math.ceil(r); dz <= Math.ceil(r); dz++) for (let dx = -Math.ceil(r); dx <= Math.ceil(r); dx++) {
-        const x = Math.floor(R.x[k] + dx), z = Math.floor(R.z[k] + dz);
-        if (x < 0 || z < 0 || x >= N || z >= N || Math.hypot(x + 0.5 - R.x[k], z + 0.5 - R.z[k]) > r + 0.2) continue;
+      const R = p.R, k = p.k, top = R.y[k] - 1, r = p.cols ? 1.2 : (p.w || 2) / 2;
+      for (const o of p.cols || [0]) for (let dz = -Math.ceil(r); dz <= Math.ceil(r); dz++) for (let dx = -Math.ceil(r); dx <= Math.ceil(r); dx++) {
+        const px = R.x[k] - R.tz[k] * o, pz = R.z[k] + R.tx[k] * o, x = Math.floor(px + dx), z = Math.floor(pz + dz);   // Portalpfeiler: zwei Stützen neben der Straße
+        if (x < 0 || z < 0 || x >= N || z >= N || Math.hypot(x + 0.5 - px, z + 0.5 - pz) > r + 0.2) continue;
         const c = x + N * z; obst[c] = Math.max(obst[c], top);
       }
     }

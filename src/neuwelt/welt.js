@@ -761,9 +761,11 @@ export class NeuWelt {
         for (let k = i + spn; k < j - spn * 0.4; k += spn) {
           let kk = -1;
           for (const dk of [0, -4, 4, -8, 8, -12, 12]) if (k + dk > i + 8 && k + dk < j - 8 && !this.pierBlocked(R, k + dk, W, pw)) { kk = k + dk; break; }
-          if (kk < 0) continue;
+          let cols = null;
+          if (kk < 0 && R.spec.cls === 'highway') for (const dk of [0, -4, 4, -8, 8, -12, 12, -16, 16, -20, 20, -24, 24]) if (k + dk > i + 8 && k + dk < j - 8 && (cols = this.portalCols(R, k + dk))) { kk = k + dk; break; }
+          if (kk < 0 || (cols && kk - sup[sup.length - 1] < spn * 0.6)) continue;
           sup.push(kk);
-          this.piers.push({ R, k: kk, w: pw });
+          this.piers.push(cols ? { R, k: kk, w: pw, cols } : { R, k: kk, w: pw });
         }
         sup.push(j);
         if (st.arch) {
@@ -834,6 +836,35 @@ export class NeuWelt {
         this.piers.push({ R, k: kk, w: 2.2 }); cur = kk;
       }
     }
+  }
+  // Mittelstreifen nur abseits von Einmündungen und in Stücken ab 6 m (sonst bleibt zwischen zwei Einmündungen ein Grasfleck auf der Kreuzung)
+  medianOk(R, i) {
+    const m = R.cls.median, ok = (k) => k >= 0 && k < R.n && (R.type[k] === -1 || [0, -m - 1, m + 1].every((o) => { const c = this.c(R.x[k] - R.tz[k] * o, R.z[k] + R.tx[k] * o); return (R.type[k] === 1 ? this.dcnt[c] : this.gcnt[c]) < 2; }));
+    if (!ok(i)) return false;
+    const min = 6 / STEP; let n = 1;
+    for (let k = i - 1; n < min && ok(k); k--) n++;
+    for (let k = i + 1; n < min && ok(k); k++) n++;
+    return n >= min;
+  }
+  // Portalpfeiler (Julius, 2026-12-25): läuft eine Straße schräg unter dem Highway, stehen die Stützen links und rechts
+  // neben Fahrbahn und Gehweg, der Querträger spannt darüber. Liefert die beiden Stützen (quer zum Highway) oder null.
+  portalCols(R, k) {
+    const free = (o) => {
+      for (let a = -2; a <= 2; a += 0.5) for (let b = -2; b <= 2; b += 0.5) {
+        const c = this.c(R.x[k] + R.tx[k] * a - R.tz[k] * (o + b), R.z[k] + R.tz[k] * a + R.tx[k] * (o + b));
+        if (this.foot[c] || this.gcnt[c] || this.wat[c] || (this.dyLoId[c] && this.dyLoId[c] !== R.idx + 1 && this.dyLo[c] < R.y[k] - 1)) return false;
+      }
+      return true;
+    };
+    const out = [];
+    const o0 = R.half - 3.5;
+    for (const s of [-1, 1]) {   // nächster freier Platz zur üblichen Stelle: nach außen bis 24 m, nach innen bis 1,5 m vor die Mitte
+      let best = null;
+      for (let d = 0; best == null && o0 + d <= 24; d += 0.5) { if (free(s * (o0 + d))) best = s * (o0 + d); else if (o0 - d >= 1.5 && free(s * (o0 - d))) best = s * (o0 - d); }
+      if (best == null) return null;
+      out.push(best);
+    }
+    const w = out[1] - out[0]; return w >= 8 && w <= 38 ? out : null;
   }
   pierBlocked(R, k, W, w) {
     const own = R.idx + 1, h = Math.ceil(w / 2 / STEP) + 2;
@@ -1340,7 +1371,7 @@ export class NeuWelt {
       if (cls.edge) { for (const e of [R.half - 0.4, -R.half + 0.4]) mark(e, 0.08, B.LINE_W, cnt(e) >= 2);   // an Einfädelstreifen gestrichelt
         if (cls.barrier) { mark(1.0, 0.08, B.LINE_W, false); mark(-1.0, 0.08, B.LINE_W, false); } }
       if (cls.barrier) { band(-0.4, 0.4, 0.9, B.CONCRETE, 1); wall(-0.4, 0.02, 0.9, B.CONCRETE, -1); wall(0.4, 0.02, 0.9, B.CONCRETE, 1); }
-      if (cls.median && cnt(0) < 2 && cnt(-cls.median - 1) < 2 && cnt(cls.median + 1) < 2) { band(-cls.median, cls.median, 0.15, B.MEDIAN, 1); wall(-cls.median, 0.02, 0.15, B.CURB, -1); wall(cls.median, 0.02, 0.15, B.CURB, 1); }
+      if (cls.median && this.medianOk(R, i)) { band(-cls.median, cls.median, 0.15, B.MEDIAN, 1); wall(-cls.median, 0.02, 0.15, B.CURB, -1); wall(cls.median, 0.02, 0.15, B.CURB, 1); }
       if (gr) continue;
       // Gehwege mit Bordstein (Brücke, Tunnel)
       const walk = t === -1 ? 1.5 : R.walk;
@@ -1619,16 +1650,16 @@ export class NeuWelt {
         if (inside(a, o, 0.15)) C.add(kk, U(top - 0.3), U(top), st.slab);                          // Kämpfergesims
       });
     } else {
-      const capT = R.y[k] - st.thick - 1.05, cols = R.half > 6 ? [-(R.half - 3.5), R.half - 3.5] : [0], rc = (R.half > 6 ? 0.9 : 1.1) * Math.cos(Math.PI / 8);
-      const span = Math.max(...cols.map(Math.abs)), hw = R.half - 0.6, gs = this.girders(R);
-      const tall = capT - 1.4 > g + 0.3;
+      const capT = R.y[k] - st.thick - 1.05, cols = p.cols || (R.half > 6 ? [-(R.half - 3.5), R.half - 3.5] : [0]), low = p.cols ? 2.2 : 1.4, rc = (R.half > 6 ? 0.9 : 1.1) * Math.cos(Math.PI / 8);
+      const span = Math.max(...cols.map(Math.abs)), o0 = p.cols ? cols[0] : -span, o1 = p.cols ? cols[1] : span, hw = R.half - 0.6, gs = this.girders(R);
+      const tall = capT - low > g + 0.3;
       area(1.9, Math.max(span + 1.9, hw + 0.1), (kk, a, o) => {
         const A = Math.abs(a);
         if (tall) {
-          if (A <= 1.8 && Math.abs(o) <= span + 1.8) C.add(kk, U(y0), U(g + 0.3), B.CONCRETE);     // Fundament
-          for (const co of cols) { const q = Math.abs(o - co); if (Math.max(A, q) <= rc && (A + q) / Math.SQRT2 <= rc) C.add(kk, U(g + 0.3), U(capT - 1.3), B.CONCRETE); }   // Stütze
+          if (A <= 1.8 && (p.cols ? cols.some((co) => Math.abs(o - co) <= 1.8) : Math.abs(o) <= span + 1.8)) C.add(kk, U(y0), U(g + 0.3), B.CONCRETE);     // Fundament
+          for (const co of cols) { const q = Math.abs(o - co); if (Math.max(A, q) <= rc && (A + q) / Math.SQRT2 <= rc) C.add(kk, U(g + 0.3), U(capT - low + 0.1), B.CONCRETE); }   // Stütze
         }
-        if (A <= 0.75 && Math.abs(o) <= span + 1.3) C.add(kk, U(Math.max(g, capT - 1.4)), U(capT - 0.6), B.CONCRETE);   // Querträger unten
+        if (A <= (p.cols ? 0.95 : 0.75) && o >= o0 - 1.3 && o <= o1 + 1.3) C.add(kk, U(Math.max(g, capT - low)), U(capT - 0.6), B.CONCRETE);   // Querträger unten
         if (A <= 1.0 && Math.abs(o) <= hw) C.add(kk, U(Math.max(g, capT - 0.6)), U(capT), B.CONCRETE);                // Querträger oben
         if (A <= 0.4) for (const go of gs) if (Math.abs(o - go) <= 0.4) C.add(kk, U(capT), U(capT + 0.15), B.STEEL);   // Lager
       });
