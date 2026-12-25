@@ -276,3 +276,4 @@ Preise sind bei jedem Auto gleich. Leistungs- und Fahrwerksteile, Motoren und Au
 | Honda NSX (NA1) | 91.000 € |
 | Toyota Supra Turbo (A80) | 116.000 € |
 | Porsche 911 Turbo S (964) | 200.000 € |
+| Chevrolet Corvette Z06 (C5) | 200.000 € |

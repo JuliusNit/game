@@ -28,6 +28,8 @@ export const ENGINES = {
     col: { block: 0x8d9196, cover: 0xa8191f, cover2: 0xa8191f, text: 0xe8e8e8, intake: 0xb9bdc2, box: 0x1d1e21 } },
   jz2: { name: 'Toyota 2JZ-GTE', full: '3.0 R6 Biturbo', layout: 'I6', cyl: 6, ps: 330, nm: 440, mass: 230, turbos: 2,
     col: { block: 0x8d9196, cover: 0x1c1d20, cover2: 0xb9bdc2, text: 0xc8102e, intake: 0xb9bdc2, box: 0x1d1e21 } },
+  ls6: { name: 'GM LS6', full: '5.7 V8 OHV', layout: 'V8', cyl: 8, ps: 411, nm: 542, mass: 195, turbos: 0,
+    col: { block: 0xa9adb2, cover: 0xa8191f, cover2: 0x1c1d20, text: 0xe8e8e8, intake: 0x1c1d20, box: 0x1d1e21 } },
   ls3: { name: 'GM LS3', full: '6.2 V8 (Swap)', layout: 'V8', cyl: 8, ps: 436, nm: 575, mass: 190, turbos: 0,
     col: { block: 0xd2691e, cover: 0x1c1d20, cover2: 0x1c1d20, text: 0xe8e8e8, intake: 0x1c1d20, box: 0x1d1e21 } },
   v10: { name: 'Audi 5.2 FSI V10', full: '5.2 V10 (Swap)', layout: 'V10', cyl: 10, ps: 540, nm: 540, mass: 220, turbos: 0,
@@ -72,6 +74,9 @@ export const CARS = [
   { id: 'supra', wb: 2.55, wr: 0.33, ride: 0.13, body: 'supra', name: 'Toyota Supra Turbo (A80)', year: 1997, engine: 'jz2', gears: 6, paint: 12, grip: 1.14, bias: 0.53,
     real: { ps: 330, nm: 440, kg: 1570, t100: 4.7, top: 275 },
     desc: 'Die Legende mit dem 2JZ-GTE. Reihensechser mit zwei Turbos und unendlich tuningfähig.' },
+  { id: 'c5', wb: 2.655, wr: 0.328, ride: 0.13, body: 'c5', name: 'Chevrolet Corvette Z06 (C5)', year: 2002, engine: 'ls6', gears: 6, paint: 3, grip: 1.18, bias: 0.52,
+    real: { ps: 411, nm: 542, kg: 1414, t100: 4.2, top: 275 },
+    desc: 'Leichter Kunststoff-Ami mit 5,7-Liter-V8 und Klappscheinwerfern. Festes Dach, Getriebe an der Hinterachse, Druck in jedem Gang.' },
 ];
 // Abstimmung (aus scripts/calibrate.mjs): eff = Antriebs-Wirkungsgrad, cd = Luftwiderstand
 export const CAL = {
@@ -86,6 +91,7 @@ export const CAL = {
   nsx: { eff: 0.805, cd: 0.359 },
   r34: { eff: 1.019, cd: 0.486 },
   supra: { eff: 0.965, cd: 0.488 },
+  c5: { eff: 0.862, cd: 0.551 },
 };
 export const carById = (id) => CARS.find((c) => c.id === id) || CARS[1];
 

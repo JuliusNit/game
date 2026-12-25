@@ -16,6 +16,7 @@ import { R34, R34_FORM } from './r34Form.js';
 import { E24, E24_FORM } from './e24Form.js';
 import { GT500, GT500_FORM } from './gt500Form.js';
 import { F150, F150_FORM } from './f150Form.js';
+import { C5, C5_FORM } from './c5Form.js';
 import { S14, s14Cabin, s14Details, s14Grooves, s14Wing, s14Mirror } from './s14Form.js';
 
 export const VS = 1 / 24; // Spielerautos: 24 Voxel pro Meter (Karosserie, Bodykit, Spoiler …)
@@ -44,6 +45,7 @@ export const BODY = {
   nsx: NSX, // nach Fotos ausgemessen, eigene Datei
   r34: R34, // nach Fotos ausgemessen, eigene Datei
   supra: SUPRA, // nach Fotos ausgemessen, eigene Datei
+  c5: C5, // nach Fotos ausgemessen, eigene Datei
 };
 
 // Bodykit-Sets (Julius 2026-12-09): ganze Sätze aus Front, Schwellern, Heck, Kotflügeln und Flügel, die sich in der
@@ -57,7 +59,7 @@ export const BODY = {
 // dem Hinterrad; gills = Kiemen hinter dem Vorderrad; flare/box/bolt = Kotflügel; wing = Flügel, wenn keiner gewählt ist.
 // Autos mit eigener Form-Datei (b.form): Kabinenfarben, Einsätze/Vertiefungen, Fugen, Serienflügel, Spiegel
 const FORMS = {
-  supra: SUPRA_FORM, r34: R34_FORM, nsx: NSX_FORM, rx7: RX7_FORM, mx5: MX5_FORM, e24: E24_FORM, w201: W201_FORM, f150: F150_FORM, gt500: GT500_FORM, p964: P964_FORM,
+  supra: SUPRA_FORM, r34: R34_FORM, nsx: NSX_FORM, rx7: RX7_FORM, mx5: MX5_FORM, e24: E24_FORM, w201: W201_FORM, f150: F150_FORM, gt500: GT500_FORM, p964: P964_FORM, c5: C5_FORM,
   s14: { cabin: s14Cabin, details: s14Details, grooves: s14Grooves, wing: s14Wing, mirror: s14Mirror },
 };
 export const KIT_SETS = {
@@ -1673,6 +1675,9 @@ export function buildCarModel(st, opts = {}) {
     mesh: (dd, a, R) => [dd < 0.06 ? C.HUB : dd > R - 0.035 ? C.CHROME : sp(a, dd, 10, 0.04) || Math.abs(dd - 0.17) < 0.025 ? C.RIM : 0, null],
     holes: (dd, a, R) => [dd < 0.06 ? C.CHROME : dd > R - 0.03 ? C.RIM : Math.abs(dd - 0.19) < 0.04 && Math.cos(8 * a) > 0.2 ? 0 : C.RIM, null],
     shelby: (dd, a, R) => [dd < 0.045 ? C.CHROME : dd < 0.075 ? C.HUB : dd > R - 0.045 || sp(a, dd, 10, 0.034) ? C.RIM : 0, null],   // GT500 1968: zehn schmale Speichen, breiter Rand
+    // Corvette Z06: fünf Paare schmaler Speichen, die nach außen leicht auseinanderlaufen; große Nabe mit Emblem
+    z06: (dd, a, R) => { const w = 2 * Math.PI / 5, q = ((a + w / 2) % w + w) % w - w / 2, u = dd * Math.cos(q), v = Math.abs(dd * Math.sin(q));
+      return [dd < 0.022 ? C.CALIPER : Math.abs(dd - 0.055) < 0.012 && Math.cos(5 * a) < -0.55 ? C.HUB : dd < 0.075 || dd > R - 0.032 || Math.abs(v - 0.03 - u * 0.12) < 0.0185 ? C.RIM : 0, null]; },
     gulli: (dd, a, R) => [dd < 0.045 ? C.HUB : dd > R - 0.03 ? C.CHROME : dd > 0.185 && dd < 0.235 && Math.cos(12 * a) < 0 ? 0 : C.RIM, null],   // 190 E 2.3-16: Kranz aus Löchern
     // Porsche Cup (964 Turbo S), dreiteilig: polierter Rand mit Schraubenkranz, Stern mit fünf runden Fenstern sitzt tiefer
     cup: (dd, a, R, lip) => { if (dd > lip - 0.02) return [C.CHROME, null]; if (dd > lip - 0.045) return [Math.cos(20 * a) > 0.5 ? C.HUB : C.CHROME, null];

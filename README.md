@@ -31,6 +31,7 @@ npm run build:single # eine einzige HTML-Datei nach dist-single/
 | `src/formTools.js` | Gemeinsame Werkzeuge für Autos mit eigener Form-Datei: Vertiefungen, Leuchtentöpfe, Blechfugen |
 | `src/nsxForm.js` | Honda NSX nach Fotos: Maße, Scheiben, Leuchten, Klappscheinwerfer, Vertiefungen, Fugen, Spoiler, Spiegel |
 | `src/mx5Form.js` | Mazda MX-5 NA nach Fotos: Maße, Hardtop, Leuchten als Bauteile, Kühlermaul, Klappscheinwerfer, Fugen, Spiegel |
+| `src/c5Form.js` | Chevrolet Corvette Z06 (C5) nach Fotos: Maße, Scheiben, Klappscheinwerfer, Leuchten, Kehle, Einlässe, Fugen, Spiegel |
 | `src/rx7Form.js` | Mazda RX-7 FD nach Fotos: Maße, Scheiben, Leuchten als Bauteile, Einlässe, Klappscheinwerfer, Fugen, Spoiler, Spiegel |
 | `src/e24Form.js` | BMW 635 CSi (E24) nach Fotos: Maße, Haifischnase, Leuchten, Grill, Fugen, Spoilerlippe, Spiegel |
 | `src/f150Form.js` | Ford F-150 nach Fotos: Maße, Seitenrille, Leuchten, Grill, Heckklappe, Ladefläche, Fugen, Spiegel |
@@ -108,6 +109,7 @@ Doku: [Kernidee](docs/kernidee.md) · [Sessions](docs/sessions/)
 
 ## Änderungen
 
+- 2026-12-25 – **Neues Auto: Chevrolet Corvette Z06 (C5), nach Fotos gebaut:** 4,57 m lang, festes Dach mit steiler Heckscheibe, Klappscheinwerfer im schwarzen Gehäuse, Kehle hinter dem Vorderrad, Bremsluft-Einlass vor dem Hinterrad, vier runde Rückleuchten, vier Endrohre in der Mitte, Z06-Felgen mit roten Sätteln. Neuer Motor GM LS6 (5,7 V8, 411 PS). 0–100 in 4,2 s, 275 km/h, Klasse A, 200.000 €.
 - 2026-12-24 – **NSX ohne Ritzen vorn:** Haube und Klappscheinwerfer schließen glatt mit der Karosserie ab, keine schwarzen Spalte mehr. Die Scheinwerfer klappen weiter aus.
 - 2026-12-24 – **Porsche ist jetzt ein 911 Turbo S (964), nach Fotos neu gebaut:** Seitenlinie am Foto ausgemessen, breite Hüften, Turbo-Heckflügel mit Kühlschlitzen und hochgezogener Kante. Rundscheinwerfer mit Glas, Chromschüssel und Birne, Blinker, Standlichter und Leuchtenband hinter Glas; Lufteinlässe, Fugen und Kennzeichenmulde echt vertieft. Dreiteilige Cup-Felgen, rote Sättel. Alles 24 Voxel/m. Neuer Motor 3.3 Turbo mit 381 PS (4,7 s, 290 km/h): stärkstes Serienauto, Klasse A, 200.000 €. Weil sich die Preise am stärksten Auto ausrichten, sind die meisten anderen Autos günstiger (Supra 116.000 €). In der Garage klappt der Motordeckel samt Flügel auf.
 - 2026-12-24 – **Ford Mustang nach Fotos als Shelby GT500 neu gebaut:** Form an vier Fotos ausgemessen (4,75 m lang, 1,80 m breit). Runde Scheinwerfer mit Glas, Reflektor und Birne, tiefer Wabengrill im Chromrahmen mit zwei Zusatzlampen, Rückleuchten mit sechs roten Kammern je Seite, Tankdeckel, Chromstoßstangen, zwei Haubenschächte, Lufteinlässe hinter Tür und Fenster, Bürzelspoiler, weiße Seitenstreifen und Zehnspeichen-Felgen. Alles echt vertieft in 24 Voxel/m.
@@ -550,7 +552,7 @@ Neueste oben. Jede Session trägt hier ein, was sich geändert hat (Details in [
 - Wände: Abprall am Kontaktpunkt, schräg treffen = an der Wand entlangrutschen, Ecke treffen = wegdrehen.
 
 ### 2026-12-08 – Echte Autos, echte Motoren, Upgrades
-- 11 echte Autos: Ford F-150 und Mazda MX-5 (Startauto zur Wahl), Mercedes 190 E, Ford Mustang 1967, BMW 635 CSi, Nissan Silvia S14, Mazda RX-7, Nissan Skyline R34, Honda NSX, Toyota Supra, Porsche 911 Turbo S (964). Alle als eigene Voxel-Modelle (16 Voxel/m) nach echten Maßen.
+- 12 echte Autos: Chevrolet Corvette Z06 (C5), Ford F-150 und Mazda MX-5 (Startauto zur Wahl), Mercedes 190 E, Ford Mustang 1967, BMW 635 CSi, Nissan Silvia S14, Mazda RX-7, Nissan Skyline R34, Honda NSX, Toyota Supra, Porsche 911 Turbo S (964). Alle als eigene Voxel-Modelle (16 Voxel/m) nach echten Maßen.
 - Serienwerte recherchiert (PS, Nm, Gewicht, 0–100, Spitze), die Fahrphysik ist pro Auto so abgestimmt, dass die Werte im Spiel stimmen (`docs/autos-und-motoren.md`).
 - Autohaus sortiert von schwach nach stark, mit Balkendiagramm im Vergleich zum eigenen Auto. Preis nach Gesamtwertung.
 - Jeder Serienmotor als Voxel-Modell in echten Farben (2JZ, RB26, SR20, 13B, C30A, M64, M30, M102, 289, 300 Six, B6) plus LS3-Swap. In der Garage ist die Haube offen, im Tuning-Shop steht das Teil auf einem Ständer.
