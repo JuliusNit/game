@@ -3310,8 +3310,12 @@ function updateFlashHud(dt) {
 }
 
 function resetToSafe() {
+  // im Rennen zurück auf die Strecke, wo man sie verlassen hat; Nitro füllt sich dabei nicht auf
+  const r = races?.resetPos() || drag?.resetPos(), nitro = player.nitroLeft;
+  if (r) game.lastSafe = r;
   const s = game.lastSafe || { x: world.roadPoints[0].x, z: world.roadPoints[0].z, h: 0 };
   player.reset(s.x, s.z, s.h, s.y);
+  if (r) player.nitroLeft = nitro;
   camState.init = false;
   endDrift(true);
 }
@@ -3322,6 +3326,7 @@ $('minimap').addEventListener('click', openBigMap);
 $('bigmap-wrap').addEventListener('click', (e) => { if (e.target.id === 'bigmap-wrap') closeBigMap(); });
 music.onSong = (name, style) => { if (music.on) toast('♪ ' + name + ' – ' + style, '#7fd3ff'); };
 function resetCar() {
+  if (races?.active || drag?.active) { resetToSafe(); return; }
   // nächster Straßenpunkt
   let best = null, bd = 1e9;
   for (const p of spawnPool) { const d = Math.hypot(p.x - player.x, p.z - player.z); if (d < bd) { bd = d; best = p; } }

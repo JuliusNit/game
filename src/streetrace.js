@@ -269,7 +269,7 @@ export class StreetRaces {
       // Fußgänger bleiben draußen, Ampeln mitten auf der Strecke verschwinden solange
       world.gesperrt = (x, z, y) => { const i = (this.race?.me.idx || 0) + wall.E; return wall.dist(x, z, i - 80, i + 260, y) < 0.6 || bogen.nah(x, z); };
       this.c.lights?.ausblenden((h) => wall.dist(h.x, h.z, 0, wall.M.length, h.y) < 0.3);
-      this.race = { spot, bet, wall, bogen, ci: this.myClass(), line, route, total, racers, flag, cps, cp: 0, phase: 'count', clock: 0, me: { me: true, car: player, idx: ps.i, s: line.cum[ps.i], lat: 0, off: 0, done: null, drift: 0 }, last: -1, near: [], nearT: 0 };
+      this.race = { start: ps, on: ps.i, spot, bet, wall, bogen, ci: this.myClass(), line, route, total, racers, flag, cps, cp: 0, phase: 'count', clock: 0, me: { me: true, car: player, idx: ps.i, s: line.cum[ps.i], lat: 0, off: 0, done: null, drift: 0 }, last: -1, near: [], nearT: 0 };
       // abgesperrte Strecke: gar kein Verkehr, Autos in den Seitenstraßen warten vor den Reifen
       this.c.traffic.setClear(route, 'sperre');
       this.showCp();
@@ -353,6 +353,9 @@ export class StreetRaces {
     const el = R.clock - R.go;
     // Fortschritt aller Autos auf der Strecke (Spieler mit größerem Fenster, Abkürzungen zählen)
     if (me.done == null) track(me, line, player.x, player.z, 60);
+    // letzte Stelle auf der Fahrbahn merken: dorthin geht es beim Zurücksetzen (resetPos)
+    const q = line.mid[me.idx], qx = player.x - q.x, qz = player.z - q.z, quer = qz * q.dx - qx * q.dz;
+    if (!player.airborne && !player.inWater && Math.abs(player.y - q.y) < 2 && Math.abs(qx * q.dx + qz * q.dz) < 4 && quer > -line.al[me.idx] && quer < line.ar[me.idx]) R.on = me.idx;
     const stoss = Math.max(R.wall.collide(player, me.idx), R.bogen.collide(player)); R.wall.show(me.idx);
     if (stoss > 2) this.c.stoss?.(stoss);
     for (const o of R.racers) o.locate();
@@ -394,6 +397,32 @@ export class StreetRaces {
     const allDone = R.racers.every((o) => o.done != null);
     if (me.done != null && (allDone || el - me.done > 12)) this.finishStreet();
     else if (me.done == null && (allDone && el - Math.max(...R.racers.map((o) => o.done)) > 25 || el > 300)) this.finishStreet();
+  }
+  // Zurücksetzen (Taste R, Pause-Menü, Wasser) während Rennen/Drift: auf die Strecke, wo das Auto sie verlassen hat,
+  // in Fahrtrichtung. Nie hinter ein verpasstes Tor und nicht in ein anderes Auto. null = kein Rennen
+  resetPos() {
+    const { player, world } = this.c, R = this.race, D = this.drift;
+    if (R) {
+      if (R.phase === 'count') return { ...R.start, y: R.start.y + 0.3 };
+      const P = R.line.pts, cp = R.cps[R.cp];
+      let i = Math.max(0, cp ? Math.min(R.on, cp.i - 6) : R.on);
+      const voll = (q) => R.racers.some((o) => !o.weg && Math.hypot(o.car.x - q.x, o.car.z - q.z) < 5.5);
+      for (let k = i; k >= Math.max(0, i - 40); k--) if (!voll(P[k])) { i = k; break; }
+      const q = P[i];
+      R.on = i; player.bandeAus = false;
+      if (R.me.done == null) { R.me.idx = i; track(R.me, R.line, q.x, q.z, 0); }
+      return { x: q.x, z: q.z, y: world.topAt(q.x, q.z, q.y + 0.6) + 0.3, h: Math.atan2(q.dx, q.dz) };
+    }
+    if (D) {
+      const C = D.C, at = (s) => C.route[((s % C.n) + C.n) % C.n];
+      let s = Math.round(D.on);
+      const voll = (p) => C.cones.some((c) => !c.hit && Math.hypot(c.x - p.x, c.z - p.z) < 2.8);
+      for (let k = s; k >= Math.max(C.open ? 0 : -6, s - 20); k--) if (!voll(at(k))) { s = k; break; }
+      const p = at(s);
+      D.s = D.on = s; D.px = p.x; D.pz = p.z; D.out = 0; D.wasOff = false; D.chain = 0; D.combo = 1; D.idle = 0;
+      return { x: p.x, z: p.z, y: world.topAt(p.x, p.z, (p.y ?? 14) + 0.6) + 0.3, h: Math.atan2(p.tx, p.tz) };
+    }
+    return null;
   }
   order() {
     const R = this.race, all = [R.me, ...R.racers];
@@ -483,7 +512,7 @@ export class StreetRaces {
       }
       const field = new ConeField(C.cones, city);
       this.drift = { spot, C, field, bogen, phase: 'count', clock: 0, last: -1, total: 0, chain: 0, combo: 1, idle: 0, best: 0, out: 0, chains: 0,
-        s: C.open ? 0 : -6, gate: 0, lap: 0, pen: { cone: 0, gate: 0, off: 0 }, wasOff: false, px: player.x, pz: player.z };
+        s: C.open ? 0 : -6, on: C.open ? 0 : -6, gate: 0, lap: 0, pen: { cone: 0, gate: 0, off: 0 }, wasOff: false, px: player.x, pz: player.z };
       this.c.traffic.setClear(C.open ? C.route : [...C.route, C.route[0]]);   // Strecke in Fahrtrichtung verkehrsfrei
       this.showGates();
       this.hud.classList.remove('hidden');
@@ -527,6 +556,7 @@ export class StreetRaces {
     // Straßen-Drift: auf der Fahrbahn (gleiche Ebene) und nicht weit weg von der Strecke
     const on = C.open ? L.d < 26 && (Math.abs(L.off) < 3 || this.c.world.isRoad(player.x, player.z, player.y + 0.5)) : Math.abs(L.off) <= lim;
     D.s = Math.max(D.s, L.s);
+    if (Math.abs(L.off) <= (C.open ? 9 : lim) && L.d < 10 && !player.airborne && !player.inWater) D.on = L.s;   // letzte Stelle auf der Strecke (resetPos)
     const nG = C.gates.length;
     while (D.gate < nG * C.laps) {
       const g = C.gates[D.gate % nG], gs = Math.floor(D.gate / nG) * C.n + g.i;

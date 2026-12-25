@@ -288,6 +288,13 @@ export class DragRace {
     if (R.phase === 'done') return inp;
     return inp;
   }
+  // Zurücksetzen während des Rennens: eigene Spur, wo das Auto die Strecke verlassen hat, Blick zum Ziel. null = kein Rennen
+  resetPos() {
+    const R = this.race;
+    if (!R) return null;
+    const p = this.pos(this.S.lanes[0], R.on ?? -2.4);
+    return { x: p.x, z: p.z, y: this.groundY(p.x, p.z), h: this.dir };
+  }
   falseStart() {
     const R = this.race;
     R.jump = true;
@@ -341,6 +348,11 @@ export class DragRace {
     if (this.street) { this.c.traffic.collide(npc); if ((R.clearT = (R.clearT || 0) - dt) <= 0) { R.clearT = 0.25; this.clearCorridor(); } }
     npc.syncModel(R.t.model);
     const stoss = this.bogen?.collide(player) || 0; if (stoss > 2) this.c.stoss?.(stoss);
+    // letzte Stelle auf der Strecke merken (resetPos)
+    if (R.green != null && !player.airborne && !player.inWater) {
+      const s = this.along(player), m = this.pos(this.S.lanes[0], s);
+      if (Math.hypot(player.x - m.x, player.z - m.z) < 8) R.on = Math.max(-2.4, s);
+    }
     if (R.green != null) {
       const el = R.clock - R.green;
       if (R.myReact == null && player.speed > 0.5) R.myReact = el;
