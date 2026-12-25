@@ -196,7 +196,7 @@ export const PARTS = {
   wing: {
     name: 'Heckflügel', group: 'karosserie', items: [
       { name: 'Serie', price: 0, tool: 1, desc: 'Was das Auto ab Werk hat.' },
-      { name: 'Entenbürzel', price: 500, tool: 1, wing: 'duck', drag: 0.99, desc: 'Hochgezogene Kofferraumkante in Wagenfarbe.' },
+      { name: 'Ducktail', price: 500, tool: 1, wing: 'duck', drag: 0.99, desc: 'Entenbürzel in Wagenfarbe: wächst aus dem Kofferraumdeckel und schwingt hinten zur scharfen Kante hoch.' },
       { name: 'GT-Flügel', price: 1500, tool: 1, wing: 'gt', grip: 1.02, drag: 1.02, desc: 'Carbon-Blatt auf zwei Stützen.' },
       { name: 'Schwanenhals-Flügel', price: 3000, tool: 2, wing: 'swan', grip: 1.04, drag: 1.03, desc: 'Blatt hängt von oben an gebogenen Stützen – wie im Motorsport.' },
       { name: 'Hoher Doppeldecker-Flügel', price: 3600, tool: 3, wing: 'drift', grip: 1.05, drag: 1.05, desc: 'Zwei Blätter übereinander auf hohen Stützen. Nicht zu übersehen.' },
@@ -204,6 +204,8 @@ export const PARTS = {
       { name: 'Alu-Doppeldecker', price: 2700, tool: 2, ord: 2.6, wing: 'alu', grip: 1.04, drag: 1.04, desc: 'Zwei schwarze Alu-Blätter mit Spalt, verschraubte Endplatten, Dreieck-Stützen.' },
       { name: 'Clubsport-Flügel', price: 3300, tool: 2, ord: 3.5, wing: 'clubsport', grip: 1.04, drag: 1.03, desc: 'Breites, gerades Carbon-Blatt auf schwarzen Schwertstützen, gelochte Endplatten.' },
       { name: 'Rahmen-Flügel (Time Attack)', price: 5400, tool: 3, wing: 'rahmen', grip: 1.06, drag: 1.06, desc: 'Riesiges hohes Blatt, mit Lochplatten und verstrebten Stangen direkt am Rahmen verschraubt.' },
+      { name: 'Bogenspoiler', price: 800, tool: 1, ord: 1.3, wing: 'heck', grip: 1.01, desc: 'Flacher Bügel in Wagenfarbe wie bei den Sportcoupés der 90er, mit dritter Bremsleuchte. Die Enden laufen in den Deckel.' },
+      { name: 'Tourenwagen-Flügel', price: 2000, tool: 1, ord: 2.1, wing: 'touring', grip: 1.03, drag: 1.02, desc: 'Hoher Flügel in Wagenfarbe mit Grundplatte und breiten, geschwungenen Seitenteilen wie bei den Tourenwagen der 90er.' },
     ],
   },
   hood: {
