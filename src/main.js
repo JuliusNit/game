@@ -25,7 +25,7 @@ import { buildSpieler, setLook, defaultLook } from './charakter.js';
 import { CharakterEditor } from './charakterEditor.js';
 import { IMMO, immoBySize } from './immobilien.js';
 import { buildCarModel, buildCarPartModel, buildCarLampModel, buildCarTintModel } from './carModel.js';
-import { Car } from './car.js';
+import { Car, RACE_AXLE, raceRamp } from './car.js';
 import { boxContact, resolve, carBody, writeCar, knock, rayBox } from './physics.js';
 import { Explosions } from './explosion.js';
 import { Controls } from './controls.js';
@@ -1123,7 +1123,7 @@ function renderGv() {
   const x = gvItems(gv.sub).find((y) => y.i === gv.sel);
   if (!x) return;
   const curM = measure(stats), s2 = gvPreviewState(), st2 = computeStats(s2), nxtM = measure(st2);
-  const grip = (st) => (st.muF + st.muR) / 2 * (1 + ((st.dfF || 0) + (st.dfR || 0)) * 1600 / (st.mass * 9.81)); // Grip bei 144 km/h (mit Abtrieb)
+  const grip = (st) => (st.muF * (1 + RACE_AXLE.f * raceRamp(st, 40)) + st.muR * (1 + RACE_AXLE.r * raceRamp(st, 40))) / 2 * (1 + ((st.dfF || 0) + (st.dfR || 0)) * 1600 / (st.mass * 9.81)); // Grip bei 144 km/h (mit Abtrieb)
   let btn;
   if (x.inst) btn = '<button class="act" disabled>EINGEBAUT</button>';
   else if (x.tool && !inShop && x.owned) btn = `<button class="act" disabled>FEHLT IN DER GARAGE: ${x.tool.toUpperCase()}</button>`;

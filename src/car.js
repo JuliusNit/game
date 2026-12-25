@@ -9,6 +9,10 @@ const G = 9.81;
 // Umriss für die Wandkollision: Ecken, Bug/Heck-Mitte, Seiten (vorn/Mitte/hinten)
 const HULL = [[CAR_HW, CAR_HL], [-CAR_HW, CAR_HL], [CAR_HW, -CAR_HL], [-CAR_HW, -CAR_HL], [0, CAR_HL + 0.1], [0, -CAR_HL - 0.1],
   [CAR_HW + 0.05, 0], [-CAR_HW - 0.05, 0], [CAR_HW, 1.15], [-CAR_HW, 1.15], [CAR_HW, -1.15], [-CAR_HW, -1.15]];
+// Rennachse (st.raceAxle): ab 10 m/s wächst der Seitenhalt, voll ab 30 m/s. Hinten mehr als vorn (Heck bleibt ruhig],
+// steifere Führung = kleinerer Schräglauf. f/r = Haftung quer vorn/hinten, c = Schräglaufsteife. Nicht im Drift, längs unverändert.
+export const RACE_AXLE = { f: 0.16, r: 0.26, c: 0.6 };
+export const raceRamp = (st, vx) => (st.raceAxle || 0) * Math.max(0, Math.min(1, (vx - 10) / 20));
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 // Reifenkurve: linear bis zum Haftmaximum, danach Abfall auf Gleitreibung
 function tire(alpha, C, cap, slide) {
@@ -138,7 +142,8 @@ export class Car {
       const dfF = 1 + (st.dfF || 0) * this.vx * this.vx / (G * this.m * this.b / this.L);
       // In der Stadt (unter 20 m/s) darf man weiter einschlagen und das Auto enger um die Ecke schieben
       // Rutschiges Heck (Drift-Reifen) = etwas weniger Einschlag, damit es nicht sofort ausbricht
-      const peak = st.muF * dfF / 10 * 1.25 * Math.sqrt(lock) * Math.sqrt(Math.min(1, st.muR / st.muF)) * (1 + clamp((20 - this.vx) / 10, 0, 1) * 1.5);
+      const ra = raceRamp(st, this.vx);
+      const peak = st.muF * dfF * (1 + RACE_AXLE.f * ra) / (10 * (1 + RACE_AXLE.c * ra)) * 1.25 * Math.sqrt(lock) * Math.sqrt(Math.min(1, st.muR / st.muF)) * (1 + clamp((20 - this.vx) / 10, 0, 1) * 1.5);
       // Nur Einschlag wegnehmen, nie selbst gegenlenken (sonst schaukelt sich das Heck auf)
       steerTarget = clamp(steerTarget, Math.min(0, vAlignF - peak), Math.max(0, vAlignF + peak));
     }
@@ -215,7 +220,8 @@ export class Car {
       const v2 = this.airborne ? 0 : this.vx * this.vx;
       const Nf = m * G * b / this.L - transfer + (st.dfF || 0) * v2;
       const Nr = m * G * a / this.L + transfer + (st.dfR || 0) * v2;
-      const Cf = 10 * Nf, Cr = 11 * Nr;
+      const ra = this.driftMode || inp.handbrake ? 0 : raceRamp(st, this.vx), kC = 1 + RACE_AXLE.c * ra;
+      const Cf = 10 * Nf * kC, Cr = 11 * Nr * kC;
       const d = this.steerAngle;
       const grip = this.airborne ? 0.05 : 1;
       // Vorderrad
@@ -223,7 +229,7 @@ export class Car {
       const cd = Math.cos(d), sd = Math.sin(d);
       const longF = vfx * cd + vfy * sd, latF = -vfx * sd + vfy * cd;
       const aF = Math.atan2(latF, Math.max(Math.abs(longF), 1.2));
-      const capF = st.muF * Nf * grip;
+      const capF = st.muF * Nf * grip * (1 + RACE_AXLE.f * ra);
       const FyF = tire(aF, Cf, capF * 1.04, 0.9);
       // Hinterrad
       const latR = this.vy - b * this.w;
@@ -259,7 +265,7 @@ export class Car {
         // Burnout (Gas + Bremse im Stand): Vorderbremse hält, Hinterräder drehen durch – auch schwache Autos etwas
         if (throttle > 0.7 && brake > 0.5 && spd < 3) { this.wheelspin = true; this.spinAmt = Math.max(this.spinAmt, 0.25); }
         const u = usage * 0.7;
-        FyR = tire(aR, Cr, capR * Math.sqrt(Math.max(0.2, 1 - u * u)), 0.95);
+        FyR = tire(aR, Cr, capR * (1 + RACE_AXLE.r * ra) * Math.sqrt(Math.max(0.2, 1 - u * u)), 0.95);
       }
       // Bremse (Fußbremse wenn vorwärts rollend und nicht Rückwärtsgang)
       let Fb = 0;
@@ -299,7 +305,7 @@ export class Car {
       } else {
         this.prevVAng = undefined;
         // Stabilitätshilfe (ESP): ohne Drift-Modus wird das Heck wieder eingefangen
-        const lim = inp.handbrake ? 0.75 : 0.07;
+        const lim = inp.handbrake ? 0.75 : 0.07 - 0.03 * ra;
         if (Math.abs(this.vx) > 4 && Math.abs(be) > lim) this.w += (be - Math.sign(be) * lim) * (inp.handbrake ? 9 : 5 + 30 * Math.max(0, Math.abs(be) - 0.15)) * h * Math.sign(this.vx); // weiter quer = kräftiger einfangen
       }
       axAcc += ax; ayAcc += ay;
