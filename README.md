@@ -49,6 +49,7 @@ npm run build:single # eine einzige HTML-Datei nach dist-single/
 | `src/world.js` | Prozedurale Welt (640 × 640 m) auf zwei Ebenen (Boden + Highway-Deck): Gelände, Fluss, Brücken, Wüste, Bahn-Viadukt |
 | `src/dragstrip.js` | Drag-Strecke (Leitwände, Tribünen, Start-/Zielbrücke, Drag-Club-Halle) und Baumarkt |
 | `src/streetrace.js` | Straßenrennen (grüne Kreise, 3–4 Autos, Route durch die Stadt) und Drift-Strecken (lila Kreise) |
+| `src/neuwelt/cafeplatz.js`, `src/neuwelt/cafegaeste.js` | Café-Platz Oststadt: Baum, Tische, begehbares Café im rosa Haus, sitzende Gäste |
 | `src/neuwelt/fussgaengerzone.js` | Fußgängerzone Südstadt: Pflaster, Café, Brunnen, Markt, Wege und Kartenfarben |
 | `src/neuwelt/strecken.js` | Strecken-Pool der neuen Welt: Klassenrennen, 7 Drag- und 16 Drift-Strecken (Highway mit Rampen, Tunnel, Galerie, Containergassen-Parcours, 6 Kreisel) |
 | `src/neuwelt/klassenrennen.js` | 36 Straßenrennen, sechs je Leistungsklasse, durch Häuserblocks und Tunnel |
@@ -119,6 +120,7 @@ Doku: [Kernidee](docs/kernidee.md) · [Sessions](docs/sessions/)
 
 ## Änderungen
 
+- 2026-12-25 – **Café-Platz statt orangem Eckhaus:** In der Oststadt (x 812, z 677) steht jetzt ein Platz mit Baum und Rundbank, Tischen, Stühlen und Sonnenschirmen. In der freien Wand des rosa Hauses ist ein offenes Café, in das man hineingehen kann. 21 Leute sitzen, bestellen oder bedienen, nachts leuchtet es innen.
 - 2026-12-25 – **Leitplanke im Rennen nur noch außen:** Die innere Leitplanke in den Kurven ist weg. Die äußere reicht jetzt über den Gehweg von Hauswand zu Hauswand, man kommt nicht mehr daran vorbei. An Kreisverkehren geht sie quer über die Insel.
 - 2026-12-25 – **Alle Rennlinien auf der großen Karte:** Jedes Rennen hat eine eigene Farbe, Straßenrennen durchgezogen, Drift gestrichelt, Drag gepunktet. Rennen auf derselben Straße liegen nebeneinander, die Karte darunter ist abgedunkelt. Rennen antippen hebt seine Linie hervor, die Farbe steht auch im Infokasten. Neuer Schalter „Rennlinien“; die anderen Schalter gelten auch für die Linien (`src/kartenLinien.js`). Übersichtsbild: `docs/karte-alle-rennen.png`.
 - 2026-12-25 – **Fußgängerzone zusammengelegt:** Die beiden Querstraßen in der Zone (Gasse 10 und Straße bei z 760, je zwischen Gasse 11 und Straße 29) sind weg, aus vier Plätzen sind zwei lange geworden, getrennt nur durch den Boulevard 12. Alle Poller sind weg, Autos können hineinfahren. „Südstadt-Karree“ und „Westkarree“ fahren jetzt über den Boulevard 12, die Drag-Strecke „Achtelmeile West“ liegt neu auf der Querstraße im Süden (z 1045).
