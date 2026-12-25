@@ -898,9 +898,26 @@ function setParkedCars() {
     const key = JSON.stringify(state.setups[id] || {});
     let c = parkedCache.get(id);
     if (!c || c.key !== key) { c = { key, model: buildCarModel(ownStats(id), { showcase: true }) }; c.model.headlight.visible = false; c.model.beam.visible = false; parkedCache.set(id, c); }
-    list.push({ model: c.model, slot: list.length + 1 });
+    list.push({ id, model: c.model, slot: list.length + 1 });
   }
   garage.setParked(list);
+}
+// Auto wechseln. Beide tauschen in state.cars die Stelle: das alte Auto kommt auf den Platz des neuen, die übrigen bleiben stehen
+function wechsleAuto(id) {
+  if (id === state.car || !state.cars.includes(id)) return;
+  const a = state.cars.indexOf(state.car), b = state.cars.indexOf(id);
+  switchCar(state, id);
+  if (a >= 0) [state.cars[a], state.cars[b]] = [state.cars[b], state.cars[a]];
+  audio.partSwap('car'); saveState(state); rebuildPlayerModel();
+  if (mode === 'garage') setParkedCars();
+}
+// Garage: Auto angetippt. Geparktes Auto = damit fahren, das eigene = Tuning
+function tippeAuto(e) {
+  if (game.paused || schlaf?.aktiv) return;
+  const r = $('game').getBoundingClientRect(), c = garage.trifftAuto((e.clientX - r.left) / r.width * 2 - 1, 1 - (e.clientY - r.top) / r.height * 2);
+  if (!c) return;
+  audio.start();
+  if (c.id) { wechsleAuto(c.id); toast(`${carById(c.id).name} ist jetzt dein Auto`, '#f39c12'); } else { setGv('tune'); garage.setView('over'); }
 }
 function teleportGarage(p) {
   if (game.wanted > 0) { toast('Erst die Polizei abhängen!', '#e74c3c'); return; }
@@ -1659,7 +1676,7 @@ $('tab-body').addEventListener('click', (e) => {
     saveState(state); rebuildPlayerModel(); uiTab = 'car'; audio.cash();
     toast(`${carById(id).name} ist jetzt dein Auto!`, '#f39c12'); funk.say('v11'); renderUI(); $('g-bottom').classList.remove('hidden'); setGv('idle'); return;
   }
-  if (act === 'drive') { if (row.dataset.id !== state.car) audio.partSwap('car'); switchCar(state, row.dataset.id); saveState(state); rebuildPlayerModel(); if (mode === 'garage') setParkedCars(); renderUI(); return; }
+  if (act === 'drive') { wechsleAuto(row.dataset.id); renderUI(); return; }
   if (act === 'ammo') {
     const W = weaponById(row.dataset.id);
     if (!spend(W.packPrice)) return;
@@ -3444,7 +3461,7 @@ let garageLauf = () => {};   // WASD/Stick → garage.lauf (jedes Bild)
 // Tuning-Shop: Auto auf der Hebebühne mit Finger/Maus in alle Richtungen drehen, zwei Finger/Mausrad = Zoom
 {
   const cv = $('game'), pts = new Map();
-  let pinch = 0;
+  let pinch = 0, tipp = null; // tipp: kurzer Druck ohne Ziehen (Auto antippen)
   // Ziel: Tuning-Shop-Bühne oder Garage (dort Kamera um das Auto drehen und zoomen)
   const tgt = () => (mode === 'interior' && interior && interior.orbit) ? interior : (mode === 'garage' && (gv.state === 'idle' || gv.state === 'tune' || gv.state === 'gar')) ? garage : null;
   const gar = () => mode === 'garage' && gv.state === 'gar';
@@ -3457,12 +3474,13 @@ let garageLauf = () => {};   // WASD/Stick → garage.lauf (jedes Bild)
     if (!frei()) { stick.id = null; stick.x = stick.y = 0; garage.lauf = null; return; }
     garage.lauf = { x: an('KeyD', 'ArrowRight') - an('KeyA', 'ArrowLeft') + stick.x, y: an('KeyW', 'ArrowUp') - an('KeyS', 'ArrowDown') + stick.y };
   };
-  cv.addEventListener('pointerdown', (e) => { if (!on()) return; if (gar() && !pts.size && anpassen.runter(e)) { try { cv.setPointerCapture(e.pointerId); } catch (_) {} return; } pts.set(e.pointerId, [e.clientX, e.clientY]); try { cv.setPointerCapture(e.pointerId); } catch (_) {} if (frei()) { if (e.pointerType !== 'mouse' && stick.id == null && e.clientX < window.innerWidth / 2) Object.assign(stick, { id: e.pointerId, x0: e.clientX, y0: e.clientY, x: 0, y: 0 }); return; } if (pts.size === 2) { const [a, b] = [...pts.values()]; pinch = Math.hypot(a[0] - b[0], a[1] - b[1]); } });
+  cv.addEventListener('pointerdown', (e) => { if (!on()) return; if (gar() && !pts.size && anpassen.runter(e)) { try { cv.setPointerCapture(e.pointerId); } catch (_) {} return; } pts.set(e.pointerId, [e.clientX, e.clientY]); tipp = pts.size === 1 && !e.button && mode === 'garage' && gv.state === 'idle' ? { id: e.pointerId, x: e.clientX, y: e.clientY, t: performance.now() } : null; try { cv.setPointerCapture(e.pointerId); } catch (_) {} if (frei()) { if (e.pointerType !== 'mouse' && stick.id == null && e.clientX < window.innerWidth / 2) Object.assign(stick, { id: e.pointerId, x0: e.clientX, y0: e.clientY, x: 0, y: 0 }); return; } if (pts.size === 2) { const [a, b] = [...pts.values()]; pinch = Math.hypot(a[0] - b[0], a[1] - b[1]); } });
   cv.addEventListener('pointermove', (e) => {
     if (gar() && anpassen.bewegt(e)) return;
     if (!on() || !pts.has(e.pointerId)) return;
     const prev = pts.get(e.pointerId), cur = [e.clientX, e.clientY];
     pts.set(e.pointerId, cur);
+    if (tipp && Math.hypot(cur[0] - tipp.x, cur[1] - tipp.y) > 10) tipp = null;
     if (frei()) {
       if (e.pointerId === stick.id) {
         const r = Math.max(40, Math.min(window.innerWidth, window.innerHeight) * 0.16), dx = (cur[0] - stick.x0) / r, dy = (stick.y0 - cur[1]) / r, d = Math.hypot(dx, dy), g = d < 0.12 ? 0 : 1 / Math.max(1, d);
@@ -3474,7 +3492,9 @@ let garageLauf = () => {};   // WASD/Stick → garage.lauf (jedes Bild)
     if (pts.size === 1) tgt().orbitBy(cur[0] - prev[0], cur[1] - prev[1]);
     else if (pts.size === 2) { const [a, b] = [...pts.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]); if (pinch > 0) tgt().zoomBy(pinch / d); pinch = d; }
   });
-  const up = (e) => { if (e.pointerId === stick.id) { stick.id = null; stick.x = stick.y = 0; } if (gar() && (anpassen.zug || pts.size === 1) && e.type === 'pointerup') anpassen.hoch(e); anpassen.zug = null; pts.delete(e.pointerId); if (pts.size < 2) pinch = 0; };
+  const up = (e) => { if (e.pointerId === stick.id) { stick.id = null; stick.x = stick.y = 0; } if (gar() && (anpassen.zug || pts.size === 1) && e.type === 'pointerup') anpassen.hoch(e); anpassen.zug = null; pts.delete(e.pointerId); if (pts.size < 2) pinch = 0;
+    const tp = tipp; tipp = null;
+    if (tp?.id === e.pointerId && e.type === 'pointerup' && performance.now() - tp.t < 500 && mode === 'garage' && gv.state === 'idle') tippeAuto(e); };
   cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
   cv.addEventListener('wheel', (e) => { if (!on()) return; e.preventDefault(); tgt().zoomBy(e.deltaY > 0 ? 1.1 : 0.9); }, { passive: false });
 }
