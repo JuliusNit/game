@@ -50,7 +50,7 @@ export const ENGINE_SOUND = {
   c30a: { bank: 'i6', low: 2, tone: 0, toneF: 1600, toneQ: 1.2, high: -2, rasp: 0.05, lope: 0.03, synth: 0.3, vtec: 5800 }, // V6: brav, ab 5800 VTEC scharf
   rb26: { bank: 'i6', low: -1, tone: 8, toneF: 1900, toneQ: 2.2, high: 5, rasp: 0.45, lope: 0.05, synth: 0.35 }, // heiser, metallisch
   jz2: { bank: 'i6', low: 6, tone: 5, toneF: 620, toneQ: 1.2, high: -3, rasp: 0.15, lope: 0.04, synth: 0.3 }, // voll und tief
-  ford289: { bank: 'v8', low: 5, tone: 6, toneF: 400, toneQ: 1.4, high: -4, rasp: 0.32, lope: 0.6, synth: 0.45 }, // Ami-V8 mit scharfer Nockenwelle
+  ford428: { bank: 'v8', low: 5, tone: 6, toneF: 400, toneQ: 1.4, high: -4, rasp: 0.32, lope: 0.6, synth: 0.45 }, // Ami-V8 mit scharfer Nockenwelle
   ls3: { bank: 'v8', low: 3, tone: 3, toneF: 950, toneQ: 1, high: 1, rasp: 0.12, lope: 0.15, synth: 0.3, gain: 1.3 }, // moderner V8, glatter
   v10: { bank: 'v10', low: 2, tone: 5, toneF: 2000, toneQ: 1.4, high: 3, rasp: 0.22, lope: 0.06, synth: 0.25, gain: 1.75 }, // laut, kreischt oben raus
   v12: { bank: 'v12', low: 3, tone: 4, toneF: 1300, toneQ: 1.2, high: 2, rasp: 0.12, lope: 0.04, synth: 0.2, gain: 1.75 }, // voll, laut, glatt

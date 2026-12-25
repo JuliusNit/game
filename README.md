@@ -111,6 +111,7 @@ Doku: [Kernidee](docs/kernidee.md) · [Sessions](docs/sessions/)
 ## Änderungen
 
 - 2026-12-25 – **Vier neue Heckflügel nach Fotos:** Geschwungener Carbon-Flügel, Alu-Doppeldecker, Clubsport-Flügel und Rahmen-Flügel (Time Attack) mit Stangen und Lochplatten. Alles echt in 3D, 24 Voxel/m, passt auf alle 11 Autos.
+- 2026-12-25 – **Mustang heißt jetzt Shelby GT500 (1968):** 7,0-Liter-V8 (Ford 428) mit 365 PS und 569 Nm statt 289er mit 228 PS. 1600 kg, 0–100 in 6,8 s, 212 km/h. Autohauspreis steigt nach der Preiskurve von 25.000 auf 53.000 €. Gekaufte Mustangs bleiben im Spielstand und werden zum GT500.
 - 2026-12-25 – **Doppelt so viele Lackfarben, mehr Unterboden-Neon:** 26 statt 13 Lacke, die neuen nach echten Werkslacken: Irischgrün, Sepiabraun, Sublime Green, Miamiblau, Gulfblau, Montego Blue, Nauticblau, Midnight Purple, Rubinsteinrot, Imolarot, Nardograu, Kreide, Rauchsilber. Unterboden-Neon: 16 statt 5 Farben, jetzt mit Namen.
 - 2026-12-24 – **NSX ohne Ritzen vorn:** Haube und Klappscheinwerfer schließen glatt mit der Karosserie ab, keine schwarzen Spalte mehr. Die Scheinwerfer klappen weiter aus.
 - 2026-12-24 – **Porsche ist jetzt ein 911 Turbo S (964), nach Fotos neu gebaut:** Seitenlinie am Foto ausgemessen, breite Hüften, Turbo-Heckflügel mit Kühlschlitzen und hochgezogener Kante. Rundscheinwerfer mit Glas, Chromschüssel und Birne, Blinker, Standlichter und Leuchtenband hinter Glas; Lufteinlässe, Fugen und Kennzeichenmulde echt vertieft. Dreiteilige Cup-Felgen, rote Sättel. Alles 24 Voxel/m. Neuer Motor 3.3 Turbo mit 381 PS (4,7 s, 290 km/h): stärkstes Serienauto, Klasse A, 200.000 €. Weil sich die Preise am stärksten Auto ausrichten, sind die meisten anderen Autos günstiger (Supra 116.000 €). In der Garage klappt der Motordeckel samt Flügel auf.
@@ -554,7 +555,7 @@ Neueste oben. Jede Session trägt hier ein, was sich geändert hat (Details in [
 - Wände: Abprall am Kontaktpunkt, schräg treffen = an der Wand entlangrutschen, Ecke treffen = wegdrehen.
 
 ### 2026-12-08 – Echte Autos, echte Motoren, Upgrades
-- 11 echte Autos: Ford F-150 und Mazda MX-5 (Startauto zur Wahl), Mercedes 190 E, Ford Mustang 1967, BMW 635 CSi, Nissan Silvia S14, Mazda RX-7, Nissan Skyline R34, Honda NSX, Toyota Supra, Porsche 911 Turbo S (964). Alle als eigene Voxel-Modelle (16 Voxel/m) nach echten Maßen.
+- 11 echte Autos: Ford F-150 und Mazda MX-5 (Startauto zur Wahl), Mercedes 190 E, Shelby GT500 1968, BMW 635 CSi, Nissan Silvia S14, Mazda RX-7, Nissan Skyline R34, Honda NSX, Toyota Supra, Porsche 911 Turbo S (964). Alle als eigene Voxel-Modelle (16 Voxel/m) nach echten Maßen.
 - Serienwerte recherchiert (PS, Nm, Gewicht, 0–100, Spitze), die Fahrphysik ist pro Auto so abgestimmt, dass die Werte im Spiel stimmen (`docs/autos-und-motoren.md`).
 - Autohaus sortiert von schwach nach stark, mit Balkendiagramm im Vergleich zum eigenen Auto. Preis nach Gesamtwertung.
 - Jeder Serienmotor als Voxel-Modell in echten Farben (2JZ, RB26, SR20, 13B, C30A, M64, M30, M102, 289, 300 Six, B6) plus LS3-Swap. In der Garage ist die Haube offen, im Tuning-Shop steht das Teil auf einem Ständer.
