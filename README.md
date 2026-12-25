@@ -118,6 +118,7 @@ Doku: [Kernidee](docs/kernidee.md) · [Sessions](docs/sessions/)
 ## Änderungen
 
 - 2026-12-25 – **Auto in der Garage antippen:** Ein geparktes Auto antippen oder anklicken = damit fahren. Das bisherige Auto kommt auf dessen Platz, die anderen bleiben stehen. Das eigene Auto antippen öffnet das Tuning.
+- 2026-12-25 – **Keine unsichtbare Wand mehr am Hügel:** Ab etwa 150 km/h prallte das Auto am Fuß steiler Straßen gegen nichts und blieb stehen. Die Autohöhe wächst jetzt beim Hochfahren sofort mit, das Auto sinkt nicht mehr in die Straße ein und schwebt am Hang weniger. Prüfskript: `scripts/fahrtest/huegel.js`.
 - 2026-12-25 – **Weniger Verfolgungsjagden in der Stadt:** Höchstens eine gleichzeitig statt dauernd zwei, danach 4–8 Minuten Ruhe. Die erste kommt frühestens 1,5 Minuten nach dem Start.
 - 2026-12-25 – **Bogenspoiler läuft vorn schräg aus:** Die Enden fallen von der Blattvorderkante in einer Schräge bis auf den Kofferraumdeckel, statt als Stufe zu enden.
 - 2026-12-25 – **Kompressor-Einlass zeigt auch beim Porsche 964 nach vorne:** Hutzen sind umgedreht, der Zentrifugal-Lader sitzt mit Halter über dem Zylinderkopf und saugt von vorne an.

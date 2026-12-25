@@ -55,13 +55,12 @@ export class Car {
   hitPoints(x, z, th) {
     const w = this.world;
     const s = Math.sin(th), c = Math.cos(th);
-    const lim = this.y + 1.1;
     const out = [];
     for (const p of HULL) {
       const [l, f] = p;
       // Welt: vorwärts=(s,c), links=(c,-s)
       const px = x + f * s + l * c, pz = z + f * c - l * s;
-      if (w.topAt(px, pz, this.y) > lim) out.push(p);
+      if (w.topAt(px, pz, this.y) > this.y + 1.1) out.push(p);
     }
     return out;
   }
@@ -180,22 +179,28 @@ export class Car {
     // --- Boden ---
     const s = Math.sin(this.heading), c = Math.cos(this.heading);
     const w = this.world;
-    const lim = this.y + 1.1;
     // surf: befahrbare Fahrzeuge (Autotransporter-Rampe), liefert Höhe oder -Infinity
     let surfTop = -Infinity;
     const sample = (f) => {
-      const px = this.x + f * s, pz = this.z + f * c;
+      const px = this.x + f * Math.sin(this.heading), pz = this.z + f * Math.cos(this.heading);
       let t = w.topAt(px, pz, this.y);
       if (this.surf) { const e = this.surf(px, pz, this.y); if (e > t) { t = e; surfTop = Math.max(surfTop, e); } }
-      return t <= lim ? t : -1;
+      return t <= this.y + 1.1 ? t : -1;
     };
     const tF = sample(1.4), tR = sample(-1.4), tC = sample(0);
-    const groundY = Math.max(tF, tR, tC, -50);
+    // Am Hang liegt die Wagenmitte zwischen Vorder- und Hinterachse (sonst schwebt das Auto); an Kanten und Böschungen zählt der höchste Punkt
+    const ramp = tF >= 0 && tR >= 0 && Math.abs(tF - tR) < 0.95; // bis 34 %, steiler ist keine Straße
+    const groundY = ramp ? Math.max((tF + tR) / 2, tC) : Math.max(tF, tR, tC, -50);
+    // Steigung unter dem Auto: die Höhe wächst beim Fahren sofort mit (unten in den Teilschritten). Nur nachgezogen
+    // hinkte sie bei Tempo > 1 m hinterher, dann galt die Straße vor dem Auto als Wand.
+    let climb = 0, rolling = false;
     this.onSurf = surfTop > -Infinity && surfTop >= groundY - 0.01 && this.y <= groundY + 0.35;
     if (groundY >= this.y - 0.05) {
       this.y += (groundY - this.y) * Math.min(1, dt * 14);
       this.vY = 0;
       this.airborne = false;
+      rolling = ramp;
+      if (ramp) climb = Math.max(0, (tF - tR) / 2.8);
     } else {
       this.vY -= G * dt;
       this.y += this.vY * dt;
@@ -206,7 +211,7 @@ export class Car {
     this.inWater = w.isWater(this.x, this.z) && this.y < GROUND - 1.2;
 
     // --- Integration in Teilschritten ---
-    const N = 4, h = dt / N;
+    const N = Math.max(4, Math.ceil(spd * dt / 0.7)), h = dt / N; // wenig Bilder + hohes Tempo: höchstens 0,7 m je Schritt
     const m = this.m, a = this.a, b = this.b;
     let axAcc = 0, ayAcc = 0;
     for (let i = 0; i < N; i++) {
@@ -330,7 +335,7 @@ export class Car {
             const px = this.x + f * sn + l * cs, pz = this.z + f * cs - l * sn;
             const qx = nx + f * Math.sin(nTh) + l * Math.cos(nTh), qz = nz + f * Math.cos(nTh) - l * Math.sin(nTh);
             const ddx = qx - px, ddz = qz - pz;
-            const bx = this.world.topAt(px + ddx, pz, this.y) > lim, bz = this.world.topAt(px, pz + ddz, this.y) > lim;
+            const bx = this.world.topAt(px + ddx, pz, this.y) > this.y + 1.1, bz = this.world.topAt(px, pz + ddz, this.y) > this.y + 1.1;
             let n0x = 0, n0z = 0;
             if (bx && !bz) n0x = -Math.sign(ddx);
             else if (bz && !bx) n0z = -Math.sign(ddz);
@@ -351,6 +356,11 @@ export class Car {
         this.heading = th + this.w * h; this.x += wx * h; this.z += wz * h;
       }
       if (this.impact > 3) { this.driftMode = false; this.driftT = 0; }
+      if (rolling && this.vx > 0) {
+        this.y += this.vx * climb * h;
+        // schnell: bis zu 1 m je Teilschritt, da beginnt der Hang mitten im Bild → Steigung neu lesen
+        if (this.vx > 25) { const f = sample(1.4), q = sample(-1.4); if (f >= 0 && q >= 0 && Math.abs(f - q) < 0.95) climb = Math.max(0, (f - q) / 2.8); }
+      }
       const sn2 = Math.sin(this.heading), cs2 = Math.cos(this.heading);
       this.vx = wx * sn2 + wz * cs2;
       this.vy = wx * cs2 - wz * sn2;
