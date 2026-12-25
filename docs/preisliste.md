@@ -287,6 +287,7 @@ Preise sind bei jedem Auto gleich. Leistungs- und Fahrwerksteile, Motoren und Au
 | Mercedes 190 E 2.3 | 21.000 € |
 | BMW 635 CSi (E24) | 29.000 € |
 | Nissan 180SX | 44.000 € |
+| Lancia Delta HF Integrale Evoluzione | 47.000 € |
 | Nissan Silvia S14 | 50.000 € |
 | Shelby GT500 | 53.000 € |
 | Mazda RX-7 (FD) | 76.000 € |

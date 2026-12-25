@@ -20,7 +20,7 @@ export const ENGINES = {
     col: { block: 0x8d9196, cover: 0x1c1d20, cover2: 0x1c1d20, text: 0xc8102e, intake: 0xa9adb2, box: 0x1d1e21 } },
   sr20r: { name: 'Nissan SR20DET Red Top', full: '2.0 R4 Turbo', layout: 'I4', cyl: 4, ps: 205, nm: 274, mass: 140, turbos: 1,
     col: { block: 0x8d9196, cover: 0xa8191f, cover2: 0xa8191f, text: 0xe8e8e8, intake: 0xa9adb2, box: 0x1d1e21 } },
-  lampredi: { name: 'Lancia 2.0 16V Turbo', full: '2.0 R4 DOHC 16V Turbo', layout: 'I4', cyl: 4, ps: 210, nm: 300, mass: 160, turbos: 1,
+  lampredi: { name: 'Lancia Lampredi', full: '2.0 R4 DOHC 16V Turbo', layout: 'I4', cyl: 4, ps: 210, nm: 300, mass: 160, turbos: 1,
     col: { block: 0x6f7378, cover: 0x1c1d20, cover2: 0x1c1d20, text: 0xf2c21a, intake: 0xb9bdc2, box: 0x1d1e21 } },
   r13b: { name: 'Mazda 13B-REW', full: '1.3 Wankel Biturbo', layout: 'ROT', cyl: 6, ps: 255, nm: 294, mass: 120, turbos: 2,
     col: { block: 0xa9adb2, cover: 0x2a2c30, cover2: 0xa9adb2, text: 0xc8102e, intake: 0x2a2c30, box: 0x1d1e21 } },
