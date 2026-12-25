@@ -1,4 +1,4 @@
-// Rennen ohne Browser simulieren: node --import ./scripts/strecken/hook.mjs scripts/strecken/rennsim.mjs [id|ci|alle] [Läufe] [Grip des Spieler-Bots]
+// Rennen ohne Browser simulieren: node --import ./scripts/strecken/hook.mjs scripts/strecken/rennsim.mjs [id,id…|ci|alle] [Läufe] [Grip des Spieler-Bots]
 // Der „Spieler“ ist ein Bot, der ohne Tempo-Anpassung fährt (Grip 0,5 = vorsichtig, 0,6 = ordentlich, 0,7 = gut).
 // Ausgabe je Rennen: Siegquote, Zeiten, Abstand zum Ersten, Positionswechsel, Kontakte, Drifts, Hänger.
 import { SpielWelt } from '../../src/neuwelt/spiel.js';
@@ -16,7 +16,7 @@ const mix = (ci, x, i, oft) => { const s = buildMatch(ci, x, { oft: i ? oft : nu
 const dt = 1 / 60, MID = [40, 58, 75, 94, 119, 152];
 const K = {}, BN = {}, ANG = []; let stoesse = 0, draussen = 0, sumW = 0, sumN = 0, hang = 0;
 for (const p of KLASSENRENNEN) {
-  if (sel !== 'alle' && sel !== p.id && +sel !== p.ci) continue;
+  if (sel !== 'alle' && !sel.split(',').includes(p.id) && +sel !== p.ci) continue;
   const line = buildLine(buildRoute(nav, p.wp, w, p.laps), w);
   const wall = process.env.OHNE ? null : new Rennbarriere(line, w); let bande = 0, drau = 0;   // OHNE=1: ohne Absperrung
   const R = { win: 0, t: [], lead: [], swaps: 0, hit: 0, dr: 0, reset: 0, gapMax: 0, near: 0, frames: 0, spread: 0, driftT: 0, npcT: [] };
