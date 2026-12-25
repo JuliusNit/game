@@ -120,6 +120,7 @@ Doku: [Kernidee](docs/kernidee.md) · [Sessions](docs/sessions/)
 
 ## Änderungen
 
+- 2026-12-25 – **Leitplanke von Kante zu Kante:** Der Kreisbogen spannt sich in Rennkurven von Hausecke zu Hausecke statt mitten in die Wand. Am Fluss endet er an der Ecke, wo die Böschung anfängt. Jeder Bogen wird geprüft, ob alle Straßen nach außen zu sind. Neues Messskript `scripts/strecken/enden.mjs`.
 - 2026-12-25 – **Leitplanke als perfekter Viertelkreis:** An normalen Ecken ist die äußere Leitplanke ein echter Kreisbogen mit einem einzigen Radius, von Hauswand zu Hauswand. Reicht der Bogen nicht bis zur Wand, läuft er gerade ohne Knick weiter.
 - 2026-12-25 – **Leitplanke gerade und realistisch:** In Kurven besteht die äußere Leitplanke aus zwei geraden Stücken mit einer runden Ecke dazwischen, ohne Schlenker an den Enden. Am Fluss und am Meer endet sie an der Uferkante statt im Wasser.
 - 2026-12-25 – **Handy: weniger zu zeichnen:** Laternen, Palmen, Bäume und Tunnellichter werden für die ganze Stadt zusammen gezeichnet statt je Kachel, nur im Blickfeld; ferne Palmen sind gröber. Auf dem Handy wird die Stadt schon ab 40 und 100 m gröber (sonst 64 und 160 m). Bis zu halb so viele Zeichenaufrufe, rund 30 % weniger Dreiecke in dichten Vierteln.

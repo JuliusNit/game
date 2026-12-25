@@ -257,9 +257,16 @@ export class Rennbarriere {
       }
     }
     for (const T of teile) T.bogen = this.winkel(T.zone, T.sg);
+    // Kreisverkehr: zwei einzelne Bögen nur, wenn sie zusammen dicht sind; sonst quer über die Insel
+    const solide = (x, z, y) => { const t = W.topAt(x, z, y + 0.5); return t > y + 1.1 || t < y - 1.2; };
+    for (let t = 0; t + 1 < teile.length; t++) {
+      const A = teile[t], N = teile[t + 1]; if (!A.bogen || !N.bogen || A.sg !== N.sg || !this.insel(A, N)) continue;
+      const c = { x: 1e5, z: 1e5, A: { pts: A.bogen }, B: { pts: N.bogen } };
+      if ([A, N].some((T) => this.umfahrbar(c, M[(T.zone.a + T.zone.b) >> 1], 0, 0, solide, new Map(), this.strassen(T.zone, T.sg)))) A.bogen = N.bogen = null;
+    }
     for (let t = 0; t < teile.length; t++) {
       if (teile[t].bogen && !(teile[t + 1] && !teile[t + 1].bogen && teile[t + 1].sg === teile[t].sg && this.insel(teile[t], teile[t + 1]))) {
-        const { bogen: P, sg } = teile[t]; this.boegen = (this.boegen || 0) + 1;
+        const { sg, zone: z } = teile[t], P = this.anKante(teile[t].bogen, sg, z, z, 0.97); this.boegen = (this.boegen || 0) + 1;
         this.enden.push({ ...P[0], len: 0 }, { ...P[P.length - 1], len: 0 });
         for (const p of P) if (!p.quer) this.zu[p.i] |= sg < 0 ? 1 : 2;
         dress(P, sg); continue;
@@ -274,7 +281,7 @@ export class Rennbarriere {
       P.push(...B.weg);
       if (!B.fest) this.offen.push(P[P.length - 1]);
       this.enden.push({ ...P[P.length - 1], len: B.weg.length / 2 });
-      P = this.spannen(P, sg);
+      P = this.spannen(this.anKante(P, sg, T.zone, teile[t].zone), sg);
       for (const p of P) if (!p.quer) this.zu[p.i] |= sg < 0 ? 1 : 2;
       dress(P, sg);
     }
@@ -292,7 +299,7 @@ export class Rennbarriere {
   winkel(zone, sg) {
     const { M, world: W } = this, a = M[zone.a], b = M[zone.b], im = (zone.a + zone.b) >> 1;
     const dreh = Math.atan2(a.dx * b.dz - a.dz * b.dx, a.dx * b.dx + a.dz * b.dz) * -sg;   // > 0: Kurve von der Bande weg
-    if (dreh < 0.5 || dreh > 2.3) return null;
+    if (dreh < 0.35 || dreh > 2.8) return null;
     const solide = (x, z, y) => { const t = W.topAt(x, z, y + 0.5); return t > y + 1.1 || t < y - 1.2; };
     const rand = (x, z, y) => this.dist(x, z, im - FAR + 1, im + FAR - 1, y);
     let nx = a.dx - b.dx, nz = a.dz - b.dz, N = Math.hypot(nx, nz) || 1; nx /= N; nz /= N;   // nach außen
@@ -313,15 +320,19 @@ export class Rennbarriere {
         if (da) {
           // Ende möglichst neben der Zufahrt bzw. Ausfahrt; ob es wirklich dicht ist, prüft umfahrbar()
           const e = pts[pts.length - 1]; if (!e) return null; rand(e.x, e.z, y); const i = this.j;
-          return { pts, preis: (se > 0 ? i < zone.b - 5 : i > zone.a + 5 || i < 0) * 4 + l * 0.1 + Math.max(0, l - B) * 0.7 + Math.max(0, dreh / 2 - Math.min(l / R, phi)) * 60 + strafe };
+          let eck = 12; for (const k of K.ecken) eck = Math.min(eck, Math.hypot(k.x - x, k.z - z));   // lieber an einer Kante enden als mitten in der Wand
+          return { pts, preis: Math.max(0, eck - 0.8) * 2.5 + (se > 0 ? i < zone.b - 5 : i > zone.a + 5 || i < 0) * 4 + l * 0.1 + Math.max(0, l - B) * 0.7 + Math.max(0, dreh / 2 - Math.min(l / R, phi)) * 60 + strafe };
         }
         if (this.aufStrecke(x, z, hoehe) || (l % 2 === 0 && rand(x, z, hoehe) < PUSH)) return null;
         pts.push({ x, z, y: hoehe });
       }
       return null;
     };
+    const K = this.kanten(im), feld = new Map(), ziele = this.strassen(zone, sg), dicht = (c) => !this.umfahrbar(c, M[im], nx, nz, solide, feld, ziele);
+    let best = this.vonKante(im, dreh, sg, nx, nz, tx, tz, solide, dicht);
     const wahl = [];
-    for (const di of [0, -4, 4]) for (const o of [RAUM, RAUM - 2, RAUM + 2, RAUM + 4, 1.5]) {
+    if (!best && dreh >= 0.5 && dreh <= 2.3) {
+    for (const di of [0, -4, 4]) for (const o of [RAUM, RAUM - 1, RAUM - 2, RAUM + 1, RAUM + 2, RAUM + 3, RAUM + 4, 1.5]) {
       const k = Math.max(zone.a, Math.min(zone.b, im + di)), m = M[k], w = sg < 0 ? this.l[k] : this.r[k];
       const x = m.x + nx * (w + o), z = m.z + nz * (w + o), y = W.topAt(x, z, m.y + 0.5);
       if (Math.abs(y - m.y) > 0.8 || this.ufer(x, z, m.y) || rand(x, z, m.y) < 1) continue;
@@ -333,7 +344,10 @@ export class Rennbarriere {
       }
     }
     wahl.sort((p, q) => p.preis - q.preis);
-    const feld = new Map(), best = wahl.slice(0, 150).find((c) => !this.umfahrbar(c, M[im], nx, nz, solide, feld));
+    best = wahl.slice(0, 150).find(dicht);
+    // Ende mitten in der Wand: Kreis neu spannen, von der Hausecke zum anderen Ende
+    if (best) { const E = [best.A, best.B].map((S) => S.pts[S.pts.length - 1]).map((p) => p && { x: p.x, z: p.z, ux: 0, uz: 0 }); if (E[0] && E[1]) best = this.vonKante(im, dreh, sg, nx, nz, tx, tz, solide, dicht, E) || best; }
+    }
     if (!best) return null;
     // Streckenposition: mehr als 24 m neben der Strecke gilt die des nächsten Punkts, der eine hat
     let i = -1; const kette = [...best.A.pts.reverse(), best, ...best.B.pts].map((p) => {
@@ -345,10 +359,183 @@ export class Rennbarriere {
     for (const p of kette) { if (p.i < 0) p.i = erst; p.quer = p.i < zone.a || p.i > zone.b; }
     return kette;
   }
+  // Straßen, die außen aus der Kurve herausführen (Zellen 14 bis 19 m hinter dem Streckenrand): dahin darf kein Auto kommen
+  strassen(zone, sg) {
+    const { M, world: W } = this, im = (zone.a + zone.b) >> 1, m = M[im], o = new Set();
+    for (let x = Math.floor(m.x) - 38; x <= m.x + 38; x++) for (let z = Math.floor(m.z) - 38; z <= m.z + 38; z++) {
+      let d = 1e9, j = -1; for (let i = Math.max(0, im - FAR); i <= Math.min(M.length - 1, im + FAR); i += 2) { const e = (M[i].x - x - 0.5) ** 2 + (M[i].z - z - 0.5) ** 2; if (e < d) { d = e; j = i; } }
+      if (j < zone.a + 2 || j > zone.b - 2) continue;
+      const q = M[j], seite = (z + 0.5 - q.z) * q.dx - (x + 0.5 - q.x) * q.dz > 0 ? 1 : -1, rand = Math.sqrt(d) - (sg < 0 ? this.l[j] : this.r[j]);
+      if (seite !== sg || rand < 14 || rand > 19) continue;
+      const t = Math.max(...[0.5, 2.5, 4.5].map((h) => W.topAt(x + 0.5, z + 0.5, q.y + h)).filter((t) => Math.abs(t - q.y) < 4), -1e9);   // auch Rampen
+      if (t > -1e9 && W.isRoad(x + 0.5, z + 0.5, t + 0.3) && !this.aufStrecke(x + 0.5, z + 0.5, q.y)) o.add(x * 8192 + z);
+    }
+    return o;
+  }
+  // Haus- und Uferkanten rund um Streckenpunkt im: ecken (vorspringende Kanten) und wand (Punkte auf glatter Wand, u = von der Wand weg)
+  kanten(im) {
+    const c = (this.kantenFeld ??= new Map()).get(im); if (c) return c;
+    const { M, world: W } = this, m = M[im], R = 46, n = 2 * R + 1, x0 = Math.floor(m.x) - R, z0 = Math.floor(m.z) - R, F = new Uint8Array(n * n);
+    const nah = []; for (let j = Math.max(0, im - FAR); j <= Math.min(M.length - 1, im + FAR); j += 4) nah.push(M[j]);
+    const hoehe = (x, z) => { let h = m.y, d = 1e9; for (const q of nah) { const e = (q.x - x) ** 2 + (q.z - z) ** 2; if (e < d) { d = e; h = q.y; } } return h; };
+    const fest = (x, z) => {
+      let h = m.y, d = 1e9; for (const q of nah) { const e = (q.x - x) ** 2 + (q.z - z) ** 2; if (e < d) { d = e; h = q.y; } }
+      const t = W.topAt(x, z, h + 0.5); return t > h + 1.1 || t < h - 1.2 || (t < h - 0.4 && this.ufer(x, z, h));
+    };
+    for (let b = 0; b < n; b++) for (let a = 0; a < n; a++) F[b * n + a] = fest(x0 + a + 0.5, z0 + b + 0.5) ? 1 : 0;
+    // Kleinkram (Kiosk, Baum, Kübel) zählt nicht als Haus
+    const gross = new Uint8Array(n * n), war = new Uint8Array(n * n);
+    for (let k = 0; k < n * n; k++) {
+      if (!F[k] || war[k]) continue;
+      const L = [k]; war[k] = 1;
+      for (let q = 0; q < L.length; q++) { const a = L[q] % n, b = (L[q] / n) | 0; for (const [e, f] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const A = a + e, B = b + f, j = B * n + A; if (A >= 0 && B >= 0 && A < n && B < n && F[j] && !war[j]) { war[j] = 1; L.push(j); } } }
+      if (L.length >= 30) for (const q of L) gross[q] = 1;
+    }
+    const scheibe = []; for (let a = -3; a <= 3; a++) for (let b = -3; b <= 3; b++) if (a * a + b * b <= 12.3) scheibe.push([a, b]);
+    const roh = [], anteil = new Float32Array(n * n).fill(1);
+    for (let b = 4; b < n - 4; b++) for (let a = 4; a < n - 4; a++) {
+      const k = b * n + a; if (!gross[k] || (gross[k - 1] && gross[k + 1] && gross[k - n] && gross[k + n])) continue;
+      let z = 0, sa = 0, sb = 0; for (const [e, f] of scheibe) if (gross[k + f * n + e]) { z++; sa += e; sb += f; }
+      const L = Math.hypot(sa, sb) || 1; anteil[k] = z / scheibe.length; roh.push({ k, a, b, ux: -sa / L, uz: -sb / L, f: anteil[k] });
+    }
+    const ecken = [], wand = [];
+    for (const p of roh) {
+      if (p.f > 0.5) { if ((p.a + p.b) % 3 === 0) wand.push({ x: x0 + p.a + 0.5, z: z0 + p.b + 0.5, ux: p.ux, uz: p.uz }); continue; }
+      if (scheibe.some(([e, f]) => { const j = p.k + f * n + e; return anteil[j] < p.f || (anteil[j] === p.f && j < p.k); })) continue;
+      // Spitze auf Viertelmeter genau
+      let bx = x0 + p.a + 0.5, bz = z0 + p.b + 0.5, w = -1e9; const cx = bx, cz = bz;
+      for (let e = -1.5; e <= 1.5; e += 0.25) for (let f = -1.5; f <= 1.5; f += 0.25) { const v = e * p.ux + f * p.uz; if (v > w && fest(cx + e, cz + f)) { w = v; bx = cx + e; bz = cz + f; } }
+      ecken.push({ x: bx - p.ux * 0.2, z: bz - p.uz * 0.2, ux: p.ux, uz: p.uz, ecke: true });
+    }
+    const zelle = (x, z) => { const a = Math.floor(x) - x0, b = Math.floor(z) - z0; return a < 0 || b < 0 || a >= n || b >= n ? -1 : b * n + a; };
+    // hängen zwei Punkte über höchstens 30 m Wand zusammen?
+    const gleich = (p, q) => {
+      const los = (v) => { for (const [e, f] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, -1], [1, -1], [-1, 1]]) { const k = zelle(v.x + e, v.z + f); if (k >= 0 && gross[k]) return k; } return -1; };
+      const A = los(p), B = los(q); if (A < 0 || B < 0) return false; let L = [A]; const w = new Set(L);
+      for (let t = 0; t < 30 && L.length; t++) { const N = []; for (const k of L) { if (k === B) return true; for (const j of [k - 1, k + 1, k - n, k + n]) if (gross[j] && !w.has(j)) { w.add(j); N.push(j); } } L = N; }
+      return false;
+    };
+    // Böschung am Wasser, auch ihr flacher Rand neben dem Gehweg (der liegt 12 cm höher): Ecken davon zählen als Kante (weich)
+    const nass = (x, z) => { for (let k = 0; k < 8; k++) for (const d of [4, 9, 14]) if (W.isWater(x + Math.cos(k * Math.PI / 4) * d, z + Math.sin(k * Math.PI / 4) * d)) return true; return false; };
+    const U = new Uint8Array(n * n); let ufer = 0;
+    for (let b = 0; b < n; b++) for (let a = 0; a < n; a++) {
+      const x = x0 + a + 0.5, z = z0 + b + 0.5, k = b * n + a; if (!W.isWater(x, z) && !nass(x, z)) continue;
+      const h = hoehe(x, z), t = W.topAt(x, z, h + 0.5); if (t < h + 0.07 && t > h - 9 && !W.isRoad(x, z, t + 0.3)) { U[k] = 1; ufer++; }
+    }
+    if (ufer > 40) {
+      const an = new Float32Array(n * n).fill(1), kand = [];
+      for (let b = 4; b < n - 4; b++) for (let a = 4; a < n - 4; a++) {
+        const k = b * n + a; if (!U[k]) continue;
+        let c = 0, sa = 0, sb = 0; for (const [e, f] of scheibe) { const j = k + f * n + e; if (U[j] || gross[j]) { c++; sa += e; sb += f; } }
+        an[k] = c / scheibe.length; if (an[k] <= 0.5 && an[k] > 0.2) kand.push({ k, a, b, L: Math.hypot(sa, sb) || 1, sa, sb });
+      }
+      for (const p of kand) if (!scheibe.some(([e, f]) => { const j = p.k + f * n + e; return an[j] < an[p.k] || (an[j] === an[p.k] && j < p.k); })) ecken.push({ x: x0 + p.a + 0.5, z: z0 + p.b + 0.5, ux: -p.sa / p.L, uz: -p.sb / p.L, ecke: true, weich: true });
+    }
+    const weich = (x, z) => { const k = zelle(x, z); return k >= 0 && !!U[k]; };
+    const haus = (x, z) => { const k = zelle(x, z); return k >= 0 && !!gross[k]; };
+    const o = { ecken, wand, gleich, haus, weich }; this.kantenFeld.set(im, o); return o;
+  }
+  // „von Kante zu Kante, nicht in eine Wand“ (Julius, 2026-12-25): Kreisbogen genau von einer Hausecke (oder Uferecke) zur anderen.
+  // Gibt es auf einer Seite keine Ecke (Fassade läuft durch), darf dort ein Punkt der Fassade ran, möglichst flach.
+  vonKante(im, dreh, sg, nx, nz, tx, tz, solide, dicht, E) {
+    const { M } = this, m = M[im], w = sg < 0 ? this.l[im] : this.r[im], K = this.kanten(im), W = this.world;
+    const quer = (p) => (p.x - m.x) * tx + (p.z - m.z) * tz, teil = (L) => [L.filter((p) => quer(p) < -3), L.filter((p) => quer(p) > 3)];
+    const [eA, eB] = teil(K.ecken), [wA, wB] = teil(K.wand);
+    for (const [LA, LB] of E ? [[eA, [E[1]]], [[E[0]], eB]] : [[eA, eB], [eA, wB], [wA, eB], [wA, wB]]) {
+      const wahl = [];
+      for (const a of LA) for (const b of LB) {
+        const c = Math.hypot(b.x - a.x, b.z - a.z); if (c < 10 || c > 75) continue;
+        let px = -(b.z - a.z) / c, pz = (b.x - a.x) / c; if (px * nx + pz * nz < 0) { px = -px; pz = -pz; }
+        if (px * nx + pz * nz < 0.5) continue;   // Sehne steht zu schief zur Kurve
+        const mx = (a.x + b.x) / 2, mz = (a.z + b.z) / 2, ex = (b.x - a.x) / c, ez = (b.z - a.z) / c;
+        for (const f of [1.5, 1.3, 1.15, 1, 0.85, 0.7, 0.55, 0.4, 0.25]) {
+          const phi = Math.min(2.7, dreh * f), R = c / 2 / Math.sin(phi / 2), D = R * Math.cos(phi / 2);
+          const ort = (v) => { const q = v * phi / 2, e = Math.sin(q) * R, h = Math.cos(q) * R - D; return [mx + ex * e + px * h, mz + ez * e + pz * h]; };
+          // Scheitel hinter der Strecke?
+          const [sx, sz] = ort(0), o = (sx - m.x) * nx + (sz - m.z) * nz - w; if (o < 0.5 || o > 13) continue;
+          const len = R * phi, N = Math.ceil(len / 2); let gut = true;
+          for (let k = 1; k < N && gut; k++) { const [x, z] = ort(k / N * 2 - 1); if (this.aufStrecke(x, z, m.y)) gut = false; }
+          if (!gut) continue;
+          const winkel = (p, v) => { if (p.ecke) return 0; const q = v * phi / 2, dx = ex * Math.cos(q) - px * Math.sin(q), dz = ez * Math.cos(q) - pz * Math.sin(q); return 8 + Math.abs(dx * p.ux + dz * p.uz) * 14; };
+          wahl.push({ preis: len * 0.35 + Math.abs(dreh - phi) * 14 + Math.max(0, 14 - R) * 2 + Math.abs(o - RAUM) * 0.5 + winkel(a, -1) + winkel(b, 1) + [a, b].reduce((s, e) => s + (!e.weich && K.ecken.some((q) => q.weich && Math.hypot(q.x - e.x, q.z - e.z) < 12) ? 10 : 0), 0), ort, len, a, b, x: sx, z: sz, R });
+        }
+      }
+      wahl.sort((p, q) => p.preis - q.preis);
+      let probe = 0;
+      for (const c of wahl) {
+        const N = Math.ceil(c.len / 0.5), P = []; let h = m.y, gut = true, klein = 0;
+        // Höhe vom Scheitel zu beiden Enden mitnehmen
+        const halb = N >> 1, lauf = (se) => {
+          const L = []; let y = m.y;
+          for (let k = 1; k <= (se < 0 ? halb : N - halb) && gut; k++) {
+            const i = halb + se * k, [x, z] = c.ort(i / N * 2 - 1), rest = (se < 0 ? i : N - i) * 0.5, t = W.topAt(x, z, y + 0.5);
+            if (this.dist(x, z, im - FAR + 1, im + FAR - 1, y) < PUSH) { gut = false; break; }
+            if (rest > 2.2 && ((se < 0 ? c.a : c.b).weich && K.weich(x, z) || K.haus(x, z) || this.ufer(x, z, y))) gut = false;
+            else if (Math.abs(t - y) < 1.1) y = t;
+            else if (rest > 2.2 && ++klein > 8) gut = false;
+            L.push({ x, z, y });
+          }
+          return L;
+        };
+        const A = lauf(-1), B = gut ? lauf(1) : []; if (!gut) continue;
+        const [x, z] = c.ort(halb / N * 2 - 1); h = W.topAt(x, z, m.y + 0.5);
+        const q = { ...c, x, z, y: Math.abs(h - m.y) < 1.1 ? h : m.y, A: { pts: A }, B: { pts: B } };
+        if (dicht(q)) return q;
+        // Bogen endet an der Böschung: ihr flacher Rand bleibt befahrbar, also am Rand entlang bis zur nächsten Mauer oder Kante schließen
+        for (const [e, S] of [[c.a, A], [c.b, B]]) {
+          if (!e.weich) continue;
+          const L = [...K.ecken.filter((p) => !p.weich), ...K.wand].map((p) => ({ p, d: Math.hypot(p.x - e.x, p.z - e.z) })).filter((v) => v.d > 1 && v.d < 14).sort((v, w) => v.d - (v.p.ecke ? 2 : 0) - w.d + (w.p.ecke ? 2 : 0)).slice(0, 8), n0 = S.length, y = S[n0 - 1]?.y ?? m.y; let zu = false;
+          for (const { p, d } of L) {
+            let frei = true;
+            for (let l = 0.5; l <= d; l += 0.5) { const X = e.x + (p.x - e.x) * l / d, Z = e.z + (p.z - e.z) * l / d; if (this.aufStrecke(X, Z, y) || this.dist(X, Z, im - FAR + 1, im + FAR - 1, y) < PUSH) { frei = false; break; } const t = W.topAt(X, Z, y + 0.5); S.push({ x: X, z: Z, y: Math.abs(t - y) < 1.1 ? t : y }); }
+            if (frei && dicht(q)) { zu = true; break; }
+            S.length = n0;
+          }
+          if (zu) return q;
+        }
+        if (++probe > 60) break;
+      }
+    }
+    return null;
+  }
+  // Bande ohne Kreisbogen: Ende an derselben Wand entlang bis zur Hauskante ziehen, die der Strecke am nächsten liegt
+  anKante(P, sg, zA, zB, knick = 0.35) {
+    const W = this.world, solide = (x, z, y) => { const t = W.topAt(x, z, y + 0.5); return t > y + 1.1 || t < y - 1.2; };
+    const offen = (Q, z) => this.umfahrbar({ x: 1e5, z: 1e5, kette: true, A: { pts: Q }, B: { pts: [] } }, this.M[(z.a + z.b) >> 1], 0, 0, solide, z.feld ??= new Map(), z.ziele ??= this.strassen(z, sg));
+    for (const [z, um] of [[zA, false], [zB, true]]) {
+      if (um) P = P.slice().reverse();
+      const e = P[0], K = this.kanten((z.a + z.b) >> 1), schon = K.ecken.some((k) => Math.hypot(k.x - e.x, k.z - e.z) < 1.2), v0 = Math.max(P.findIndex((p) => !p.quer), Math.min(16, P.length >> 2)), im = (z.a + z.b) >> 1;
+      let haken = false;   // knickt die Bande kurz vor der Wand scharf ab?
+      for (let q = 2; q < Math.min(P.length - 13, v0 + 24) && !haken; q += 2) { const a = P[q], b = P[q + 6], c = P[q + 12]; haken = (b.x - a.x) * (c.x - b.x) + (b.z - a.z) * (c.z - b.z) < 0.4 * Math.hypot(b.x - a.x, b.z - a.z) * Math.hypot(c.x - b.x, c.z - b.z); }
+      if ((!schon || haken) && v0 > 1 && Math.hypot(P[v0].x - e.x, P[v0].z - e.z) < 60) {
+        const wahl = [];
+        for (let v = Math.max(1, v0 - 90); v < Math.min(P.length - 13, v0 + 90); v += 4) for (const k of K.ecken) {
+          const s = P[v], w = P[v + 12];
+          if ((s.x - k.x) * (w.x - s.x) + (s.z - k.z) * (w.z - s.z) < knick * Math.hypot(s.x - k.x, s.z - k.z) * Math.hypot(w.x - s.x, w.z - s.z)) continue;   // kein Zacken
+          const d = Math.hypot(k.x - e.x, k.z - e.z), L = Math.hypot(k.x - s.x, k.z - s.z); if ((d < 0.6 && !haken) || d > 22 || L < 2 || L > 45) continue;
+          let frei = true;
+          for (let l = 0.5; l < L - 1.5 && frei; l += 0.5) { const x = s.x + (k.x - s.x) * l / L, zz = s.z + (k.z - s.z) * l / L, t = this.world.topAt(x, zz, s.y + 0.5); if (Math.abs(t - s.y) > 1.1 || this.aufStrecke(x, zz, s.y) || this.dist(x, zz, im - FAR + 1, im + FAR - 1, s.y) < PUSH - 0.05) frei = false; }
+          const cos = ((s.x - k.x) * (w.x - s.x) + (s.z - k.z) * (w.z - s.z)) / (L * Math.hypot(w.x - s.x, w.z - s.z));
+          if (frei && K.gleich(e, k)) wahl.push({ preis: L * 0.6 + d * 0.5 + (1 - cos) * 40, k, L, s, v });
+        }
+        wahl.sort((p, q) => p.preis - q.preis);
+        const vorher = wahl.length && offen(P, z);
+        for (const best of wahl.slice(0, 12)) {
+          const { k, L, s, v } = best, n = Math.max(2, Math.ceil(L / 0.5)), neu = [];
+          for (let j = 0; j < n; j++) { const x = k.x + (s.x - k.x) * j / n, zz = k.z + (s.z - k.z) * j / n, t = this.world.topAt(x, zz, s.y + 0.5); neu.push({ ...s, x, z: zz, y: Math.abs(t - s.y) < 1.1 ? t : s.y, quer: true }); }
+          const Q = [...neu, ...P.slice(v)]; if (!vorher && offen(Q, z)) continue;
+          P = Q; break;
+        }
+      }
+      if (um) P.reverse();
+    }
+    return P;
+  }
   // Kommt ein Auto von der Strecke bei m hinter den Bogen c, ohne mehr als 90 m Weg (längs + quer gezählt)?
-  umfahrbar(c, m, nx, nz, solide, feld) {
+  umfahrbar(c, m, nx, nz, solide, feld, ziele) {
     const W = this.world, zelle = (x, z) => Math.floor(x) * 8192 + Math.floor(z), wand = new Set();
-    for (const p of [...c.A.pts, c, ...c.B.pts]) for (const d of [0, -0.5, 0.5]) { wand.add(zelle(p.x + d, p.z)); wand.add(zelle(p.x, p.z + d)); }
+    // die äußersten Punkte zählen nicht mit: das Ende muss an der Wand dicht sein, nicht knapp davor
+    for (const p of [...c.A.pts.slice(c.kette ? 1 : 0, -1), c, ...c.B.pts.slice(0, -1)]) for (const d of [0, -0.5, 0.5]) { wand.add(zelle(p.x + d, p.z)); wand.add(zelle(p.x, p.z + d)); }
     const zx = Math.floor(c.x + nx * 3), zz = Math.floor(c.z + nz * 3), sx = Math.floor(m.x), sz = Math.floor(m.z), war = new Set([zelle(sx, sz)]);
     let rand = [[sx, sz, m.y]];
     for (let weg = 0; weg < 100 && rand.length; weg++) {
@@ -358,11 +545,11 @@ export class Rennbarriere {
         let h = feld.get(k);
         if (h === undefined) {
           const X = px + 0.5, Z = pz + 0.5, t = W.topAt(X, Z, y + 0.5);
-          h = Math.abs(t - y) > 1.1 || this.ufer(X, Z, y) ? null : t;
+          h = Math.abs(t - y) > 1.1 || this.ufer(X, Z, y) || [[0.55, 0], [-0.55, 0], [0, 0.55], [0, -0.55]].some(([e, f]) => solide(X + e, Z + f, t)) ? null : t;   // Auto ist gut 1,6 m breit; bei 1-m-Raster etwas vorsichtiger
           feld.set(k, h);
         }
         if (h === null) continue;
-        if (Math.abs(px - zx) + Math.abs(pz - zz) <= 1) return true;
+        if (Math.abs(px - zx) + Math.abs(pz - zz) <= 1 || ziele.has(k)) return true;
         neu.push([px, pz, h]);
       }
       rand = neu;
@@ -537,7 +724,7 @@ export class Rennbarriere {
   collide(car, idx) {
     const i = idx + this.E, near = [];
     for (const w of this.items.wall) {
-      const d = w.i - i; if (d < -45 || d > 45 || Math.abs(w.x - car.x) > 9 || Math.abs(w.z - car.z) > 9 || Math.abs(w.y - car.y) > 4) continue;
+      const d = w.i - i, weit = w.quer ? 110 : 45; if (d < -weit || d > weit || Math.abs(w.x - car.x) > 9 || Math.abs(w.z - car.z) > 9 || Math.abs(w.y - car.y) > 4) continue;
       if (w.alt.length && !w.alt.every((j) => Math.abs(j - i) >= Math.abs(d))) continue;   // gehört gerade zu einem anderen Durchgang
       near.push(w);
     }

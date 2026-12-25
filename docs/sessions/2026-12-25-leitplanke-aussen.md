@@ -39,6 +39,18 @@
 
 **Geprüft:** 13 von 535 Kurven nur über Umwege ab 58 m zu umfahren (Uferböschung zählt als dicht), 0 von 5409 Rammversuchen durch. Höchste Klasse, je drei Läufe: 38 statt 58 Resets, Test-Bot gewinnt 6 statt 4 von 24. Aufbau dort 0,6 bis 1,6 s je Rennen.
 
+## Nachtrag 4: von Kante zu Kante
+
+**Gewünscht (Julius, mit roten Strichen im Bild):** „clean, also von Kante zu Kante nicht in eine Wand, checke das bei jeder Option“.
+
+**Umgesetzt in `src/rennbarriere.js`:**
+- `kanten()` sucht Haus-, Mauer- und Uferecken rund um die Kurve, `vonKante()` spannt den Kreisbogen genau von einer zur anderen. Nur wenn eine Seite keine passende Ecke hat, darf das Ende an die Wand.
+- Am Fluss zählt die Ecke, wo die Böschung neben dem Gehweg anfängt. Ihr flacher Rand (rund 5 m) ist befahrbar, deshalb schließt dort ein kurzes Stück bis zur steilen Kante oder Mauer.
+- `strassen()` sammelt alle Straßen, die außen aus der Kurve führen; `umfahrbar()` verwirft jeden Bogen, der eine offen lässt. `anKante()` zieht auch Planken ohne Bogen an die Ecke.
+- Kollision quer über Kreisverkehr-Inseln gilt jetzt auf ganzer Länge (vorher 45 m Streckenfenster).
+
+**Geprüft** (`enden.mjs` neu): 988 Enden, davon 713 an einer Kante, 187 an glatter Wand (44 davon hätten eine Kante bis 12 m daneben, dort passte kein dichter Bogen), 88 frei (Wiese, Kartenrand, Platz). 378 von 535 Kurven sind Kreisbögen. 12 Kurven nur über Umwege zu umfahren, 4 Meldungen „Straße offen“ (k-d1 347,702; k-s3/k-p4 1028,628; k-sr2 913,696). 0 von 5054 Rammversuchen durch. Aufbau in der höchsten Klasse 0,6 bis 2,2 s.
+
 ![Kreisbögen von oben](bilder/2026-12-25-leitplanke-kreisbogen.png)
 
 ![Außen zu, innen frei](bilder/2026-12-25-leitplanke-aussen.jpg)
