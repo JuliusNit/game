@@ -8,7 +8,7 @@ import { VoxGrid, geometriesToGroup } from './voxel.js';
 const VOX = 1 / 16;
 
 // Catmull-Rom durch geschlossene Wegpunkte, gleichmäßig neu abgetastet (Schritt ~1 m)
-function closedSpline(P, step = 1) {
+export function closedSpline(P, step = 1) {
   const dense = [];
   const n = P.length;
   for (let i = 0; i < n; i++) {

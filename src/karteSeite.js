@@ -14,6 +14,7 @@ export const GRUPPEN = [
   ['makler', 'Immobilienmakler', 'makler', (m) => m.kind === 'makler'],
   ['jobs', 'Aufträge', 'legal', (m) => m.kind === 'legal' || m.kind === 'crime'],
 ];
+const LINIEN = 'linien';   // Schalter für die Verläufe aller Rennen (kartenLinien.js)
 const ORTE = {
   tuning: 'Teile, Lack und Felgen für dein Auto.', autohaus: 'Neue Autos ansehen und kaufen.', makler: 'Häuser und Garagen kaufen.', voss: 'Hier geht deine Lieferung für Voss weiter.',
   legal: 'Eine Lieferung abholen und zum Ziel bringen.', crime: 'Heiße Ware für die Mafia: mehr Geld, aber illegal.',
@@ -22,7 +23,7 @@ const NAMEN = { tuning: 'Tuning-Shop', autohaus: 'Autohaus', makler: 'Immobilien
 const ART = { street: 'Straßenrennen', drag: 'Drag-Rennen', drift: 'Drift-Strecke' };
 
 export class KartenSeite {
-  // ctx: { el, box, ort() → { x, y, r } des Symbols im Kartenfenster, state, save(), fmt, symbol(kind) → Bild-Adresse, rennen(spot) → Daten, markers(), geaendert(), zu(),
+  // ctx: { el, box, ort() → { x, y, r } des Symbols im Kartenfenster, state, save(), fmt, symbol(kind) → Bild-Adresse, farbe(spot) → Linienfarbe, rennen(spot) → Daten, markers(), geaendert(), zu(),
   //        hinfahren(m), teleport(m) | null, garage(m) → { besitz, preis } }
   constructor(ctx) {
     this.c = ctx; this.liste = []; this.m = null;
@@ -30,6 +31,7 @@ export class KartenSeite {
   }
   aus() { return (this.c.state.karteAus ||= []); }
   sichtbar(m) { return !GRUPPEN.some(([id, , , f]) => this.aus().includes(id) && f(m)); }
+  linien() { return !this.aus().includes(LINIEN); }
   waehle(liste) { this.liste = liste; this.m = liste.length === 1 ? liste[0] : null; this.zeige(); this.c.box.scrollTop = 0; }
   klick(k, v) {
     const { c, m } = this;
@@ -41,7 +43,7 @@ export class KartenSeite {
       const a = this.aus(), i = a.indexOf(v); if (i < 0) a.push(v); else a.splice(i, 1);
       this.pruefe();
     }
-    if (k === 'alle') { c.state.karteAus = v === '1' ? [] : GRUPPEN.map((g) => g[0]); this.pruefe(); }
+    if (k === 'alle') { c.state.karteAus = v === '1' ? [] : [...GRUPPEN.map((g) => g[0]), LINIEN]; this.pruefe(); }
     if (k === 'hin') return c.hinfahren(m);
     if (k === 'tele') return c.teleport(m);
     this.zeige();
@@ -53,13 +55,14 @@ export class KartenSeite {
     let b = '', h = '<button class="mk-zu" data-k="zu">Karte schließen</button><div class="mk-tipp">Symbol antippen für Infos. Straße antippen setzt ein Ziel.</div>';
     if (m) b = m.spot ? this.rennKarte(m) : this.ortKarte(m);
     else if (liste.length) b = `<div class="mk-karte"><div class="mk-kopf"><b>Hier gibt es ${liste.length}</b><button data-k="weg" aria-label="Auswahl schließen">✕</button></div>
-      ${liste.map((q, i) => `<button class="mk-eins" data-k="eins" data-v="${i}"><img src="${c.symbol(q.kind)}" alt=""><span>${this.name(q)}</span>${q.spot?.ci != null ? classBadge(q.spot.ci) : ''}</button>`).join('')}</div>`;
+      ${liste.map((q, i) => `<button class="mk-eins" data-k="eins" data-v="${i}"><img src="${c.symbol(q.kind)}" alt="">${this.strich(q)}<span>${this.name(q)}</span>${q.spot?.ci != null ? classBadge(q.spot.ci) : ''}</button>`).join('')}</div>`;
     const alle = c.markers(), aus = this.aus();
     h += `<div class="mk-karte"><div class="mk-kopf"><b>Anzeigen</b><span><button data-k="alle" data-v="1">Alle</button><button data-k="alle" data-v="0">Keine</button></span></div><div class="mk-filter">`;
     for (const [id, name, sym, f] of GRUPPEN) {
       const n = alle.filter(f).length; if (!n) continue;
       h += `<button data-k="filter" data-v="${id}" class="${aus.includes(id) ? 'aus' : ''}" aria-pressed="${!aus.includes(id)}"><img src="${c.symbol(sym)}" alt=""><span>${name}</span><i>${n}</i></button>`;
     }
+    if (alle.some((q) => q.spot)) h += `<button data-k="filter" data-v="${LINIEN}" class="${this.linien() ? '' : 'aus'}" aria-pressed="${this.linien()}"><i class="mk-bunt"></i><span>Rennlinien</span></button>`;
     c.el.innerHTML = h + '</div></div>';
     c.box.innerHTML = b; c.box.classList.toggle('hidden', !b);
     c.geaendert();   // zeichnet die Karte und setzt danach den Kasten (platz)
@@ -77,8 +80,10 @@ export class KartenSeite {
     else { x = mitte(P.x, w, W); y = P.y - g - h >= R ? P.y - g - h : Math.max(R, Math.min(H - h - R, P.y + g)); }
     box.style.left = Math.round(x) + 'px'; box.style.top = Math.round(y) + 'px';
   }
+  // Farbe der Linie auf der Karte
+  strich(m) { return m.spot ? `<i class="mk-linie" style="background:${this.c.farbe(m.spot)}"></i>` : ''; }
   kopf(m, unter) {
-    return `<div class="mk-kopf"><img src="${this.c.symbol(m.kind)}" alt=""><div><b>${this.name(m)}</b><small>${unter}</small></div>
+    return `<div class="mk-kopf"><img src="${this.c.symbol(m.kind)}" alt=""><div><b>${this.name(m)}</b>${this.strich(m)}<small>${unter}</small></div>
       <button data-k="${this.liste.length > 1 ? 'liste' : 'weg'}" aria-label="Zurück">${this.liste.length > 1 ? '‹' : '✕'}</button></div>`;
   }
   rennKarte(m) {
