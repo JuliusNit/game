@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { haubeVon } from './hauben.js';
 import { VoxGrid, geometriesToGroup } from './voxel.js';
 import { vehicleLightPlanes } from './effects.js';
-import { prepareEngine, nitroBottleMesh, strutMesh, gearboxMesh } from './partsModel.js';
+import { prepareEngine, nitroBottleMesh, strutMesh, gearboxMesh, wishboneMesh } from './partsModel.js';
 import { ENGINES } from './cars.js';
 import { SUPRA, SUPRA_FORM } from './supraForm.js';
 import { NSX, NSX_FORM } from './nsxForm.js';
@@ -651,7 +651,7 @@ export function buildCarModel(st, opts = {}) {
   const wingOwn = ws === 'rahmen' || (bayKind === 'mid' && !police && !traffic) ? wingStay : ws && b.lidWing ? wingLid : null, vorWing = wingOwn && reg.slice();
   const cl3 = (x, y, z) => [cell(x + GX * r / 2), cell(y), cell(z + PAD)];
   const newWing = () => { const lack = LACK_WINGS.includes(ws), lz = b.bed ? 0 : b.wingZ ?? (b.lidWing ? 6 / 24 : 0);
-    for (const p of buildWing(ws, { paint: upper, pickup: !!b.bed, steep: !!b.lidWing, kf: b.hatch || b.bed ? 9 : bayKind === 'mid' ? 6 : Math.max(5, Math.min(9, Math.floor((z0 - 0.12 - lz) * 24) - 1)), put, at: (x, y, z) => { const q = cl3(x, y, z); return inG(...q) && !!reg[I(...q)]; }, deckTop, half: W2k, z0: b.bed || b.hatch ? 0.6 : bayKind === 'mid' ? 0.42 : z0, bed: !!b.bed && ws !== 'rahmen', wz: lack ? lz : b.bed && ws !== 'rahmen' ? 7 / 24 : wz, C, pad: PAD, id: (x, y, z) => { const q = cl3(x, y, z); return inG(...q) ? reg[I(...q)] - 100 : 0; } })) wingOwn?.add(I(...cl3(...p))); };
+    for (const p of buildWing(ws, { paint: upper, pickup: !!b.bed, steep: !!b.lidWing, kf: b.hatch || b.bed ? 14 : bayKind === 'mid' ? 6 : Math.max(5, Math.min(14, Math.floor((z0 - 0.12 - lz) * 24) - 1)), put, at: (x, y, z) => { const q = cl3(x, y, z); return inG(...q) && !!reg[I(...q)]; }, deckTop, half: W2k, z0: b.bed || b.hatch ? 0.6 : bayKind === 'mid' ? 0.42 : z0, bed: !!b.bed && ws !== 'rahmen', wz: lack ? lz : b.bed && ws !== 'rahmen' ? 7 / 24 : wz, C, pad: PAD, id: (x, y, z) => { const q = cl3(x, y, z); return inG(...q) ? reg[I(...q)] - 100 : 0; } })) wingOwn?.add(I(...cl3(...p))); };
   let legY = deckTop - 0.06; if (inBed) { const at = (y) => reg[I(cell(0.4 + GX * r / 2), cell(y), cell(b.bed[0] + 0.25 + PAD))]; legY = deckTop - 0.2; while (legY > 0.2 && !at(legY)) legY -= r; legY += r; }   // Unterkante der Stützen
   const legFoot = (x, za, zb) => { if (inBed) boxM(x - r, x + 2 * r, legY, legY, za - r, zb + r, C.TRIM); };
   if (!ws && b.spoiler === 'duck') {
@@ -1035,6 +1035,8 @@ export function buildCarModel(st, opts = {}) {
       if (yTop - yA < 0.12) continue;
       const so = { air: st.airRide, adj: st.susAdj, stiff: st.susStiff, spring: st.springColor };
       for (const sx of [cxS, -cxS]) partMeshes.push([strutMesh(so, yTop - yA), sx, b.strutLow ? Math.min(yA, yTop - 11 / 32) : yA, czS]); // Mindesthöhe 10 Zellen + Bolzen: flache Kotflügel senken das ganze Bein
+      // Rennachse: rote Querlenker unten und oben (um das Federbein herum), gleiche Bau-Funktion wie im Hologramm
+      if (st.raceAxle) for (const s of [1, -1]) for (const up of [0, 1]) partMeshes.push([wishboneMesh(0.3, s, !!up), s * (inner + 0.03), yW + (up ? 0.12 : -0.08), czS]);
     }
   }
   if (police) { boxM(0.35, 0.42, 0.1, 0.5, b.L + 0.02, b.L + 0.1, C.TRIM); boxM(0, 0.42, 0.42, 0.48, b.L + 0.02, b.L + 0.1, C.TRIM); }

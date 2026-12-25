@@ -110,6 +110,7 @@ npm run build:single # eine einzige HTML-Datei nach dist-single/
 | `tools/hauscheck.mjs` | Misst Lücken in den mittelhohen Häuserzeilen, zeichnet eine Karte von oben: `node tools/hauscheck.mjs bild.png 150 160 820 940 1.7` |
 | `tools/wingcheck.mjs` | Prüft die Heckflügel auf jedem Auto (lose Voxel, Bodenfreiheit): `node tools/wingcheck.mjs supra` |
 | `tools/haubecheck.mjs` | Prüft die aufklappbaren Hauben (lose Teile, Dicke, Symmetrie): `node tools/haubecheck.mjs supra` |
+| `tools/achsencheck.mjs` | Vergleicht alle Achsen in schnellen Kurven (Seitenhalt, Schwimmwinkel): `node tools/achsencheck.mjs supra` |
 | `tools/kitcheck.mjs` | Misst die Übergänge aller Bodykit-Teile (Stufen, Lücken): `node tools/kitcheck.mjs supra` |
 | `tools/carview.html` | Prüfansicht: Auto mit Teilen aus 6 Winkeln rendern (`setCar(car, teile, kofferraumOffen, zoom)` in der Konsole) |
 
@@ -118,6 +119,11 @@ Doku: [Kernidee](docs/kernidee.md) · [Sessions](docs/sessions/)
 ## Änderungen
 
 - 2026-12-25 – **Rundenrennen und mehr vierspurige Strecken:** 12 neue Rennen mit Zielflagge, zwei je Klasse: 2 bis 4 Runden um ein paar Blocks, als Acht, durch Tunnel und Kreisel, mit 4 bis 8 Autos, fast nur auf vierspurigen Straßen. Der Zielbogen steht die ganze Zeit, oben steht die Runde, nach jeder Runde kommt die Rundenzeit, vor der letzten „Letzte Runde!“, am Ende die beste Runde. Die vier älteren Rennen mit zwei Runden heißen jetzt auch Rundenrennen (höchstens 8 Autos). 14 lange Rennen (A bis S+) laufen jetzt überwiegend über Boulevards, Alleen und Highway. Am Start stehen die Autos in den Spuren statt auf dem Mittelstreifen.
+- 2026-12-25 – **Auto in der Garage antippen:** Ein geparktes Auto antippen oder anklicken = damit fahren. Das bisherige Auto kommt auf dessen Platz, die anderen bleiben stehen. Das eigene Auto antippen öffnet das Tuning.
+- 2026-12-25 – **Neue Rennachse für schnelle Kurven:** Tuning → Fahrwerk → Achse, 10.000 €. Je schneller du fährst, desto mehr Seitenhalt: ab 90 km/h 12–18 % mehr als mit der Serienachse, das Heck bleibt ruhig statt in den Drift zu rutschen. Sturz und Spur verstellbar, rote Doppelquerlenker sitzen sichtbar in den Radhäusern.
+- 2026-12-25 – **Keine unsichtbare Wand mehr am Hügel:** Ab etwa 150 km/h prallte das Auto am Fuß steiler Straßen gegen nichts und blieb stehen. Die Autohöhe wächst jetzt beim Hochfahren sofort mit, das Auto sinkt nicht mehr in die Straße ein und schwebt am Hang weniger. Prüfskript: `scripts/fahrtest/huegel.js`.
+- 2026-12-25 – **Weniger Verfolgungsjagden in der Stadt:** Höchstens eine gleichzeitig statt dauernd zwei, danach 4–8 Minuten Ruhe. Die erste kommt frühestens 1,5 Minuten nach dem Start.
+- 2026-12-25 – **Bogenspoiler läuft vorn schräg aus:** Die Enden fallen von der Blattvorderkante in einer Schräge bis auf den Kofferraumdeckel, statt als Stufe zu enden.
 - 2026-12-25 – **Kompressor-Einlass zeigt auch beim Porsche 964 nach vorne:** Hutzen sind umgedreht, der Zentrifugal-Lader sitzt mit Halter über dem Zylinderkopf und saugt von vorne an.
 - 2026-12-25 – **Neue Straßen und überall Mittelhäuser:** Boulevard 6 geht gerade weiter bis Straße 20, Straße 13 ist mit Straße 28 verbunden, die Querstraße im Süden reicht bis Boulevard 6, die Lücke an Straße 23 ist zu. Neu und vierspurig: Allee 39 (Küstenstraße bis Highway-Auffahrt) und Allee 40. Alle Gebiete mit kleinen Häusern haben jetzt mittelgroße Häuser, nur die zwei kaufbaren Häuser mit Garage bleiben klein. Unter dem Highway stehen breite Portalpfeiler neben der Straße.
 - 2026-12-25 – **Echter Ducktail und zwei neue Spoiler nach Fotos:** Der Entenbürzel ist kein Quader mehr, sondern wächst aus dem Kofferraumdeckel und schwingt hinten zur scharfen Kante hoch. Neu: Bogenspoiler (flacher Bügel mit dritter Bremsleuchte, 800 €) und Tourenwagen-Flügel (Grundplatte und breite geschwungene Seitenteile, 2.000 €). Alle in Wagenfarbe, passen auf jedes Auto und verdecken keine Leuchten.
