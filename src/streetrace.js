@@ -18,6 +18,7 @@ import { NEONS } from './tuning.js';
 import { CLASSES, classOfIndex, classBadge, perfIndex, buildMatch } from './klassen.js';
 
 const BET = 1500, PRIZE = 1.6;   // Einsatz (700 m, mal Klasse) und Preisgeld je Meter (mal Klasse)
+const VERLEGT = ['a1', 'a2', 'a6', 's1', 's2', 's3', 's4', 's5', 's6', 'p1', 'p2', 'p3', 'p4', 'p6'];
 const PEN = { cone: 300, gate: 600, off: 400, time: 60 };  // Drift-Strecke: Abzüge und Zeitbonus je Sekunde
 const MEDALS = [['Gold', 0xf1c40f, 1500], ['Silber', 0xc8ccd2, 600], ['Bronze', 0xcd7f32, 200]];
 
@@ -30,6 +31,8 @@ export class StreetRaces {
     this.race = null;   // Straßenrennen
     this.drift = null;  // Drift-Wertung
     this.offerMarks = [];
+    // verlegte Strecken (2026-12-25): alte Bestzeiten einmalig löschen
+    if (ctx.state.raceStand !== 2) { for (const id of VERLEGT) if (ctx.state.raceBest) delete ctx.state.raceBest['k-' + id]; ctx.state.raceStand = 2; }
     this.buildUI();
   }
 
@@ -141,7 +144,7 @@ export class StreetRaces {
     if (this.offerMarks.some((m) => m.spot === p) || !this.prep(p)) return;
     const fremd = this.fremd(p);
     this.offerMarks.push(this.c.addMarker({ kind: p.kind, x: p.x, z: p.z, y: p.y, color: { street: 0x2ecc71, drag: 0xff8c1a }[p.kind] ?? 0xb06bff, spot: p, fremd, mapOnly: fremd,
-      preview: p.route ? p.route.filter((_, i) => i % 3 === 0) : null }));
+      preview: p.route ? p.route.slice(0, p.route.length / (p.laps || 1)).filter((_, i) => i % 3 === 0) : null }));
   }
   // anderes Auto oder Tuning in eine andere Klasse: andere Rennen werden befahrbar
   checkClass() {
@@ -222,10 +225,10 @@ export class StreetRaces {
     const ci = this.myClass(), riv = this.rivals(spot), bet = this.bet(spot), can = state.infinite || state.money >= bet;
     const wins = state.raceWins || {}, best = (state.raceBest || {})[spot.id];
     const mine = this.pool.filter((p) => p.kind === 'street' && p.ci === ci), won = mine.filter((p) => wins[p.id]).length;
-    this.show(`<div class="drag-box race-green"><div class="drag-title">STRASSENRENNEN</div>
+    this.show(`<div class="drag-box race-green"><div class="drag-title">${spot.laps > 1 ? 'RUNDENRENNEN' : 'STRASSENRENNEN'}</div>
       <div class="drag-sub">${classBadge(ci)} <b>${spot.name}</b> · ${spot.len} m${spot.laps > 1 ? ` · ${spot.laps} Runden` : ''}<br>${spot.desc}</div>
       <div class="drag-sub"><b>${riv.length + 1} Teilnehmer</b><br>${autoListe(riv)}</div>
-      <div class="drag-sub">Alle Autos sind so stark wie deins (${this.c.playerStats().carName}). Durch die Checkpoints ins Ziel: Platz 1 kassiert alles, Platz 2 bekommt den Einsatz zurück.</div>
+      <div class="drag-sub">Alle Autos sind so stark wie deins (${this.c.playerStats().carName}). ${spot.laps > 1 ? `${spot.laps} Runden durch die Checkpoints` : 'Durch die Checkpoints ins Ziel'}: Platz 1 kassiert alles, Platz 2 bekommt den Einsatz zurück.</div>
       <div class="drag-sub">Einsatz <b>${fmt(bet)}</b> · Sieg <b>+${fmt(bet * riv.length + this.prize(spot))}</b>${best ? ` · Bestzeit ${fmtT(best)} s` : ''}${mine.length ? `<br>Klasse ${CLASSES[ci].id}: ${won} von ${mine.length} Rennen gewonnen${wins[spot.id] ? ' (dieses schon)' : ''}` : ''}</div>
       <button class="big" id="race-go"${can ? '' : ' disabled'}>${can ? 'Rennen fahren' : 'Zu wenig Geld'}</button><button class="big alt" id="race-no">Lieber nicht</button></div>`);
     this.el.querySelector('#race-go').addEventListener('click', () => { this.hide(); this.startStreet(spot); });
@@ -236,7 +239,7 @@ export class StreetRaces {
     const riv = this.rivals(spot), bet = this.bet(spot), modelle = [];
     // Autos hinter dem Ladebild einzeln bauen; Mittelfeld gröber: schneller fertig, weniger Dreiecke
     const bauen = riv.map((o, i) => () => { const m = modelle[i] = buildCarModel({ ...o.stats }, { glowLight: false, ...(i > 2 && { res: 1 / 16 }) }); darkGlow(m); });
-    this.loading('STREET<span>RACE</span>', `${riv.length + 1} Autos am Start · Einsatz ${this.c.fmt(bet)}`, '#2ecc71', () => {
+    this.loading(spot.laps > 1 ? 'RUNDEN<span>RENNEN</span>' : 'STREET<span>RACE</span>', `${riv.length + 1} Autos am Start ·${spot.laps > 1 ? ` ${spot.laps} Runden ·` : ''} Einsatz ${this.c.fmt(bet)}`, '#2ecc71', () => {
       const line = spot.line ||= buildLine(spot.route, world);
       // Startaufstellung in Zweierreihen, der Favorit vorn, der Spieler hinten bzw. in großen Feldern mittendrin
       const N = riv.length + 1, mein = spielerPlatz(N), slot = (k) => { const q = startplatz(line, k, N); q.y = world.topAt(q.x, q.z, q.y + 0.5); return q; }, ps = slot(mein);
@@ -254,12 +257,17 @@ export class StreetRaces {
       // Checkpoints: Linie quer über die Fahrbahn (Bordstein bis Bordstein) mit Flagge an jedem Ende, etwa alle 120 m;
       // die letzte ist das Ziel; der Reihe nach durchfahren
       const route = line.mid, total = line.total, n = route.length, cps = [];
-      const nCp = Math.max(1, Math.round(total / 120));
+      // Rundenrennen: jede Runde gleich viele Tore, das letzte jeder Runde steht unter dem Zielbogen
+      const laps = spot.laps || 1, ziel = this.zielTor(route, line), proRunde = Math.max(1, Math.round(total / laps / 120)), nCp = proRunde * laps;
+      const nah = (i0) => { let b = i0, bd = 1e9; for (let j = Math.max(0, i0 - 40); j < Math.min(n, i0 + 40); j++) { const d = Math.hypot(route[j].x - ziel.x, route[j].z - ziel.z); if (d < bd) { bd = d; b = j; } } return b; };
+      const ende = Array.from({ length: laps + 1 }, (_, l) => (l === laps ? ziel.i : l ? nah(Math.round(ziel.i - (laps - l) * n / laps)) : 0));
       for (let k = 1; k <= nCp; k++) {
-        let i = Math.min(n - 1, Math.round((n - 1) * k / nCp));
+        const l = Math.floor((k - 1) / proRunde), q = k - l * proRunde;
+        if (q === proRunde && k < nCp) { cps.push({ ...ziel, i: ende[l + 1], last: false, runde: l + 2 }); continue; }
+        let i = Math.min(n - 1, Math.round(ende[l] + (ende[l + 1] - ende[l]) * q / proRunde));
         // Zwischentore nicht mitten in eine Ecke: geradeste Stelle ±25 m
         if (k < nCp) { let bi = i, bk = 9; for (let j = Math.max(25, i - 25); j < Math.min(n - 8, i + 25); j++) { const c = Math.abs(line.k[j]) + Math.abs(j - i) * 1e-4; if (c < bk) { bk = c; bi = j; } } i = bi; }
-        cps.push(k === nCp ? this.zielTor(route, line) : this.gateAt(route, i, false));
+        cps.push(k === nCp ? ziel : this.gateAt(route, i, false));
       }
       // Tore enden an der Bande
       for (const g of cps) { g.wl = Math.min(g.wl, line.al[g.i]); g.wr = Math.min(g.wr, line.ar[g.i]); }
@@ -269,9 +277,9 @@ export class StreetRaces {
       // Fußgänger bleiben draußen, Ampeln mitten auf der Strecke verschwinden solange
       world.gesperrt = (x, z, y) => { const i = (this.race?.me.idx || 0) + wall.E; return wall.dist(x, z, i - 80, i + 260, y) < 0.6 || bogen.nah(x, z); };
       this.c.lights?.ausblenden((h) => wall.dist(h.x, h.z, 0, wall.M.length, h.y) < 0.3);
-      this.race = { start: ps, on: ps.i, spot, bet, wall, bogen, ci: this.myClass(), line, route, total, racers, flag, cps, cp: 0, phase: 'count', clock: 0, me: { me: true, car: player, idx: ps.i, s: line.cum[ps.i], lat: 0, off: 0, done: null, drift: 0 }, last: -1, near: [], nearT: 0 };
+      this.race = { start: ps, on: ps.i, spot, bet, wall, bogen, laps, lap: 1, lapT: 0, bestLap: null, ci: this.myClass(), line, route, total, racers, flag, cps, cp: 0, phase: 'count', clock: 0, me: { me: true, car: player, idx: ps.i, s: line.cum[ps.i], lat: 0, off: 0, done: null, drift: 0 }, last: -1, near: [], nearT: 0 };
       // abgesperrte Strecke: gar kein Verkehr, Autos in den Seitenstraßen warten vor den Reifen
-      this.c.traffic.setClear(route, 'sperre');
+      this.c.traffic.setClear(laps > 1 ? route.slice(0, ende[1] + 30) : route, 'sperre');
       this.showCp();
       this.hud.classList.remove('hidden');
       this.hud.innerHTML = 'Countdown …';
@@ -308,7 +316,7 @@ export class StreetRaces {
   }
   buildGate(g, col = 0x2ecc71) {
     const grp = new THREE.Group();
-    if (g.last) return grp;   // am Ziel steht der Zielbogen (zielbogen.js)
+    if (g.last || g.runde) return grp;   // am Ziel steht der Zielbogen (zielbogen.js)
     const W = Math.max(8, Math.round((g.wl + g.wr) * 16)), D = 8;
     const vg = new VoxGrid(W, 1, D);
     const pal = [, { color: col, group: 'glow', jitter: 0 }];
@@ -367,7 +375,7 @@ export class StreetRaces {
     for (const o of R.racers) {
       if (o.weg) continue;
       // hinter dem Ziel ist nur Platz für wenige Autos: in großen Feldern fahren die Fertigen weg, sonst versperren sie dem Spieler das Ziel
-      if (o.done != null && el - o.done > 2.5 && R.racers.length > 3) { o.weg = true; o.model.group.visible = false; continue; }
+      if (o.done != null && el - o.done > 2.5 && (R.racers.length > 3 || R.laps > 1)) { o.weg = true; o.model.group.visible = false; continue; }
       if (el < o.react) hold(o.car), o.car.update(dt, { throttle: 0, brake: 0, handbrake: false, steer: 0 });
       else {
         o.copy = me.drift * 1.5;
@@ -385,18 +393,22 @@ export class StreetRaces {
     const along = cp ? (player.x - cp.x) * cp.dx + (player.z - cp.z) * cp.dz : 0, across = cp ? (player.x - cp.x) * cp.rx + (player.z - cp.z) * cp.rz : 0;
     if (me.done == null && cp && along > -1 && along < 6 && across > -cp.wl - 1.5 && across < cp.wr + 1.5 && Math.abs(player.y - cp.y) < 5) {
       R.cp++;
+      if (R.laps > 1 && (cp.last || cp.runde)) {   // eine Runde voll
+        const t = el - R.lapT; R.lapT = el; R.bestLap = Math.min(R.bestLap ?? t, t);
+        if (cp.runde) { R.lap = cp.runde; audio.beep(1500, 0.12, 0.1); this.c.toast(`${R.lap === R.laps ? 'Letzte Runde!' : `Runde ${R.lap} von ${R.laps}`} · Rundenzeit ${fmtT(t)} s`, '#2ecc71'); }
+      }
       if (cp.last) { me.done = el; me.idx = R.route.length - 1; me.s = R.total + 1; audio.beep(1320, 0.2); }
-      else { audio.beep(1050, 0.08, 0.1); this.c.toast(`Checkpoint ${R.cp}/${R.cps.length - 1}`, '#2ecc71'); }
+      else if (!cp.runde) { audio.beep(1050, 0.08, 0.1); this.c.toast(R.laps > 1 ? `Checkpoint ${(R.cp - 1) % (R.cps.length / R.laps) + 1}/${R.cps.length / R.laps - 1}` : `Checkpoint ${R.cp}/${R.cps.length - 1}`, '#2ecc71'); }
       this.showCp();
     }
     const order = this.order();
     const pos = order.findIndex((o) => o === me) + 1;
     const dist = Math.max(0, Math.round(R.total - me.s));
     if (el > 0.8 || R.phase !== 'go') this.hud.innerHTML = me.done != null ? `Im Ziel! Platz ${pos}/${order.length}` :
-      `<span class="pos">${pos}<small>/${order.length}</small></span> ${fmtT(el)} s · noch ${dist} m`;
+      `<span class="pos">${pos}<small>/${order.length}</small></span> ${R.laps > 1 ? `Runde ${R.lap}/${R.laps} · ` : ''}${fmtT(el)} s · noch ${dist} m`;
     const allDone = R.racers.every((o) => o.done != null);
     if (me.done != null && (allDone || el - me.done > 12)) this.finishStreet();
-    else if (me.done == null && (allDone && el - Math.max(...R.racers.map((o) => o.done)) > 25 || el > 300)) this.finishStreet();
+    else if (me.done == null && (allDone && el - Math.max(...R.racers.map((o) => o.done)) > 25 || el > Math.max(300, R.total / 7))) this.finishStreet();
   }
   // Zurücksetzen (Taste R, Pause-Menü, Wasser) während Rennen/Drift: auf die Strecke, wo das Auto sie verlassen hat,
   // in Fahrtrichtung. Nie hinter ein verpasstes Tor und nicht in ein anderes Auto. null = kein Rennen
@@ -446,7 +458,7 @@ export class StreetRaces {
     this.show(`<div class="drag-box race-green"><div class="drag-title ${pos === 1 ? 'win' : 'lose'}">${pos === 1 ? 'SIEG!' : `PLATZ ${pos}`}</div>
       <table class="drag-tab${order.length > 6 ? ' viele' : ''}"><tr><th></th><th>Fahrer</th><th>Auto</th><th>Zeit</th></tr>${rows}</table>
       ${geldBlock(state, fmt, gain, pos === 1 ? [['Einsätze', bet * n], ['Preisgeld', prize]] : [])}
-      <div class="drag-sub">${R.spot.name} ${Math.round(R.total)} m${rec && prev ? ' · neue Bestzeit!' : ''}</div>
+      <div class="drag-sub">${R.spot.name} ${Math.round(R.total)} m${R.bestLap != null ? ` · beste Runde ${fmtT(R.bestLap)} s` : ''}${rec && prev ? ' · neue Bestzeit!' : ''}</div>
       <button class="big" id="race-ok">Weiter</button></div>`);
     geldLauf(this.el, fmt);
     this.el.querySelector('#race-ok').addEventListener('click', () => {

@@ -81,6 +81,8 @@ export const ZONEN = [
   { zone: 'gewStr', x0: 802, z0: 330, x1: 893, z1: 455 },   // östlich davon bis Gasse G7, beidseits Allee 16/10 (Grenzen = Straßenmitten)
 ];
 export function zoneAt(x, z) { for (let i = 0; i < ZONEN.length; i++) { const Q = ZONEN[i]; if (x >= Q.x0 && x < Q.x1 && z >= Q.z0 && z < Q.z1) return i; } return -1; }
+// Flussufer unter dem Highway (Julius, 2026-12-25): hier keine Asphaltstreifen mit Stellplätzen zwischen Gehweg und Böschung
+export const UFER_FREI = [{ x0: 900, z0: 455, x1: 1010, z1: 532 }];
 // Südost-Viertel (Julius, 2026-12-23): bis an Landstraße 33 Stadt statt Felder
 const inSuedost = (x, z) => x > 800 && x <= 1185 && z > 960 && z < 1100 - Math.max(0, x - 1000) * 0.55;
 export const inFarm = (x, z) => ((x > 800 && z > 960) || z > 1115 || x > 1185) && !inSuedost(x, z);
@@ -224,7 +226,7 @@ export const ROADS = [
   S('F3', '', 'street', [[720, 275], [880, 275]]),
   S('F4', '', 'street', [[960, 175], [1060, 175]]),
   S('F5', 'Straße am Arm', 'street', [[831, 540], [1060, 540]]),
-  S('F6', 'Gasse', 'lane', [[831, 470], [880, 470], [905, 500], [905, 540]], { r: 30 }),
+  S('F6', 'Gasse', 'lane', [[866, 459.15], [905, 502], [905, 540]], { r: 30, ufer: true }),   // mündet schräg in die Uferstraße Nord (Julius, 2026-12-25; vorher 50 m als eigene Spur daneben bis Allee 10)
   S('F7', 'Gasse', 'lane', [[1000, 330], [1000, 456]]),
   S('F8', '', 'street', [[890, 700], [890, 875]]),
 
