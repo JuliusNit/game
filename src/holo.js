@@ -58,7 +58,7 @@ export function buildHoloPart(k, item, st, model) {
   if (k === 'paint') return sprayCan(PAINTS[item].color);
   if (k === 'neon') return neonStrip(NEONS[item]);
   if (k === 'suspension') return buildPartModel(k, item, st) || coilover(item); // Federn in ihrer Farbe
-  if (k === 'lights' && model) return model;                     // Scheinwerfer aus dem Auto ausgeschnitten (wie am Auto)
+  if ((k === 'lights' || k === 'tint') && model) return model;                     // Scheinwerfer aus dem Auto ausgeschnitten (wie am Auto)
   if (k === 'lights') return item.underglow ? (() => { const gg = new THREE.Group(); const a = lamp(item); a.position.y = 0.25; gg.add(a); const b = neonStrip(NEONS[st.neonIdx ?? 0] ?? 0x00e5ff); gg.add(b); return gg; })() : lamp(item);
   // Karosserie-Teile: model ist schon das Teil selbst, aus dem Auto ausgeschnitten (buildCarPartModel, 24 Voxel/m wie am Auto)
   if (['front', 'side', 'rear', 'fender', 'wing'].includes(k)) return model || null;

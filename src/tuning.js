@@ -295,6 +295,13 @@ export const TIRE_COLORS = [
   { name: 'Blau', color: 0x2e7bff }, { name: 'Türkis', color: 0x19d3d0 }, { name: 'Grün', color: 0x2fae4a }, { name: 'Neongrün', color: 0x7cff3a },
   { name: 'Pink', color: 0xff4fb0 }, { name: 'Lila', color: 0x9b4fd0 }, { name: 'Bronze', color: 0xa8743a }, { name: 'Silber', color: 0xa9b0ba },
 ];
+// Tönung für Scheiben, Scheinwerfer und Rückleuchten (Index = Stufe) und farbige Scheinwerfer-Folien (Julius, 2026-12-25)
+export const TINTS = [{ name: 'Ohne', color: 0xcfd8e0 }, { name: '25 %', color: 0x8d959c }, { name: '50 %', color: 0x5a6066 }, { name: '75 %', color: 0x2c3034 }, { name: '100 %', color: 0x08090b }];
+export const FILMS = [
+  { name: 'Ohne', color: null }, { name: 'Gelb', color: 0xffd400 }, { name: 'Orange', color: 0xff7a00 }, { name: 'Rot', color: 0xe0201a }, { name: 'Pink', color: 0xff3fa8 },
+  { name: 'Lila', color: 0x8a3ff0 }, { name: 'Blau', color: 0x1f6bff }, { name: 'Türkis', color: 0x12cfd0 }, { name: 'Grün', color: 0x25c04a },
+];
+export const TINT_KEYS = ['tint', 'headTint', 'headFilm', 'tailTint'];
 export const TUNE_DEFAULT = { height: null, stiff: 0.5, camberF: 0, camberR: 0, track: 0, wb: 0 };
 
 export const PAINTS = [
@@ -359,7 +366,7 @@ export function defaultState() {
   const start = newGarage();
   const decor = start.decor, decorOwned = start.decorOwned;
   return { autosSelbst: true, garages: { start }, curGar: 'start', carGar: {}, lager: {}, money: 2000, bank: 0, rep: 0, owned, installed, paint: 0, paintsOwned: [0], neon: 0, decor, decorOwned, night: false, quality: 'auto', car: 'mx5', cars: [], setups: {}, starterPending: true, v: 4, char: null, kleidung: {}, weapons: ['pistole'], weapon: 'pistole', mag: {}, ammo: {},
-    tune: { ...TUNE_DEFAULT }, finish: 0, finishesOwned: [0], livery: 0, liveriesOwned: [0], accent: 1, rimColor: 0, caliperColor: 0, tireColor: 0 };
+    tune: { ...TUNE_DEFAULT }, finish: 0, finishesOwned: [0], livery: 0, liveriesOwned: [0], accent: 1, rimColor: 0, caliperColor: 0, tireColor: 0, tint: 0, headTint: 0, headFilm: 0, tailTint: 0 };
 }
 
 // Teile-Stand v2 → v3: Indizes umrechnen, altes Bodykit auf die neuen Einzelteile verteilen
@@ -463,15 +470,15 @@ export function loadState() {
   return s;
 }
 // Auto wechseln: Einbau, Lack, Folie und Regler des aktuellen Autos merken, die des neuen laden
-const PER_CAR = ['paint', 'neon', 'finish', 'livery', 'accent', 'rimColor', 'caliperColor', 'tireColor'];
+const PER_CAR = ['paint', 'neon', 'finish', 'livery', 'accent', 'rimColor', 'caliperColor', 'tireColor', ...TINT_KEYS];
 export function switchCar(s, id) {
   if (s.cars.includes(s.car)) s.setups[s.car] = { installed: { ...s.installed }, tune: { ...s.tune }, ...Object.fromEntries(PER_CAR.map((k) => [k, s[k]])) };
   const su = s.setups[id];
   s.car = id;
-  if (su) { s.installed = { ...su.installed }; s.tune = { ...TUNE_DEFAULT, ...(su.tune || {}) }; for (const k of PER_CAR) if (su[k] !== undefined) s[k] = su[k]; }
+  if (su) { s.installed = { ...su.installed }; s.tune = { ...TUNE_DEFAULT, ...(su.tune || {}) }; for (const k of PER_CAR) if (su[k] !== undefined) s[k] = su[k]; else if (TINT_KEYS.includes(k)) s[k] = 0; }
   else {
     for (const k of Object.keys(s.installed)) s.installed[k] = 0;
-    s.tune = { ...TUNE_DEFAULT }; s.finish = 0; s.livery = 0; s.rimColor = 0; s.caliperColor = 0; s.tireColor = 0;
+    s.tune = { ...TUNE_DEFAULT }; s.finish = 0; s.livery = 0; s.rimColor = 0; s.caliperColor = 0; s.tireColor = 0; for (const k of TINT_KEYS) s[k] = 0;
     s.paint = carById(id).paint ?? 0;
     if (!s.paintsOwned.includes(s.paint)) s.paintsOwned.push(s.paint);
   }
@@ -601,6 +608,7 @@ export function computeStats(s) {
   const base = susGrip * aero * car.grip * trackGrip;
   return {
     mass, body: car.body, carName: car.name, carId: car.id, engineId: sw.swap || car.engine, engineStage: e.stage || 0, stockEngine: car.engine, swapIds: PARTS.swap.items.filter((x) => x.swap).map((x) => x.swap),
+    tint: s.tint || 0, headTint: s.headTint || 0, headFilm: FILMS[s.headFilm || 0]?.color ?? null, tailTint: s.tailTint || 0,
     rim: rm.rim, rimColor: (RIM_COLORS[s.rimColor || 0] || RIM_COLORS[0]).color ?? rm.color, caliperSet: !!s.caliperColor, rimChrome: !!(RIM_COLORS[s.rimColor || 0] || {}).chrome, caliper: (CALIPER_COLORS[s.caliperColor || 0] || CALIPER_COLORS[0]).color ?? bk.color, brakeKind: bk.kind || 0, brakeF: bk.brake || 1, tireLook: ti.look || 'serie', tireColor: (TIRE_COLORS[s.tireColor || 0] || TIRE_COLORS[0]).color,
     torque: Math.round(nm), maxRpm, cyl: eng.cyl, layout: eng.layout,
     ratios, final: finalStock * g.final, shiftTime: g.shift, eff: cal.eff, lsd: g.lsd || 0,

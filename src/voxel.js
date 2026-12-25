@@ -43,10 +43,11 @@ function setPacked(geo, G) {
   geo.setAttribute('tile', tInt ? new THREE.BufferAttribute(new Uint8Array(t), 1) : new THREE.Float32BufferAttribute(t, 1));
 }
 
+const isGlass = (g) => !!g && g.startsWith('glass'); // 'glass' und die getönten Stufen 'glassT1'–'glassT4'
 export function meshVoxels({ x0 = 0, y0 = 0, z0 = 0, x1, y1, z1, get, palette, scale = 1, offset = [0, 0, 0], ao = true, aoCurve = AO_CURVE }) {
   const groups = {};
   const col = new THREE.Color();
-  const isOpaque = (id) => id !== 0 && !palette[id].hidden && (palette[id].group || 'solid') !== 'water' && palette[id].group !== 'glass';
+  const isOpaque = (id) => id !== 0 && !palette[id].hidden && (palette[id].group || 'solid') !== 'water' && !isGlass(palette[id].group);
 
   for (let x = x0; x < x1; x++) {
     for (let z = z0; z < z1; z++) {
@@ -61,7 +62,7 @@ export function meshVoxels({ x0 = 0, y0 = 0, z0 = 0, x1, y1, z1, get, palette, s
           const nid = get(x + F.n[0], y + F.n[1], z + F.n[2]);
           if (g === 'water') {
             if (nid && !palette[nid].hidden) continue; // Wasser nur zur Luft hin zeichnen
-          } else if (g === 'glass') {
+          } else if (isGlass(g)) {
             if (nid && !palette[nid].hidden) continue; // Glas nur zur Luft hin (durchsichtig)
           } else if (isOpaque(nid)) continue;
 
@@ -78,7 +79,7 @@ export function meshVoxels({ x0 = 0, y0 = 0, z0 = 0, x1, y1, z1, get, palette, s
             G.nor.push(F.n[0], F.n[1], F.n[2]);
             G.tile.push(p.tile || 0);
             let a = 3;
-            if (ao && g !== 'water' && g !== 'glow' && g !== 'lamp' && g !== 'glass') {
+            if (ao && g !== 'water' && g !== 'glow' && g !== 'lamp' && !isGlass(g)) {
               // Nachbarn in der Ebene der Fläche prüfen
               const d = [0, 0, 0];
               const axes = [];
@@ -199,6 +200,8 @@ export const MATERIALS = {
   lit: new THREE.MeshLambertMaterial({ vertexColors: true, emissive: 0x000000 }),
   // Autoscheiben: durchsichtig, Innenraum sichtbar
   glass: new THREE.MeshLambertMaterial({ vertexColors: true, transparent: true, opacity: 0.24, depthWrite: false }),
+  // getöntes Glas (25/50/75 %, T4 = 100 % auf Leuchten: Licht schimmert noch durch), Deckkraft auch in carModel.js (TINT_A)
+  ...Object.fromEntries([0.45, 0.65, 0.84, 0.93].map((opacity, i) => ['glassT' + (i + 1), new THREE.MeshPhongMaterial({ vertexColors: true, transparent: true, opacity, depthWrite: false, shininess: 60, specular: 0x3a3a3a })])),
   // Autolacke und Chromteile mit Glanzlicht (Tuning: Metallic, Perleffekt, Candy, Chrom-Folie)
   shiny: new THREE.MeshPhongMaterial({ vertexColors: true, shininess: 60, specular: 0x5a5a5a }),
   pearl: new THREE.MeshPhongMaterial({ vertexColors: true, shininess: 45, specular: 0x6f7fb8 }),
@@ -210,7 +213,7 @@ export function geometriesToGroup(geos, { castShadow = true, receiveShadow = tru
   const g = new THREE.Group();
   for (const k of Object.keys(geos)) {
     const mesh = new THREE.Mesh(geos[k], MATERIALS[k]);
-    mesh.castShadow = castShadow && k !== 'water' && k !== 'glow' && k !== 'lamp' && k !== 'glass';
+    mesh.castShadow = castShadow && k !== 'water' && k !== 'glow' && k !== 'lamp' && !isGlass(k);
     mesh.receiveShadow = receiveShadow && k !== 'glow' && k !== 'lamp';
     g.add(mesh);
   }

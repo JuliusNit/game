@@ -111,6 +111,7 @@ Doku: [Kernidee](docs/kernidee.md) · [Sessions](docs/sessions/)
 ## Änderungen
 
 - 2026-12-25 – **Vier neue Heckflügel nach Fotos:** Geschwungener Carbon-Flügel, Alu-Doppeldecker, Clubsport-Flügel und Rahmen-Flügel (Time Attack) mit Stangen und Lochplatten. Alles echt in 3D, 24 Voxel/m, passt auf alle 11 Autos.
+- 2026-12-25 – **Scheiben und Leuchten tönen:** Neue Tasten in Garage → Tuning → Optik. „Scheiben“ tönt mit 25, 50, 75 oder 100 %. „Leuchten“ hat drei Optionen: Scheinwerfer tönen, farbige Scheinwerfer-Folie (8 Farben, färbt auch das Licht) und Rückleuchten tönen. Kostenlos, je Auto gespeichert.
 - 2026-12-25 – **Mustang heißt jetzt Shelby GT500 (1968):** 7,0-Liter-V8 (Ford 428) mit 365 PS und 569 Nm statt 289er mit 228 PS. 1600 kg, 0–100 in 6,8 s, 212 km/h. Autohauspreis steigt nach der Preiskurve von 25.000 auf 53.000 €. Gekaufte Mustangs bleiben im Spielstand und werden zum GT500.
 - 2026-12-25 – **Doppelt so viele Lackfarben, mehr Unterboden-Neon:** 26 statt 13 Lacke, die neuen nach echten Werkslacken: Irischgrün, Sepiabraun, Sublime Green, Miamiblau, Gulfblau, Montego Blue, Nauticblau, Midnight Purple, Rubinsteinrot, Imolarot, Nardograu, Kreide, Rauchsilber. Unterboden-Neon: 16 statt 5 Farben, jetzt mit Namen.
 - 2026-12-24 – **NSX ohne Ritzen vorn:** Haube und Klappscheinwerfer schließen glatt mit der Karosserie ab, keine schwarzen Spalte mehr. Die Scheinwerfer klappen weiter aus.
