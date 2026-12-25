@@ -685,7 +685,7 @@ export function buildHouses(W) {
     let cut = 0;
     for (let c = 0; c < NN; c++) if (rl[c] >= 0) { const d = (0.5 - Math.abs(W.th[c] - mode[rl[c]])) * 6; if (d < f[c]) { f[c] = d; if (d <= 0) cut++; } }
     if (cut) label();
-    const ok = regs.filter((g) => g.n >= 250 && g.acc >= 4 && g.y1 - g.y0 <= 1.2);
+    const ok = regs.filter((g) => g.n >= 250 && g.acc >= 4 && g.y1 - g.y0 <= 1.2 && !L.UFER_FREI.some((q) => g.x0 >= q.x0 && g.x1 < q.x1 && g.z0 >= q.z0 && g.z1 < q.z1));
     const use = new Uint8Array(regs.length); for (const g of ok) use[g.id] = 1;
     for (let c = 0; c < NN; c++) if (rl[c] >= 0 && use[rl[c]]) hwCell[c] = 1;   // Rand zum Gehweg befestigt statt Rasenstreifen (walk)
     const fs = (x, z) => {   // f bilinear, nur in genutzten Flächen

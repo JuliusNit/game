@@ -117,6 +117,7 @@ Doku: [Kernidee](docs/kernidee.md) · [Sessions](docs/sessions/)
 
 ## Änderungen
 
+- 2026-12-25 – **Asphaltstreifen am Fluss weg:** Die beiden Streifen mit Stellplätzen unter den Highway-Pfeilern (Nord- und Südufer) sind entfernt, die Uferböschung geht bis an den Gehweg.
 - 2026-12-25 – **Keine unsichtbare Wand mehr am Hügel:** Ab etwa 150 km/h prallte das Auto am Fuß steiler Straßen gegen nichts und blieb stehen. Die Autohöhe wächst jetzt beim Hochfahren sofort mit, das Auto sinkt nicht mehr in die Straße ein und schwebt am Hang weniger. Prüfskript: `scripts/fahrtest/huegel.js`.
 - 2026-12-25 – **Weniger Verfolgungsjagden in der Stadt:** Höchstens eine gleichzeitig statt dauernd zwei, danach 4–8 Minuten Ruhe. Die erste kommt frühestens 1,5 Minuten nach dem Start.
 - 2026-12-25 – **Bogenspoiler läuft vorn schräg aus:** Die Enden fallen von der Blattvorderkante in einer Schräge bis auf den Kofferraumdeckel, statt als Stufe zu enden.
