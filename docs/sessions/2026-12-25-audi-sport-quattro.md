@@ -17,7 +17,7 @@
 - `tools/kitcheck.mjs quattro`: 165 Teile-Mischungen, 0 Fehler. `tools/wingcheck.mjs`: alles fest. Lose Teile: keine (Serie, Kits, Hauben, Turbos).
 - Bodenfreiheit: alle Fahrwerke, Serie und Kit, tiefste Höhe: kleinste Luft 3,2 cm.
 - Verkehr, Polizei, Detailstufen, Garage mit offener Haube und alle Tauschmotoren bauen ohne Fehler.
-- Im Spiel: Garage und Ausfahrt angesehen. Nicht in einem Rennen gefahren.
+- Im Spiel: Garage angesehen und kurz gefahren (Anfahren, Beschleunigen). Nicht in einem Rennen gefahren.
 - [Bild](bilder/2026-12-25-audi-sport-quattro.jpg)
 
 ## Offen
