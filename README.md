@@ -28,6 +28,7 @@ npm run build:single # eine einzige HTML-Datei nach dist-single/
 | `src/voxel.js` | Voxel-Mesher (Flächen-Culling, Ambient Occlusion, Farbrauschen) und Greedy-Mesher für feine Modelle |
 | `src/geo.js` | Grundmaße (Stadtniveau, Highway-Höhe, Fluss), Straßenklassen, Rauschen, Pfade |
 | `src/zielbogen.js` | Karierter Zielbogen mit Ziellinie (Straßenrennen, Straßen-Drift, Drag) |
+| `src/wings.js` | Heckflügel nach Fotos: Carbon geschwungen, Alu-Doppeldecker, Clubsport, Rahmen-Flügel |
 | `src/formTools.js` | Gemeinsame Werkzeuge für Autos mit eigener Form-Datei: Vertiefungen, Leuchtentöpfe, Blechfugen |
 | `src/nsxForm.js` | Honda NSX nach Fotos: Maße, Scheiben, Leuchten, Klappscheinwerfer, Vertiefungen, Fugen, Spoiler, Spiegel |
 | `src/mx5Form.js` | Mazda MX-5 NA nach Fotos: Maße, Hardtop, Leuchten als Bauteile, Kühlermaul, Klappscheinwerfer, Fugen, Spiegel |
@@ -101,6 +102,7 @@ npm run build:single # eine einzige HTML-Datei nach dist-single/
 | `tools/neuwelt.html` | Flug-Ansicht der neuen Welt (Einzeldatei: `npx vite build -c vite.neuwelt.config.js`) |
 | `tools/karteneditor.html` | Karten-Editor für die neue, 4× größere Karte (Straßen, Zug, Wasser zeichnen; speichert `docs/karte/layout.json`) |
 | `tools/hauscheck.mjs` | Misst Lücken in den mittelhohen Häuserzeilen, zeichnet eine Karte von oben: `node tools/hauscheck.mjs bild.png 150 160 820 940 1.7` |
+| `tools/wingcheck.mjs` | Prüft die Heckflügel auf jedem Auto (lose Voxel, Bodenfreiheit): `node tools/wingcheck.mjs supra` |
 | `tools/kitcheck.mjs` | Misst die Übergänge aller Bodykit-Teile (Stufen, Lücken): `node tools/kitcheck.mjs supra` |
 | `tools/carview.html` | Prüfansicht: Auto mit Teilen aus 6 Winkeln rendern (`setCar(car, teile, kofferraumOffen, zoom)` in der Konsole) |
 
@@ -108,6 +110,7 @@ Doku: [Kernidee](docs/kernidee.md) · [Sessions](docs/sessions/)
 
 ## Änderungen
 
+- 2026-12-25 – **Vier neue Heckflügel nach Fotos:** Geschwungener Carbon-Flügel, Alu-Doppeldecker, Clubsport-Flügel und Rahmen-Flügel (Time Attack) mit Stangen und Lochplatten. Alles echt in 3D, 24 Voxel/m, passt auf alle 11 Autos.
 - 2026-12-24 – **NSX ohne Ritzen vorn:** Haube und Klappscheinwerfer schließen glatt mit der Karosserie ab, keine schwarzen Spalte mehr. Die Scheinwerfer klappen weiter aus.
 - 2026-12-24 – **Porsche ist jetzt ein 911 Turbo S (964), nach Fotos neu gebaut:** Seitenlinie am Foto ausgemessen, breite Hüften, Turbo-Heckflügel mit Kühlschlitzen und hochgezogener Kante. Rundscheinwerfer mit Glas, Chromschüssel und Birne, Blinker, Standlichter und Leuchtenband hinter Glas; Lufteinlässe, Fugen und Kennzeichenmulde echt vertieft. Dreiteilige Cup-Felgen, rote Sättel. Alles 24 Voxel/m. Neuer Motor 3.3 Turbo mit 381 PS (4,7 s, 290 km/h): stärkstes Serienauto, Klasse A, 200.000 €. Weil sich die Preise am stärksten Auto ausrichten, sind die meisten anderen Autos günstiger (Supra 116.000 €). In der Garage klappt der Motordeckel samt Flügel auf.
 - 2026-12-24 – **Ford Mustang nach Fotos als Shelby GT500 neu gebaut:** Form an vier Fotos ausgemessen (4,75 m lang, 1,80 m breit). Runde Scheinwerfer mit Glas, Reflektor und Birne, tiefer Wabengrill im Chromrahmen mit zwei Zusatzlampen, Rückleuchten mit sechs roten Kammern je Seite, Tankdeckel, Chromstoßstangen, zwei Haubenschächte, Lufteinlässe hinter Tür und Fenster, Bürzelspoiler, weiße Seitenstreifen und Zehnspeichen-Felgen. Alles echt vertieft in 24 Voxel/m.

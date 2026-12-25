@@ -189,8 +189,12 @@ Preise sind bei jedem Auto gleich. Leistungs- und Fahrwerksteile, Motoren und Au
 |---|--:|
 | Entenbürzel | 500 € |
 | GT-Flügel | 1.500 € |
+| Geschwungener Carbon-Flügel | 2.400 € |
+| Alu-Doppeldecker | 2.700 € |
 | Schwanenhals-Flügel | 3.000 € |
+| Clubsport-Flügel | 3.300 € |
 | Hoher Doppeldecker-Flügel | 3.600 € |
+| Rahmen-Flügel (Time Attack) | 5.400 € |
 
 ### Motorhaube
 

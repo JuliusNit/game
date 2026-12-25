@@ -183,3 +183,19 @@ window.loseTeile = (S = 96, root = model.group) => {
   }
   return out.sort((a, b) => b.n - a.n).slice(1);
 };
+
+// Heckflügel vergleichen: wingShots([5, 6], 's14', [[Winkel, Höhe, Abstand], …]) – Zeile je Flügel, Spalte je Blick (Winkel 0 = von vorn)
+window.wingShots = (list, car = 's14', views = [[0.6, 0.5, 3], [2.6, 0.35, 3], [3.14, 0.12, 3], [1.571, 0.1, 2.6]], parts = {}) => {
+  const rows = list.length, cols = views.length, w = W / cols, h = H / rows;
+  renderer.setScissorTest(true);
+  list.forEach((wing, ri) => {
+    window.noDraw = true; window.setCar(car, { ...parts, wing }, false, null); window.noDraw = false;
+    const fz = model.dims.rear + 0.25, fy = 0.95;
+    views.forEach(([a, el, dist], ci) => {
+      const cam = new THREE.PerspectiveCamera(36, w / h, 0.05, 50);
+      cam.position.set(Math.sin(a) * dist * Math.cos(el), fy + Math.sin(el) * dist, fz + Math.cos(a) * dist * Math.cos(el)); cam.lookAt(0, fy, fz);
+      const x = ci * w, y = H - (ri + 1) * h;
+      renderer.setViewport(x, y, w - 2, h - 2); renderer.setScissor(x, y, w - 2, h - 2); renderer.render(scene, cam);
+    });
+  });
+};
