@@ -3595,6 +3595,7 @@ function frame(now) {
     mess.mark('Welt');
     if (isTouch) setShadowRes(game.foot ? 2048 : 1024);
     lights.sicht(camera, renderer.shadowMap.enabled);
+    world.sicht?.(camera, renderer.shadowMap.enabled);
     renderer.render(city, camera);
     mess.mark('Zeichnen');
   }

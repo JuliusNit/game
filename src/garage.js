@@ -104,7 +104,7 @@ export class Garage {
       for (const c of W.chunks.values()) if (c.g && c.V === VPM) have.set(c.cx + ',' + c.cz, c.g);
       e.todo = e.todo.filter(([i, j]) => {
         const src = have.get(i * 32 + ',' + j * 32); if (!src) return true;
-        const c = src.clone(); c.traverse((o) => { o.castShadow = false; o.receiveShadow = false; o.userData.shared = true; }); e.g.add(c); return false;
+        const c = W.kopie(src); c.traverse((o) => { o.castShadow = false; o.receiveShadow = false; o.userData.shared = true; }); e.g.add(c); return false;
       });
     }
     while (e.todo.length && budget-- > 0) {
@@ -124,7 +124,7 @@ export class Garage {
       if (W.chunks) for (const c of W.chunks.values()) if (c.g && (c.V === 8 || c.V === VPM)) have.set(c.cx + ',' + c.cz, c.g);
       for (const [i, j] of e.todo) {
         const src = have.get(i * 32 + ',' + j * 32);
-        try { const c = src ? src.clone() : W.buildChunk(i, j, 8); c.traverse((o) => { o.castShadow = false; o.receiveShadow = false; }); g.add(c); } catch (err) { console.warn('Modell: Kachel', i, j, err); }
+        try { const c = src ? W.kopie(src) : W.buildChunk(i, j, 8); c.traverse((o) => { o.castShadow = false; o.receiveShadow = false; }); g.add(c); } catch (err) { console.warn('Modell: Kachel', i, j, err); }
       }
       this.modelCache.set(key, g);
     }

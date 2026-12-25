@@ -121,6 +121,7 @@ Doku: [Kernidee](docs/kernidee.md) · [Sessions](docs/sessions/)
 ## Änderungen
 
 - 2026-12-25 – **Leitplanke gerade und realistisch:** In Kurven besteht die äußere Leitplanke aus zwei geraden Stücken mit einer runden Ecke dazwischen, ohne Schlenker an den Enden. Am Fluss und am Meer endet sie an der Uferkante statt im Wasser.
+- 2026-12-25 – **Handy: weniger zu zeichnen:** Laternen, Palmen, Bäume und Tunnellichter werden für die ganze Stadt zusammen gezeichnet statt je Kachel, nur im Blickfeld; ferne Palmen sind gröber. Auf dem Handy wird die Stadt schon ab 40 und 100 m gröber (sonst 64 und 160 m). Bis zu halb so viele Zeichenaufrufe, rund 30 % weniger Dreiecke in dichten Vierteln.
 - 2026-12-25 – **Leitplanke als großer Bogen:** Die äußere Leitplanke folgt in Kurven nicht mehr dem Bordstein, sondern zieht sich in einem glatten Bogen von Haus zu Haus, bis 8 m hinter dem Straßenrand. Mehr Platz zum Rausdriften. An Kreisverkehren bleibt sie an der Insel.
 - 2026-12-25 – **Ampeln bremsen das Handy nicht mehr:** Bisher wurden in jedem Bild alle 362 Ampelmasten der Stadt voll gezeichnet (1,5 Mio. Dreiecke, oft mehr als die Hälfte des Bildes). Jetzt nur noch die im Blickfeld, ferne in gröberen Stufen: 8.000–38.000 Dreiecke (`src/worldfx.js`).
 - 2026-12-25 – **Café-Platz statt orangem Eckhaus:** In der Oststadt (x 812, z 677) steht jetzt ein Platz mit Baum und Rundbank, Tischen, Stühlen und Sonnenschirmen. In der freien Wand des rosa Hauses ist ein offenes Café, in das man hineingehen kann. 21 Leute sitzen, bestellen oder bedienen, nachts leuchtet es innen.
