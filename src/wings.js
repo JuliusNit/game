@@ -4,7 +4,7 @@
 const Q = 1 / 24;
 const TAU = 1e-4;
 
-// c: { put(x,y,z,id), at(x,y,z) → belegt?, deckTop, top(z) = Deckelhöhe, half = halbe Autobreite, z0 = Heckscheibe unten, wz = Versatz (Pickup), C }
+// c: { put(x,y,z,id), at(x,y,z) → belegt?, deckTop, top(z) = Deckelhöhe, half = halbe Autobreite, z0 = Heckscheibe unten, wz = Versatz (Pickup), C, pad = freier Platz hinter dem Auto }
 // id(x,y,z) = Voxel-Farbe an der Stelle. Liefert die gesetzten Punkte zurück.
 export function buildWing(kind, c) {
   const { C } = c, D = Math.round(c.deckTop / Q), K0 = Math.round(c.wz / Q), n = Math.floor((c.half - 0.02) / Q), out = [];
@@ -88,28 +88,37 @@ export function buildWing(kind, c) {
     // Schwert-Stützen: unten vorn auf dem Deckel, nach hinten oben unters Blatt gezogen
     for (let j = 1; j < J; j++) { const k = Math.round(kv - 3 - (kv - 3) * j / (J - 1)); for (let q = 0; q < 4; q++) set(i0, j, k + q, C.TRIM); }
   } else if (kind === 'rahmen') {
-    // Hinterkante der Karosserie je Höhe suchen: Platten stehen direkt dahinter
-    // Querplatte unter dem Kennzeichen, damit es frei bleibt
-    let lo = Math.round(0.125 / Q) - D; const iP = 9;
-    for (let j = -D + 1; j < 0; j++) for (let k = -7 - K0; k < 4; k++) if (c.id(cx(2), cy(j), cz(k)) === C.PLATE || c.id(cx(1), cy(j), cz(k)) === C.PLATE) { lo = Math.max(-D + 1, Math.min(lo, j - 3)); j = 0; break; }
-    let kB = 6; for (let j = lo; j <= 0; j++) for (let i = 0; i <= iP + 2; i++) for (let k = -7 - K0; k < 6; k++) if (c.at(cx(i), cy(j), cz(k))) { kB = Math.min(kB, k); break; }
-    const kP = Math.max(-7 - K0, kB - 1), J = 14, arch = (i) => J - Math.round(2 * (i / n) ** 2);
-    for (let j = lo; j <= 1; j++) { const w = j < -4 ? 1 : 0; for (let i = iP; i <= iP + 1 + w; i++) if (!(i === iP + 1 && w && (j - lo) % 3 === 1)) set(i, j, kP, C.HUB); }   // Lochplatten hoch bis zum Deckel
-    for (let i = 0; i < iP; i++) for (let j = lo; j <= lo + 2; j++) if (!(j === lo + 1 && i % 3 === 1)) set(i, j, kP, C.HUB);   // Querplatte mit Löchern
-    for (const j of [lo, lo + 1, lo + 2]) for (let k = kP + 1; k < kP + 9 && !c.at(cx(iP), cy(j), cz(k)); k++) set(iP, j, k, C.HUB);   // Halter in den Stoßfänger
-    for (let i = 0; i <= iP + 1; i++) set(i, 2, kP, C.CHROME);                                              // Querrohr
-    const kt = kP + 2;
-    blade(n, () => kP - (kP > -6 - K0 ? 1 : 0), () => kP + 8, (i, k) => arch(i) + (k < kP + 1 ? 2 : k < kP + 3 ? 1 : 0), twill);
+    // Nach Skizze (Julius, 2026-12-25): zwei Lochplatten längs zum Auto. Sie kommen hinten aus der Stoßstange, biegen sich als
+    // Haken nach hinten und oben und tragen das Blatt; die Löcher gehen quer durch, man sieht sie von der Seite.
+    const iP = 9, J = 11, kEnd = -Math.floor(c.pad / Q) - K0, y0 = Math.round(D * 0.42) - D;
+    let kB = 4; for (let j = y0 - 2; j <= y0 + 2; j++) for (let k = kEnd; k < kB; k++) if (c.at(cx(iP), cy(j), cz(k))) { kB = k; break; }
+    const arch = (i) => J + 1 - Math.round(2 * (i / n) ** 2), yT = arch(iP) - 1, tief = Math.min(9.5, kB - kEnd - 2), sk = tief / 9.5, sy = (yT - y0) / 19;
+    // Mittellinie aus der Skizze: [nach hinten, nach oben] ab der Stoßstange
+    const P = [[1, 0], [-3, 0], [-6.6, 1.2], [-8.9, 4], [-9.5, 7.5], [-8.6, 11], [-6.6, 15], [-4, 19]].map(([k, j]) => [kB + k * sk, y0 + j * sy]);
+    const path = []; for (let q = 0; q < P.length - 1; q++) { // glatte Kurve durch die Punkte
+      const [A, B, C2, E] = [P[Math.max(0, q - 1)], P[q], P[q + 1], P[Math.min(P.length - 1, q + 2)]];
+      for (let t = 0; t < 1; t += 0.05) path.push([0, 1].map((x) => 0.5 * (2 * B[x] + (C2[x] - A[x]) * t + (2 * A[x] - 5 * B[x] + 4 * C2[x] - E[x]) * t * t + (3 * B[x] - A[x] - 3 * C2[x] + E[x]) * t ** 3)));
+    }
+    path.push(P.at(-1));
+    const near = (k, j, L) => Math.min(...L.map(([a, b]) => Math.hypot(a - k, b - j)));
+    const len = [0]; for (let q = 1; q < path.length; q++) len.push(len[q - 1] + Math.hypot(path[q][0] - path[q - 1][0], path[q][1] - path[q - 1][1]));
+    const at = (l) => path[Math.max(0, len.findIndex((x) => x >= l))], holes = [0.2, 0.36, 0.52, 0.68].map((f) => at(f * len.at(-1)).map((v) => Math.round(v - 0.5) + 0.5));   // je 2 × 2 Voxel, im Bogen
+    const inPl = (k, j) => near(k, j, path) <= 2.15 && k >= kEnd;
+    for (let k = kEnd; k <= kB + 1; k++) for (let j = y0 - 3; j <= yT; j++) if (inPl(k, j) && near(k, j, holes) > 0.8) set(iP, j, k, C.HUB);
+    for (let j = y0 - 1; j <= y0 + 1; j++) for (let k = Math.floor(kB); k < kB + 9 && !c.at(cx(iP), cy(j), cz(k)); k++) set(iP, j, k, C.HUB);   // bis ins Blech
+    // Blatt: hinten hoch, vorn tief, sitzt mittig auf den Platten
+    const kT = Math.round(P.at(-1)[0]), kr = Math.max(kEnd + 1, kT - 5), rise = [4, 3, 2, 2, 1, 1, 0, 0, 0, 0];
+    blade(n, () => kr, () => kr + 9, (i, k) => arch(i) + rise[k - kr], twill);
     const e = arch(n);
-    plate(n + 1, [[kP - 1, e - 2], [kP + 9, e - 2], [kP + 9, e], [kP + 1, e + 4], [kP - 1, e + 4]].map(([k, j]) => [Math.max(k, -8 - K0), j]), twill);
-    const b = arch(iP) - 1;
-    for (let k = kP + 1; k <= kP + 6; k++) for (let j = b - 1; j <= b; j++) set(iP, j, k, C.TRIM);          // Halter unterm Blatt
-    rod([iP, b - 2, kt - 1], [iP + 1, 3, kP], C.CHROME); rod([iP, b - 2, kP + 5], [iP, 3, kP], C.CHROME);     // zwei Stäbe je Seite
-    rod([-iP, 3, kP], [iP - 1, b - 2, kP], C.CHROME);                                                       // Kreuz: Stab von Seite zu Seite, gespiegelt
-    // Schräge Streben nach vorn außen auf den hinteren Kotflügel
-    const kv = Math.max(8, kMax); let iv = n - 1; while (iv > 6 && (body(iv, kv) ?? -99) < -4) iv--;
+    plate(n + 1, [[kr - 1, e + 1], [kr + 10, e - 4], [kr + 10, e], [kr + 1, e + 6], [kr - 1, e + 6]], twill);
+    for (let k = kT - 2; k <= kT + 2; k++) for (let j = yT - 1; j < arch(iP) + rise[Math.max(0, Math.min(9, k - kr))]; j++) set(iP, j, k, C.HUB);     // Kopf unterm Blatt
+    // Silberne Stangen: Kreuz und zwei Querrohre zwischen den Platten, Streben nach vorn auf die hinteren Kotflügel
+    const R = (f) => at(f * len.at(-1)).map(Math.round), [ku, ju] = R(0.6), [ko, jo] = R(0.95), [kq, jq] = R(0.28);   // zwischen den Löchern
+    for (let i = 0; i < iP; i++) { set(i, ju, ku, C.CHROME); set(i, jq, kq, C.CHROME); }
+    rod([-iP, ju, ku], [iP - 1, jo, ko], C.CHROME);
+    const kv = Math.max(6, kMax - 2); let iv = n - 1; while (iv > 6 && (body(iv, kv) ?? -99) < -4) iv--;
     const bv = body(iv, kv);
-    if (bv != null) rod([iP + 1, b - 1, kP + 5], [iv, bv + 1, kv], C.CHROME);
+    if (bv != null) rod([iP, yT - 1, kT + 2], [iv, bv + 1, kv], C.CHROME);
   }
   return out;
 }

@@ -12,8 +12,12 @@
 - Die neuen Flügel werden erst nach den Karosserie-Details gebaut, damit Schriftzüge und Leuchten nicht am Flügel landen.
 - Gegner ab Klasse mit Flügeln können die neuen Varianten auch haben (`src/klassen.js`).
 
+## Nachtrag: Rahmen-Flügel nach Skizze
+- Julius: Löcher der Lochplatten sollen von der Seite zu sehen sein. Jetzt zwei Platten längs zum Auto: unten waagrecht aus der Stoßstange, im Bogen nach hinten und oben bis unters Blatt, vier Löcher (2 × 2 Voxel) im Bogen. Blatt hinten hoch, vorn tief. Dazu Stangenkreuz, zwei Querrohre, Streben auf die Kotflügel. Die alte Querplatte ist weg.
+- Das Voxel-Raster ist nur bei diesem Flügel hinten 25 cm länger (`PAD` in `src/carModel.js`).
+
 ## Geprüft
-- `node tools/wingcheck.mjs [auto,…]` (neu): 11 Autos × 4 Flügel × 3 Aufbauten, keine losen Voxel, tiefster Punkt über 3 cm.
+- `node tools/wingcheck.mjs [auto,…]` (neu): alle 13 Autos × 4 Flügel × 3 Aufbauten, keine losen Voxel, tiefster Punkt über 3 cm.
 - Sichtprüfung mit `wingShots([5, 6, 7, 8], 's14')` in `tools/carview.html`: S14, Supra, F-150, 964, RX-7.
 
 ## Offen

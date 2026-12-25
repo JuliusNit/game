@@ -268,7 +268,7 @@ export function buildCarModel(st, opts = {}) {
   const wide = flare > 0;
   const tireW = st.tireW || 0.24;
   const cell = (v) => Math.floor(v / r + 1e-6); // Zellindex mit Toleranz (1/24 ist als Kommazahl nicht exakt)
-  const PAD = 0.34; // Platz vor/hinter der Karosserie für Splitter, Auspuff-Kanone, Hochrohre, Diffusor
+  const PAD = 0.34 + (st.wingStyle === 'rahmen' || opts._weit ? Math.ceil(0.25 / r) * r : 0);   // Rahmen-Flügel ragt weiter nach hinten; // Platz vor/hinter der Karosserie für Splitter, Auspuff-Kanone, Hochrohre, Diffusor
   const GX = Math.ceil((b.W + 0.62) / r / 2) * 2, GY = Math.ceil((b.roof + 0.55) / r), GZ = Math.ceil((b.L + PAD * 2) / r);
   const X = (ix) => (ix + 0.5) * r - GX * r / 2;
   const Y = (iy) => (iy + 0.5) * r;
@@ -637,7 +637,7 @@ export function buildCarModel(st, opts = {}) {
   const wz = b.wingZ ?? (b.bed ? -0.16 : 0);           // Pickup: Flügel auf der Heckklappe
   const ws = kit ? st.wingStyle || null : null, wingStay = new Set();   // wingStay: Zellen des Rahmen-Flügels, bleiben beim Öffnen von Deckel/Haube stehen
   const cl3 = (x, y, z) => [cell(x + GX * r / 2), cell(y), cell(z + PAD)];
-  const newWing = () => { for (const p of buildWing(ws, { put, at: (x, y, z) => { const q = cl3(x, y, z); return inG(...q) && !!reg[I(...q)]; }, deckTop, half: W2k, z0: b.bed ? 0.6 : z0, wz, C, id: (x, y, z) => { const q = cl3(x, y, z); return inG(...q) ? reg[I(...q)] - 100 : 0; } })) { if (ws === 'rahmen') wingStay.add(I(...cl3(...p))); } };
+  const newWing = () => { for (const p of buildWing(ws, { put, at: (x, y, z) => { const q = cl3(x, y, z); return inG(...q) && !!reg[I(...q)]; }, deckTop, half: W2k, z0: b.bed ? 0.6 : z0, wz, C, pad: PAD, id: (x, y, z) => { const q = cl3(x, y, z); return inG(...q) ? reg[I(...q)] - 100 : 0; } })) { if (ws === 'rahmen') wingStay.add(I(...cl3(...p))); } };
   if (ws === 'duck' || (!ws && b.spoiler === 'duck')) {
     boxM(0, b.W / 2 - 0.14, deckTop - 0.02, deckTop + (ws ? 0.08 : 0.06), 0.02, ws ? 0.16 : 0.12, upper);
   } else if (ws === 'gt' || (!ws && st.wing)) {
@@ -2046,6 +2046,6 @@ export function buildCarTintModel(st, k) {
   return buildCarLampModel(st);
 }
 export function buildCarPartModel(stA, stB) {
-  const B = buildCarModel(stB, { _grid: true, _noPoke: true });
+  const B = buildCarModel(stB, { _grid: true, _noPoke: true, _weit: stA.wingStyle === 'rahmen' });   // gleiches Raster wie stA
   return buildCarModel(stA, { _noPoke: true, _diff: B.g });
 }

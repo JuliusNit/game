@@ -112,6 +112,7 @@ Doku: [Kernidee](docs/kernidee.md) · [Sessions](docs/sessions/)
 
 ## Änderungen
 
+- 2026-12-25 – **Rahmen-Flügel nach Skizze umgebaut:** Die Lochplatten stehen jetzt längs, kommen als gebogene Haken hinten aus der Stoßstange und tragen das Blatt; die Löcher sieht man von der Seite.
 - 2026-12-25 – **Neues Auto: Nissan 180SX (Serie), nach Fotos gebaut:** Fließheck mit Klappscheinwerfern, tiefer Kühleröffnung, Blinkern hinter Glas, durchgehendem Leuchtenband, flachem Spoiler und Serienfelgen mit sieben Speichen. Zierlinie, Fugen, Griffe und Kennzeichenmulde sind echte Vertiefungen. SR20DET mit 205 PS, 7,0 s auf 100, 228 km/h, 44.000 € (`src/sx180Form.js`).
 - 2026-12-25 – **Neues Auto: Chevrolet Corvette Z06 (C5), nach Fotos gebaut:** 4,57 m lang, festes Dach mit steiler Heckscheibe, Klappscheinwerfer im schwarzen Gehäuse, Kehle hinter dem Vorderrad, Bremsluft-Einlass vor dem Hinterrad, vier runde Rückleuchten, vier Endrohre in der Mitte, Z06-Felgen mit roten Sätteln. Neuer Motor GM LS6 (5,7 V8, 411 PS). 0–100 in 4,2 s, 275 km/h, Klasse A, 200.000 €.
 - 2026-12-25 – **Vier neue Heckflügel nach Fotos:** Geschwungener Carbon-Flügel, Alu-Doppeldecker, Clubsport-Flügel und Rahmen-Flügel (Time Attack) mit Stangen und Lochplatten. Alles echt in 3D, 24 Voxel/m, passt auf alle 11 Autos.
