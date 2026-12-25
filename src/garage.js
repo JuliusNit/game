@@ -372,6 +372,25 @@ export class Garage {
     // Stellplatz mit Bühne: Antippen greift die Bühne, den ganzen Platz verschiebt man über „Stellplätze → Verschieben“
     const p = best?.p; return p?.id === 'stellplatz' && !nurHand ? this.raster.buehnen.find((q) => this.raster.aufPlatz(q) === p.i) || p : p || null;
   }
+  // Auto unter dem Finger: { model, id } (id fehlt beim eigenen Auto auf dem Arbeitsplatz). Möbel davor verdecken es, Bühnen und Teppiche nicht
+  trifftAuto(nx, ny) {
+    const ray = this.strahl(nx, ny).clone(), b3 = new THREE.Box3(), v = new THREE.Vector3(), inv = new THREE.Matrix4(); let best = null, d0 = Infinity;
+    for (const c of [{ model: this.model }, ...this.parkList]) {
+      if (!c.model) continue;
+      const { group, dims } = c.model; group.updateWorldMatrix(true, false);
+      b3.min.set(-dims.W / 2, 0, dims.rear); b3.max.set(dims.W / 2, 1.5, dims.front);
+      if (!ray.clone().applyMatrix4(inv.copy(group.matrixWorld).invert()).intersectBox(b3, v)) continue;
+      const d = v.applyMatrix4(group.matrixWorld).distanceTo(ray.origin);
+      if (d < d0) { d0 = d; best = c; }
+    }
+    if (!best) return null;
+    for (const p of this.raster.items) {
+      if (['teppich', 'buehne'].includes(itemById(p.id).kind)) continue;
+      b3.set(...this.box(p));
+      if (!b3.containsPoint(ray.origin) && ray.intersectBox(b3, v) && v.distanceTo(ray.origin) < d0) return null;
+    }
+    return best;
+  }
   // Finger auf Boden bzw. Wand: { x, z } oder { wall, a, y }
   zeiger(nx, ny, wand) {
     const ray = this.strahl(nx, ny), R = this.R, o = ray.origin, d = ray.direction;

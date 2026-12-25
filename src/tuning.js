@@ -108,6 +108,7 @@ export const PARTS = {
       { name: 'Spurplatten + Sturzstreben', price: 1100, tool: 1, lock: 1.0, camber: true, track: true, desc: 'Räder bis 100 mm weiter raus, Sturz verstellbar.' },
       { name: 'Drift-Lenkwinkel-Kit', price: 2600, tool: 2, lock: 1.35, camber: true, track: true, desc: 'Viel mehr Lenkeinschlag für große Driftwinkel. Sturz + Spur verstellbar.' },
       { name: 'Pro-Drift-Achse', price: 5200, tool: 3, lock: 1.55, camber: true, track: true, wb: true, desc: 'Maximaler Einschlag, alles verstellbar – auch der Radstand (±6 cm).' },
+      { name: 'Rennachse (Doppelquerlenker)', price: 10000, tool: 3, lock: 1.0, camber: true, track: true, race: 1, desc: 'Für schnelle Kurven: Je schneller du fährst, desto mehr Seitenhalt, das Heck bleibt ruhig statt auszubrechen. Sturz + Spur verstellbar. Nichts zum Driften.' },
     ],
   },
   tires: {
@@ -625,7 +626,7 @@ export function computeStats(s) {
     rideStock: Math.max(0.05, car.ride ?? 0.14),           // Serienhöhe: Form des sichtbaren Radlaufs
     springColor: su.spring ?? 0x6e7378, airRide: !!su.air, susAdj: !!su.adj, susStiff: !!su.stiff,
     camberF: camberF * Math.PI / 180, camberR: camberR * Math.PI / 180, track,
-    steerLock: ar.lock || 1,
+    steerLock: ar.lock || 1, raceAxle: ar.race || 0,
     dfF: dfFront * 9.81 * mass / 1600, dfR: dfRear * 9.81 * mass / 1600, // N pro (m/s)²: Anteil des Gewichts bei 40 m/s
     muF: ti.front * base * camberGrip(camberF, -3), muR: ti.rear * base * camberGrip(camberR, -1.5),
     drag: cal.cd * (fr.drag || 1) * (sd.drag || 1) * (rr.drag || 1) * (wg.drag || 1) * (hd.drag || 1), noHood: !!hd.off, hoodStyle: hd.hood || null,
@@ -670,7 +671,7 @@ const PREISE = [
   ['exhaust', 1300, 5000, [11, 8, 6, 9, 10]],        // Heckrohre und Hochrohre
   ['gearbox', 900, 14000, [1, 2, 3, 4, 5]],
   ['suspension', 450, 5000, [1, 2, 3, 4, 5, 6]],
-  ['arms', 700, 5200, [1, 2, 3, 4]],
+  ['arms', 700, 10150, [1, 2, 3, 4, 5]],
   ['tires', 800, 4000, [2, 1, 3]],
   ['brakes', 900, 5200, [1, 2, 3]],
   ['kit', 7000, 15000, [1, 2, 4, 3, 6, 5]],          // Bodykit-Sets, Reihenfolge wie die alten Preise

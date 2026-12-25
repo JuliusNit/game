@@ -665,6 +665,43 @@ function strut(g, cu, cv, y0, h, o) {
   if (o.stiff) g.fset(cu, y1 + 1, cv, P.RED);                                                   // Härte-Stellrad
 }
 
+// Rennachse: ein Querlenker (32 Voxel/m), Ursprung: Radträger-Seite außen Mitte, Länge lenM nach innen (−x · side).
+// Rotes Rohr-Dreieck mit Uniball-Gelenken aus Chrom; weit = Platz für das Federbein zwischen den Rohren (oberer Lenker)
+function wishbone(g, xo, dir, y, cz, len, weit) {
+  const xi = xo - dir * len, w = weit ? 4 : 5.5, xk = xo - dir * 2;
+  for (const s of [-1, 1]) {
+    ftube(g, weit ? [[xk, y, cz + s * 0.5], [xk, y, cz + s * w], [xi, y, cz + s * w]] : [[xk, y, cz + s * 0.5], [xi, y, cz + s * w]], 0.95, P.RED);
+    ftube(g, [[xi, y, cz + s * w], [xi + dir * 1, y, cz + s * w]], 1.15, P.CHROME);
+  }
+  if (!weit) ftube(g, [[xo - dir * len * 0.6, y, cz - w * 0.55], [xo - dir * len * 0.6, y, cz + w * 0.55]], 0.8, P.RED);   // Querstrebe
+  ftube(g, [[xk + dir * 0.6, y, cz], [xo - dir * 0.5, y, cz]], 1.15, P.CHROME);
+}
+export function wishboneMesh(lenM, side, weit) {
+  const len = Math.max(5, Math.round(lenM / H)), n = Math.ceil(len / 2) + 2, g = new FG(n, 2, 8), xo = side > 0 ? n * 2 - 2 : 2;
+  wishbone(g, xo, side, 2, 8, len, weit);
+  const m = meshFG(g, palette(ENGINES.jz2.col), -xo * H, -2 * H, -8 * H); m.name = 'querlenker'; return m;
+}
+// Ganze Rennachse fürs Hologramm: Hilfsrahmen, je Seite zwei Querlenker, Radträger mit Radnabe, Spurstange, Stabilisator
+function raceAxle(g) {
+  const C = 24, cz = 24;
+  for (const s of [-1, 1]) {
+    fb(g, s < 0 ? C - 8 : C + 6, 5, cz - 7, s < 0 ? C - 7 : C + 7, 16, cz - 5, P.ALU); fb(g, s < 0 ? C - 8 : C + 6, 5, cz + 4, s < 0 ? C - 7 : C + 7, 16, cz + 6, P.ALU);
+    fb(g, s < 0 ? C - 8 : C + 6, 5, cz - 4, s < 0 ? C - 7 : C + 7, 6, cz + 3, P.ALU); fb(g, s < 0 ? C - 8 : C + 6, 15, cz - 4, s < 0 ? C - 7 : C + 7, 16, cz + 3, P.ALU);
+    const xo = C + s * 20;
+    wishbone(g, xo, s, 6, cz, 12, false); wishbone(g, xo, s, 15.5, cz, 12, true);
+    fb(g, s < 0 ? xo - 2 : xo, 4, cz - 2, s < 0 ? xo - 1 : xo + 1, 17, cz + 1, P.ALU);                                        // Radträger
+    fcyl(g, 'x', s < 0 ? xo - 3 : xo, s < 0 ? xo - 1 : xo + 2, 11, cz, 3.6, P.STEEL);                                       // Radlager
+    fcyl(g, 'x', s < 0 ? xo - 4 : xo + 3, s < 0 ? xo - 4 : xo + 3, 11, cz, 3.6, (d, a) => (d > 1.6 && d < 3.1 && Math.cos(a * 4) > 0.6 ? P.CHROME : d < 1.2 ? P.GOLD : P.IRON)); // Nabe mit Radbolzen
+    ftube(g, [[C + s * 8, 11, cz - 6], [xo - s * 1, 11, cz - 6]], 0.75, P.CHROME); ftube(g, [[xo, 11, cz - 6], [xo, 11, cz - 2]], 0.95, P.STEEL);   // Spurstange + Lenkhebel
+    ftube(g, [[C + s * 9, 19, cz + 10], [C + s * 13, 19, cz + 10], [C + s * 13, 19, cz + 4]], 0.95, P.ANOD);                   // Stabilisator-Arm
+    ftube(g, [[C + s * 13, 18, cz + 4.5], [C + s * 13, 7, cz + 4]], 0.7, P.CHROME);                                          // Koppelstange zum unteren Lenker
+    fb(g, s < 0 ? C - 8 : C + 6, 17, cz + 4, s < 0 ? C - 7 : C + 7, 20, cz + 11, P.BLACK);                                    // Stabi-Lager am Rahmen
+  }
+  ftube(g, [[C - 9, 19, cz + 10], [C + 9, 19, cz + 10]], 0.95, P.ANOD);                                                       // Stabilisator
+  for (const z of [cz - 7, cz + 4]) fb(g, C - 6, 5, z, C + 5, 7, z + 2, P.ALU);                                                // Rahmen-Traversen
+  fb(g, C - 8, 9, cz - 7, C + 7, 11, cz - 5, P.PAN);                                                                          // Lenkgetriebe
+}
+
 // Getriebe liegend (Achse z, Glocke vorn = +z), Länge lenM, Ursprung: unten Mitte. o: { n (Gänge), lsd, clip (nur bis zu dieser Höhe in m, fürs Auto) }
 export function gearboxMesh(lenM, o = {}) {
   const L = Math.max(8, Math.round(lenM / H)), cu = 6, cv = 5, z0 = 3, g = new FG(6, 12, Math.ceil(L / 2) + 4);
@@ -733,11 +770,13 @@ export function buildPartModel(kind, item, st) {
     return grp;
   } else if (kind === 'arms') {
     if (!item.camber && item.lock === 1) return null;
+    if (item.race) raceAxle(g); else {
     for (let x = 3; x <= 20; x++) g.set(x, 4, 12, P.BLACK);                       // Querlenker
     for (const x of [3, 20]) { cylZ(g, x, 4, 1, 11, 13, P.CHROME); }               // Gelenke
     if (item.camber) for (let x = 5; x <= 18; x++) g.set(x, 8, 12, x % 2 ? P.CHROME : P.GOLD); // verstellbare Sturzstrebe (Gewinde)
     if (item.lock > 1) { for (let y = 3; y <= 10; y++) g.set(21, y, 12, P.RED); for (let z = 12; z <= 16; z++) g.set(21, 6, z, P.RED); } // Achsschenkel mit langem Lenkhebel
     if (item.wb) for (let z = 4; z <= 20; z++) g.set(12, 2, z, z % 2 ? P.CHROME : P.HOSE); // Zugstrebe (Radstand)
+    }
   } else if (kind === 'exhaust') {
     const pipe = item.pipe || 'serie', serie = pipe === 'serie';
     // Rohre sind hohl: Ring aus Voxeln, offenes Ende innen mit Ruß in der Tiefe
