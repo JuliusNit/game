@@ -101,7 +101,7 @@ export const CAL = {
   p964: { eff: 0.638, cd: 0.312 },
   nsx: { eff: 0.805, cd: 0.359 },
   r34: { eff: 1.019, cd: 0.486 },
-  quattro: { eff: 0.862, cd: 0.537 },
+  quattro: { eff: 0.862, cd: 0.54 },
   supra: { eff: 0.965, cd: 0.488 },
   c5: { eff: 0.862, cd: 0.551 },
 };

@@ -8,7 +8,7 @@ const mix = (a, b, t) => { const u = Math.min(1, Math.max(0, (t - a) / (b - a)))
 
 // Flanke: Tür schmal mit ausgestelltem Schweller, davor und dahinter die breiten, eckigen Kotflügel mit flacher Oberkante (Zeile 15, so tief wie es der Reifen beim tiefsten Fahrwerk erlaubt)
 function flank(z, y) {
-  const j = col(y), tuer = j < 4 ? 0.012 : j < 14 ? 0.045 : 0.09, backe = j < 16 ? 0 : 0.09;
+  const j = col(y), tuer = j < 2 ? 0.06 : j < 4 ? 0.012 : j < 14 ? 0.045 : 0.09, backe = j < 2 ? 0.06 : j < 16 ? 0 : 0.09;
   const k = Math.max(mix(2.72, 2.88, z), mix(1.56, 1.46, z));
   return tuer + (Math.min(tuer, backe) - tuer) * k;
 }
@@ -16,12 +16,12 @@ function flank(z, y) {
 export const QUATTRO = {
   form: 'quattro', fugeWand: true, vox24: true, archTight: true, wellArc: true, noFall: true, wingGap: true, rearSeat: true, name: 'Audi Sport Quattro', L: 4.16, W: 1.74, rOH: 1.0, belt: 0.735, deck: 0.76, hoodF: 0.58, cab: [0.3, 1.15, 2.25, 2.86], roof: 1.172, rc: 0.1,
   head: 'none', tail: 'none', grille: 'none', lamp: { x0: 0.45, x1: 0.72, top: 0.5417, bot: 0.375 }, rim: 'ronal15', rimColor: 0xefeee6, tips: 'single', tipSet: [[[0.28, 0.062], [0.43, 0.062]], [1]], tipY: 0.0625, tipZ: 0.06, tipEnd: 0.3, spoiler: 'form', bay: 'front', lens: 0xc6d2da, tailLens: 0x3a2022, glass: 0x27323a, seat: 0x2a2b2f,
-  archTrim: 0, rbot: 0.06, sill: 0.02, round: 0.06, crown: 0.004, hood: (ax) => 0.036 * mix(0.5, 0.72, ax), cornerBoost: 0.02, dome: DOME, rcF: 0.08, roofCrown: 0.02, endR: 0.1, endRr: 0.1, hoodNose: 0.14, lipMax: 0.625, flank,
+  archTrim: 0, rbot: 0.03, sill: 0.02, round: 0.06, crown: 0.004, hood: (ax) => 0.036 * mix(0.5, 0.72, ax), cornerBoost: 0.02, dome: DOME, rcF: 0.08, roofCrown: 0.02, endR: 0.1, endRr: 0.1, hoodNose: 0.14, lipMax: 0.625, flank,
   lampCell: (ax, y, z) => y > 0.37 && z > 3.8, frontRecess: true,   // Bug mit Grill und Scheinwerfern bleibt beim Öffnen der Haube stehen
   plan: [[0, 0.85], [0.35, 0.87], [3.64, 0.87], [3.9, 0.82], [4.02, 0.785], [4.16, 0.76]],
   cabProf: [[0, 0.89], [0.25, 0.835], [0.5, 0.785], [0.75, 0.735], [0.88, 0.7], [0.95, 0.65], [1, 0.55]],
   // Bug: Stoßstange vorn, Grill mit Scheinwerfern 6 cm zurück, darüber die Haubenkante
-  noseIn: [[0, 0.2], [0.0416, 0.2], [0.0417, 0.04], [0.0834, 0.02], [0.25, 0], [0.3749, 0.01], [0.375, 0.06], [0.5416, 0.075], [0.5417, 0.07], [0.5833, 0.085], [0.625, 0.17], [0.7, 0.36]],
+  noseIn: [[0, 0.16], [0.0832, 0.16], [0.0833, 0.03], [0.25, 0], [0.3749, 0.01], [0.375, 0.06], [0.5416, 0.075], [0.5417, 0.07], [0.5833, 0.085], [0.625, 0.17], [0.7, 0.36]],
   // Heck: Stoßstange unten offen über dem Auspuff, schwarze Leiste (Zeile 7, 8), Leuchtenband 11 bis 16
   tailIn: [[0, 0.33], [0.0832, 0.33], [0.0833, 0.05], [0.2, 0.02], [0.2917, 0], [0.4166, 0], [0.4167, 0.07], [0.7, 0.115], [0.75, 0.13], [0.8, 0.2]],
   tailKit: [[0, 0.12], [0.0833, 0.05], [0.2, 0.02], [0.2917, 0], [0.4166, 0], [0.4167, 0.07], [0.7, 0.115], [0.75, 0.13], [0.8, 0.2]],
@@ -53,8 +53,8 @@ function details(K) {
   const skin = (j0, j1, zone, id) => { const c = []; for (let iy = 0; iy < GY - 1; iy++) { if (J(iy) < j0 || J(iy) > j1) continue; for (let iz = 2; iz < GZ - 2; iz++) for (let ix = 2; ix < GX - 2; ix++) if (body(I(ix, iy, iz)) && zone(col(X(ix)), Zp(iz), J(iy)) && [1, 2].some((k) => N4.some(([a, e]) => !reg[I(ix + a * k, iy, iz + e * k)]))) c.push(I(ix, iy, iz)); } for (const i of c) reg[i] = 100 + id; };
   closeSheet(K, 13.5 * V, 2.95, 3.95, 0.45);
 
-  // Unterste Zeile: schwarzer Unterboden, die lackierten Teile enden eine Zeile höher
-  skin(0, 0, (c, z) => !(z > 3.3 ? KF : z < 1 ? KR : sideKit), C.TRIM);
+  // Unterste zwei Zeilen: zurückgesetzter schwarzer Unterboden, die lackierten Teile enden darüber (wie auf den Fotos, 22 cm über dem Boden)
+  skin(0, 1, (c, z) => !(z > 3.3 ? KF : z < 1 ? KR : sideKit), C.TRIM);
 
   // --- Bug: schwarzer Grillrahmen läuft außen um die Ecke; Scheinwerfer: Klarglas, dahinter Hohlraum mit Birne vor dem Chromreflektor ---
   skin(9, 12, (c, z) => c >= 17 && z > 3.93, C.TRIM);
@@ -72,9 +72,9 @@ function details(K) {
     const n = ix - GX / 2 + 6; if (n >= 0 && n <= 12) for (let iy = 9; iy <= 12; iy++) if ((iy === 9 || iy === 12) === (n % 3 > 0)) { vorn(ix, iy, 0, C.CHROME); vorn(ix, iy, 1, C.HOUSING); vorn(ix, iy, 2, C.GRILLE); } }
   if (!KF) {
     // Stoßstange: oben drei Einlässe mit Gitter, unten drei flache mit Lamelle, dazwischen Stege in Wagenfarbe
-    pocket(mapF, (c, j) => { const feld = c <= 3 || (c >= 5 && c <= (j === 2 ? 13 : j === 3 ? 14 : 13)); if (!feld) return null;
-      return j >= 5 && j <= 7 ? [j === 6 ? C.TRIM : C.GRILLE, 2] : j === 2 || j === 3 ? [C.INTAKE, 3] : null; });
-    if (full) for (let ix = 0; ix < GX; ix++) { const c = col(X(ix)); if (c <= 3 || (c >= 5 && c <= 13)) { vorn(ix, 2, 2, C.TRIM); } }
+    pocket(mapF, (c, j) => { const feld = c <= 3 || (c >= 5 && c <= (j === 3 ? 12 : j === 4 ? 14 : 13)); if (!feld) return null;
+      return j === 6 || j === 7 ? [j === 6 ? C.TRIM : C.GRILLE, 2] : j === 3 || j === 4 ? [C.INTAKE, 3] : null; });
+    if (full) for (let ix = 0; ix < GX; ix++) { const c = col(X(ix)); if (c <= 3 || (c >= 5 && c <= 12)) vorn(ix, 3, 2, C.TRIM); }
   }
   // Blinker orange um die Ecke: Glas vor Leuchtkörper
   if (!KF) lamp(6, 7, (c, z) => c >= 15 && z > 3.94, 2, (l) => (l ? C.BLINK : C.BLENS));
