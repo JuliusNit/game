@@ -14,7 +14,7 @@ export const ENGINES = {
     col: { block: 0x6f7378, cover: 0xc4c7cb, cover2: 0x9a9ea3, text: 0x22252a, intake: 0x9a9ea3, box: 0x1d1e21, pancake: true } },
   m30: { name: 'BMW M30B34', full: '3.4 R6 SOHC', layout: 'I6', cyl: 6, ps: 218, nm: 310, mass: 200, turbos: 0, tilt: 0.45,
     col: { block: 0x6f7378, cover: 0xb7bbc0, cover2: 0x8d9196, text: 0x1c69d4, intake: 0x2a2c30, box: 0x1d1e21 } },
-  ford289: { name: 'Ford 289 V8', full: '4.7 V8 OHV 4V', layout: 'V8', cyl: 8, ps: 228, nm: 414, mass: 210, turbos: 0,
+  ford428: { name: 'Ford 428 V8', full: '7.0 V8 OHV 4V Police Interceptor', layout: 'V8', cyl: 8, ps: 365, nm: 569, mass: 283, turbos: 0,
     col: { block: 0x1f4e9c, cover: 0xd9dde2, cover2: 0xd9dde2, text: 0x1f4e9c, intake: 0x1f4e9c, box: 0xd9dde2, aircleaner: true } },
   sr20: { name: 'Nissan SR20DET', full: '2.0 R4 Turbo', layout: 'I4', cyl: 4, ps: 220, nm: 275, mass: 140, turbos: 1,
     col: { block: 0x8d9196, cover: 0x1c1d20, cover2: 0x1c1d20, text: 0xc8102e, intake: 0xa9adb2, box: 0x1d1e21 } },
@@ -30,6 +30,8 @@ export const ENGINES = {
     col: { block: 0x8d9196, cover: 0xa8191f, cover2: 0xa8191f, text: 0xe8e8e8, intake: 0xb9bdc2, box: 0x1d1e21 } },
   jz2: { name: 'Toyota 2JZ-GTE', full: '3.0 R6 Biturbo', layout: 'I6', cyl: 6, ps: 330, nm: 440, mass: 230, turbos: 2,
     col: { block: 0x8d9196, cover: 0x1c1d20, cover2: 0xb9bdc2, text: 0xc8102e, intake: 0xb9bdc2, box: 0x1d1e21 } },
+  ls6: { name: 'GM LS6', full: '5.7 V8 OHV', layout: 'V8', cyl: 8, ps: 411, nm: 542, mass: 195, turbos: 0,
+    col: { block: 0xa9adb2, cover: 0xa8191f, cover2: 0x1c1d20, text: 0xe8e8e8, intake: 0x1c1d20, box: 0x1d1e21 } },
   ls3: { name: 'GM LS3', full: '6.2 V8 (Swap)', layout: 'V8', cyl: 8, ps: 436, nm: 575, mass: 190, turbos: 0,
     col: { block: 0xd2691e, cover: 0x1c1d20, cover2: 0x1c1d20, text: 0xe8e8e8, intake: 0x1c1d20, box: 0x1d1e21 } },
   v10: { name: 'Audi 5.2 FSI V10', full: '5.2 V10 (Swap)', layout: 'V10', cyl: 10, ps: 540, nm: 540, mass: 220, turbos: 0,
@@ -53,9 +55,9 @@ export const CARS = [
   { id: 'e24', wb: 2.625, wr: 0.32, ride: 0.14, body: 'e24', name: 'BMW 635 CSi (E24)', year: 1985, engine: 'm30', gears: 5, paint: 2, grip: 1.0, bias: 0.53,
     real: { ps: 218, nm: 310, kg: 1470, t100: 8.0, top: 225 },
     desc: 'Haifischnase und Reihensechser. Elegantes Gran-Turismo-Coupé der 80er.' },
-  { id: 'mustang', wb: 2.74, wr: 0.33, ride: 0.2, body: 'mustang', name: 'Ford Mustang Fastback', year: 1967, engine: 'ford289', gears: 4, paint: 10, grip: 0.95, bias: 0.56,
-    real: { ps: 228, nm: 414, kg: 1350, t100: 7.9, top: 190 },
-    desc: 'Original Pony Car mit 289er V8. Blubbert, schiebt, tanzt mit dem Heck.' },
+  { id: 'mustang', wb: 2.74, wr: 0.33, ride: 0.2, body: 'mustang', name: 'Shelby GT500', year: 1968, engine: 'ford428', gears: 4, paint: 10, grip: 0.95, bias: 0.58,
+    real: { ps: 365, nm: 569, kg: 1600, t100: 6.8, top: 212 },
+    desc: 'Shelbys Mustang mit 7-Liter-V8. Bärenstark aus dem Keller, schwer auf der Nase, tanzt mit dem Heck.' },
   { id: 'sx180', wb: 2.475, wr: 0.31, ride: 0.14, body: 'sx180', name: 'Nissan 180SX', year: 1992, engine: 'sr20r', gears: 5, paint: 2, grip: 1.02, bias: 0.54,
     real: { ps: 205, nm: 274, kg: 1190, t100: 7.0, top: 228 },
     desc: 'Fließheck-Schwester der Silvia mit Klappscheinwerfern und SR20-Turbo. Leicht, handlich und in Japans Driftszene zu Hause.' },
@@ -77,6 +79,9 @@ export const CARS = [
   { id: 'supra', wb: 2.55, wr: 0.33, ride: 0.13, body: 'supra', name: 'Toyota Supra Turbo (A80)', year: 1997, engine: 'jz2', gears: 6, paint: 12, grip: 1.14, bias: 0.53,
     real: { ps: 330, nm: 440, kg: 1570, t100: 4.7, top: 275 },
     desc: 'Die Legende mit dem 2JZ-GTE. Reihensechser mit zwei Turbos und unendlich tuningfähig.' },
+  { id: 'c5', wb: 2.655, wr: 0.328, ride: 0.13, body: 'c5', name: 'Chevrolet Corvette Z06 (C5)', year: 2002, engine: 'ls6', gears: 6, paint: 3, grip: 1.18, bias: 0.52,
+    real: { ps: 411, nm: 542, kg: 1414, t100: 4.2, top: 275 },
+    desc: 'Leichter Kunststoff-Ami mit 5,7-Liter-V8 und Klappscheinwerfern. Festes Dach, Getriebe an der Hinterachse, Druck in jedem Gang.' },
 ];
 // Abstimmung (aus scripts/calibrate.mjs): eff = Antriebs-Wirkungsgrad, cd = Luftwiderstand
 export const CAL = {
@@ -84,7 +89,7 @@ export const CAL = {
   mx5: { eff: 0.836, cd: 0.388 },
   w201: { eff: 0.804, cd: 0.344 },
   e24: { eff: 0.714, cd: 0.415 },
-  mustang: { eff: 0.68, cd: 0.712 },
+  mustang: { eff: 0.653, cd: 0.788 },
   sx180: { eff: 0.708, cd: 0.378 },
   s14: { eff: 0.742, cd: 0.392 },
   rx7: { eff: 0.822, cd: 0.424 },
@@ -92,6 +97,7 @@ export const CAL = {
   nsx: { eff: 0.805, cd: 0.359 },
   r34: { eff: 1.019, cd: 0.486 },
   supra: { eff: 0.965, cd: 0.488 },
+  c5: { eff: 0.862, cd: 0.551 },
 };
 export const carById = (id) => CARS.find((c) => c.id === id) || CARS[1];
 

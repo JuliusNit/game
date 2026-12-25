@@ -189,8 +189,12 @@ Preise sind bei jedem Auto gleich. Leistungs- und Fahrwerksteile, Motoren und Au
 |---|--:|
 | Entenbürzel | 500 € |
 | GT-Flügel | 1.500 € |
+| Geschwungener Carbon-Flügel | 2.400 € |
+| Alu-Doppeldecker | 2.700 € |
 | Schwanenhals-Flügel | 3.000 € |
+| Clubsport-Flügel | 3.300 € |
 | Hoher Doppeldecker-Flügel | 3.600 € |
+| Rahmen-Flügel (Time Attack) | 5.400 € |
 
 ### Motorhaube
 
@@ -233,6 +237,19 @@ Preise sind bei jedem Auto gleich. Leistungs- und Fahrwerksteile, Motoren und Au
 | Dunkelgrün | 500 € |
 | Bayside Blau | 600 € |
 | Super White (Creme) | 400 € |
+| Irischgrün | 700 € |
+| Sepiabraun | 700 € |
+| Sublime Green | 800 € |
+| Miamiblau | 800 € |
+| Gulfblau | 700 € |
+| Montego Blue | 700 € |
+| Nauticblau | 500 € |
+| Midnight Purple | 900 € |
+| Rubinsteinrot | 900 € |
+| Imolarot | 700 € |
+| Nardograu | 600 € |
+| Kreide | 600 € |
+| Rauchsilber | 500 € |
 
 ### Lackarten
 
@@ -268,12 +285,13 @@ Preise sind bei jedem Auto gleich. Leistungs- und Fahrwerksteile, Motoren und Au
 | Ford F-150 | 20.000 € |
 | Mazda MX-5 (NA) | 20.000 € |
 | Mercedes 190 E 2.3 | 21.000 € |
-| Ford Mustang Fastback | 25.000 € |
 | BMW 635 CSi (E24) | 29.000 € |
 | Nissan 180SX | 44.000 € |
 | Nissan Silvia S14 | 50.000 € |
+| Shelby GT500 | 53.000 € |
 | Mazda RX-7 (FD) | 76.000 € |
 | Nissan Skyline GT-R (R34) | 86.000 € |
 | Honda NSX (NA1) | 91.000 € |
 | Toyota Supra Turbo (A80) | 116.000 € |
 | Porsche 911 Turbo S (964) | 200.000 € |
+| Chevrolet Corvette Z06 (C5) | 200.000 € |

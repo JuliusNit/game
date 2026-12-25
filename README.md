@@ -28,9 +28,11 @@ npm run build:single # eine einzige HTML-Datei nach dist-single/
 | `src/voxel.js` | Voxel-Mesher (Flächen-Culling, Ambient Occlusion, Farbrauschen) und Greedy-Mesher für feine Modelle |
 | `src/geo.js` | Grundmaße (Stadtniveau, Highway-Höhe, Fluss), Straßenklassen, Rauschen, Pfade |
 | `src/zielbogen.js` | Karierter Zielbogen mit Ziellinie (Straßenrennen, Straßen-Drift, Drag) |
+| `src/wings.js` | Heckflügel nach Fotos: Carbon geschwungen, Alu-Doppeldecker, Clubsport, Rahmen-Flügel |
 | `src/formTools.js` | Gemeinsame Werkzeuge für Autos mit eigener Form-Datei: Vertiefungen, Leuchtentöpfe, Blechfugen |
 | `src/nsxForm.js` | Honda NSX nach Fotos: Maße, Scheiben, Leuchten, Klappscheinwerfer, Vertiefungen, Fugen, Spoiler, Spiegel |
 | `src/mx5Form.js` | Mazda MX-5 NA nach Fotos: Maße, Hardtop, Leuchten als Bauteile, Kühlermaul, Klappscheinwerfer, Fugen, Spiegel |
+| `src/c5Form.js` | Chevrolet Corvette Z06 (C5) nach Fotos: Maße, Scheiben, Klappscheinwerfer, Leuchten, Kehle, Einlässe, Fugen, Spiegel |
 | `src/rx7Form.js` | Mazda RX-7 FD nach Fotos: Maße, Scheiben, Leuchten als Bauteile, Einlässe, Klappscheinwerfer, Fugen, Spoiler, Spiegel |
 | `src/e24Form.js` | BMW 635 CSi (E24) nach Fotos: Maße, Haifischnase, Leuchten, Grill, Fugen, Spoilerlippe, Spiegel |
 | `src/f150Form.js` | Ford F-150 nach Fotos: Maße, Seitenrille, Leuchten, Grill, Heckklappe, Ladefläche, Fugen, Spiegel |
@@ -101,6 +103,7 @@ npm run build:single # eine einzige HTML-Datei nach dist-single/
 | `tools/neuwelt.html` | Flug-Ansicht der neuen Welt (Einzeldatei: `npx vite build -c vite.neuwelt.config.js`) |
 | `tools/karteneditor.html` | Karten-Editor für die neue, 4× größere Karte (Straßen, Zug, Wasser zeichnen; speichert `docs/karte/layout.json`) |
 | `tools/hauscheck.mjs` | Misst Lücken in den mittelhohen Häuserzeilen, zeichnet eine Karte von oben: `node tools/hauscheck.mjs bild.png 150 160 820 940 1.7` |
+| `tools/wingcheck.mjs` | Prüft die Heckflügel auf jedem Auto (lose Voxel, Bodenfreiheit): `node tools/wingcheck.mjs supra` |
 | `tools/kitcheck.mjs` | Misst die Übergänge aller Bodykit-Teile (Stufen, Lücken): `node tools/kitcheck.mjs supra` |
 | `tools/carview.html` | Prüfansicht: Auto mit Teilen aus 6 Winkeln rendern (`setCar(car, teile, kofferraumOffen, zoom)` in der Konsole) |
 
@@ -108,6 +111,11 @@ Doku: [Kernidee](docs/kernidee.md) · [Sessions](docs/sessions/)
 
 ## Änderungen
 
+- 2026-12-25 – **Neues Auto: Chevrolet Corvette Z06 (C5), nach Fotos gebaut:** 4,57 m lang, festes Dach mit steiler Heckscheibe, Klappscheinwerfer im schwarzen Gehäuse, Kehle hinter dem Vorderrad, Bremsluft-Einlass vor dem Hinterrad, vier runde Rückleuchten, vier Endrohre in der Mitte, Z06-Felgen mit roten Sätteln. Neuer Motor GM LS6 (5,7 V8, 411 PS). 0–100 in 4,2 s, 275 km/h, Klasse A, 200.000 €.
+- 2026-12-25 – **Vier neue Heckflügel nach Fotos:** Geschwungener Carbon-Flügel, Alu-Doppeldecker, Clubsport-Flügel und Rahmen-Flügel (Time Attack) mit Stangen und Lochplatten. Alles echt in 3D, 24 Voxel/m, passt auf alle 11 Autos.
+- 2026-12-25 – **Scheiben und Leuchten tönen:** Neue Tasten in Garage → Tuning → Optik. „Scheiben“ tönt mit 25, 50, 75 oder 100 %. „Leuchten“ hat drei Optionen: Scheinwerfer tönen, farbige Scheinwerfer-Folie (8 Farben, färbt auch das Licht) und Rückleuchten tönen. Kostenlos, je Auto gespeichert.
+- 2026-12-25 – **Mustang heißt jetzt Shelby GT500 (1968):** 7,0-Liter-V8 (Ford 428) mit 365 PS und 569 Nm statt 289er mit 228 PS. 1600 kg, 0–100 in 6,8 s, 212 km/h. Autohauspreis steigt nach der Preiskurve von 25.000 auf 53.000 €. Gekaufte Mustangs bleiben im Spielstand und werden zum GT500.
+- 2026-12-25 – **Doppelt so viele Lackfarben, mehr Unterboden-Neon:** 26 statt 13 Lacke, die neuen nach echten Werkslacken: Irischgrün, Sepiabraun, Sublime Green, Miamiblau, Gulfblau, Montego Blue, Nauticblau, Midnight Purple, Rubinsteinrot, Imolarot, Nardograu, Kreide, Rauchsilber. Unterboden-Neon: 16 statt 5 Farben, jetzt mit Namen.
 - 2026-12-24 – **NSX ohne Ritzen vorn:** Haube und Klappscheinwerfer schließen glatt mit der Karosserie ab, keine schwarzen Spalte mehr. Die Scheinwerfer klappen weiter aus.
 - 2026-12-24 – **Porsche ist jetzt ein 911 Turbo S (964), nach Fotos neu gebaut:** Seitenlinie am Foto ausgemessen, breite Hüften, Turbo-Heckflügel mit Kühlschlitzen und hochgezogener Kante. Rundscheinwerfer mit Glas, Chromschüssel und Birne, Blinker, Standlichter und Leuchtenband hinter Glas; Lufteinlässe, Fugen und Kennzeichenmulde echt vertieft. Dreiteilige Cup-Felgen, rote Sättel. Alles 24 Voxel/m. Neuer Motor 3.3 Turbo mit 381 PS (4,7 s, 290 km/h): stärkstes Serienauto, Klasse A, 200.000 €. Weil sich die Preise am stärksten Auto ausrichten, sind die meisten anderen Autos günstiger (Supra 116.000 €). In der Garage klappt der Motordeckel samt Flügel auf.
 - 2026-12-24 – **Ford Mustang nach Fotos als Shelby GT500 neu gebaut:** Form an vier Fotos ausgemessen (4,75 m lang, 1,80 m breit). Runde Scheinwerfer mit Glas, Reflektor und Birne, tiefer Wabengrill im Chromrahmen mit zwei Zusatzlampen, Rückleuchten mit sechs roten Kammern je Seite, Tankdeckel, Chromstoßstangen, zwei Haubenschächte, Lufteinlässe hinter Tür und Fenster, Bürzelspoiler, weiße Seitenstreifen und Zehnspeichen-Felgen. Alles echt vertieft in 24 Voxel/m.
@@ -550,7 +558,7 @@ Neueste oben. Jede Session trägt hier ein, was sich geändert hat (Details in [
 - Wände: Abprall am Kontaktpunkt, schräg treffen = an der Wand entlangrutschen, Ecke treffen = wegdrehen.
 
 ### 2026-12-08 – Echte Autos, echte Motoren, Upgrades
-- 11 echte Autos: Ford F-150 und Mazda MX-5 (Startauto zur Wahl), Mercedes 190 E, Ford Mustang 1967, BMW 635 CSi, Nissan Silvia S14, Mazda RX-7, Nissan Skyline R34, Honda NSX, Toyota Supra, Porsche 911 Turbo S (964). Alle als eigene Voxel-Modelle (16 Voxel/m) nach echten Maßen.
+- 12 echte Autos: Chevrolet Corvette Z06 (C5), Ford F-150 und Mazda MX-5 (Startauto zur Wahl), Mercedes 190 E, Shelby GT500 1968, BMW 635 CSi, Nissan Silvia S14, Mazda RX-7, Nissan Skyline R34, Honda NSX, Toyota Supra, Porsche 911 Turbo S (964). Alle als eigene Voxel-Modelle (16 Voxel/m) nach echten Maßen.
 - Serienwerte recherchiert (PS, Nm, Gewicht, 0–100, Spitze), die Fahrphysik ist pro Auto so abgestimmt, dass die Werte im Spiel stimmen (`docs/autos-und-motoren.md`).
 - Autohaus sortiert von schwach nach stark, mit Balkendiagramm im Vergleich zum eigenen Auto. Preis nach Gesamtwertung.
 - Jeder Serienmotor als Voxel-Modell in echten Farben (2JZ, RB26, SR20, 13B, C30A, M64, M30, M102, 289, 300 Six, B6) plus LS3-Swap. In der Garage ist die Haube offen, im Tuning-Shop steht das Teil auf einem Ständer.
